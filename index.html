@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="es" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#163a2a">
+  <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
+  <title>Ajedrez · Juega, aprende y analiza</title>
+  <link rel="icon" type="image/svg+xml" href="assets/pieces/cburnett/wN.svg">
+  <link rel="stylesheet" href="src/styles/base.css">
+  <link rel="stylesheet" href="src/styles/board.css">
+  <link rel="stylesheet" href="src/styles/screens.css">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4h16v4H4zM5 8h14v12H5zM9 12h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 1 1 4.1 2.8c-.8.4-1.3 1.1-1.3 2V14M12 17.5h.01"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6M21 9l-5 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-chevrons-left" viewBox="0 0 24 24"><path d="m11 6-6 6 6 6M19 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chevrons-right" viewBox="0 0 24 24"><path d="m13 6 6 6-6 6M5 6l6 6-6 6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h9a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15M4 12a8 8 0 0 1 13.7-5.6L20 9M4 20v-5h5M20 4v5h-5"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 17V5M7 10l5-5 5 5M4 21h16"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19zM12 9v5M12 17.5h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3v6M12 15v6M3 12h6M15 12h6M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v18H5.5A2.5 2.5 0 0 1 3 18.5zM21 5.5A2.5 2.5 0 0 0 18.5 3H13v18h5.5a2.5 2.5 0 0 0 2.5-2.5z"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-2.5 4L18 12H5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8M9 18h6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 8V3l-3 3a8 8 0 1 0 2.3 8"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></symbol>
+    <symbol id="i-graduation" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5zM6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5M22 9v6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3 3 0 0 1 0 6M18 14a6 6 0 0 1 3.5 6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16zM13 7l4 4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H13a2 2 0 0 1 0-4h5a3 3 0 0 0 3-3 7 7 0 0 0-9-7z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10" cy="6.5" r="1"/><circle cx="15" cy="7" r="1"/></symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24"><path d="m4 4 8 8M4 4v5l3-3M20 4l-8 8M20 4v5l-3-3M6 20l4-4M18 20l-4-4M4 20l6-2-4-4zM20 20l-6-2 4-4z"/></symbol>
+    <symbol id="i-flag-check" viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-2.5 4L18 12H5M12 16l2 2 4-4"/></symbol>
+  </svg>
+
+  <div id="file-warning" class="file-warning" hidden>
+    <div class="file-warning-card">
+      <h1>Para jugar, abre la aplicación con el servidor local</h1>
+      <p>Este proyecto carga un motor WebAssembly y necesita servirse por HTTP. Abre <strong>iniciar.cmd</strong> (Windows) o ejecuta <code>node server.mjs</code> en la carpeta del proyecto y visita la dirección que se muestra.</p>
+      <p>No es necesario instalar dependencias: todo el motor y las piezas están incluidos.</p>
+    </div>
+  </div>
+
+  <header class="app-header">
+    <button class="brand" type="button" data-nav="home" aria-label="Ajedrez">
+      <span class="brand-mark"><img src="assets/pieces/cburnett/wN.svg" alt=""></span>
+      <span class="brand-text">Ajedrez<span class="brand-dot">.</span></span>
+    </button>
+    <nav class="main-nav" aria-label="Navegación principal">
+      <button class="nav-item" type="button" data-nav="home"><svg class="ic"><use href="#i-home"></use></svg><span data-i18n="nav.home">Inicio</span></button>
+      <button class="nav-item" type="button" data-nav="analysis"><svg class="ic"><use href="#i-chart"></use></svg><span data-i18n="nav.analyze">Analizar</span></button>
+      <button class="nav-item" type="button" data-nav="library"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="nav.games">Partidas</span></button>
+      <button class="nav-item" type="button" data-nav="settings"><svg class="ic"><use href="#i-settings"></use></svg><span data-i18n="nav.settings">Ajustes</span></button>
+    </nav>
+    <div class="header-tools">
+      <label class="language-picker" title="Idioma" data-i18n-title="nav.language">
+        <svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg>
+        <select data-language-select aria-label="Idioma" data-i18n-aria="nav.language"></select>
+      </label>
+      <button class="icon-btn" type="button" id="sound-toggle" aria-label="Sonido"><svg class="ic"><use href="#i-volume"></use></svg></button>
+      <button class="icon-btn" type="button" id="help-button" aria-label="Ayuda" data-i18n-aria="nav.help"><svg class="ic"><use href="#i-help"></use></svg></button>
+    </div>
+  </header>
+
+  <main id="screens">
+    <section id="screen-home" class="screen is-active">
+      <div class="home-hero">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="home.eyebrow">Ajedrez de club, en tu navegador</span></span>
+          <h1 data-i18n-html="home.title">Piensa, juega y <em>aprende</em>.</h1>
+          <p class="hero-subtitle" data-i18n="home.subtitle">Partidas contra un motor de nivel mundial, un tutor que explica cada jugada, análisis profundo e informe completo de tus partidas.</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" type="button" id="hero-start"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="home.ctaPlay">Empezar una partida</span></button>
+            <button class="btn btn-ghost btn-lg" type="button" id="hero-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="home.ctaTutor">Probar el tutor</span></button>
+          </div>
+          <dl class="hero-stats">
+            <div><dt data-i18n="home.statElo">Fuerza del motor</dt><dd data-i18n="home.statEloValue">hasta 2800+</dd></div>
+            <div><dt data-i18n="home.statModes">Modos</dt><dd data-i18n="home.statModesValue">Partida y tutor</dd></div>
+            <div><dt data-i18n="home.statAnalysis">Análisis</dt><dd data-i18n="home.statAnalysisValue">Stockfish 19</dd></div>
+          </dl>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-board-wrap">
+            <div id="hero-board" class="hero-board"></div>
+            <div class="hero-note hero-note-opening">
+              <span class="eyebrow" data-i18n="game.coachOpening">Apertura</span>
+              <strong data-i18n="home.heroOpening">Defensa Siciliana</strong>
+              <small data-i18n="home.heroOpeningDetail">Najdorf · una apertura de ataque</small>
+            </div>
+            <div class="hero-note hero-note-eval">
+              <span class="engine-chip"><span class="status-dot"></span>Stockfish 19</span>
+              <div class="hero-eval-line"><span class="hero-eval-value">+0.4</span><span data-i18n="home.heroEval">Evaluación en vivo</span></div>
+              <div class="mini-evalbar"><span></span></div>
+              <small data-i18n="home.heroEvalDetail">Stockfish a fuerza máxima</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="home-continue" class="continue-strip" hidden></div>
+
+      <div class="home-grid">
+        <section class="card setup-card" aria-labelledby="setup-title">
+          <header class="card-head">
+            <div>
+              <h2 id="setup-title" data-i18n="home.setupTitle">Nueva partida</h2>
+              <p data-i18n="home.setupSubtitle">Elige color, nivel y ritmo. Puedes cambiarlo en cualquier momento al empezar otra.</p>
+            </div>
+            <span class="card-icon"><svg class="ic"><use href="#i-swords"></use></svg></span>
+          </header>
+
+          <div class="setup-block">
+            <span class="field-label" data-i18n="home.colorLabel">Juegas con</span>
+            <div class="segmented" id="home-color" role="radiogroup" aria-label="Color">
+              <button type="button" class="segment is-active" data-color="w" role="radio" aria-checked="true"><span class="color-disc white"></span><span data-i18n="common.white">Blancas</span></button>
+              <button type="button" class="segment" data-color="b" role="radio" aria-checked="false"><span class="color-disc black"></span><span data-i18n="common.black">Negras</span></button>
+              <button type="button" class="segment" data-color="random" role="radio" aria-checked="false"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="common.random">Aleatorio</span></button>
+            </div>
+          </div>
+
+          <div class="setup-block">
+            <div class="field-row">
+              <span class="field-label" data-i18n="home.levelLabel">Nivel del rival</span>
+              <span class="level-value" id="home-level-name">Intermedio</span>
+            </div>
+            <input class="level-range" type="range" id="home-level" min="1" max="8" step="1" value="4" aria-label="Nivel">
+            <div class="level-scale"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+            <p class="field-help" id="home-level-description"></p>
+            <p class="field-meta" id="home-level-elo"></p>
+          </div>
+
+          <div class="setup-block">
+            <span class="field-label" data-i18n="home.timeLabel">Ritmo de juego</span>
+            <div class="chips" id="home-time" role="radiogroup" aria-label="Ritmo"></div>
+          </div>
+
+          <div class="setup-actions">
+            <button class="btn btn-primary" type="button" id="btn-start-engine"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="home.startEngine">Jugar contra el motor</span></button>
+            <button class="btn btn-secondary" type="button" id="btn-start-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="home.startTutor">Jugar con tutor</span></button>
+          </div>
+        </section>
+
+        <div class="home-side">
+          <button class="card feature-card feature-tutor" type="button" id="card-tutorial">
+            <span class="feature-icon"><svg class="ic"><use href="#i-graduation"></use></svg></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="game.modeTutorial">Modo tutor</span>
+              <strong data-i18n="home.tutorialCardTitle">Aprende jugando</strong>
+              <span class="feature-text" data-i18n="home.tutorialCardText">Un tutor comenta cada jugada, señala errores y te propone mejores alternativas con Stockfish.</span>
+            </span>
+            <span class="feature-link"><span data-i18n="home.tutorialCardCta">Abrir modo tutor</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+          </button>
+          <button class="card feature-card feature-analysis" type="button" id="card-analysis">
+            <span class="feature-icon"><svg class="ic"><use href="#i-chart"></use></svg></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="analysis.title">Análisis</span>
+              <strong data-i18n="home.analysisCardTitle">Analiza tus partidas</strong>
+              <span class="feature-text" data-i18n="home.analysisCardText">Guarda una partida y descubre tu precisión, tus mejores momentos y los errores que cambiaron el resultado.</span>
+            </span>
+            <span class="feature-link"><span data-i18n="home.analysisCardCta">Ir al análisis</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+          </button>
+          <button class="card feature-card feature-online" type="button" id="card-online">
+            <span class="feature-icon"><svg class="ic"><use href="#i-globe"></use></svg></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="home.onlineTitle">Jugar online</span>
+              <strong><span data-i18n="home.onlineBadge">Próximamente</span></strong>
+              <span class="feature-text" data-i18n="home.onlineText">La arquitectura ya está preparada para añadir partidas online en una futura versión.</span>
+            </span>
+            <span class="pill pill-soft"><span data-i18n="home.onlineBadge">Próximamente</span></span>
+          </button>
+        </div>
+      </div>
+
+      <section class="home-library card" aria-labelledby="home-library-title">
+        <header class="card-head compact">
+          <div>
+            <h2 id="home-library-title" data-i18n="home.libraryTitle">Partidas recientes</h2>
+            <p id="home-library-subtitle" data-i18n="home.librarySubtitle"></p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" data-nav="library"><span data-i18n="home.libraryCta">Ver todas</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
+        </header>
+        <div id="home-library-list" class="mini-game-list"></div>
+      </section>
+    </section>
+
+    <section id="screen-game" class="screen">
+      <div class="screen-head">
+        <button class="icon-btn" type="button" id="game-back" aria-label="Volver"><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
+        <div class="screen-head-title">
+          <div class="badge-row">
+            <span class="pill" id="game-mode-pill"></span>
+            <span class="pill pill-soft" id="game-level-pill"></span>
+          </div>
+          <h1 id="game-title">Partida</h1>
+          <p id="game-subtitle"></p>
+        </div>
+        <div class="head-actions">
+          <div class="engine-status" id="game-engine-status">
+            <span class="status-dot"></span>
+            <span class="engine-status-text">Stockfish</span>
+            <span class="engine-depth"></span>
+          </div>
+          <button class="icon-btn" type="button" id="game-menu-btn" aria-label="Menú"><svg class="ic"><use href="#i-more"></use></svg></button>
+        </div>
+      </div>
+
+      <div class="game-grid">
+        <div class="board-column">
+          <div class="player-bar" id="player-top"></div>
+          <div class="board-stage">
+            <div class="evalbar-slot" id="game-evalbar-slot"></div>
+            <div id="game-board" class="board"></div>
+          </div>
+          <div class="player-bar" id="player-bottom"></div>
+          <div class="board-toolbar">
+            <div class="toolbar-group">
+              <button class="tool-btn" type="button" id="btn-game-undo" title="Deshacer"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="common.undo">Deshacer</span></button>
+              <button class="tool-btn" type="button" id="btn-game-hint" title="Pista"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="common.hint">Pista</span></button>
+              <button class="tool-btn" type="button" id="btn-game-flip" title="Girar"><svg class="ic"><use href="#i-flip"></use></svg><span data-i18n="common.flip">Girar</span></button>
+            </div>
+            <span class="turn-chip" id="game-turn-chip"></span>
+          </div>
+        </div>
+
+        <aside class="side-panel" id="game-side-panel">
+          <div class="panel-head">
+            <div class="panel-opening">
+              <span class="eyebrow" data-i18n="game.coachOpening">Apertura</span>
+              <strong id="game-opening-name">—</strong>
+            </div>
+            <div class="panel-eval">
+              <span id="game-eval-text">—</span>
+              <small id="game-eval-depth"></small>
+            </div>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button class="tab is-active" type="button" data-game-tab="moves" role="tab" aria-selected="true"><span data-i18n="game.tabMoves">Jugadas</span><span class="tab-count" id="game-move-count"></span></button>
+            <button class="tab" type="button" data-game-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="game.tabCoach">Entrenador</span><span class="tab-dot" id="game-coach-dot" hidden></span></button>
+          </div>
+
+          <div class="tab-panels">
+            <div class="tab-panel is-active" data-game-panel="moves">
+              <div class="move-list" id="game-move-list"></div>
+              <div class="panel-footer"><span class="turn-dot"></span><span id="game-status-text"></span></div>
+            </div>
+            <div class="tab-panel" data-game-panel="coach" hidden>
+              <div class="coach-meta">
+                <span class="engine-chip"><span class="status-dot"></span>Stockfish 19</span>
+                <span class="coach-meta-text" data-i18n="game.coachForceMax">Evaluación a fuerza máxima</span>
+              </div>
+              <div class="coach-feed" id="coach-feed"></div>
+              <div class="coach-actions">
+                <button class="btn btn-secondary btn-sm" type="button" id="btn-coach-hint"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="game.coachAskHint">Pedir una pista</span></button>
+                <button class="btn btn-ghost btn-sm" type="button" id="btn-coach-toggle"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="game.coachDisable">Ocultar evaluación</span></button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="screen-analysis" class="screen">
+      <div class="screen-head">
+        <button class="icon-btn" type="button" id="analysis-back" aria-label="Volver"><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
+        <div class="screen-head-title">
+          <div class="badge-row"><span class="pill" data-i18n="analysis.title">Análisis</span><span class="pill pill-soft" id="analysis-result-pill" hidden></span></div>
+          <h1 id="analysis-title">Análisis</h1>
+          <p id="analysis-subtitle" data-i18n="analysis.subtitle">Revisa, aprende y mejora</p>
+        </div>
+        <div class="head-actions">
+          <div class="engine-status" id="analysis-engine-status">
+            <span class="status-dot"></span>
+            <span class="engine-status-text">Stockfish</span>
+            <span class="engine-depth"></span>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="analysis-import"><svg class="ic"><use href="#i-upload"></use></svg><span data-i18n="analysis.importPgn">Importar PGN</span></button>
+          <button class="icon-btn" type="button" id="analysis-menu" aria-label="Más opciones"><svg class="ic"><use href="#i-more"></use></svg></button>
+        </div>
+      </div>
+
+      <div id="analysis-empty" class="empty-state">
+        <div class="empty-icon"><svg class="ic"><use href="#i-chart"></use></svg></div>
+        <h2 data-i18n="analysis.emptyTitle">Analiza cualquier partida</h2>
+        <p data-i18n="analysis.emptyText">Importa un PGN o abre una partida guardada. Stockfish evaluará tus jugadas y te mostrará cómo podrías haberlas hecho mejor.</p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" type="button" id="analysis-empty-import"><svg class="ic"><use href="#i-upload"></use></svg><span data-i18n="analysis.importPgn">Importar PGN</span></button>
+          <button class="btn btn-ghost" type="button" id="analysis-empty-library"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="analysis.savedGames">Partidas guardadas</span></button>
+          <button class="btn btn-ghost" type="button" id="analysis-empty-current" hidden><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="analysis.currentGame">Partida actual</span></button>
+        </div>
+        <div class="empty-recent" id="analysis-recent"></div>
+      </div>
+
+      <div id="analysis-content" class="game-grid" hidden>
+        <div class="board-column">
+          <div class="player-bar compact" id="analysis-player-top"></div>
+          <div class="board-stage">
+            <div class="evalbar-slot" id="analysis-evalbar-slot"></div>
+            <div id="analysis-board" class="board"></div>
+          </div>
+          <div class="player-bar compact" id="analysis-player-bottom"></div>
+          <div class="board-toolbar analysis-toolbar">
+            <div class="toolbar-group">
+              <button class="tool-btn icon-only" type="button" id="btn-nav-first" title="Principio"><svg class="ic"><use href="#i-chevrons-left"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-nav-prev" title="Anterior"><svg class="ic"><use href="#i-chevron-left"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-nav-play" title="Reproducir"><svg class="ic"><use href="#i-play"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-nav-next" title="Siguiente"><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-nav-last" title="Final"><svg class="ic"><use href="#i-chevrons-right"></use></svg></button>
+            </div>
+            <div class="toolbar-group">
+              <span class="move-counter" id="analysis-move-counter">0 / 0</span>
+              <button class="tool-btn icon-only" type="button" id="btn-analysis-flip" title="Girar"><svg class="ic"><use href="#i-flip"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-analysis-arrows" title="Flechas"><svg class="ic"><use href="#i-target"></use></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="side-panel analysis-panel">
+          <div class="panel-head">
+            <div class="panel-opening">
+              <span class="eyebrow" data-i18n="game.coachOpening">Apertura</span>
+              <strong id="analysis-opening-name">—</strong>
+            </div>
+            <div class="panel-eval">
+              <span id="analysis-eval-text">—</span>
+              <small id="analysis-eval-depth"></small>
+            </div>
+          </div>
+
+          <div class="eval-graph-wrap">
+            <canvas id="eval-graph" height="104"></canvas>
+            <div class="graph-empty" id="eval-graph-empty" data-i18n="analysis.reportEmpty">Pulsa «Analizar partida completa» para generar el informe con la precisión, las mejores jugadas y los momentos clave.</div>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button class="tab is-active" type="button" data-analysis-tab="report" role="tab" aria-selected="true"><span data-i18n="analysis.tabReport">Informe</span></button>
+            <button class="tab" type="button" data-analysis-tab="moves" role="tab" aria-selected="false"><span data-i18n="analysis.tabMoves">Jugadas</span></button>
+            <button class="tab" type="button" data-analysis-tab="engine" role="tab" aria-selected="false"><span data-i18n="analysis.tabEngine">Motor</span></button>
+            <button class="tab" type="button" data-analysis-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="analysis.tabCoach">Entrenador</span></button>
+          </div>
+
+          <div class="tab-panels">
+            <div class="tab-panel is-active" data-analysis-panel="report">
+              <div class="report-toolbar">
+                <div class="select-field">
+                  <label for="analysis-depth" data-i18n="analysis.depthLabel">Profundidad</label>
+                  <select id="analysis-depth">
+                    <option value="quick" data-i18n="analysis.depthQuick">Rápida</option>
+                    <option value="balanced" selected data-i18n="analysis.depthBalanced">Equilibrada</option>
+                    <option value="deep" data-i18n="analysis.depthDeep">Profunda</option>
+                    <option value="max" data-i18n="analysis.depthMax">Máxima</option>
+                  </select>
+                </div>
+                <button class="btn btn-primary btn-sm" type="button" id="btn-analyze-all"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="analysis.analyzeAllShort">Analizar todo</span></button>
+              </div>
+              <div class="analysis-progress" id="analysis-progress" hidden>
+                <div class="progress-track"><span></span></div>
+                <div class="progress-row"><span id="analysis-progress-text"></span><button class="btn btn-ghost btn-xs" type="button" id="btn-stop-analysis" data-i18n="analysis.stopAnalysis">Detener análisis</button></div>
+              </div>
+              <div id="report-content"></div>
+            </div>
+            <div class="tab-panel" data-analysis-panel="moves" hidden>
+              <div class="move-list" id="analysis-move-list"></div>
+            </div>
+            <div class="tab-panel" data-analysis-panel="engine" hidden>
+              <div class="engine-panel-head">
+                <span class="engine-chip"><span class="status-dot"></span>Stockfish 19</span>
+                <button class="btn btn-ghost btn-xs" type="button" id="btn-reanalyze" data-i18n="analysis.analyzePosition">Analizar posición</button>
+              </div>
+              <div id="engine-lines" class="engine-lines"></div>
+              <p class="field-meta" id="engine-depth-meta"></p>
+            </div>
+            <div class="tab-panel" data-analysis-panel="coach" hidden>
+              <div id="analysis-coach"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="screen-library" class="screen">
+      <div class="screen-head">
+        <div class="screen-head-title">
+          <h1 data-i18n="library.title">Partidas guardadas</h1>
+          <p data-i18n="library.subtitle">Tu historial de partidas y análisis</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-ghost btn-sm" type="button" id="library-import"><svg class="ic"><use href="#i-upload"></use></svg><span data-i18n="library.importPgn">Importar PGN</span></button>
+          <button class="btn btn-primary btn-sm" type="button" id="library-new"><svg class="ic"><use href="#i-plus"></use></svg><span data-i18n="common.newGame">Nueva partida</span></button>
+        </div>
+      </div>
+      <div class="library-tools">
+        <label class="search-field">
+          <svg class="ic"><use href="#i-search"></use></svg>
+          <input type="search" id="library-search" placeholder="Buscar por nombre o jugador" data-i18n-placeholder="library.search">
+        </label>
+        <span class="library-count" id="library-count"></span>
+      </div>
+      <div id="library-list" class="library-list"></div>
+    </section>
+
+    <section id="screen-settings" class="screen">
+      <div class="screen-head">
+        <div class="screen-head-title">
+          <h1 data-i18n="settings.title">Ajustes</h1>
+          <p data-i18n="settings.subtitle">Personaliza la experiencia</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-ghost btn-sm" type="button" id="settings-reset"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="settings.resetSettings">Restablecer ajustes</span></button>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <section class="card settings-card">
+          <header class="card-head"><div><h2 data-i18n="settings.appearanceTitle">Apariencia e idioma</h2></div><span class="card-icon"><svg class="ic"><use href="#i-palette"></use></svg></span></header>
+          <div class="setting-row">
+            <div class="setting-label"><strong data-i18n="settings.appearanceLabel">Tema de la interfaz</strong></div>
+            <div class="segmented small" id="settings-appearance">
+              <button class="segment" type="button" data-appearance="auto" data-i18n="settings.appearanceAuto">Automático</button>
+              <button class="segment" type="button" data-appearance="light" data-i18n="settings.appearanceLight">Claro</button>
+              <button class="segment" type="button" data-appearance="dark" data-i18n="settings.appearanceDark">Oscuro</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-label"><strong data-i18n="settings.languageLabel">Idioma</strong><small data-i18n="settings.languageHelp">Idioma de la interfaz y de los comentarios del tutor.</small></div>
+            <label class="select-field">
+              <select data-language-select aria-label="Idioma" data-i18n-aria="nav.language"></select>
+            </label>
+          </div>
+        </section>
+
+        <section class="card settings-card settings-board-card">
+          <header class="card-head"><div><h2 data-i18n="settings.boardTitle">Tablero</h2></div><span class="card-icon"><svg class="ic"><use href="#i-palette"></use></svg></span></header>
+          <div class="board-settings-layout">
+            <div class="board-preview-wrap">
+              <div id="settings-preview" class="board-preview"></div>
+              <small data-i18n="settings.boardPreview">Así se verá tu tablero</small>
+            </div>
+            <div class="board-settings-fields">
+              <span class="field-label" data-i18n="settings.boardTheme">Estilo del tablero</span>
+              <div id="settings-themes" class="theme-grid"></div>
+              <span class="field-label" data-i18n="settings.pieceSet">Estilo de las piezas</span>
+              <div id="settings-pieces" class="piece-grid"></div>
+              <div class="custom-colors" id="settings-custom-colors">
+                <span class="field-label" data-i18n="settings.customColors">Colores personalizados</span>
+                <div class="color-inputs">
+                  <label><span data-i18n="settings.lightSquare">Casilla clara</span><input type="color" id="settings-light-square"></label>
+                  <label><span data-i18n="settings.darkSquare">Casilla oscura</span><input type="color" id="settings-dark-square"></label>
+                  <label><span data-i18n="settings.accentColor">Color de resaltado</span><input type="color" id="settings-accent"></label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card settings-card">
+          <header class="card-head"><div><h2 data-i18n="settings.engineTitle">Motor y análisis</h2></div><span class="card-icon"><svg class="ic"><use href="#i-cpu"></use></svg></span></header>
+          <div class="toggle-list">
+            <label class="toggle-row"><span><strong data-i18n="settings.showEval">Evaluación de Stockfish visible</strong></span><input type="checkbox" id="settings-show-eval"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="settings.autoTutor">Comentarios del tutor automáticos</strong></span><input type="checkbox" id="settings-auto-tutor"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="settings.arrows">Flechas de la mejor jugada</strong></span><input type="checkbox" id="settings-arrows"><span class="switch"></span></label>
+            <div class="setting-row compact-row">
+              <div class="setting-label"><strong data-i18n="settings.analysisDepth">Profundidad de análisis</strong><small data-i18n="settings.analysisDepthHelp">A mayor profundidad, más precisión y más tiempo de espera.</small></div>
+              <label class="select-field"><select id="settings-depth"><option value="quick" data-i18n="analysis.depthQuick">Rápida</option><option value="balanced" data-i18n="analysis.depthBalanced">Equilibrada</option><option value="deep" data-i18n="analysis.depthDeep">Profunda</option><option value="max" data-i18n="analysis.depthMax">Máxima</option></select></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="card settings-card">
+          <header class="card-head"><div><h2 data-i18n="settings.displayTitle">Visualización</h2></div><span class="card-icon"><svg class="ic"><use href="#i-eye"></use></svg></span></header>
+          <div class="toggle-list">
+            <label class="toggle-row"><span><strong data-i18n="settings.coordinates">Coordenadas</strong></span><input type="checkbox" id="settings-coordinates"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="settings.legalMoves">Mostrar jugadas legales</strong></span><input type="checkbox" id="settings-legal-moves"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="settings.highlightLastMove">Resaltar última jugada</strong></span><input type="checkbox" id="settings-last-move"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="settings.animations">Animar movimientos</strong></span><input type="checkbox" id="settings-animations"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="settings.sound">Sonidos</strong></span><input type="checkbox" id="settings-sound"><span class="switch"></span></label>
+          </div>
+        </section>
+
+        <section class="card settings-card">
+          <header class="card-head"><div><h2 data-i18n="settings.dataTitle">Datos y partidas</h2></div><span class="card-icon"><svg class="ic"><use href="#i-save"></use></svg></span></header>
+          <p class="field-help" data-i18n="settings.storageNote">Tus partidas y preferencias se guardan solo en este navegador.</p>
+          <div class="settings-actions">
+            <button class="btn btn-ghost btn-sm" type="button" id="settings-export"><svg class="ic"><use href="#i-download"></use></svg><span data-i18n="common.export">Exportar</span></button>
+            <button class="btn btn-ghost btn-sm danger" type="button" id="settings-clear-games"><svg class="ic"><use href="#i-trash"></use></svg><span data-i18n="settings.clearGames">Borrar todas las partidas</span></button>
+          </div>
+        </section>
+
+        <section class="card settings-card about-card">
+          <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
+          <div class="about-lines">
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.0</strong></p>
+            <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
+            <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="settings-licenses"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="settings.licenses">Licencias y créditos</span></button>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="app.footer">Ajedrez local · Motor Stockfish 19 · Tus partidas se guardan en este navegador</span></span>
+    <span class="footer-sep" aria-hidden="true">·</span>
+    <span data-i18n="app.offline">Funciona sin conexión una vez cargado</span>
+  </footer>
+
+  <nav class="bottom-nav" aria-label="Navegación">
+    <button class="bottom-nav-item" type="button" data-nav="home"><svg class="ic"><use href="#i-home"></use></svg><span data-i18n="nav.home">Inicio</span></button>
+    <button class="bottom-nav-item" type="button" data-nav="analysis"><svg class="ic"><use href="#i-chart"></use></svg><span data-i18n="nav.analyze">Analizar</span></button>
+    <button class="bottom-nav-item" type="button" data-nav="library"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="nav.games">Partidas</span></button>
+    <button class="bottom-nav-item" type="button" data-nav="settings"><svg class="ic"><use href="#i-settings"></use></svg><span data-i18n="nav.settings">Ajustes</span></button>
+  </nav>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      if (location.protocol === 'file:') {
+        document.getElementById('file-warning').hidden = false;
+        document.body.classList.add('no-modules');
+      }
+    })();
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

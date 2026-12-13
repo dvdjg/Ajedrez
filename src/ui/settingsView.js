@@ -1,0 +1,213 @@
+import { Chess } from '../../vendor/chessjs/chess.js';
+import { t } from '../core/i18n/index.js';
+import { getSettings, updateSettings, resetSettings } from '../core/settings.js';
+import { BOARD_THEMES, PIECE_SETS } from '../core/settings.js';
+import { confirmDialog, showToast } from './components.js';
+import { ChessBoard } from './board.js';
+import { applyBoardAppearance } from './render.js';
+
+const PREVIEW_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O';
+
+export class SettingsView {
+  constructor(app) {
+    this.app = app;
+    this.root = document.getElementById('screen-settings');
+    this.boardThemes = document.getElementById('settings-themes');
+    this.piecesGrid = document.getElementById('settings-pieces');
+    this.appearanceGroup = document.getElementById('settings-appearance');
+    this.customColors = document.getElementById('settings-custom-colors');
+    this.previewContainer = document.getElementById('settings-preview');
+    this.depthSelect = document.getElementById('settings-depth');
+    this.bind();
+    this.buildPreview();
+    this.renderThemes();
+    this.renderPieces();
+    this.refresh();
+  }
+
+  bind() {
+    this.boardThemes.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-theme]');
+      if (!button) return;
+      updateSettings({ boardTheme: button.dataset.theme });
+    });
+    this.piecesGrid.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-pieces]');
+      if (!button) return;
+      updateSettings({ pieceSet: button.dataset.pieces });
+    });
+    this.appearanceGroup.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-appearance]');
+      if (!button) return;
+      updateSettings({ appearance: button.dataset.appearance });
+    });
+    document.getElementById('settings-light-square').addEventListener('input', (event) => this.setCustomColor('light', event.target.value));
+    document.getElementById('settings-dark-square').addEventListener('input', (event) => this.setCustomColor('dark', event.target.value));
+    document.getElementById('settings-accent').addEventListener('input', (event) => this.setCustomColor('accent', event.target.value));
+    const toggles = {
+      'settings-coordinates': 'showCoordinates',
+      'settings-legal-moves': 'showLegalMoves',
+      'settings-last-move': 'highlightLastMove',
+      'settings-animations': 'animations',
+      'settings-sound': 'sound',
+      'settings-show-eval': 'showEval',
+      'settings-auto-tutor': 'autoTutor',
+      'settings-arrows': 'showArrows',
+    };
+    for (const [id, key] of Object.entries(toggles)) {
+      document.getElementById(id).addEventListener('change', (event) => {
+        updateSettings({ [key]: event.target.checked });
+      });
+    }
+    this.depthSelect.addEventListener('change', () => {
+      updateSettings({ analysisDepth: this.depthSelect.value });
+    });
+    document.getElementById('settings-reset').addEventListener('click', async () => {
+      const confirmed = await confirmDialog({
+        title: t('settings.resetTitle'),
+        message: t('settings.resetText'),
+        confirmLabel: t('settings.resetSettings'),
+      });
+      if (!confirmed) return;
+      resetSettings();
+      this.refresh();
+      showToast(t('settings.resetDone'), 'success');
+    });
+    document.getElementById('settings-clear-games').addEventListener('click', async () => {
+      const confirmed = await confirmDialog({
+        title: t('settings.clearGamesTitle'),
+        message: t('settings.clearGamesText'),
+        confirmLabel: t('common.delete'),
+        danger: true,
+      });
+      if (!confirmed) return;
+      this.app.clearSavedGames();
+      showToast(t('settings.clearGamesDone'), 'success');
+    });
+    document.getElementById('settings-export').addEventListener('click', () => this.app.exportAllGames());
+    document.getElementById('settings-licenses').addEventListener('click', () => this.app.showLicenses());
+  }
+
+  buildPreview() {
+    const chess = new Chess();
+    for (const san of PREVIEW_MOVES.split(' ')) chess.move(san);
+    this.previewBoard = new ChessBoard(this.previewContainer, {
+      fen: chess.fen(),
+      interactive: false,
+      orientation: 'w',
+      showCoordinates: true,
+      pieceSet: getSettings().pieceSet,
+      animate: false,
+    });
+    applyBoardAppearance(this.previewContainer, getSettings(), this.previewBoard);
+  }
+
+  activate() {
+    this.refresh();
+  }
+
+  refresh() {
+    const settings = getSettings();
+    this.root.querySelectorAll('[data-i18n]').forEach((element) => {
+      element.textContent = t(element.dataset.i18n);
+    });
+    this.root.querySelectorAll('[data-i18n-html]').forEach((element) => {
+      element.innerHTML = t(element.dataset.i18nHtml);
+    });
+    this.refreshThemes(settings);
+    this.refreshPieces(settings);
+    this.refreshAppearanceButtons(settings);
+    this.refreshToggles(settings);
+    this.depthSelect.value = settings.analysisDepth;
+    document.getElementById('settings-light-square').value = settings.customBoard.light;
+    document.getElementById('settings-dark-square').value = settings.customBoard.dark;
+    document.getElementById('settings-accent').value = settings.customBoard.accent;
+    applyBoardAppearance(this.previewContainer, settings, this.previewBoard);
+    this.customColors.classList.toggle('is-custom', settings.boardTheme === 'custom');
+    document.querySelectorAll('[data-language-select]').forEach((select) => {
+      select.value = settings.language;
+    });
+  }
+
+  refreshLanguage() {
+    this.refresh();
+  }
+
+  renderThemes() {
+    this.boardThemes.innerHTML = '';
+    for (const theme of BOARD_THEMES) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'theme-option';
+      button.dataset.theme = theme.id;
+      const colors = theme.id === 'custom' ? getSettings().customBoard : theme;
+      button.innerHTML = `
+        <span class="theme-swatch">
+          <span style="--swatch-light:${colors.light}"></span>
+          <span style="--swatch-dark:${colors.dark}"></span>
+          <span style="--swatch-dark:${colors.dark}"></span>
+          <span style="--swatch-light:${colors.light}"></span>
+        </span>
+        <span class="theme-option-name">${t(theme.nameKey)}</span>
+      `;
+      this.boardThemes.append(button);
+    }
+  }
+
+  refreshThemes(settings) {
+    this.boardThemes.querySelectorAll('[data-theme]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.theme === settings.boardTheme);
+      const name = button.querySelector('.theme-option-name');
+      const theme = BOARD_THEMES.find((item) => item.id === button.dataset.theme);
+      if (name && theme) name.textContent = t(theme.nameKey);
+    });
+  }
+
+  renderPieces() {
+    this.piecesGrid.innerHTML = '';
+    for (const set of PIECE_SETS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'piece-option';
+      button.dataset.pieces = set.id;
+      button.innerHTML = `
+        <img src="assets/pieces/${set.id}/wN.svg" alt="">
+        <img src="assets/pieces/${set.id}/bK.svg" alt="">
+        <span>${t(set.nameKey)}</span>
+      `;
+      this.piecesGrid.append(button);
+    }
+  }
+
+  refreshPieces(settings) {
+    this.piecesGrid.querySelectorAll('[data-pieces]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.pieces === settings.pieceSet);
+      const set = PIECE_SETS.find((item) => item.id === button.dataset.pieces);
+      const label = button.querySelector('span');
+      if (set && label) label.textContent = t(set.nameKey);
+    });
+  }
+
+  refreshAppearanceButtons(settings) {
+    this.appearanceGroup.querySelectorAll('[data-appearance]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.appearance === settings.appearance);
+    });
+  }
+
+  refreshToggles(settings) {
+    document.getElementById('settings-coordinates').checked = settings.showCoordinates;
+    document.getElementById('settings-legal-moves').checked = settings.showLegalMoves;
+    document.getElementById('settings-last-move').checked = settings.highlightLastMove;
+    document.getElementById('settings-animations').checked = settings.animations;
+    document.getElementById('settings-sound').checked = settings.sound;
+    document.getElementById('settings-show-eval').checked = settings.showEval;
+    document.getElementById('settings-auto-tutor').checked = settings.autoTutor;
+    document.getElementById('settings-arrows').checked = settings.showArrows;
+  }
+
+  setCustomColor(kind, value) {
+    const customBoard = { ...getSettings().customBoard, [kind]: value };
+    updateSettings({ customBoard, boardTheme: 'custom' });
+    this.renderThemes();
+  }
+}

@@ -1,0 +1,1151 @@
+import { Chess } from '../../vendor/chessjs/chess.js';
+import { moveCountLabel, t } from '../core/i18n/index.js';
+import { Game } from '../core/game.js';
+import { getLevel, getTimeControl } from '../core/levels.js';
+import {
+  bookMoveForPosition,
+  detectOpening,
+  openingDisplayName,
+  openingIdea,
+} from '../core/openings.js';
+import { analyzeEndgame } from '../core/endgames.js';
+import { describeMove } from '../core/coach.js';
+import { classifyMove } from '../core/quality.js';
+import { getSettings } from '../core/settings.js';
+import { formatClock, formatDate, oppositeColor } from '../core/util.js';
+import {
+  confirmDialog,
+  EvalBar,
+  icon,
+  promotionDialog,
+  showModal,
+  showToast,
+} from './components.js';
+import { ChessBoard } from './board.js';
+import {
+  applyBoardAppearance,
+  endgameCard,
+  evalTextFromAnalysis,
+  renderCoachFeed,
+  renderMoveList,
+  renderPlayerBar,
+} from './render.js';
+
+const REASON_KEYS = {
+  checkmate: 'reason.checkmate',
+  resignation: 'reason.resignation',
+  timeout: 'reason.timeout',
+  stalemate: 'reason.stalemate',
+  insufficient: 'reason.insufficient',
+  repetition: 'reason.repetition',
+  fifty: 'reason.fifty',
+  draw: 'reason.draw',
+  unknown: 'reason.unknown',
+};
+
+export class GameView {
+  constructor(app) {
+    this.app = app;
+    this.root = document.getElementById('screen-game');
+    this.cacheElements();
+    this.board = new ChessBoard(document.getElementById('game-board'), {
+      fen: undefined,
+      interactive: false,
+      orientation: 'w',
+      pieceSet: getSettings().pieceSet,
+      onSelect: (square) => this.handleSelect(square),
+      onMove: (move) => this.handleBoardMove(move),
+    });
+    this.evalBar = new EvalBar(document.getElementById('game-evalbar-slot'), { orientation: 'w' });
+    this.game = null;
+    this.viewActive = false;
+    this.engineBusy = false;
+    this.engineThinkingDepth = 0;
+    this.analysisEnabled = false;
+    this.analystReady = false;
+    this.currentAnalysis = null;
+    this.analysisToken = 0;
+    this.analysisRequestId = 0;
+    this.annotated = new Set();
+    this.searchToken = 0;
+    this.timer = null;
+    this.clockEls = {};
+    this.arrows = [];
+    this.resultHandled = false;
+    this.analysisErrorShown = false;
+    this.gameConfig = null;
+    this.promotionOpen = false;
+    this.activeTab = 'moves';
+    this.bind();
+  }
+
+  cacheElements() {
+    this.modePill = document.getElementById('game-mode-pill');
+    this.levelPill = document.getElementById('game-level-pill');
+    this.titleEl = document.getElementById('game-title');
+    this.subtitleEl = document.getElementById('game-subtitle');
+    this.engineStatus = document.getElementById('game-engine-status');
+    this.playerTop = document.getElementById('player-top');
+    this.playerBottom = document.getElementById('player-bottom');
+    this.moveList = document.getElementById('game-move-list');
+    this.moveCount = document.getElementById('game-move-count');
+    this.statusText = document.getElementById('game-status-text');
+    this.statusFooter = this.statusText?.closest('.panel-footer');
+    this.openingName = document.getElementById('game-opening-name');
+    this.evalText = document.getElementById('game-eval-text');
+    this.evalDepth = document.getElementById('game-eval-depth');
+    this.turnChip = document.getElementById('game-turn-chip');
+    this.coachFeed = document.getElementById('coach-feed');
+    this.coachDot = document.getElementById('game-coach-dot');
+    this.coachToggle = document.getElementById('btn-coach-toggle');
+    this.coachHint = document.getElementById('btn-coach-hint');
+    this.undoButton = document.getElementById('btn-game-undo');
+    this.hintButton = document.getElementById('btn-game-hint');
+    this.flipButton = document.getElementById('btn-game-flip');
+    this.tabButtons = [...this.root.querySelectorAll('[data-game-tab]')];
+    this.tabPanels = [...this.root.querySelectorAll('[data-game-panel]')];
+  }
+
+  bind() {
+    document.getElementById('game-back').addEventListener('click', () => this.app.navigate('home'));
+    document.getElementById('game-menu-btn').addEventListener('click', () => this.showGameMenu());
+    this.undoButton.addEventListener('click', () => this.undo());
+    this.hintButton.addEventListener('click', () => this.showHint());
+    this.flipButton.addEventListener('click', () => this.flipBoard());
+    this.coachHint.addEventListener('click', () => this.showHint());
+    this.coachToggle.addEventListener('click', () => this.toggleAnalysis());
+    this.tabButtons.forEach((button) => {
+      button.addEventListener('click', () => this.setTab(button.dataset.gameTab));
+    });
+    this.root.addEventListener('click', (event) => {
+      const detail = event.target.closest('[data-action]');
+      if (detail) this[detail.dataset.action]?.();
+    });
+  }
+
+  async startNew(options = {}) {
+    this.stopTimer();
+    this.searchToken += 1;
+    this.analysisToken += 1;
+    this.engineBusy = false;
+    this.resultHandled = false;
+    this.currentAnalysis = null;
+    this.annotated = new Set();
+    this.arrows = [];
+    this.analysisErrorShown = false;
+    const color = options.color === 'b' ? 'b' : 'w';
+    const timeControl = getTimeControl(options.timeControlId ?? 'none');
+    const game = new Game({
+      mode: options.mode === 'tutorial' ? 'tutorial' : 'engine',
+      levelId: options.levelId ?? getSettings().preferredLevel,
+      playerColor: color,
+      timeControl,
+    });
+    this.game = game;
+    this.app.activeGame = game;
+    this.orientation = color === 'b' ? 'b' : 'w';
+    this.gameConfig = {
+      mode: game.mode,
+      color,
+      levelId: game.levelId,
+      timeControlId: timeControl.id,
+    };
+    this.analysisEnabled = game.mode === 'tutorial' || getSettings().showEval;
+    this.coachDot.hidden = true;
+    this.board.setOrientation(this.orientation, { animate: false });
+    this.evalBar.setOrientation(this.orientation);
+    this.board.clearSelection();
+    this.board.setArrows([]);
+    this.setTab(game.mode === 'tutorial' ? 'coach' : 'moves');
+    this.renderAll({ animate: false });
+    this.app.saveSessionFor(game);
+    this.app.playSound('start');
+    await this.initializeEngine();
+    if (this.viewActive) {
+      this.game.startClock();
+      this.startTimer();
+    }
+    if (this.game.playerColor === 'b') {
+      await this.maybeEngineMove();
+    } else {
+      this.startAnalysisPipeline();
+    }
+  }
+
+  async resume(record) {
+    this.stopTimer();
+    this.searchToken += 1;
+    this.analysisToken += 1;
+    this.engineBusy = false;
+    this.resultHandled = Boolean(record.termination) || (record.result && record.result !== '*');
+    this.currentAnalysis = null;
+    this.annotated = new Set();
+    this.arrows = [];
+    this.analysisErrorShown = false;
+    const game = Game.fromPgn(record.pgn, {
+      id: record.id,
+      mode: record.mode === 'tutorial' ? 'tutorial' : 'engine',
+      levelId: record.levelId ?? getSettings().preferredLevel,
+      playerColor: record.playerColor ?? 'w',
+      timeControl: record.timeControl,
+      clocks: record.clocks,
+      coachEntries: record.coachEntries,
+      termination: record.termination,
+    });
+    game.title = record.title ?? '';
+    this.game = game;
+    this.app.activeGame = game;
+    this.orientation = game.playerColor === 'b' ? 'b' : 'w';
+    this.gameConfig = {
+      mode: game.mode,
+      color: game.playerColor,
+      levelId: game.levelId,
+      timeControlId: game.timeControl.id,
+    };
+    this.analysisEnabled = game.mode === 'tutorial' || getSettings().showEval;
+    this.coachDot.hidden = true;
+    this.board.setOrientation(this.orientation, { animate: false });
+    this.evalBar.setOrientation(this.orientation);
+    this.ensureCoachEntries();
+    this.regenerateCoachEntries();
+    this.renderAll({ animate: false });
+    this.app.saveSessionFor(game);
+    await this.initializeEngine();
+    if (this.viewActive) {
+      this.game.resumeClock();
+      this.startTimer();
+    }
+    if (this.game.isEngineTurn) {
+      await this.maybeEngineMove();
+    } else if (!this.game.isOver) {
+      this.startAnalysisPipeline();
+    }
+    if (this.game.isOver) {
+      this.setEngineStatus('ready');
+    }
+  }
+
+  activate() {
+    this.viewActive = true;
+    if (!this.game) return;
+    this.game.resumeClock();
+    this.startTimer();
+    this.renderAll({ animate: false });
+    this.renderClocks();
+    if (this.game.isEngineTurn && this.engineBusy === false) this.maybeEngineMove();
+    else if (!this.game.isOver) this.startAnalysisPipeline({ annotateLast: false });
+  }
+
+  deactivate() {
+    this.viewActive = false;
+    this.stopTimer();
+    if (this.game) {
+      this.game.pauseClock();
+      this.app.flushSession();
+    }
+    this.searchToken += 1;
+    this.analysisToken += 1;
+    this.engineBusy = false;
+    this.playEngine?.cancelActive?.();
+  }
+
+  handleVisibility(visible) {
+    if (!this.viewActive || !this.game) return;
+    if (visible) {
+      this.game.resumeClock();
+      this.startTimer();
+      this.renderClocks();
+    } else {
+      this.game.pauseClock();
+      this.stopTimer();
+      this.app.flushSession();
+    }
+  }
+
+  async initializeEngine() {
+    this.setEngineStatus('loading');
+    try {
+      const engine = await this.app.ensurePlayEngine();
+      this.playEngine = engine;
+      await engine.newGame();
+      this.setEngineStatus('ready');
+      if (this.game?.isEngineTurn && this.viewActive) await this.maybeEngineMove();
+    } catch (error) {
+      console.error(error);
+      this.setEngineStatus('error');
+      showToast(t('game.engineErrorText'), 'error', 6000);
+    }
+  }
+
+  setEngineStatus(state, { depth = null } = {}) {
+    if (!this.engineStatus) return;
+    const dot = this.engineStatus.querySelector('.status-dot');
+    const text = this.engineStatus.querySelector('.engine-status-text');
+    const depthEl = this.engineStatus.querySelector('.engine-depth');
+    dot.classList.remove('is-busy', 'is-error');
+    this.engineStatus.classList.remove('is-busy');
+    if (state === 'loading') {
+      dot.classList.add('is-busy');
+      text.textContent = t('game.stockfishBadge');
+      depthEl.textContent = t('common.loading');
+    } else if (state === 'thinking') {
+      dot.classList.add('is-busy');
+      this.engineStatus.classList.add('is-busy');
+      text.textContent = t('game.stockfishBadge');
+      depthEl.textContent = depth ? t('game.depthBadge', { depth }) : t('common.thinking');
+    } else if (state === 'error') {
+      dot.classList.add('is-error');
+      text.textContent = t('game.engineOffline');
+      depthEl.textContent = '';
+    } else {
+      text.textContent = t('game.stockfishBadge');
+      depthEl.textContent = '';
+    }
+  }
+
+  setTab(tab) {
+    this.activeTab = tab;
+    this.tabButtons.forEach((button) => {
+      const active = button.dataset.gameTab === tab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    this.tabPanels.forEach((panel) => {
+      const active = panel.dataset.gamePanel === tab;
+      panel.hidden = !active;
+      panel.classList.toggle('is-active', active);
+    });
+    if (tab === 'coach') this.coachDot.hidden = true;
+  }
+
+  handleSelect(square) {
+    if (!this.game || !this.game.isHumanTurn || this.game.isOver || this.promotionOpen) return;
+    const moves = this.game.legalMovesFrom(square);
+    this.board.setLegalMoves(moves);
+  }
+
+  async handleBoardMove(payload) {
+    if (!this.game || !this.game.isHumanTurn || this.game.isOver || this.promotionOpen) return;
+    let promotion = payload.promotion;
+    if (payload.needsPromotion) {
+      this.promotionOpen = true;
+      this.board.setInteractive(false);
+      const choice = await promotionDialog(this.game.playerColor, getSettings().pieceSet);
+      this.promotionOpen = false;
+      this.board.setInteractive(true);
+      if (!choice) {
+        this.renderBoard({ animate: false });
+        return;
+      }
+      promotion = choice;
+    }
+    const move = this.game.move({ from: payload.from, to: payload.to, promotion });
+    if (!move) {
+      this.app.playSound('illegal');
+      return;
+    }
+    this.arrows = [];
+    this.board.setArrows([]);
+    this.afterMove(move, { byEngine: false });
+  }
+
+  afterMove(move, { byEngine }) {
+    if (!this.game) return;
+    const check = this.game.inCheck();
+    const over = this.game.isOver;
+    if (over) this.app.playSound('gameEnd');
+    else if (move.promotion) this.app.playSound('promote');
+    else if (check) this.app.playSound('check');
+    else if (move.captured) this.app.playSound('capture');
+    else if (move.flags.includes('k') || move.flags.includes('q')) this.app.playSound('castle');
+    else this.app.playSound('move');
+
+    this.currentAnalysis = this.app.getAnalystCached(this.game.fen);
+    this.generateCoachEntry(this.game.ply - 1, move);
+    this.renderAll({ animate: true, lastMove: move });
+    this.app.saveSessionFor(this.game);
+    if (this.activeTab !== 'coach') this.coachDot.hidden = false;
+
+    if (over) {
+      this.handleGameOver();
+      return;
+    }
+    if (this.game.isEngineTurn) {
+      this.maybeEngineMove();
+    } else {
+      this.startAnalysisPipeline({ annotateLast: false });
+    }
+    if (this.analysisEnabled && this.shouldAnnotate()) this.annotateMove(this.game.ply - 1);
+  }
+
+  generateCoachEntry(ply, move) {
+    if (!this.game) return;
+    const opening = detectOpening(this.game.chess.history().slice(0, ply + 1));
+    const existing = this.game.getCoachEntry(ply);
+    const quality = existing?.quality ?? null;
+    const beforeAnalysis = this.app.getAnalystCached(move.before);
+    const text = describeMove({
+      move,
+      fenBefore: move.before,
+      fenAfter: move.after,
+      ply,
+      quality,
+      beforeAnalysis,
+      opening,
+      playerColor: this.game.playerColor,
+    });
+    if (this.game.mode === 'tutorial' && ply === this.game.ply - 1) {
+      this.game.annotateLast(text, { quality });
+    } else {
+      this.game.setCoachEntry(ply, { san: move.san, color: move.color, text, quality });
+    }
+  }
+
+  ensureCoachEntries() {
+    if (!this.game) return;
+    const comments = new Map(
+      this.game.chess.getComments().map((item) => [item.fen, item.comment]),
+    );
+    const historySan = this.game.chess.history();
+    this.game.moveLog.forEach((move, index) => {
+      const existing = this.game.getCoachEntry(index);
+      if (existing?.text) {
+        if (existing.quality) this.annotated.add(index);
+        return;
+      }
+      const quality = existing?.quality ?? null;
+      const opening = detectOpening(historySan.slice(0, index + 1));
+      const text =
+        comments.get(move.after) ||
+        describeMove({
+          move,
+          fenBefore: move.before,
+          fenAfter: move.after,
+          ply: index,
+          quality,
+          beforeAnalysis: this.app.getAnalystCached(move.before),
+          opening,
+          playerColor: this.game.playerColor,
+        });
+      this.game.setCoachEntry(index, { san: move.san, color: move.color, text, quality });
+      if (quality) this.annotated.add(index);
+    });
+  }
+
+  startAnalysisPipeline({ annotateLast = true } = {}) {
+    if (!this.analysisEnabled || !this.game || this.game.isOver) {
+      this.updateEvalDisplay();
+      return;
+    }
+    this.ensureAnalyst()
+      .then(() => {
+        if (!this.game || !this.analysisEnabled) return;
+        this.requestCurrentAnalysis(this.game.fen);
+        if (annotateLast && this.game.ply > 0 && this.shouldAnnotate()) this.annotateMove(this.game.ply - 1);
+      })
+      .catch(() => {});
+  }
+
+  async ensureAnalyst() {
+    if (this.analystReady) return this.app.analyst;
+    try {
+      const analyst = await this.app.ensureAnalyst();
+      this.analystReady = true;
+      return analyst;
+    } catch (error) {
+      console.error(error);
+      if (!this.analysisErrorShown) {
+        this.analysisErrorShown = true;
+        showToast(t('toast.engineError'), 'error', 5000);
+      }
+      this.analysisEnabled = false;
+      this.updateCoachToggle();
+      throw error;
+    }
+  }
+
+  async requestCurrentAnalysis(fen = this.game?.fen) {
+    if (!fen || !this.analysisEnabled) return null;
+    const cached = this.app.getAnalystCached(fen);
+    if (cached) {
+      if (this.game?.fen === fen) this.applyCurrentAnalysis(cached);
+      return cached;
+    }
+    const requestId = ++this.analysisRequestId;
+    try {
+      const analyst = await this.ensureAnalyst();
+      const analysis = await analyst.analyze(fen, {
+        profile: 'game',
+        priority: 9,
+        onUpdate: (partial) => {
+          if (requestId === this.analysisRequestId && this.game?.fen === fen) {
+            this.applyCurrentAnalysis(partial);
+          }
+        },
+      });
+      if (this.game?.fen === fen) this.applyCurrentAnalysis(analysis);
+      return analysis;
+    } catch {
+      return null;
+    }
+  }
+
+  applyCurrentAnalysis(analysis) {
+    this.currentAnalysis = analysis;
+    this.updateEvalDisplay();
+  }
+
+  updateEvalDisplay() {
+    if (!this.game) return;
+    if (!this.analysisEnabled) {
+      this.evalBar.setAnalysis(null);
+      this.evalText.textContent = '—';
+      this.evalDepth.textContent = '';
+      return;
+    }
+    const analysis = this.currentAnalysis ?? this.app.getAnalystCached(this.game.fen);
+    if (!analysis) {
+      this.evalBar.setAnalysis(null);
+      this.evalText.textContent = '—';
+      this.evalDepth.textContent = t('game.analyzing');
+      return;
+    }
+    this.evalBar.setAnalysis(analysis);
+    this.evalText.textContent = evalTextFromAnalysis(analysis);
+    this.evalDepth.textContent = t('game.depthBadge', { depth: analysis.depth });
+  }
+
+  shouldAnnotate() {
+    return this.game?.mode === 'tutorial' || Boolean(getSettings().autoTutor);
+  }
+
+  async annotateMove(ply) {
+    if (!this.game || !this.analysisEnabled || !this.shouldAnnotate() || this.annotated.has(ply)) return;
+    const gameRef = this.game;
+    const move = gameRef.moveLog[ply];
+    if (!move) return;
+    this.annotated.add(ply);
+    try {
+      const analyst = await this.ensureAnalyst();
+      const [before, after] = await Promise.all([
+        analyst.analyze(move.before, { profile: 'game', priority: 6 }),
+        analyst.analyze(move.after, { profile: 'game', priority: 6 }),
+      ]);
+      if (this.game !== gameRef) return;
+      const quality = classifyMove({
+        before,
+        after,
+        move,
+        fenBefore: move.before,
+        fenAfter: move.after,
+      });
+      if (!quality) {
+        this.annotated.delete(ply);
+        return;
+      }
+      const opening = detectOpening(gameRef.chess.history().slice(0, ply + 1));
+      const text = describeMove({
+        move,
+        fenBefore: move.before,
+        fenAfter: move.after,
+        ply,
+        quality,
+        beforeAnalysis: before,
+        opening,
+        playerColor: gameRef.playerColor,
+      });
+      gameRef.setCoachEntry(ply, {
+        san: move.san,
+        color: move.color,
+        text,
+        quality,
+        bestSan: quality.bestSan,
+      });
+      this.renderMoveList();
+      this.renderCoachPanel();
+      if (this.activeTab !== 'coach') this.coachDot.hidden = false;
+      this.app.saveSessionFor(gameRef);
+    } catch {
+      this.annotated.delete(ply);
+    }
+  }
+
+  async maybeEngineMove() {
+    if (!this.game || !this.game.isEngineTurn || this.game.isOver || this.engineBusy) return;
+    if (!this.viewActive && !this.game) return;
+    const token = ++this.searchToken;
+    this.engineBusy = true;
+    this.arrows = [];
+    this.board.setArrows([]);
+    this.setEngineStatus('thinking');
+    const level = getLevel(this.game.levelId);
+    try {
+      const engine = this.playEngine ?? (await this.app.ensurePlayEngine());
+      this.playEngine = engine;
+      if (token !== this.searchToken || !this.game?.isEngineTurn) return;
+      const book = this.game.ply < 14 ? bookMoveForPosition(this.game.fen) : null;
+      if (book && Math.random() < 0.72) {
+        await new Promise((resolve) => setTimeout(resolve, 260));
+        if (token !== this.searchToken || !this.game?.isEngineTurn) return;
+        const probe = new Chess(this.game.fen);
+        const bookMove = probe.move(book.san);
+        if (bookMove) {
+          const applied = this.game.move({
+            from: bookMove.from,
+            to: bookMove.to,
+            promotion: bookMove.promotion,
+          });
+          if (applied) {
+            this.setEngineStatus('ready');
+            this.afterMove(applied, { byEngine: true });
+            return;
+          }
+        }
+      }
+      const result = await engine.search({
+        fen: this.game.fen,
+        depth: null,
+        movetime: level.movetime,
+        multipv: 1,
+        skill: level.skill,
+        timeout: 60000,
+        onInfo: (info) => {
+          if (token !== this.searchToken) return;
+          this.engineThinkingDepth = info.depth ?? 0;
+          this.setEngineStatus('thinking', { depth: info.depth });
+        },
+      });
+      if (token !== this.searchToken || !this.game || this.game.isOver || !this.game.isEngineTurn) return;
+      if (!result.move) throw new Error('El motor no devolvió una jugada');
+      const applied = this.game.move(result.move);
+      if (applied) {
+        this.setEngineStatus('ready');
+        this.afterMove(applied, { byEngine: true });
+      }
+    } catch (error) {
+      console.error(error);
+      if (token === this.searchToken) {
+        this.setEngineStatus('error');
+        showToast(t('game.engineErrorText'), 'error', 5000);
+      }
+    } finally {
+      if (token === this.searchToken) this.engineBusy = false;
+    }
+  }
+
+  async showHint() {
+    if (!this.game || this.game.isOver || !this.game.isHumanTurn) return;
+    this.hintButton.disabled = true;
+    this.coachHint.disabled = true;
+    showToast(t('game.hintSearching'), 'info', 1600);
+    try {
+      const analyst = await this.ensureAnalyst();
+      const analysis = await analyst.analyze(this.game.fen, { profile: 'game', priority: 12 });
+      if (!this.game || this.game.isOver) return;
+      if (analysis.bestMove) {
+        this.arrows = [
+          {
+            from: analysis.bestMove.from,
+            to: analysis.bestMove.to,
+            color: 'rgba(224, 177, 92, .92)',
+            width: 0.18,
+          },
+        ];
+        this.board.setArrows(this.arrows);
+        const san = analysis.bestSan ?? `${analysis.bestMove.from}${analysis.bestMove.to}`;
+        showToast(t('game.hintText', { san }), 'success', 3000);
+      } else {
+        showToast(t('game.hintUnavailable'), 'info');
+      }
+    } catch {
+      showToast(t('game.hintUnavailable'), 'info');
+    } finally {
+      this.hintButton.disabled = false;
+      this.coachHint.disabled = false;
+    }
+  }
+
+  toggleAnalysis() {
+    if (!this.game) return;
+    this.analysisEnabled = !this.analysisEnabled;
+    this.updateCoachToggle();
+    if (this.analysisEnabled) {
+      this.startAnalysisPipeline();
+      this.renderCoachPanel();
+    } else {
+      this.currentAnalysis = null;
+      this.updateEvalDisplay();
+    }
+  }
+
+  updateCoachToggle() {
+    if (!this.coachToggle) return;
+    this.coachToggle.innerHTML = `${icon('cpu')}<span>${t(this.analysisEnabled ? 'game.coachDisable' : 'game.coachEnable')}</span>`;
+  }
+
+  async undo() {
+    if (!this.game || this.game.ply === 0) {
+      showToast(t('game.undoEmpty'), 'info');
+      return;
+    }
+    this.searchToken += 1;
+    this.analysisToken += 1;
+    this.engineBusy = false;
+    this.playEngine?.cancelActive?.();
+    let undone = 0;
+    while (this.game.ply > 0 && undone < 2) {
+      this.game.undo();
+      undone += 1;
+      if (this.game.isHumanTurn || this.game.isOver) break;
+      if (undone >= 2) break;
+    }
+    if (!this.game.isHumanTurn && this.game.ply === 0 && this.game.isEngineTurn) {
+      this.game.started = true;
+    }
+    this.resultHandled = false;
+    this.arrows = [];
+    this.board.setArrows([]);
+    this.currentAnalysis = null;
+    this.game.coachEntries = this.game.coachEntries.filter((entry) => entry.ply < this.game.ply);
+    this.annotated = new Set([...this.annotated].filter((ply) => ply < this.game.ply));
+    this.renderAll({ animate: false });
+    this.updateEvalDisplay();
+    this.app.saveSessionFor(this.game);
+    this.app.playSound('move');
+    showToast(t('game.undoDone'), 'info', 1800);
+    this.game.resumeClock();
+    this.startTimer();
+    if (this.game.isEngineTurn) {
+      this.maybeEngineMove();
+    } else {
+      this.startAnalysisPipeline();
+    }
+  }
+
+  flipBoard() {
+    this.orientation = this.orientation === 'w' ? 'b' : 'w';
+    this.board.setOrientation(this.orientation);
+    this.evalBar.setOrientation(this.orientation);
+    this.board.setArrows(this.arrows);
+    this.renderPlayerBars();
+  }
+
+  handleKey(event) {
+    if (!this.game) return false;
+    const key = event.key.toLowerCase();
+    if (key === 'u') {
+      this.undo();
+      return true;
+    }
+    if (key === 'h') {
+      this.showHint();
+      return true;
+    }
+    if (key === 'f') {
+      this.flipBoard();
+      return true;
+    }
+    if (event.key === 'Escape') {
+      this.board.clearSelection();
+      return true;
+    }
+    return false;
+  }
+
+  startTimer() {
+    this.stopTimer();
+    if (!this.game?.timeControl.initial || this.game.isOver || !this.viewActive) return;
+    this.timer = window.setInterval(() => {
+      if (!this.game) return;
+      const status = this.game.tick();
+      this.renderClocks();
+      if (status === 'flag') this.handleGameOver();
+    }, 150);
+  }
+
+  stopTimer() {
+    if (this.timer) window.clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  renderClocks() {
+    if (!this.game) return;
+    for (const color of ['w', 'b']) {
+      const element = this.clockEls[color];
+      if (!element) continue;
+      const active = !this.game.isOver && this.game.turn === color;
+      const low = this.game.clocks[color] != null && this.game.clocks[color] < 20000;
+      element.textContent = formatClock(this.game.clocks[color] ?? 0, (this.game.clocks[color] ?? 0) < 20000);
+      element.classList.toggle('is-active', active);
+      element.classList.toggle('is-low', low && active);
+    }
+  }
+
+  renderAll({ animate = false, lastMove = null } = {}) {
+    if (!this.game) return;
+    this.applyAppearance();
+    this.renderHeader();
+    this.renderBoard({ animate, lastMove });
+    this.renderPlayerBars();
+    this.renderMoveList();
+    this.renderCoachPanel();
+    this.renderStatus();
+    this.updateEvalDisplay();
+    this.updateCoachToggle();
+    this.renderClocks();
+    this.updateButtons();
+    this.renderOpening();
+  }
+
+  applyAppearance() {
+    const settings = getSettings();
+    applyBoardAppearance(this.board.root, settings, this.board);
+  }
+
+  renderHeader() {
+    const game = this.game;
+    const level = getLevel(game.levelId);
+    this.modePill.textContent = t(game.mode === 'tutorial' ? 'game.modeTutorial' : 'game.modeEngine');
+    this.levelPill.textContent = t(`level.${level.id}.name`);
+    this.titleEl.textContent = t('game.vsEngine');
+    const timeLabel = game.timeControl.initial == null
+      ? t('time.none')
+      : `${game.timeControl.label} · ${t(getTimeControl(game.timeControl.id).detailKey)}`;
+    const colorLabel = game.playerColor === 'w' ? t('common.white') : t('common.black');
+    this.subtitleEl.textContent = `${colorLabel} · ${timeLabel} · ${t('game.coachForceMax')}`;
+  }
+
+  renderBoard({ animate = false, lastMove = null } = {}) {
+    const game = this.game;
+    const move = lastMove ?? game.lastMove;
+    const checkSquare = game.inCheck() ? game.kingSquare(game.turn) : null;
+    const highlightLast = getSettings().highlightLastMove;
+    this.board.setPosition(game.fen, {
+      move: animate ? move : null,
+      lastMove: move && highlightLast ? { from: move.from, to: move.to } : null,
+      check: checkSquare,
+      animate,
+    });
+    this.board.setArrows(this.arrows);
+    const canMove = this.viewActive && game.isHumanTurn && !game.isOver && !this.promotionOpen;
+    this.board.setInteractive(canMove);
+    this.board.setSelectableColor(canMove ? game.playerColor : null);
+  }
+
+  renderPlayerBars() {
+    const game = this.game;
+    const settings = getSettings();
+    const level = getLevel(game.levelId);
+    const bottomColor = this.orientation;
+    const topColor = oppositeColor(bottomColor);
+    const material = game.getMaterial().diff;
+    const captured = game.getCaptured();
+    const showClock = game.timeControl.initial != null;
+
+    const fill = (container, color) => {
+      const isPlayer = color === game.playerColor;
+      const low = showClock && game.turn === color && (game.clocks[color] ?? 0) < 20000;
+      const name = isPlayer ? t('game.you') : t('game.engineName');
+      const subtitle = isPlayer
+        ? t(color === 'w' ? 'common.white' : 'common.black')
+        : `${t(`level.${level.id}.name`)} · ${t('game.stockfishBadge')}`;
+      renderPlayerBar(container, {
+        name,
+        subtitle,
+        color,
+        active: !game.isOver && game.turn === color,
+        captured: captured[color],
+        material: Math.max(0, material * (color === 'w' ? 1 : -1)),
+        clockMs: game.clocks[color],
+        showClock,
+        low,
+        pieceSet: settings.pieceSet,
+        isEngine: !isPlayer,
+      });
+      container.dataset.color = color;
+      this.clockEls[color] = container.querySelector('.clock-pill');
+    };
+    fill(this.playerTop, topColor);
+    fill(this.playerBottom, bottomColor);
+  }
+
+  renderMoveList() {
+    if (!this.game) return;
+    const qualities = this.game.moveLog.map((_, index) => this.game.getCoachEntry(index)?.quality ?? null);
+    renderMoveList(this.moveList, {
+      moves: this.game.moveLog,
+      qualities,
+      activeMoveIndex: this.game.moveLog.length - 1,
+      clickable: false,
+    });
+    this.moveCount.textContent = this.game.ply ? String(Math.ceil(this.game.ply / 2)) : '';
+  }
+
+  renderCoachPanel() {
+    if (!this.game) return;
+    const entries = this.game.coachEntries;
+    renderCoachFeed(this.coachFeed, entries, this.game.playerColor);
+    const opening = detectOpening(this.game.chess.history());
+    if (opening) {
+      const card = document.createElement('article');
+      card.className = 'coach-entry is-engine';
+      const heading = document.createElement('div');
+      heading.className = 'coach-entry-head';
+      const label = document.createElement('span');
+      label.className = 'coach-move';
+      label.textContent = `${t('analysis.coachOpening')} · ${openingDisplayName(opening, document.documentElement.lang)}`;
+      const eco = document.createElement('span');
+      eco.className = 'coach-side';
+      eco.textContent = opening.eco;
+      heading.append(label, eco);
+      const text = document.createElement('p');
+      text.textContent = openingIdea(opening, document.documentElement.lang);
+      card.append(heading, text);
+      this.coachFeed.prepend(card);
+    }
+    const endgame = analyzeEndgame(this.game.chess);
+    if (endgame) {
+      const card = endgameCard(endgame);
+      if (card) this.coachFeed.append(card);
+    }
+  }
+
+  renderOpening() {
+    const opening = detectOpening(this.game.chess.history());
+    this.openingName.textContent = opening
+      ? openingDisplayName(opening, document.documentElement.lang)
+      : t('game.openingUnknown');
+    this.openingName.title = opening ? `${opening.eco} · ${openingIdea(opening, document.documentElement.lang)}` : '';
+  }
+
+  renderStatus() {
+    const game = this.game;
+    let text = '';
+    let chip = '';
+    if (game.isOver) {
+      const result = game.result;
+      text = this.resultSentence(result);
+      chip = text;
+    } else if (game.isHumanTurn) {
+      text = t('game.turnYou');
+      chip = t('game.turnYou');
+    } else {
+      text = t('game.turnEngine');
+      chip = t('game.turnEngine');
+    }
+    if (!game.isOver && game.inCheck()) {
+      text = `${t('game.turnCheck')} ${text}`;
+      chip = t('game.turnCheck');
+    }
+    this.statusText.textContent = text;
+    this.turnChip.textContent = chip;
+    this.turnChip.classList.toggle('is-engine', !game.isOver && !game.isHumanTurn);
+    this.turnChip.classList.toggle('is-check', !game.isOver && game.inCheck());
+    this.statusFooter?.classList.toggle('is-engine', !game.isOver && !game.isHumanTurn);
+  }
+
+  updateButtons() {
+    if (!this.game) return;
+    this.undoButton.disabled = this.game.ply === 0;
+    this.hintButton.disabled = this.game.isOver || !this.game.isHumanTurn;
+    this.coachHint.disabled = this.game.isOver || !this.game.isHumanTurn;
+  }
+
+  resultSentence(result) {
+    const reason = t(REASON_KEYS[result.reason] ?? 'reason.unknown');
+    if (!result.winner) return `${t('game.resultDraw')} · ${reason}`;
+    if (result.winner === this.game.playerColor) return `${t('game.resultWin')} · ${reason}`;
+    return `${t('game.resultLoss')} · ${reason}`;
+  }
+
+  handleGameOver() {
+    if (!this.game || this.resultHandled) return;
+    this.resultHandled = true;
+    this.searchToken += 1;
+    this.engineBusy = false;
+    this.stopTimer();
+    this.game.pauseClock();
+    this.setEngineStatus('ready');
+    this.renderAll({ animate: false });
+    this.app.autoSaveGame(this.game);
+    showToast(t('game.autoSavedToast'), 'success', 2600);
+    window.setTimeout(() => this.showGameOverDialog(), 420);
+  }
+
+  showGameOverDialog() {
+    if (!this.game) return;
+    const game = this.game;
+    const result = game.result;
+    const won = result.winner && result.winner === game.playerColor;
+    const draw = !result.winner;
+    const heading = draw ? t('game.resultDraw') : won ? t('game.resultWin') : t('game.resultLoss');
+    const reason = t(REASON_KEYS[result.reason] ?? 'reason.unknown');
+    const body = document.createElement('div');
+    body.className = 'game-result-body';
+    body.innerHTML = `
+      <span class="game-result-icon">${icon(draw ? 'flag' : won ? 'trophy' : 'flag-check')}</span>
+      <h3>${heading}</h3>
+      <p>${t('game.gameOverBy', { result: heading, reason })}</p>
+      <div class="result-meta">
+        <span>${moveCountLabel(game.ply)}</span>
+        <span>${t('app.name')} · ${formatDate(game.createdAt)}</span>
+        <span>${t('game.autoSavedToast')}</span>
+      </div>
+    `;
+    const actions = [
+      { label: t('common.newGame'), variant: 'btn-ghost', onClick: () => this.startNew(this.gameConfig) },
+      { label: t('game.analyzeGame'), variant: 'btn-primary', primary: true, onClick: () => this.app.openAnalysisGame(game, game.title, { autoAnalyze: true }) },
+    ];
+    showModal({
+      title: t('game.gameOverTitle'),
+      body,
+      className: 'modal-result',
+      actions,
+      onClose: () => {
+        this.resultHandled = true;
+      },
+    });
+  }
+
+  showGameMenu() {
+    if (!this.game) return;
+    const actions = [];
+    actions.push({
+      label: `${icon('save')}${t('game.menuSave')}`,
+      variant: 'btn-ghost',
+      onClick: () => this.showSaveDialog(),
+    });
+    actions.push({
+      label: `${icon('chart')}${t('game.menuAnalyze')}`,
+      variant: 'btn-ghost',
+      onClick: () => this.app.openAnalysisGame(this.game, this.game.title),
+    });
+    if (!this.game.isOver) {
+      actions.push({
+        label: `${icon('flag')}${t('game.menuResign')}`,
+        variant: 'btn-ghost',
+        onClick: async () => {
+          const confirmed = await confirmDialog({
+            title: t('game.resignConfirmTitle'),
+            message: t('game.resignConfirmText'),
+            confirmLabel: t('game.resignConfirmAction'),
+            danger: true,
+          });
+          if (confirmed) {
+            this.searchToken += 1;
+            this.playEngine?.cancelActive?.();
+            this.game.resign(this.game.playerColor);
+            this.handleGameOver();
+          }
+        },
+      });
+    }
+    actions.push({
+      label: `${icon('plus')}${t('game.menuNew')}`,
+      variant: 'btn-ghost',
+      onClick: async () => {
+        const confirmed = await confirmDialog({
+          title: t('game.newGameConfirmTitle'),
+          message: t('game.newGameConfirmText'),
+          confirmLabel: t('common.confirm'),
+        });
+        if (confirmed) this.startNew(this.gameConfig);
+      },
+    });
+    actions.push({
+      label: `${icon('settings')}${t('game.menuSettings')}`,
+      variant: 'btn-ghost',
+      onClick: () => this.app.navigate('settings'),
+    });
+    actions.push({
+      label: `${icon('home')}${t('game.menuHome')}`,
+      variant: 'btn-ghost',
+      onClick: () => this.app.navigate('home'),
+    });
+    showModal({ title: t('game.menu'), body: '<div class="menu-note"></div>', actions, className: 'modal-menu' });
+  }
+
+  showSaveDialog() {
+    if (!this.game) return;
+    const body = document.createElement('div');
+    const label = document.createElement('label');
+    label.className = 'field-label';
+    label.textContent = t('game.saveNameLabel');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = this.game.title ?? '';
+    input.placeholder = t('game.saveNamePlaceholder');
+    label.append(input);
+    body.append(label);
+    let modal;
+    modal = showModal({
+      title: t('game.saveDialogTitle'),
+      body,
+      className: 'modal-small',
+      actions: [
+        { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
+        {
+          label: t('common.save'),
+          variant: 'btn-primary',
+          primary: true,
+          close: false,
+          onClick: () => {
+            const title = input.value.trim();
+            const record = this.app.saveGame(this.game, title || undefined);
+            if (record) {
+              showToast(t('game.saveSuccess'), 'success');
+              modal.close();
+            } else {
+              showToast(t('library.saveFailed'), 'error');
+            }
+          },
+        },
+      ],
+    });
+    setTimeout(() => input.focus(), 50);
+  }
+
+  refresh() {
+    this.renderAll({ animate: false });
+    this.updateCoachToggle();
+    this.updateEvalDisplay();
+  }
+
+  refreshAppearance() {
+    if (!this.game) return;
+    this.renderAll({ animate: false });
+  }
+
+  refreshLanguage() {
+    if (!this.game) return;
+    this.regenerateCoachEntries();
+    this.renderAll({ animate: false });
+  }
+
+  regenerateCoachEntries() {
+    if (!this.game) return;
+    const history = this.game.chess.history();
+    this.game.moveLog.forEach((move, index) => {
+      const existing = this.game.getCoachEntry(index);
+      const quality = existing?.quality ?? null;
+      const opening = detectOpening(history.slice(0, index + 1));
+      const text = describeMove({
+        move,
+        fenBefore: move.before,
+        fenAfter: move.after,
+        ply: index,
+        quality,
+        beforeAnalysis: this.app.getAnalystCached(move.before),
+        opening,
+        playerColor: this.game.playerColor,
+      });
+      this.game.setCoachEntry(index, {
+        ...(existing ?? {}),
+        san: move.san,
+        color: move.color,
+        text,
+        quality,
+      });
+    });
+  }
+}

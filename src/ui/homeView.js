@@ -1,0 +1,240 @@
+import { Chess } from '../../vendor/chessjs/chess.js';
+import { gamesCountLabel, getLanguage, moveCountLabel, t } from '../core/i18n/index.js';
+import { LEVELS, TIME_CONTROLS } from '../core/levels.js';
+import { openingDisplayName } from '../core/openings.js';
+import { getSettings, updateSettings } from '../core/settings.js';
+import { listGames } from '../core/storage.js';
+import { formatDate } from '../core/util.js';
+import { icon } from './components.js';
+import { ChessBoard } from './board.js';
+import { applyBoardAppearance, recordResultInfo } from './render.js';
+
+const HERO_PGN_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O Qd2 Nbd7 O-O-O b5';
+
+export class HomeView {
+  constructor(app) {
+    this.app = app;
+    this.root = document.getElementById('screen-home');
+    this.color = getSettings().preferredColor ?? 'w';
+    this.levelIndex = Math.max(1, LEVELS.findIndex((level) => level.id === getSettings().preferredLevel) + 1);
+    this.timeControlId = getSettings().preferredTime ?? 'none';
+    this.currentViewSettings = getSettings();
+    this.cacheElements();
+    this.bind();
+    this.buildHeroBoard();
+    this.bindHeroBoardResize();
+  }
+
+  cacheElements() {
+    this.colorGroup = document.getElementById('home-color');
+    this.levelRange = document.getElementById('home-level');
+    this.levelName = document.getElementById('home-level-name');
+    this.levelDescription = document.getElementById('home-level-description');
+    this.levelElo = document.getElementById('home-level-elo');
+    this.timeChips = document.getElementById('home-time');
+    this.continueSlot = document.getElementById('home-continue');
+    this.libraryList = document.getElementById('home-library-list');
+    this.librarySubtitle = document.getElementById('home-library-subtitle');
+  }
+
+  bind() {
+    document.getElementById('hero-start').addEventListener('click', () => this.quickStart(false));
+    document.getElementById('hero-tutor').addEventListener('click', () => this.quickStart(true));
+    document.getElementById('btn-start-engine').addEventListener('click', () => this.quickStart(false));
+    document.getElementById('btn-start-tutor').addEventListener('click', () => this.quickStart(true));
+    document.getElementById('card-tutorial').addEventListener('click', () => this.quickStart(true));
+    document.getElementById('card-analysis').addEventListener('click', () => this.app.openAnalysisCurrent());
+    document.getElementById('card-online').addEventListener('click', () => this.app.showOnlineSoon());
+    this.colorGroup.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-color]');
+      if (!button) return;
+      this.color = button.dataset.color;
+      this.syncColor();
+      updateSettings({ preferredColor: this.color }, { silent: true });
+    });
+    this.levelRange.addEventListener('input', () => {
+      this.levelIndex = Number(this.levelRange.value);
+      this.syncLevel();
+      updateSettings({ preferredLevel: this.currentLevel.id }, { silent: true });
+    });
+    this.libraryList.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-game-id]');
+      if (!button) return;
+      const record = listGames().find((game) => game.id === button.dataset.gameId);
+      if (record) this.app.openAnalysisRecord(record);
+    });
+  }
+
+  get currentLevel() {
+    return LEVELS[Math.min(LEVELS.length - 1, Math.max(0, this.levelIndex - 1))];
+  }
+
+  buildHeroBoard() {
+    const chess = new Chess();
+    for (const san of HERO_PGN_MOVES.split(' ')) chess.move(san);
+    this.heroBoard = new ChessBoard(document.getElementById('hero-board'), {
+      fen: chess.fen(),
+      interactive: false,
+      orientation: 'w',
+      showCoordinates: false,
+      pieceSet: getSettings().pieceSet,
+      animate: false,
+    });
+    this.applyHeroAppearance();
+  }
+
+  applyHeroAppearance() {
+    const settings = getSettings();
+    applyBoardAppearance(this.heroBoard.root, settings, this.heroBoard);
+    this.heroBoard.setShowCoordinates(false);
+    this.heroBoard.setInteractive(false);
+  }
+
+  bindHeroBoardResize() {
+    this.resizeObserver = new ResizeObserver(() => this.applyHeroAppearance());
+    this.resizeObserver.observe(this.heroBoard.root);
+  }
+
+  activate() {
+    this.refresh();
+  }
+
+  refresh() {
+    this.currentViewSettings = getSettings();
+    this.root.querySelectorAll('[data-i18n]').forEach((element) => {
+      element.textContent = t(element.dataset.i18n);
+    });
+    this.root.querySelectorAll('[data-i18n-html]').forEach((element) => {
+      element.innerHTML = t(element.dataset.i18nHtml);
+    });
+    this.syncColor();
+    this.syncLevel();
+    this.renderTimeControls();
+    this.refreshContinue();
+    this.renderLibrary();
+    this.applyHeroAppearance();
+  }
+
+  refreshLanguage() {
+    this.refresh();
+  }
+
+  syncColor() {
+    this.colorGroup.querySelectorAll('[data-color]').forEach((button) => {
+      const active = button.dataset.color === this.color;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-checked', String(active));
+    });
+  }
+
+  syncLevel() {
+    const level = this.currentLevel;
+    this.levelRange.value = String(this.levelIndex);
+    this.levelRange.style.setProperty('--fill', `${((this.levelIndex - 1) / (LEVELS.length - 1)) * 100}%`);
+    this.levelName.textContent = t(`level.${level.id}.name`);
+    this.levelDescription.textContent = t(`level.${level.id}.description`);
+    this.levelElo.textContent = t('home.levelStrength', { elo: level.elo });
+  }
+
+  renderTimeControls() {
+    this.timeChips.innerHTML = '';
+    for (const control of TIME_CONTROLS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip';
+      button.dataset.time = control.id;
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(control.id === this.timeControlId));
+      button.classList.toggle('is-active', control.id === this.timeControlId);
+      const label = document.createElement('span');
+      label.textContent = t(control.id === 'none' ? 'time.none' : control.label);
+      const detail = document.createElement('small');
+      detail.textContent = t(control.detailKey);
+      button.append(label, detail);
+      button.addEventListener('click', () => {
+        this.timeControlId = control.id;
+        updateSettings({ preferredTime: control.id }, { silent: true });
+        this.renderTimeControls();
+      });
+      this.timeChips.append(button);
+    }
+  }
+
+  refreshContinue() {
+    const record = this.app.sessionRecord;
+    if (!record) {
+      this.continueSlot.hidden = true;
+      return;
+    }
+    const finished = record.result && record.result !== '*';
+    const moves = record.moves ?? 0;
+    const result = recordResultInfo(record);
+    this.continueSlot.hidden = false;
+    this.continueSlot.innerHTML = `
+      <span class="continue-icon">${icon(finished ? 'chart' : 'play')}</span>
+      <div class="continue-info">
+        <strong>${this.escape(record.title || t('home.continueTitle'))}</strong>
+        <small>${moveCountLabel(moves)} · ${t(result.textKey)}${record.updatedAt ? ` · ${formatDate(record.updatedAt, true)}` : ''}</small>
+      </div>
+      <div class="continue-actions">
+        <span class="result-badge ${result.kind}">${t(result.textKey)}</span>
+        <button class="btn btn-secondary btn-sm" type="button" id="continue-session">${icon(finished ? 'chart' : 'play')}<span>${t(finished ? 'home.viewGame' : 'common.continue')}</span></button>
+      </div>
+    `;
+    this.continueSlot.querySelector('#continue-session').addEventListener('click', () => {
+      if (finished) this.app.openAnalysisRecord(record);
+      else this.app.continueSession();
+    });
+  }
+
+  renderLibrary() {
+    const games = listGames().slice(0, 3);
+    this.libraryList.innerHTML = '';
+    this.librarySubtitle.textContent = games.length
+      ? gamesCountLabel(listGames().length)
+      : t('home.noGames');
+    if (!games.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-inline';
+      empty.innerHTML = `${t('home.noGames')} ${t('home.noGamesHint')}`;
+      this.libraryList.append(empty);
+      return;
+    }
+    for (const record of games) {
+      const result = recordResultInfo(record);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'mini-game';
+      card.dataset.gameId = record.id;
+      const opening = record.opening ? openingDisplayName(record.opening, getLanguage()) : t('game.openingUnknown');
+      card.innerHTML = `
+        <div class="mini-game-top">
+          <span class="mini-game-players">${this.escape(record.white || t('common.white'))} — ${this.escape(record.black || t('common.black'))}</span>
+          <span class="result-badge ${result.kind}">${t(result.textKey)}</span>
+        </div>
+        <span class="mini-game-opening">${this.escape(opening)}</span>
+        <div class="mini-game-meta"><span>${moveCountLabel(record.moves ?? 0)}</span><span>·</span><span>${formatDate(record.updatedAt ?? record.createdAt)}</span></div>
+      `;
+      this.libraryList.append(card);
+    }
+  }
+
+  quickStart(tutor) {
+    const color = this.color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : this.color;
+    this.app.startGame({
+      mode: tutor ? 'tutorial' : 'engine',
+      color,
+      levelId: this.currentLevel.id,
+      timeControlId: this.timeControlId,
+    });
+  }
+
+  escape(value) {
+    return String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  }
+}

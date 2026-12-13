@@ -1,0 +1,393 @@
+import { Chess } from '../../vendor/chessjs/chess.js';
+import { getLevel, getTimeControl } from './levels.js';
+import { PIECE_VALUES, oppositeColor, uid } from './util.js';
+import { t } from './i18n/index.js';
+import { detectOpening } from './openings.js';
+
+const RESULT_TEXT = { w: '1-0', b: '0-1', draw: '1/2-1/2' };
+
+export class Game {
+  constructor(options = {}) {
+    this.id = options.id ?? uid('game');
+    this.createdAt = options.createdAt ?? Date.now();
+    this.updatedAt = options.updatedAt ?? Date.now();
+    this.mode = options.mode ?? 'engine';
+    this.levelId = options.levelId ?? 'intermedio';
+    this.playerColor = options.playerColor ?? 'w';
+    this.timeControl = normalizeTimeControl(options.timeControl);
+    this.chess = new Chess();
+    this.title = options.title ?? '';
+    this.coachEntries = options.coachEntries ? cloneEntries(options.coachEntries) : [];
+    this.termination = options.termination ?? null;
+    this.started = Boolean(options.started);
+    this.clockRunning = false;
+    this.lastTick = 0;
+    this.loading = false;
+
+    const base = this.timeControl.initial ?? null;
+    this.clocks = {
+      w: options.clocks?.w ?? (base != null ? base * 1000 : null),
+      b: options.clocks?.b ?? (base != null ? base * 1000 : null),
+    };
+
+    this.moveLog = [];
+    this.applyHeaders(options.headers);
+  }
+
+  applyHeaders(extraHeaders = {}) {
+    const level = getLevel(this.levelId);
+    const levelName = t(`level.${level.id}.name`);
+    const whiteName = this.playerColor === 'w' ? t('game.you') : t('game.engineWithLevel', { level: levelName });
+    const blackName = this.playerColor === 'b' ? t('game.you') : t('game.engineWithLevel', { level: levelName });
+    const headers = {
+      Event: this.mode === 'tutorial' ? t('game.modeTutorial') : t('game.modeEngine'),
+      Site: t('app.name'),
+      Date: formatPgnDate(this.createdAt),
+      Round: '-',
+      White: whiteName,
+      Black: blackName,
+      Result: '*',
+      TimeControl: this.timeControl.initial == null ? '-' : `${this.timeControl.initial}+${this.timeControl.increment}`,
+      ...extraHeaders,
+    };
+    for (const [key, value] of Object.entries(headers)) {
+      if (value != null) this.chess.setHeader(key, String(value));
+    }
+  }
+
+  static fromPgn(pgn, options = {}) {
+    const game = new Game(options);
+    game.loadPgn(pgn, options);
+    return game;
+  }
+
+  loadPgn(pgn, options = {}) {
+    const chess = new Chess();
+    chess.loadPgn(pgn);
+    this.chess = chess;
+    this.loading = false;
+    this.started = this.chess.history().length > 0;
+    this.moveLog = this.chess.history({ verbose: true }).map((move) => ({
+      ...move,
+      clocksBefore: null,
+      annotation: null,
+    }));
+    if (options.title) this.title = options.title;
+    if (options.levelId) this.levelId = options.levelId;
+    if (options.mode) this.mode = options.mode;
+    if (options.playerColor) this.playerColor = options.playerColor;
+    if (options.timeControl != null) this.timeControl = normalizeTimeControl(options.timeControl);
+    const base = this.timeControl.initial ?? null;
+    this.clocks = {
+      w: options.clocks?.w ?? (base != null ? base * 1000 : null),
+      b: options.clocks?.b ?? (base != null ? base * 1000 : null),
+    };
+    if (options.coachEntries) this.coachEntries = cloneEntries(options.coachEntries);
+    this.termination = options.termination ?? inferTermination(this.chess, this.chess.getHeaders().Result);
+    this.updatedAt = options.updatedAt ?? Date.now();
+    this.clockRunning = false;
+    this.lastTick = 0;
+    return this;
+  }
+
+  get turn() {
+    return this.chess.turn();
+  }
+
+  get ply() {
+    return this.chess.history().length;
+  }
+
+  get fen() {
+    return this.chess.fen();
+  }
+
+  get lastMove() {
+    const history = this.chess.history({ verbose: true });
+    return history.length ? history[history.length - 1] : null;
+  }
+
+  get isHumanTurn() {
+    if (this.mode === 'analysis') return false;
+    return this.playerColor == null || this.playerColor === this.turn;
+  }
+
+  get isEngineTurn() {
+    return this.mode !== 'analysis' && this.playerColor != null && this.turn !== this.playerColor && !this.isOver;
+  }
+
+  legalMovesFrom(square) {
+    return this.chess.moves({ square, verbose: true });
+  }
+
+  legalMoves() {
+    return this.chess.moves({ verbose: true });
+  }
+
+  pieceAt(square) {
+    return this.chess.get(square);
+  }
+
+  inCheck() {
+    return this.chess.inCheck ? this.chess.inCheck() : this.chess.isCheck();
+  }
+
+  kingSquare(color) {
+    const board = this.chess.board();
+    for (const row of board) {
+      for (const cell of row) {
+        if (cell && cell.type === 'k' && cell.color === color) return cell.square;
+      }
+    }
+    return null;
+  }
+
+  tick(now = performance.now()) {
+    if (!this.timeControl.initial || !this.clockRunning || this.isOver) return 'stopped';
+    const elapsed = now - this.lastTick;
+    this.lastTick = now;
+    if (elapsed <= 0) return 'ok';
+    const side = this.turn;
+    this.clocks[side] = Math.max(0, this.clocks[side] - elapsed);
+    if (this.clocks[side] <= 0) {
+      this.clockRunning = false;
+      this.end(oppositeColor(side), 'timeout');
+      return 'flag';
+    }
+    return 'ok';
+  }
+
+  startClock() {
+    if (!this.timeControl.initial || this.isOver) return;
+    this.started = true;
+    this.clockRunning = true;
+    this.lastTick = performance.now();
+  }
+
+  pauseClock(now = performance.now()) {
+    if (!this.clockRunning) return;
+    this.tick(now);
+    this.clockRunning = false;
+  }
+
+  resumeClock() {
+    if (!this.timeControl.initial || this.isOver || this.clockRunning) return;
+    this.started = true;
+    this.clockRunning = true;
+    this.lastTick = performance.now();
+  }
+
+  move({ from, to, promotion }, options = {}) {
+    if (this.isOver) return null;
+    const now = options.now ?? performance.now();
+    if (this.tick(now) === 'flag') return null;
+    const clockBefore = this.clocks.w == null ? null : { ...this.clocks };
+    let move;
+    try {
+      move = this.chess.move({ from, to, promotion });
+    } catch {
+      return null;
+    }
+    if (!move) return null;
+    this.started = true;
+    this.updatedAt = Date.now();
+    if (this.timeControl.initial && this.clocks[move.color] != null) {
+      this.clocks[move.color] += this.timeControl.increment * 1000;
+      this.lastTick = now;
+    }
+    this.moveLog.push({ ...move, clocksBefore: clockBefore, annotation: null });
+    this.clockRunning = this.timeControl.initial != null && !this.isOver;
+    return move;
+  }
+
+  undo() {
+    const undone = this.chess.undo();
+    if (!undone) return null;
+    const entry = this.moveLog.pop();
+    if (entry?.clocksBefore) this.clocks = { ...entry.clocksBefore };
+    this.termination = null;
+    this.updatedAt = Date.now();
+    if (this.timeControl.initial) {
+      this.clockRunning = !this.isOver;
+      this.lastTick = performance.now();
+    }
+    this.syncResultHeader();
+    return undone;
+  }
+
+  end(winner, reason = 'resignation') {
+    if (this.isOver) return;
+    this.termination = {
+      winner: winner === 'draw' ? null : winner,
+      reason,
+      result: winner === 'draw' ? 'draw' : winner,
+    };
+    this.clockRunning = false;
+    this.updatedAt = Date.now();
+    this.syncResultHeader();
+  }
+
+  resign(color = this.turn) {
+    this.end(oppositeColor(color), 'resignation');
+  }
+
+  get result() {
+    if (this.termination) {
+      return {
+        winner: this.termination.winner,
+        reason: this.termination.reason,
+        pgn: RESULT_TEXT[this.termination.result] ?? '*',
+        over: true,
+      };
+    }
+    if (this.chess.isCheckmate()) {
+      const winner = oppositeColor(this.chess.turn());
+      return { winner, reason: 'checkmate', pgn: RESULT_TEXT[winner], over: true };
+    }
+    if (this.chess.isStalemate()) return { winner: null, reason: 'stalemate', pgn: RESULT_TEXT.draw, over: true };
+    if (this.chess.isInsufficientMaterial()) return { winner: null, reason: 'insufficient', pgn: RESULT_TEXT.draw, over: true };
+    if (this.chess.isThreefoldRepetition()) return { winner: null, reason: 'repetition', pgn: RESULT_TEXT.draw, over: true };
+    if (this.chess.isDrawByFiftyMoves?.()) return { winner: null, reason: 'fifty', pgn: RESULT_TEXT.draw, over: true };
+    if (this.chess.isDraw()) return { winner: null, reason: 'draw', pgn: RESULT_TEXT.draw, over: true };
+    return { winner: null, reason: 'ongoing', pgn: '*', over: false };
+  }
+
+  get isOver() {
+    return this.result.over;
+  }
+
+  syncResultHeader() {
+    this.chess.setHeader('Result', this.result.pgn);
+  }
+
+  annotateLast(text, meta = {}) {
+    if (!this.moveLog.length) return;
+    const entry = this.moveLog[this.moveLog.length - 1];
+    entry.annotation = { text, ...meta };
+    if (text && this.mode === 'tutorial') this.chess.setComment(text);
+    const ply = this.ply - 1;
+    const existing = this.coachEntries.find((item) => item.ply === ply);
+    if (existing) Object.assign(existing, { text, ...meta });
+    else this.coachEntries.push({ ply, san: entry.san, color: entry.color, text, ...meta });
+    this.coachEntries.sort((a, b) => a.ply - b.ply);
+    this.updatedAt = Date.now();
+  }
+
+  setCoachEntry(ply, data) {
+    const existing = this.coachEntries.find((item) => item.ply === ply);
+    if (existing) Object.assign(existing, data);
+    else {
+      const move = this.moveLog[ply];
+      if (move) this.coachEntries.push({ ply, san: move.san, color: move.color, ...data });
+    }
+    this.coachEntries.sort((a, b) => a.ply - b.ply);
+  }
+
+  getCoachEntry(ply) {
+    return this.coachEntries.find((item) => item.ply === ply) ?? null;
+  }
+
+  toPgn(options = {}) {
+    this.syncResultHeader();
+    return this.chess.pgn({ maxWidth: options.maxWidth ?? 88, newline: '\n' });
+  }
+
+  toRecord(options = {}) {
+    const headers = this.getHeaders();
+    const detected = detectOpening(this.chess.history());
+    return {
+      schema: 1,
+      id: this.id,
+      title: this.title || defaultTitle(this),
+      createdAt: this.createdAt,
+      updatedAt: Date.now(),
+      pgn: this.toPgn(),
+      mode: this.mode,
+      levelId: this.levelId,
+      playerColor: this.playerColor,
+      timeControl: this.timeControl,
+      clocks: this.clocks.w == null ? null : { ...this.clocks },
+      coachEntries: this.coachEntries,
+      termination: this.termination,
+      result: this.result.pgn,
+      moves: this.ply,
+      white: headers.White ?? '',
+      black: headers.Black ?? '',
+      opening: detected ? { eco: detected.eco, name: detected.name, moves: detected.moves } : null,
+      autoSaved: Boolean(options.autoSaved),
+      durationSeconds: options.durationSeconds ?? null,
+    };
+  }
+
+  getCaptured() {
+    const captured = { w: [], b: [] };
+    for (const move of this.moveLog) {
+      if (move.captured) captured[oppositeColor(move.color)].push(move.captured);
+    }
+    const order = { q: 0, r: 1, b: 2, n: 3, p: 4 };
+    captured.w.sort((a, b) => order[a] - order[b]);
+    captured.b.sort((a, b) => order[a] - order[b]);
+    return captured;
+  }
+
+  getMaterial() {
+    let white = 0;
+    let black = 0;
+    for (const row of this.chess.board()) {
+      for (const cell of row) {
+        if (!cell || cell.type === 'k') continue;
+        if (cell.color === 'w') white += PIECE_VALUES[cell.type];
+        else black += PIECE_VALUES[cell.type];
+      }
+    }
+    return { w: white, b: black, diff: white - black };
+  }
+
+  getHeaders() {
+    return this.chess.getHeaders();
+  }
+}
+
+function normalizeTimeControl(value) {
+  if (!value) return getTimeControl('none');
+  if (typeof value === 'string') return getTimeControl(value);
+  if (value.initial == null) return { id: 'none', label: t('time.none'), initial: null, increment: value.increment ?? 0 };
+  return {
+    id: value.id ?? `${value.initial}-${value.increment ?? 0}`,
+    label: value.label ?? `${Math.round(value.initial / 60)} + ${value.increment ?? 0}`,
+    initial: value.initial,
+    increment: value.increment ?? 0,
+  };
+}
+
+function formatPgnDate(timestamp) {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function inferTermination(chess, resultHeader) {
+  if (chess.isCheckmate()) {
+    return {
+      winner: oppositeColor(chess.turn()),
+      reason: 'checkmate',
+      result: oppositeColor(chess.turn()),
+    };
+  }
+  if (resultHeader === '1/2-1/2') return { winner: null, reason: 'draw', result: 'draw' };
+  if (resultHeader === '1-0') return { winner: 'w', reason: 'unknown', result: 'w' };
+  if (resultHeader === '0-1') return { winner: 'b', reason: 'unknown', result: 'b' };
+  return null;
+}
+
+function cloneEntries(entries) {
+  return entries.map((entry) => ({ ...entry }));
+}
+
+export function defaultTitle(game) {
+  const headers = game.getHeaders();
+  const date = new Date(game.createdAt);
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  const white = headers.White ?? 'Blancas';
+  const black = headers.Black ?? 'Negras';
+  return `${white} vs ${black} · ${time}`;
+}

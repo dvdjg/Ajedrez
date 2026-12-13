@@ -1,0 +1,11 @@
+{
+  "name": "ajedrez-local",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ajedrez para navegador con motor Stockfish WASM, tutor y análisis.",
+  "scripts": {
+    "start": "node server.mjs",
+    "check:openings": "node tools/validate-openings.mjs"
+  }
+}

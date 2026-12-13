@@ -1,0 +1,547 @@
+import { Chess } from '../vendor/chessjs/chess.js';
+import {
+  LANGUAGES,
+  applyStaticTranslations,
+  onLanguageChange,
+  setLanguage,
+  t,
+} from './core/i18n/index.js';
+import { Game } from './core/game.js';
+import { EngineClient } from './core/engine.js';
+import { Analyst } from './core/analyst.js';
+import {
+  applySettings,
+  getSettings,
+  loadSettings,
+  onSettingsChange,
+  resetSettings,
+  updateSettings,
+} from './core/settings.js';
+import {
+  clearGameRecords,
+  clearSession,
+  exportAllGames,
+  listGames,
+  loadSession,
+  saveGameRecord,
+  saveSession,
+} from './core/storage.js';
+import { downloadText, escapeHtml, isEditableTarget } from './core/util.js';
+import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
+import { SoundPlayer } from './ui/sounds.js';
+import { HomeView } from './ui/homeView.js';
+import { GameView } from './ui/gameView.js';
+import { AnalysisView } from './ui/analysisView.js';
+import { LibraryView } from './ui/libraryView.js';
+import { SettingsView } from './ui/settingsView.js';
+
+class App {
+  constructor() {
+    this.settings = loadSettings();
+    this.lastLanguage = this.settings.language;
+    this.debug = new URLSearchParams(location.search).has('debug');
+    this.sound = new SoundPlayer();
+    this.views = {};
+    this.currentScreen = 'home';
+    this.sessionRecord = loadSession();
+    this.activeGame = null;
+    this.playEngine = null;
+    this.playEnginePromise = null;
+    this.analysisEngine = null;
+    this.analysisEnginePromise = null;
+    this.analyst = null;
+    this.analystPromise = null;
+    this.sessionTimer = null;
+  }
+
+  async boot() {
+    applySettings(this.settings);
+    setLanguage(this.settings.language, { silent: true });
+    applyStaticTranslations(document);
+    this.sound.setEnabled(this.settings.sound);
+    this.populateLanguageSelects();
+    this.bindHeader();
+    this.bindGlobalKeys();
+    this.bindNavigation();
+    this.buildViews();
+    onSettingsChange((settings) => this.handleSettingsChange(settings));
+    onLanguageChange(() => this.refreshLanguage());
+    this.showScreen('home');
+    this.views.home.activate();
+    this.applyHeaderState();
+    window.addEventListener('pagehide', () => this.flushSession());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.views.game?.handleVisibility(false);
+      else this.views.game?.handleVisibility(true);
+    });
+  }
+
+  buildViews() {
+    this.views.home = new HomeView(this);
+    this.views.game = new GameView(this);
+    this.views.analysis = new AnalysisView(this);
+    this.views.library = new LibraryView(this);
+    this.views.settings = new SettingsView(this);
+  }
+
+  bindNavigation() {
+    document.querySelectorAll('[data-nav]').forEach((element) => {
+      element.addEventListener('click', () => {
+        const target = element.dataset.nav;
+        if (target === 'game') this.navigate('game');
+        else this.navigate(target);
+      });
+    });
+    document.getElementById('help-button').addEventListener('click', () => this.showHelp());
+    document.getElementById('sound-toggle').addEventListener('click', () => {
+      this.updateSetting({ sound: !this.settings.sound });
+      showToast(t(this.settings.sound ? 'toast.soundOn' : 'toast.soundOff'), 'info', 1800);
+    });
+  }
+
+  bindHeader() {
+    document.querySelectorAll('[data-language-select]').forEach((select) => {
+      select.addEventListener('change', () => {
+        this.updateSetting({ language: select.value });
+        showToast(t('toast.languageChanged'), 'success', 1800);
+      });
+    });
+  }
+
+  populateLanguageSelects() {
+    document.querySelectorAll('[data-language-select]').forEach((select) => {
+      select.innerHTML = '';
+      for (const language of LANGUAGES) {
+        const option = document.createElement('option');
+        option.value = language.code;
+        option.textContent = language.label;
+        select.append(option);
+      }
+      select.value = this.settings.language;
+    });
+  }
+
+  applyHeaderState() {
+    document.querySelectorAll('[data-language-select]').forEach((select) => {
+      if (select.value !== this.settings.language) select.value = this.settings.language;
+    });
+    const soundButton = document.getElementById('sound-toggle');
+    soundButton.innerHTML = `<svg class="ic"><use href="#i-${this.settings.sound ? 'volume' : 'volume-x'}"></use></svg>`;
+    soundButton.setAttribute('aria-label', t(this.settings.sound ? 'nav.soundOn' : 'nav.soundOff'));
+  }
+
+  updateSetting(patch) {
+    updateSettings(patch);
+  }
+
+  handleSettingsChange(settings) {
+    const languageChanged = settings.language !== this.lastLanguage;
+    this.settings = settings;
+    this.lastLanguage = settings.language;
+    this.sound.setEnabled(settings.sound);
+    this.applyHeaderState();
+    if (languageChanged) this.refreshLanguage();
+    this.views.game?.refreshAppearance();
+    this.views.analysis?.refreshAppearance();
+    const view = this.views[this.currentScreen];
+    view?.refresh?.();
+  }
+
+  refreshLanguage() {
+    applyStaticTranslations(document);
+    this.applyHeaderState();
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings']) {
+      this.views[name]?.refreshLanguage?.();
+    }
+  }
+
+  bindGlobalKeys() {
+    document.addEventListener('keydown', (event) => {
+      if (isEditableTarget(event.target) || modalIsOpen()) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key;
+      if (this.currentScreen === 'game') {
+        if (this.views.game.handleKey(event)) event.preventDefault();
+      } else if (this.currentScreen === 'analysis') {
+        if (this.views.analysis.handleKey(event)) event.preventDefault();
+      }
+    });
+  }
+
+  navigate(name) {
+    if (!this.views[name]) name = 'home';
+    if (name === this.currentScreen) {
+      if (name === 'home') this.views.home.refresh();
+      if (name === 'library') this.views.library.refresh();
+      if (name === 'settings') this.views.settings.refresh();
+      if (name === 'analysis') this.views.analysis.refresh();
+      return;
+    }
+    if (this.currentScreen === 'game' && name !== 'game') {
+      this.views.game.deactivate();
+    }
+    if (this.currentScreen === 'analysis' && name !== 'analysis') {
+      this.views.analysis.deactivate();
+    }
+    this.showScreen(name);
+    this.views[name].activate?.();
+  }
+
+  showScreen(name) {
+    document.querySelectorAll('.screen').forEach((screen) => {
+      screen.classList.toggle('is-active', screen.id === `screen-${name}`);
+    });
+    document.querySelectorAll('[data-nav]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.nav === name);
+    });
+    this.currentScreen = name;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async startGame(options = {}) {
+    if (this.activeGame && !this.activeGame.isOver && this.activeGame.ply > 0) {
+      const confirmed = await confirmDialog({
+        title: t('game.newGameConfirmTitle'),
+        message: t('game.newGameConfirmText'),
+        confirmLabel: t('common.confirm'),
+      });
+      if (!confirmed) return;
+    }
+    this.navigate('game');
+    await this.views.game.startNew(options);
+  }
+
+  async continueSession() {
+    const record = this.sessionRecord ?? loadSession();
+    if (!record) {
+      this.views.home.refresh();
+      return;
+    }
+    if (record.result && record.result !== '*') {
+      this.openAnalysisRecord(record);
+      return;
+    }
+    this.navigate('game');
+    await this.views.game.resume(record);
+  }
+
+  openAnalysisGame(game, title = '', options = {}) {
+    if (!game) return;
+    this.views.analysis.loadPgn(game.toPgn(), { title: title || game.title });
+    this.navigate('analysis');
+    if (options.autoAnalyze) {
+      window.setTimeout(() => {
+        if (this.currentScreen === 'analysis') this.views.analysis.startFullAnalysis();
+      }, 900);
+    }
+  }
+
+  openAnalysisRecord(record) {
+    if (!record) return;
+    this.views.analysis.loadRecord(record);
+    this.navigate('analysis');
+  }
+
+  openAnalysisPgn(pgn, title = '') {
+    this.views.analysis.loadPgn(pgn, { title });
+    this.navigate('analysis');
+  }
+
+  openAnalysisCurrent() {
+    if (this.activeGame) {
+      this.openAnalysisGame(this.activeGame, this.activeGame.title);
+      return;
+    }
+    if (this.sessionRecord?.pgn) {
+      this.openAnalysisRecord(this.sessionRecord);
+      return;
+    }
+    const games = listGames();
+    if (games.length) this.openAnalysisRecord(games[0]);
+    else this.navigate('analysis');
+  }
+
+  saveSessionFor(game) {
+    if (!game) return;
+    window.clearTimeout(this.sessionTimer);
+    this.sessionTimer = window.setTimeout(() => {
+      const record = game.toRecord();
+      saveSession(record);
+      this.sessionRecord = record;
+      saveGameRecord(record);
+      this.views.home?.refreshContinue?.();
+      this.views.library?.refresh?.();
+    }, 180);
+  }
+
+  flushSession() {
+    if (this.activeGame) {
+      const record = this.activeGame.toRecord();
+      saveSession(record);
+      saveGameRecord(record);
+      this.sessionRecord = record;
+    }
+  }
+
+  autoSaveGame(game) {
+    if (!game) return null;
+    const record = game.toRecord({ autoSaved: true });
+    saveGameRecord(record);
+    saveSession(record);
+    this.sessionRecord = record;
+    this.views.home?.refreshContinue?.();
+    this.views.library?.refresh?.();
+    return record;
+  }
+
+  saveGame(game, title) {
+    if (!game) return null;
+    if (title) game.title = title;
+    const record = game.toRecord({ autoSaved: false });
+    const saved = saveGameRecord(record);
+    this.sessionRecord = record;
+    saveSession(record);
+    this.views.library?.refresh?.();
+    this.views.home?.refreshContinue?.();
+    return saved ? record : null;
+  }
+
+  deleteGame(id) {
+    const games = listGames();
+    const remaining = games.filter((game) => game.id !== id);
+    clearGameRecords();
+    for (const game of remaining) saveGameRecord(game);
+    if (this.sessionRecord?.id === id) {
+      clearSession();
+      this.sessionRecord = null;
+    }
+    this.views.library?.refresh?.();
+    this.views.home?.refresh?.();
+  }
+
+  async ensurePlayEngine() {
+    if (this.playEngine?.ready) return this.playEngine;
+    if (this.playEnginePromise) return this.playEnginePromise;
+    this.playEnginePromise = this.createEngine('play').then((engine) => {
+      this.playEngine = engine;
+      return engine;
+    }).catch((error) => {
+      this.playEnginePromise = null;
+      throw error;
+    });
+    return this.playEnginePromise;
+  }
+
+  async ensureAnalyst() {
+    if (this.analyst) return this.analyst;
+    if (this.analystPromise) return this.analystPromise;
+    this.analystPromise = (async () => {
+      if (!this.analysisEngine) {
+        this.analysisEngine = await this.createEngine('analysis');
+      }
+      const analyst = new Analyst(this.analysisEngine);
+      await analyst.init();
+      this.analyst = analyst;
+      return analyst;
+    })().catch((error) => {
+      this.analystPromise = null;
+      throw error;
+    });
+    return this.analystPromise;
+  }
+
+  async createEngine(name) {
+    const tryEngine = async (variant, timeout) => {
+      const engine = new EngineClient({ name, variant, debug: this.debug });
+      await engine.init({ timeout });
+      return engine;
+    };
+    try {
+      return await tryEngine('wasm', 30000);
+    } catch (error) {
+      console.warn('WASM engine failed, trying ASM fallback', error);
+      try {
+        const engine = await tryEngine('asm', 90000);
+        showToast(t('toast.engineFallback'), 'info', 5000);
+        return engine;
+      } catch (fallbackError) {
+        console.error('Engine init failed', fallbackError);
+        throw fallbackError;
+      }
+    }
+  }
+
+  playSound(type) {
+    this.sound.play(type);
+  }
+
+  getAnalystCached(fen) {
+    return this.analyst?.getCached(fen, 0, 3) ?? null;
+  }
+
+  showLanguageOptions() {
+    const body = document.createElement('div');
+    body.className = 'language-options';
+    for (const language of LANGUAGES) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `btn ${language.code === this.settings.language ? 'btn-primary' : 'btn-ghost'}`;
+      button.textContent = language.label;
+      button.addEventListener('click', () => {
+        this.updateSetting({ language: language.code });
+        showToast(t('toast.languageChanged'), 'success', 1500);
+      });
+      body.append(button);
+    }
+    showModal({ title: t('settings.languageLabel'), body, className: 'modal-small' });
+  }
+
+  showHelp() {
+    const body = `
+      <div class="help-sections">
+        <section><h3>${icon('swords')}${t('help.moveTitle')}</h3><p>${t('help.moveText')}</p></section>
+        <section><h3>${icon('graduation')}${t('help.tutorTitle')}</h3><p>${t('help.tutorText')}</p></section>
+        <section><h3>${icon('chart')}${t('help.analysisTitle')}</h3><p>${t('help.analysisText')}</p></section>
+        <section><h3>${icon('cpu')}${t('help.shortcutsTitle')}</h3><ul>
+          <li>${t('help.shortcutArrows')}</li>
+          <li>${t('help.shortcutHomeEnd')}</li>
+          <li>${t('help.shortcutUndo')}</li>
+          <li>${t('help.shortcutHint')}</li>
+          <li>${t('help.shortcutFlip')}</li>
+          <li>${t('help.shortcutEscape')}</li>
+        </ul></section>
+      </div>
+    `;
+    showModal({ title: t('help.title'), body, actions: [{ label: t('help.close'), variant: 'btn-primary', close: true }] });
+  }
+
+  showLicenses() {
+    const body = `
+      <div class="license-list">
+        <p>${t('settings.licenseIntro')}</p>
+        <ul>
+          <li>${t('settings.licenseStockfish')}</li>
+          <li>${t('settings.licenseChessjs')}</li>
+          <li>${t('settings.licensePieces')}</li>
+          <li>${t('settings.licenseFonts')}</li>
+          <li>${t('settings.licenseIcons')}</li>
+          <li>${t('settings.licenseProject')}</li>
+        </ul>
+      </div>
+    `;
+    showModal({ title: t('settings.licenseTitle'), body, actions: [{ label: t('common.close'), variant: 'btn-primary', close: true }] });
+  }
+
+  showImportPgnDialog(options = {}) {
+    const { saveToLibrary = false, onLoaded = null } = options;
+    const body = document.createElement('div');
+    body.className = 'import-dialog';
+    body.innerHTML = `
+      <p class="modal-text">${t('analysis.importText')}</p>
+      <label class="field-label" for="pgn-textarea">PGN</label>
+      <textarea id="pgn-textarea" rows="8" placeholder="${escapeHtml(t('analysis.pgnPlaceholder'))}"></textarea>
+      <div class="import-row">
+        <label class="btn btn-ghost btn-sm file-button">
+          ${icon('upload')}<span>${t('analysis.chooseFile')}</span>
+          <input type="file" id="pgn-file" accept=".pgn,.txt,text/plain" hidden>
+        </label>
+        <span class="import-error" id="pgn-error" hidden></span>
+      </div>
+    `;
+    let modal;
+    modal = showModal({
+      title: t('analysis.importTitle'),
+      body,
+      className: 'modal-pgn',
+      actions: [
+        { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
+        {
+          label: t('analysis.loadPgn'),
+          variant: 'btn-primary',
+          primary: true,
+          close: false,
+          onClick: async () => {
+            const textarea = body.querySelector('#pgn-textarea');
+            const errorEl = body.querySelector('#pgn-error');
+            const pgn = textarea.value.trim();
+            if (!pgn) {
+              errorEl.textContent = t('analysis.invalidPgn');
+              errorEl.hidden = false;
+              return;
+            }
+            try {
+              const probe = new Chess();
+              probe.loadPgn(pgn);
+              if (!probe.history().length && !probe.getHeaders().FEN) throw new Error('empty');
+            } catch {
+              errorEl.textContent = t('analysis.invalidPgn');
+              errorEl.hidden = false;
+              return;
+            }
+            let record = null;
+            if (saveToLibrary) {
+              const game = Game.fromPgn(pgn, { mode: 'analysis', playerColor: null });
+              record = game.toRecord();
+              saveGameRecord(record);
+              this.views.library?.refresh?.();
+              this.views.home?.refresh?.();
+            }
+            modal.close();
+            showToast(t('analysis.importedToast'), 'success');
+            if (onLoaded) onLoaded({ pgn, record });
+            else if (record) this.openAnalysisRecord(record);
+            else this.openAnalysisPgn(pgn);
+          },
+        },
+      ],
+    });
+    const fileInput = body.querySelector('#pgn-file');
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      body.querySelector('#pgn-textarea').value = text;
+    });
+    setTimeout(() => body.querySelector('#pgn-textarea')?.focus(), 60);
+  }
+
+  showOnlineSoon() {
+    showToast(t('online.message'), 'info', 3600);
+  }
+
+  clearSavedGames() {
+    clearGameRecords();
+    this.sessionRecord = null;
+    clearSession();
+    this.views.library?.refresh?.();
+    this.views.home?.refresh?.();
+  }
+
+  exportAllGames() {
+    const games = listGames();
+    if (!games.length) {
+      showToast(t('toast.noSavedGames'), 'info');
+      return;
+    }
+    downloadText('ajedrez-partidas.json', exportAllGames(), 'application/json');
+    showToast(t('toast.saved'), 'success');
+  }
+
+  resetAllSettings() {
+    resetSettings();
+    this.settings = getSettings();
+    this.views.settings?.refresh?.();
+  }
+}
+
+function modalIsOpen() {
+  return Boolean(document.querySelector('.modal-backdrop.visible'));
+}
+
+const app = new App();
+window.ajedrezApp = app;
+
+app.boot().catch((error) => {
+  console.error(error);
+  showToast(t('common.error'), 'error', 6000);
+});

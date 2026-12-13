@@ -1,0 +1,134 @@
+import { isSupportedLanguage, setLanguage } from './i18n/index.js';
+
+const SETTINGS_KEY = 'ajedrez.settings.v1';
+
+export const BOARD_THEMES = [
+  { id: 'bosque', nameKey: 'settings.themeForest', light: '#ebecd0', dark: '#779556', accent: '#e3c56b', label: '#1f2b22' },
+  { id: 'madera', nameKey: 'settings.themeWood', light: '#f0d9b5', dark: '#b58863', accent: '#e5b65a', label: '#3a2a1c' },
+  { id: 'oceano', nameKey: 'settings.themeOcean', light: '#dee3e6', dark: '#8ca2ad', accent: '#8fd0d8', label: '#1c2d33' },
+  { id: 'marmol', nameKey: 'settings.themeMarble', light: '#e9e6df', dark: '#a8a49c', accent: '#9bb7d4', label: '#2a2824' },
+  { id: 'noche', nameKey: 'settings.themeNight', light: '#4a5058', dark: '#272b31', accent: '#e0b15c', label: '#eef0f2' },
+  { id: 'coral', nameKey: 'settings.themeCoral', light: '#f2d5cf', dark: '#c98b7e', accent: '#f0d08a', label: '#3b2521' },
+  { id: 'custom', nameKey: 'settings.themeCustom', light: '#f0d9b5', dark: '#b58863', accent: '#e3c56b', label: '#2a2118' },
+];
+
+export const PIECE_SETS = [
+  { id: 'merida', nameKey: 'settings.piecesMerida' },
+  { id: 'cburnett', nameKey: 'settings.piecesClassic' },
+  { id: 'chessnut', nameKey: 'settings.piecesModern' },
+];
+
+export const DEFAULT_SETTINGS = {
+  version: 1,
+  language: 'es',
+  appearance: 'auto',
+  boardTheme: 'bosque',
+  pieceSet: 'merida',
+  customBoard: { light: '#f0d9b5', dark: '#b58863', accent: '#e3c56b' },
+  showCoordinates: true,
+  showLegalMoves: true,
+  animations: true,
+  highlightLastMove: true,
+  sound: true,
+  showEval: true,
+  autoTutor: true,
+  analysisDepth: 'balanced',
+  showArrows: true,
+  preferredLevel: 'intermedio',
+  preferredColor: 'w',
+  preferredTime: 'none',
+};
+
+let cache = null;
+const listeners = new Set();
+
+export function loadSettings() {
+  if (cache) return cache;
+  let stored = {};
+  try {
+    stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') ?? {};
+  } catch {
+    stored = {};
+  }
+  cache = {
+    ...DEFAULT_SETTINGS,
+    ...stored,
+    customBoard: { ...DEFAULT_SETTINGS.customBoard, ...(stored.customBoard ?? {}) },
+  };
+  if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
+  return cache;
+}
+
+export function getSettings() {
+  return loadSettings();
+}
+
+export function updateSettings(patch, options = {}) {
+  const next = typeof patch === 'function' ? patch(loadSettings()) : patch;
+  cache = {
+    ...loadSettings(),
+    ...next,
+    customBoard: { ...loadSettings().customBoard, ...(next.customBoard ?? {}) },
+  };
+  persist();
+  applySettings(cache);
+  if (!options.silent) {
+    for (const listener of listeners) listener(cache);
+  }
+  return cache;
+}
+
+export function resetSettings() {
+  cache = { ...DEFAULT_SETTINGS, customBoard: { ...DEFAULT_SETTINGS.customBoard } };
+  persist();
+  applySettings(cache);
+  for (const listener of listeners) listener(cache);
+  return cache;
+}
+
+export function onSettingsChange(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function applySettings(settings = loadSettings()) {
+  document.documentElement.dataset.appearance = resolveAppearance(settings.appearance);
+  document.documentElement.dataset.boardTheme = settings.boardTheme;
+  document.documentElement.dataset.pieceSet = settings.pieceSet;
+  setLanguage(settings.language, { silent: true });
+  const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+  if (media && !applySettings.listening) {
+    applySettings.listening = true;
+    media.addEventListener?.('change', () => {
+      const current = loadSettings();
+      if (current.appearance === 'auto') {
+        document.documentElement.dataset.appearance = resolveAppearance('auto');
+      }
+    });
+  }
+}
+
+export function getBoardTheme(settings = loadSettings()) {
+  const theme = BOARD_THEMES.find((item) => item.id === settings.boardTheme) ?? BOARD_THEMES[0];
+  if (theme.id === 'custom') {
+    return {
+      ...theme,
+      light: settings.customBoard.light,
+      dark: settings.customBoard.dark,
+      accent: settings.customBoard.accent,
+    };
+  }
+  return theme;
+}
+
+export function resolveAppearance(appearance) {
+  if (appearance === 'light' || appearance === 'dark') return appearance;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function persist() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(cache));
+  } catch {
+  }
+}
