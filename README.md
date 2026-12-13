@@ -28,6 +28,7 @@ No abras `index.html` con doble clic. El motor WebAssembly y los módulos ES nec
 - **Partida contra Stockfish 19** con ocho niveles de fuerza, desde aprendiz hasta gran maestro. La evaluación y el entrenamiento usan siempre Stockfish a fuerza máxima (Skill 20), independientemente del nivel del rival.
 - **Indicador de Stockfish** con estado del motor, profundidad alcanzada, barra de evaluación y puntuación en perspectiva blanca.
 - **Modo tutor** que comenta cada jugada de ambos bandos, clasifica la calidad (mejor, buena, libro, imprecisión, error o error grave), propone la mejor alternativa y permite deshacer, pedir pistas y ver variantes.
+- **Cinco tutores especializados**: Equilibrado, Táctico, Posicional, Aperturas y Finales. Cambian el enfoque de los comentarios y el uso del libro de aperturas; se eligen en la portada y se pueden cambiar durante la partida. El perfil queda guardado con la partida.
 - **Informe de partida**: precisión estimada por bando, recuento de mejores jugadas, imprecisiones, errores y errores graves, momentos clave y mejores momentos.
 - **Demostraciones**: reproduce sobre el tablero la línea recomendada por Stockfish desde la posición anterior a una jugada mejorable, con flechas y navegación paso a paso.
 - **Guardado automático y biblioteca**: las partidas se guardan en `localStorage`; las partidas terminadas se archivan automáticamente. Se pueden reanudar, analizar, renombrar, copiar, exportar como PGN o eliminar.
@@ -35,6 +36,7 @@ No abras `index.html` con doble clic. El motor WebAssembly y los módulos ES nec
 - **Relojes** opcionales: sin límite, 3+2, 5+0, 10+0, 15+10 y 30+0, con incremento y restauración correcta al deshacer.
 - **Tableros y estilos**: seis temas, colores personalizados, tres juegos de piezas, coordenadas, puntos de jugadas legales, animaciones, resaltado del último movimiento y modo claro/oscuro/automático.
 - **Cinco idiomas**: español, inglés, francés, alemán e italiano, tanto para la interfaz como para las frases del tutor. El idioma se cambia desde la cabecera o desde Ajustes.
+- **Narración por voz opcional** de los comentarios del tutor con la Web Speech API: botón de escucha en cada comentario, narración automática configurable y selector de voces instaladas. No descarga modelos; la voz concreta y la disponibilidad de voces españolas o inglesas dependen del sistema.
 - **Responsive**: interfaz adaptada a PC y teléfono, navegación inferior en móvil y tablero dimensionado para que quepa con los controles principales.
 - **Preparado para online**: la partida, el motor y la interfaz están separados; la tarjeta «Jugar online» y la sección de arquitectura describen el punto de extensión previsto sin añadir promesas de red.
 
@@ -95,6 +97,17 @@ La entrada de la aplicación es `src/main.js`. Cada pantalla tiene su propia vis
 
 La documentación detallada de módulos y del futuro modo online está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
+## Voz
+
+La síntesis incluida usa la Web Speech API: es gratuita, no requiere descarga y aprovecha las voces instaladas en el navegador o sistema operativo. En el equipo de prueba aparecieron voces españolas de Microsoft; si no hay una voz para el idioma de la interfaz, Ajustes lo advierte y se puede elegir manualmente otra voz o instalar el idioma en el sistema.
+
+Para una calidad neuronal garantizada en español e inglés sin depender del sistema hay dos opciones gratuitas que se pueden integrar opcionalmente:
+
+- **Piper**: código MIT y ejecución WASM en el navegador; cada voz es un archivo ONNX de unos 30–115 MB con licencia propia. Hay voces españolas como `es_ES-davefx-medium` (CC0) y numerosas inglesas. Es la opción más ligera para uso local.
+- **Kokoro-82M**: pesos y código Apache 2.0, calidad alta, unos 326 MB de modelo más las voces; `kokoro-js`/Transformers.js permite ejecutarlo en el navegador y tiene tres voces españolas y 28 inglesas. La fonemización usa eSpeak NG (GPL), compatible con este proyecto GPLv3.
+
+No se empaquetan esos modelos por defecto para no añadir cientos de MB ni imponer una descarga; la integración de Piper queda preparada como siguiente paso si se quiere una voz uniforme en todos los dispositivos.
+
 ## Créditos y licencias
 
 - Motor: [Stockfish 19](https://stockfishchess.org/) y compilación WebAssembly [stockfish.js](https://github.com/nmrugg/stockfish.js), GPLv3. El código fuente del motor está en https://github.com/official-stockfish/Stockfish (etiqueta de la versión 19) y el del cargador en https://github.com/nmrugg/stockfish.js/tree/v19.0.2.
@@ -108,11 +121,12 @@ Las capturas de verificación están en `docs/*.png` y se generaron con el naveg
 
 ## Verificación realizada
 
-Se probaron en navegador real: inicio y cambio de idioma, partida contra la engine, selección con puntos legales, arrastre de piezas, respuesta del motor, pista con flecha, coach y calificaciones, deshacer, reloj con incremento, guardado, biblioteca, reanudación, importación y análisis de un PGN con mate, informe con precisión y momentos clave, demostración de variante, temas claro/oscuro, cambio de tablero y piezas, y disposición móvil a 390×844. El motor WASM cargó correctamente y el validador de aperturas no encontró líneas ilegales.
+Se probaron en navegador real: inicio y cambio de idioma, partida contra la engine, selección con puntos legales, arrastre de piezas, respuesta del motor, pista con flecha, coach y calificaciones, deshacer, reloj con incremento, guardado, biblioteca, reanudación, importación y análisis de un PGN con mate, informe con precisión y momentos clave, demostración de variante, cambio de tutor, narración de comentarios, temas claro/oscuro, cambio de tablero y piezas, y disposición móvil a 390×844. También se auditó a 320, 360 y 390 px en español y alemán que ningún botón visible recorta su texto. El motor WASM cargó correctamente y el validador de aperturas no encontró líneas ilegales.
 
 ## Próximos pasos
 
 - Añadir juego online mediante un transporte WebSocket que reutilice el mismo modelo de `Game` y los mismos eventos de tablero.
 - Incorporar un servicio worker para uso offline completo tras la primera visita.
+- Valorar la integración opcional de una voz neuronal local (Piper o Kokoro) para garantizar español e inglés con independencia de las voces del sistema; ver la sección de voz en `docs/ARQUITECTURA.md`.
 - Añadir tests automatizados de UI y de clasificación.
 - Opcionalmente, permitir dos jugadores en local y guardar variantes de análisis.

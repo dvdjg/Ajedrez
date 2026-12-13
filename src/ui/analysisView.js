@@ -11,6 +11,7 @@ import {
   openingIdea,
 } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
+import { TUTORS, getTutor } from '../core/tutors.js';
 import { listGames } from '../core/storage.js';
 import {
   copyText,
@@ -102,8 +103,10 @@ export class AnalysisView {
     this.engineLines = document.getElementById('engine-lines');
     this.engineDepthMeta = document.getElementById('engine-depth-meta');
     this.coachContainer = document.getElementById('analysis-coach');
+    this.tutorSelect = document.getElementById('analysis-tutor-select');
     this.reportContent = document.getElementById('report-content');
     this.depthSelect = document.getElementById('analysis-depth');
+    this.tutorProfile = getSettings().preferredTutor ?? 'balanced';
     this.progress = document.getElementById('analysis-progress');
     this.progressText = document.getElementById('analysis-progress-text');
     this.progressBar = this.progress.querySelector('.progress-track span');
@@ -136,6 +139,10 @@ export class AnalysisView {
     document.getElementById('btn-reanalyze').addEventListener('click', () => this.reanalyze());
     document.getElementById('btn-analyze-all').addEventListener('click', () => this.startFullAnalysis());
     document.getElementById('btn-stop-analysis').addEventListener('click', () => this.stopFullAnalysis());
+    this.tutorSelect.addEventListener('change', () => {
+      this.tutorProfile = getTutor(this.tutorSelect.value).id;
+      this.renderCoach();
+    });
     this.depthSelect.addEventListener('change', () => {
       this.depthKey = this.depthSelect.value;
       updateSettings({ analysisDepth: this.depthKey }, { silent: true });
@@ -213,6 +220,7 @@ export class AnalysisView {
       this.timeline = timeline;
       this.pgn = pgn;
       this.record = options.record ?? null;
+      this.tutorProfile = getTutor(options.tutorProfile ?? options.record?.tutorProfile ?? getSettings().preferredTutor).id;
       this.title = options.title ?? timeline.title;
       this.analyses = new Array(timeline.positions.length).fill(null);
       this.qualities = new Array(timeline.moves.length).fill(null);
@@ -259,6 +267,7 @@ export class AnalysisView {
     this.renderBoard();
     this.renderEval();
     this.renderOpening();
+    this.renderTutorSelect();
     this.renderMoveList();
     this.renderEnginePanel();
     this.renderCoach();
@@ -418,6 +427,15 @@ export class AnalysisView {
     });
   }
 
+  renderTutorSelect() {
+    if (!this.tutorSelect) return;
+    const tutor = getTutor(this.tutorProfile);
+    this.tutorSelect.innerHTML = TUTORS.map((item) => `<option value="${item.id}">${t(`tutors.${item.id}.name`)}</option>`).join('');
+    this.tutorSelect.value = tutor.id;
+    const label = this.tutorSelect.closest('.tutor-select');
+    if (label) label.title = t(`tutors.${tutor.id}.description`);
+  }
+
   renderEnginePanel() {
     if (!this.timeline) return;
     if (this.preview) {
@@ -475,6 +493,11 @@ export class AnalysisView {
   renderCoach() {
     if (!this.timeline) return;
     this.coachContainer.innerHTML = '';
+    const tutor = getTutor(this.tutorProfile);
+    const intro = document.createElement('div');
+    intro.className = 'analysis-coach-card coach-tutor-intro';
+    intro.innerHTML = `<div class="coach-entry-head"><span class="coach-move"><svg class="ic"><use href="#i-${tutor.icon}"></use></svg>${t(`tutors.${tutor.id}.name`)}</span></div><p class="analysis-coach-text">${t(`tutors.${tutor.id}.description`)}</p>`;
+    this.coachContainer.append(intro);
     const currentPosition = this.preview ? null : this.timeline.positions[this.currentIndex];
     const selected = this.selectedMoveIndex;
     const move = selected != null ? this.timeline.moves[selected] : null;
@@ -505,6 +528,7 @@ export class AnalysisView {
       const before = this.analyses[selected];
       const after = this.analyses[selected + 1];
       const opening = detectOpening(this.timeline.moves.slice(0, selected + 1).map((item) => item.san));
+      let coachText = '';
       if (before) {
         const text = describeMove({
           move,
@@ -515,7 +539,9 @@ export class AnalysisView {
           beforeAnalysis: before,
           opening,
           playerColor: this.record?.playerColor ?? null,
+          tutorId: this.tutorProfile,
         });
+        coachText = text;
         const paragraph = document.createElement('p');
         paragraph.className = 'analysis-coach-text';
         paragraph.textContent = text;
@@ -527,6 +553,14 @@ export class AnalysisView {
         card.append(pending);
       }
 
+      if (coachText) {
+        const listen = document.createElement('button');
+        listen.type = 'button';
+        listen.className = 'btn btn-ghost btn-xs coach-listen';
+        listen.innerHTML = `<svg class="ic"><use href="#i-volume"></use></svg><span>${t('game.speakComment')}</span>`;
+        listen.addEventListener('click', () => this.app.speak(coachText, { force: true }));
+        card.append(listen);
+      }
       if (before?.bestSan && quality && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) {
         const box = document.createElement('div');
         box.className = 'alternative-box';

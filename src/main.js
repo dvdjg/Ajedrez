@@ -29,6 +29,7 @@ import {
 import { downloadText, escapeHtml, isEditableTarget } from './core/util.js';
 import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
+import { SpeechPlayer } from './ui/speech.js';
 import { HomeView } from './ui/homeView.js';
 import { GameView } from './ui/gameView.js';
 import { AnalysisView } from './ui/analysisView.js';
@@ -41,6 +42,7 @@ class App {
     this.lastLanguage = this.settings.language;
     this.debug = new URLSearchParams(location.search).has('debug');
     this.sound = new SoundPlayer();
+    this.speech = new SpeechPlayer();
     this.views = {};
     this.currentScreen = 'home';
     this.sessionRecord = loadSession();
@@ -59,11 +61,15 @@ class App {
     setLanguage(this.settings.language, { silent: true });
     applyStaticTranslations(document);
     this.sound.setEnabled(this.settings.sound);
+    this.speech.setLanguage(this.settings.language);
+    this.speech.setEnabled(this.settings.speechEnabled);
+    this.speech.setVoice(this.settings.speechVoice);
     this.populateLanguageSelects();
     this.bindHeader();
     this.bindGlobalKeys();
     this.bindNavigation();
     this.buildViews();
+    this.speech.onVoicesChanged = () => this.views.settings?.refreshSpeechVoices?.();
     onSettingsChange((settings) => this.handleSettingsChange(settings));
     onLanguageChange(() => this.refreshLanguage());
     this.showScreen('home');
@@ -139,6 +145,9 @@ class App {
     this.settings = settings;
     this.lastLanguage = settings.language;
     this.sound.setEnabled(settings.sound);
+    this.speech.setLanguage(settings.language);
+    this.speech.setEnabled(settings.speechEnabled);
+    this.speech.setVoice(settings.speechVoice);
     this.applyHeaderState();
     if (languageChanged) this.refreshLanguage();
     this.views.game?.refreshAppearance();
@@ -227,7 +236,7 @@ class App {
 
   openAnalysisGame(game, title = '', options = {}) {
     if (!game) return;
-    this.views.analysis.loadPgn(game.toPgn(), { title: title || game.title });
+    this.views.analysis.loadPgn(game.toPgn(), { title: title || game.title, tutorProfile: game.tutorProfile });
     this.navigate('analysis');
     if (options.autoAnalyze) {
       window.setTimeout(() => {
@@ -373,6 +382,22 @@ class App {
 
   playSound(type) {
     this.sound.play(type);
+  }
+
+  speak(text, options = {}) {
+    if (!this.speech.supported) {
+      if (!options.silent) showToast(t('settings.speechUnsupported'), 'info');
+      return false;
+    }
+    if (!options.force && !this.settings.speechEnabled) return false;
+    return this.speech.speak(text, {
+      language: this.settings.language,
+      voiceURI: this.settings.speechVoice,
+    });
+  }
+
+  getSpeechVoices() {
+    return this.speech.getVoices();
   }
 
   getAnalystCached(fen) {

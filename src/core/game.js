@@ -3,6 +3,7 @@ import { getLevel, getTimeControl } from './levels.js';
 import { PIECE_VALUES, oppositeColor, uid } from './util.js';
 import { t } from './i18n/index.js';
 import { detectOpening } from './openings.js';
+import { DEFAULT_TUTOR, getTutor } from './tutors.js';
 
 const RESULT_TEXT = { w: '1-0', b: '0-1', draw: '1/2-1/2' };
 
@@ -14,6 +15,7 @@ export class Game {
     this.mode = options.mode ?? 'engine';
     this.levelId = options.levelId ?? 'intermedio';
     this.playerColor = options.playerColor ?? 'w';
+    this.tutorProfile = getTutor(options.tutorProfile ?? DEFAULT_TUTOR).id;
     this.timeControl = normalizeTimeControl(options.timeControl);
     this.chess = new Chess();
     this.title = options.title ?? '';
@@ -76,6 +78,7 @@ export class Game {
     if (options.levelId) this.levelId = options.levelId;
     if (options.mode) this.mode = options.mode;
     if (options.playerColor) this.playerColor = options.playerColor;
+    if (options.tutorProfile) this.tutorProfile = getTutor(options.tutorProfile).id;
     if (options.timeControl != null) this.timeControl = normalizeTimeControl(options.timeControl);
     const base = this.timeControl.initial ?? null;
     this.clocks = {
@@ -305,6 +308,7 @@ export class Game {
       mode: this.mode,
       levelId: this.levelId,
       playerColor: this.playerColor,
+      tutorProfile: this.tutorProfile,
       timeControl: this.timeControl,
       clocks: this.clocks.w == null ? null : { ...this.clocks },
       coachEntries: this.coachEntries,

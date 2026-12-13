@@ -12,6 +12,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - `quality.js` clasifica cada jugada comparando evaluaciones antes/después y detecta jugadas de libro, forzadas y sacrificios brillantes.
 - `coach.js` genera las explicaciones en lenguaje natural a partir del movimiento, la posición, la táctica inmediata, el final y la alternativa de Stockfish. Toda la frase se compone con claves i18n.
 - `openings.js` contiene 99 líneas legales con ECO, nombre e idea, índice por FEN para el libro del motor y detección por prefijo SAN.
+- `tutors.js` define los cinco perfiles de tutor y su probabilidad de usar el libro de aperturas. El perfil se guarda en la partida y modifica las frases del coach, no la fuerza del análisis.
 - `endgames.js` detecta tipos de final y devuelve claves de consejos, no texto.
 - `report.js` construye la línea temporal desde PGN, calcula precisión y agrega el informe.
 - `storage.js` y `settings.js` encapsulan localStorage con versiones; `i18n/` contiene los cinco diccionarios y el aplicador de traducciones estáticas.
@@ -24,6 +25,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - `analysisView.js` orquesta el análisis: navegación, análisis por posición, informe, líneas del motor, coach y demostraciones.
 - `homeView.js`, `libraryView.js` y `settingsView.js` son vistas independientes con su propio estado de presentación.
 - `render.js` centraliza el render de barras de jugador, listas de jugadas y tarjetas de final.
+- `speech.js` encapsula la Web Speech API, la selección de voz por idioma, el selector manual y la cancelación de la locución.
 - `components.js` contiene modales accesibles, toasts, selector de promoción y barra de evaluación.
 - `main.js` es el compositor: navegación, ajustes, idiomas, sesión, biblioteca, motores compartidos y diálogos comunes.
 
@@ -55,6 +57,8 @@ Los diccionarios son objetos anidados en `src/core/i18n/{es,en,fr,de,it}.js`. `t
 
 Al cambiar de idioma se regeneran las descripciones del tutor de la partida actual, además de la interfaz. Los nombres de apertura usan el nombre internacional en inglés; las ideas y todos los comentarios sí están localizados.
 
+Los perfiles de tutor (`balanced`, `tactical`, `positional`, `openings`, `endgames`) eligen qué observaciones añade `coach.js` y si el motor usa el libro con más o menos frecuencia. El análisis siempre sigue siendo objetivo; el perfil solo cambia el enfoque didáctico.
+
 ## Persistencia
 
 - `ajedrez.settings.v1`: preferencias.
@@ -74,6 +78,17 @@ La interfaz no habla con la red. Un modo online puede añadirse sin reescribir e
 
 La tarjeta «Jugar online» de la portada documenta el próximo paso sin incluir lógica de red incompleta.
 
+## Voz
+
+`SpeechPlayer` usa `window.speechSynthesis` y `SpeechSynthesisUtterance`. La voz automática intenta una voz local que coincida con el idioma de la interfaz y, si no existe, deja que el navegador use su voz por defecto. Ajustes lista todas las voces instaladas para elegir una manualmente. Los botones de escucha funcionan aunque la narración automática esté desactivada.
+
+La calidad y la disponibilidad dependen del sistema. Para garantizar español e inglés se puede añadir un motor neuronal local:
+
+- Piper (MIT, WASM): voces ONNX de 30–115 MB, licencias por voz; opción ligera y local.
+- Kokoro-82M (Apache 2.0): mayor calidad y tamaño (modelo de ~326 MB), tres voces españolas y 28 inglesas; requiere Transformers.js/kokoro-js y eSpeak NG (GPL) para algunos idiomas.
+
+No se incluyen en el repositorio para mantener la carga inicial ligera y evitar licencias de voz dispares. La integración de Piper sería el siguiente paso si se necesita una voz homogénea entre dispositivos.
+
 ## Depuración
 
 - `?debug=1` activa el log UCI de ambos workers en la consola.
@@ -92,4 +107,6 @@ Navegador real (Chromium), escritorio 1280×900 y móvil 390×844:
 - Guardado manual, autoguardado al rendirse, biblioteca, reanudación y borrado.
 - PGN de mate del loco: análisis completo, precisión, errores, momentos clave, mejores momentos y demostración de la mejor línea.
 - Aperturas legales validadas (99 líneas, 0 errores).
+- Cambio entre los cinco tutores y regeneración de comentarios.
+- Web Speech API con voces españolas del sistema, botones por comentario y narración automática; sin errores de consola.
 - Motor Stockfish 19 WASM cargado desde el servidor local.

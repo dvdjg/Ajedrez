@@ -18,6 +18,10 @@ export class SettingsView {
     this.customColors = document.getElementById('settings-custom-colors');
     this.previewContainer = document.getElementById('settings-preview');
     this.depthSelect = document.getElementById('settings-depth');
+    this.speechToggle = document.getElementById('settings-speech');
+    this.speechVoice = document.getElementById('settings-speech-voice');
+    this.speechNote = document.getElementById('settings-speech-note');
+    this.speechTest = document.getElementById('settings-speech-test');
     this.bind();
     this.buildPreview();
     this.renderThemes();
@@ -61,6 +65,19 @@ export class SettingsView {
     }
     this.depthSelect.addEventListener('change', () => {
       updateSettings({ analysisDepth: this.depthSelect.value });
+    });
+    this.speechToggle.addEventListener('change', () => {
+      updateSettings({ speechEnabled: this.speechToggle.checked });
+    });
+    this.speechVoice.addEventListener('change', () => {
+      updateSettings({ speechVoice: this.speechVoice.value });
+    });
+    this.speechTest.addEventListener('click', () => {
+      if (!this.app.speech.supported) {
+        showToast(t('settings.speechUnsupported'), 'info');
+        return;
+      }
+      this.app.speak(t('settings.speechTestText'), { force: true });
     });
     document.getElementById('settings-reset').addEventListener('click', async () => {
       const confirmed = await confirmDialog({
@@ -119,6 +136,8 @@ export class SettingsView {
     this.refreshAppearanceButtons(settings);
     this.refreshToggles(settings);
     this.depthSelect.value = settings.analysisDepth;
+    this.speechToggle.checked = settings.speechEnabled;
+    this.refreshSpeechVoices(settings);
     document.getElementById('settings-light-square').value = settings.customBoard.light;
     document.getElementById('settings-dark-square').value = settings.customBoard.dark;
     document.getElementById('settings-accent').value = settings.customBoard.accent;
@@ -177,6 +196,43 @@ export class SettingsView {
       `;
       this.piecesGrid.append(button);
     }
+  }
+
+  refreshSpeechVoices(settings = getSettings()) {
+    const supported = Boolean(this.app.speech?.supported);
+    this.speechToggle.disabled = !supported;
+    this.speechVoice.disabled = !supported;
+    this.speechTest.disabled = !supported;
+    if (!supported) {
+      this.speechVoice.innerHTML = '';
+      this.speechNote.textContent = t('settings.speechUnsupported');
+      return;
+    }
+    const voices = this.app.getSpeechVoices()
+      .slice()
+      .sort((a, b) => (a.lang ?? '').localeCompare(b.lang ?? '') || (a.name ?? '').localeCompare(b.name ?? ''));
+    this.speechVoice.innerHTML = '';
+    const auto = document.createElement('option');
+    auto.value = '';
+    auto.textContent = t('settings.speechAutomatic');
+    this.speechVoice.append(auto);
+    for (const voice of voices) {
+      const option = document.createElement('option');
+      option.value = voice.voiceURI;
+      option.textContent = `${voice.name} — ${voice.lang}`;
+      this.speechVoice.append(option);
+    }
+    if (settings.speechVoice && voices.some((voice) => voice.voiceURI === settings.speechVoice)) {
+      this.speechVoice.value = settings.speechVoice;
+    } else if (settings.speechVoice) {
+      this.speechVoice.value = '';
+    }
+    const hasLanguageVoice = voices.some((voice) => (voice.lang ?? '').toLowerCase().startsWith(settings.language));
+    this.speechNote.textContent = !voices.length
+      ? t('settings.speechNoVoices')
+      : !hasLanguageVoice
+        ? t('settings.speechNoLanguageVoice')
+        : '';
   }
 
   refreshPieces(settings) {

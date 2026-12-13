@@ -159,6 +159,15 @@
           </div>
 
           <div class="setup-block">
+            <div class="field-row">
+              <span class="field-label" data-i18n="home.tutorLabel">Tutor</span>
+              <span class="level-value" id="home-tutor-name"></span>
+            </div>
+            <div class="tutor-grid" id="home-tutor" role="radiogroup" aria-label="Tutor"></div>
+            <p class="field-help" id="home-tutor-description"></p>
+          </div>
+
+          <div class="setup-block">
             <span class="field-label" data-i18n="home.timeLabel">Ritmo de juego</span>
             <div class="chips" id="home-time" role="radiogroup" aria-label="Ritmo"></div>
           </div>
@@ -276,7 +285,10 @@
             <div class="tab-panel" data-game-panel="coach" hidden>
               <div class="coach-meta">
                 <span class="engine-chip"><span class="status-dot"></span>Stockfish 19</span>
-                <span class="coach-meta-text" data-i18n="game.coachForceMax">Evaluación a fuerza máxima</span>
+                <label class="tutor-select">
+                  <svg class="ic" aria-hidden="true"><use href="#i-graduation"></use></svg>
+                  <select id="game-tutor-select" aria-label="Tutor"></select>
+                </label>
               </div>
               <div class="coach-feed" id="coach-feed"></div>
               <div class="coach-actions">
@@ -400,6 +412,13 @@
               <p class="field-meta" id="engine-depth-meta"></p>
             </div>
             <div class="tab-panel" data-analysis-panel="coach" hidden>
+              <div class="coach-toolbar">
+                <span class="engine-chip"><span class="status-dot"></span>Stockfish 19</span>
+                <label class="tutor-select">
+                  <svg class="ic" aria-hidden="true"><use href="#i-graduation"></use></svg>
+                  <select id="analysis-tutor-select" aria-label="Tutor"></select>
+                </label>
+              </div>
               <div id="analysis-coach"></div>
             </div>
           </div>
@@ -491,6 +510,21 @@
             <div class="setting-row compact-row">
               <div class="setting-label"><strong data-i18n="settings.analysisDepth">Profundidad de análisis</strong><small data-i18n="settings.analysisDepthHelp">A mayor profundidad, más precisión y más tiempo de espera.</small></div>
               <label class="select-field"><select id="settings-depth"><option value="quick" data-i18n="analysis.depthQuick">Rápida</option><option value="balanced" data-i18n="analysis.depthBalanced">Equilibrada</option><option value="deep" data-i18n="analysis.depthDeep">Profunda</option><option value="max" data-i18n="analysis.depthMax">Máxima</option></select></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="card settings-card" id="speech-settings-card">
+          <header class="card-head"><div><h2 data-i18n="settings.voiceTitle">Voz del tutor</h2></div><span class="card-icon"><svg class="ic"><use href="#i-volume"></use></svg></span></header>
+          <div class="toggle-list">
+            <label class="toggle-row"><span><strong data-i18n="settings.speechEnabled">Narrar los comentarios automáticamente</strong><small class="toggle-help" data-i18n="settings.speechHelp">La voz se genera con las voces del navegador y del sistema; la calidad depende del dispositivo.</small></span><input type="checkbox" id="settings-speech"><span class="switch"></span></label>
+            <div class="setting-row compact-row">
+              <div class="setting-label"><strong data-i18n="settings.speechVoice">Voz</strong></div>
+              <label class="select-field"><select id="settings-speech-voice"></select></label>
+            </div>
+            <div class="speech-test-row">
+              <button class="btn btn-ghost btn-sm" type="button" id="settings-speech-test"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="settings.speechTest">Probar voz</span></button>
+              <span class="field-meta" id="settings-speech-note"></span>
             </div>
           </div>
         </section>

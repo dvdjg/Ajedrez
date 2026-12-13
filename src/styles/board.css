@@ -140,7 +140,7 @@
   width: 12.5%;
   height: 12.5%;
   object-fit: contain;
-  padding: 3.2%;
+  padding: 1.2%;
   pointer-events: none;
   will-change: transform;
   filter: drop-shadow(0 2px 1.5px rgba(25, 25, 20, 0.26));

@@ -37,6 +37,9 @@ export const DEFAULT_SETTINGS = {
   preferredLevel: 'intermedio',
   preferredColor: 'w',
   preferredTime: 'none',
+  preferredTutor: 'balanced',
+  speechEnabled: false,
+  speechVoice: '',
 };
 
 let cache = null;

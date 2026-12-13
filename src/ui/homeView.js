@@ -4,6 +4,7 @@ import { LEVELS, TIME_CONTROLS } from '../core/levels.js';
 import { openingDisplayName } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { listGames } from '../core/storage.js';
+import { DEFAULT_TUTOR, TUTORS, getTutor } from '../core/tutors.js';
 import { formatDate } from '../core/util.js';
 import { icon } from './components.js';
 import { ChessBoard } from './board.js';
@@ -18,6 +19,7 @@ export class HomeView {
     this.color = getSettings().preferredColor ?? 'w';
     this.levelIndex = Math.max(1, LEVELS.findIndex((level) => level.id === getSettings().preferredLevel) + 1);
     this.timeControlId = getSettings().preferredTime ?? 'none';
+    this.tutorId = getSettings().preferredTutor ?? DEFAULT_TUTOR;
     this.currentViewSettings = getSettings();
     this.cacheElements();
     this.bind();
@@ -32,6 +34,9 @@ export class HomeView {
     this.levelDescription = document.getElementById('home-level-description');
     this.levelElo = document.getElementById('home-level-elo');
     this.timeChips = document.getElementById('home-time');
+    this.tutorGrid = document.getElementById('home-tutor');
+    this.tutorName = document.getElementById('home-tutor-name');
+    this.tutorDescription = document.getElementById('home-tutor-description');
     this.continueSlot = document.getElementById('home-continue');
     this.libraryList = document.getElementById('home-library-list');
     this.librarySubtitle = document.getElementById('home-library-subtitle');
@@ -56,6 +61,13 @@ export class HomeView {
       this.levelIndex = Number(this.levelRange.value);
       this.syncLevel();
       updateSettings({ preferredLevel: this.currentLevel.id }, { silent: true });
+    });
+    this.tutorGrid.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-tutor]');
+      if (!button) return;
+      this.tutorId = getTutor(button.dataset.tutor).id;
+      updateSettings({ preferredTutor: this.tutorId }, { silent: true });
+      this.syncTutor();
     });
     this.libraryList.addEventListener('click', (event) => {
       const button = event.target.closest('[data-game-id]');
@@ -109,6 +121,8 @@ export class HomeView {
     });
     this.syncColor();
     this.syncLevel();
+    this.renderTutors();
+    this.syncTutor();
     this.renderTimeControls();
     this.refreshContinue();
     this.renderLibrary();
@@ -134,6 +148,31 @@ export class HomeView {
     this.levelName.textContent = t(`level.${level.id}.name`);
     this.levelDescription.textContent = t(`level.${level.id}.description`);
     this.levelElo.textContent = t('home.levelStrength', { elo: level.elo });
+  }
+
+  renderTutors() {
+    this.tutorGrid.innerHTML = '';
+    for (const tutor of TUTORS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tutor-option';
+      button.dataset.tutor = tutor.id;
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(tutor.id === this.tutorId));
+      button.innerHTML = `<svg class="ic"><use href="#i-${tutor.icon}"></use></svg><span>${t(`tutors.${tutor.id}.name`)}</span>`;
+      this.tutorGrid.append(button);
+    }
+  }
+
+  syncTutor() {
+    const tutor = getTutor(this.tutorId);
+    this.tutorGrid.querySelectorAll('[data-tutor]').forEach((button) => {
+      const active = button.dataset.tutor === tutor.id;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-checked', String(active));
+    });
+    this.tutorName.textContent = t(`tutors.${tutor.id}.name`);
+    this.tutorDescription.textContent = t(`tutors.${tutor.id}.description`);
   }
 
   renderTimeControls() {
@@ -226,6 +265,7 @@ export class HomeView {
       color,
       levelId: this.currentLevel.id,
       timeControlId: this.timeControlId,
+      tutorId: this.tutorId,
     });
   }
 

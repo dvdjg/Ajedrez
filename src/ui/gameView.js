@@ -2,6 +2,7 @@ import { Chess } from '../../vendor/chessjs/chess.js';
 import { moveCountLabel, t } from '../core/i18n/index.js';
 import { Game } from '../core/game.js';
 import { getLevel, getTimeControl } from '../core/levels.js';
+import { TUTORS, getTutor } from '../core/tutors.js';
 import {
   bookMoveForPosition,
   detectOpening,
@@ -99,6 +100,7 @@ export class GameView {
     this.coachDot = document.getElementById('game-coach-dot');
     this.coachToggle = document.getElementById('btn-coach-toggle');
     this.coachHint = document.getElementById('btn-coach-hint');
+    this.tutorSelect = document.getElementById('game-tutor-select');
     this.undoButton = document.getElementById('btn-game-undo');
     this.hintButton = document.getElementById('btn-game-hint');
     this.flipButton = document.getElementById('btn-game-flip');
@@ -114,6 +116,15 @@ export class GameView {
     this.flipButton.addEventListener('click', () => this.flipBoard());
     this.coachHint.addEventListener('click', () => this.showHint());
     this.coachToggle.addEventListener('click', () => this.toggleAnalysis());
+    this.tutorSelect.addEventListener('change', () => {
+      if (!this.game) return;
+      const tutor = getTutor(this.tutorSelect.value);
+      this.game.tutorProfile = tutor.id;
+      if (this.gameConfig) this.gameConfig.tutorId = tutor.id;
+      this.regenerateCoachEntries();
+      this.renderCoachPanel();
+      this.app.saveSessionFor(this.game);
+    });
     this.tabButtons.forEach((button) => {
       button.addEventListener('click', () => this.setTab(button.dataset.gameTab));
     });
@@ -139,6 +150,7 @@ export class GameView {
       mode: options.mode === 'tutorial' ? 'tutorial' : 'engine',
       levelId: options.levelId ?? getSettings().preferredLevel,
       playerColor: color,
+      tutorProfile: options.tutorId ?? getSettings().preferredTutor,
       timeControl,
     });
     this.game = game;
@@ -149,6 +161,7 @@ export class GameView {
       color,
       levelId: game.levelId,
       timeControlId: timeControl.id,
+      tutorId: game.tutorProfile,
     };
     this.analysisEnabled = game.mode === 'tutorial' || getSettings().showEval;
     this.coachDot.hidden = true;
@@ -187,6 +200,7 @@ export class GameView {
       mode: record.mode === 'tutorial' ? 'tutorial' : 'engine',
       levelId: record.levelId ?? getSettings().preferredLevel,
       playerColor: record.playerColor ?? 'w',
+      tutorProfile: record.tutorProfile ?? getSettings().preferredTutor,
       timeControl: record.timeControl,
       clocks: record.clocks,
       coachEntries: record.coachEntries,
@@ -201,6 +215,7 @@ export class GameView {
       color: game.playerColor,
       levelId: game.levelId,
       timeControlId: game.timeControl.id,
+      tutorId: game.tutorProfile,
     };
     this.analysisEnabled = game.mode === 'tutorial' || getSettings().showEval;
     this.coachDot.hidden = true;
@@ -393,12 +408,14 @@ export class GameView {
       beforeAnalysis,
       opening,
       playerColor: this.game.playerColor,
+      tutorId: this.game.tutorProfile,
     });
     if (this.game.mode === 'tutorial' && ply === this.game.ply - 1) {
       this.game.annotateLast(text, { quality });
     } else {
       this.game.setCoachEntry(ply, { san: move.san, color: move.color, text, quality });
     }
+    if (this.viewActive && getSettings().speechEnabled) this.app.speak(text, { silent: true });
   }
 
   ensureCoachEntries() {
@@ -426,6 +443,7 @@ export class GameView {
           beforeAnalysis: this.app.getAnalystCached(move.before),
           opening,
           playerColor: this.game.playerColor,
+          tutorId: this.game.tutorProfile,
         });
       this.game.setCoachEntry(index, { san: move.san, color: move.color, text, quality });
       if (quality) this.annotated.add(index);
@@ -553,6 +571,7 @@ export class GameView {
         beforeAnalysis: before,
         opening,
         playerColor: gameRef.playerColor,
+        tutorId: gameRef.tutorProfile,
       });
       gameRef.setCoachEntry(ply, {
         san: move.san,
@@ -583,8 +602,9 @@ export class GameView {
       const engine = this.playEngine ?? (await this.app.ensurePlayEngine());
       this.playEngine = engine;
       if (token !== this.searchToken || !this.game?.isEngineTurn) return;
+      const tutor = getTutor(this.game.tutorProfile);
       const book = this.game.ply < 14 ? bookMoveForPosition(this.game.fen) : null;
-      if (book && Math.random() < 0.72) {
+      if (book && Math.random() < tutor.bookChance) {
         await new Promise((resolve) => setTimeout(resolve, 260));
         if (token !== this.searchToken || !this.game?.isEngineTurn) return;
         const probe = new Chess(this.game.fen);
@@ -790,6 +810,7 @@ export class GameView {
     this.renderMoveList();
     this.renderCoachPanel();
     this.renderStatus();
+    this.renderTutorSelect();
     this.updateEvalDisplay();
     this.updateCoachToggle();
     this.renderClocks();
@@ -881,10 +902,26 @@ export class GameView {
     this.moveCount.textContent = this.game.ply ? String(Math.ceil(this.game.ply / 2)) : '';
   }
 
+  renderTutorSelect() {
+    if (!this.game || !this.tutorSelect) return;
+    const tutor = getTutor(this.game.tutorProfile);
+    this.tutorSelect.innerHTML = TUTORS.map((item) => `<option value="${item.id}">${t(`tutors.${item.id}.name`)}</option>`).join('');
+    this.tutorSelect.value = tutor.id;
+    const label = this.tutorSelect.closest('.tutor-select');
+    if (label) label.title = t(`tutors.${tutor.id}.description`);
+  }
+
   renderCoachPanel() {
     if (!this.game) return;
     const entries = this.game.coachEntries;
-    renderCoachFeed(this.coachFeed, entries, this.game.playerColor);
+    renderCoachFeed(this.coachFeed, entries, this.game.playerColor, {
+      onSpeak: (text) => this.app.speak(text, { force: true }),
+    });
+    const tutor = getTutor(this.game.tutorProfile);
+    const intro = document.createElement('article');
+    intro.className = 'coach-entry is-engine coach-tutor-intro';
+    intro.innerHTML = `<div class="coach-entry-head"><span class="coach-move"><svg class="ic"><use href="#i-${tutor.icon}"></use></svg>${t(`tutors.${tutor.id}.name`)}</span></div><p>${t(`tutors.${tutor.id}.description`)}</p>`;
+    this.coachFeed.prepend(intro);
     const opening = detectOpening(this.game.chess.history());
     if (opening) {
       const card = document.createElement('article');
@@ -1138,6 +1175,7 @@ export class GameView {
         beforeAnalysis: this.app.getAnalystCached(move.before),
         opening,
         playerColor: this.game.playerColor,
+        tutorId: this.game.tutorProfile,
       });
       this.game.setCoachEntry(index, {
         ...(existing ?? {}),

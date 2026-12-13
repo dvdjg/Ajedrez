@@ -187,6 +187,16 @@ export function renderCoachFeed(container, entries, playerColor, options = {}) {
       badge.title = t(`quality.${entry.quality.key}`);
       head.append(badge);
     }
+    if (options.onSpeak && entry.text) {
+      const speakButton = document.createElement('button');
+      speakButton.type = 'button';
+      speakButton.className = 'coach-speak';
+      speakButton.title = t('game.speakComment');
+      speakButton.setAttribute('aria-label', t('game.speakComment'));
+      speakButton.innerHTML = '<svg class="ic"><use href="#i-volume"></use></svg>';
+      speakButton.addEventListener('click', () => options.onSpeak(entry.text));
+      head.append(speakButton);
+    }
     const text = document.createElement('p');
     text.textContent = entry.text || '';
     card.append(head, text);

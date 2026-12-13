@@ -1,8 +1,8 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { PIECE_VALUES, seededPick } from './util.js';
-import { detectPassedPawns } from './endgames.js';
+import { analyzeEndgame, detectPassedPawns } from './endgames.js';
 import { getLanguage, piece, t } from './i18n/index.js';
-import { openingDisplayName } from './openings.js';
+import { isBookMove, openingDisplayName } from './openings.js';
 
 export function describeMove({
   move,
@@ -13,6 +13,7 @@ export function describeMove({
   beforeAnalysis,
   opening,
   playerColor,
+  tutorId = 'balanced',
 }) {
   if (!move) return '';
   const chessAfter = safeChess(fenAfter);
@@ -36,12 +37,15 @@ export function describeMove({
 
   sentences.push(baseSentence(move, chessAfter));
   const isMate = move.san.includes('#');
+  const advice = tutorAdvice({ tutorId, move, fenBefore, chessAfter, ply, opening, quality });
 
   if (!isMate && quality && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) {
     sentences.push(alternativeSentence(beforeAnalysis, fenBefore, quality));
   } else if (quality?.key === 'best') {
     sentences.push(t(isPlayer ? 'coach.bestConfirmedYou' : 'coach.bestConfirmedEngine'));
   }
+
+  if (advice && !isMate) sentences.push(advice);
 
   if (!isMate) {
     const tactical = tacticalSentence(move, chessAfter, seed);
@@ -51,7 +55,7 @@ export function describeMove({
     if (strategic) sentences.push(strategic);
   }
 
-  return dedupe(sentences).slice(0, 4).join(' ');
+  return dedupe(sentences).slice(0, 5).join(' ');
 }
 
 function baseSentence(move, chessAfter) {
@@ -341,4 +345,100 @@ export function describePositionSummary(analysis, turn = 'w') {
   return pawns > 0
     ? t('analysis.summaryWhite', { value })
     : t('analysis.summaryBlack', { value: value.replace('-', '') });
+}
+
+
+function tutorAdvice({ tutorId, move, fenBefore, chessAfter, ply, opening, quality }) {
+  if (!chessAfter) return '';
+  if (tutorId === 'tactical') {
+    const enemy = piecesOfColor(chessAfter, move.color === 'w' ? 'b' : 'w');
+    const enemyHanging = enemy.some(
+      (item) => item.type !== 'k' && isHanging(chessAfter, item.square, move.color === 'w' ? 'b' : 'w', move.color),
+    );
+    if (enemyHanging) return t('coach.tutorTacticalOpponent');
+    const own = piecesOfColor(chessAfter, move.color);
+    const ownHanging = own.some((item) => item.type !== 'k' && isHanging(chessAfter, item.square, move.color, move.color === 'w' ? 'b' : 'w'));
+    if (ownHanging) return t('coach.tutorTacticalOwn');
+    if (quality?.key === 'book' || ply % 4 !== 0) return '';
+    return t('coach.tutorTacticalDefault');
+  }
+  if (tutorId === 'positional') {
+    const king = findKing(chessAfter, move.color);
+    const queensOn = hasQueens(chessAfter);
+    if (king && ['e1', 'e8'].includes(king) && queensOn && ply >= 10) return t('coach.tutorPositionalKing');
+    if (ply < 24 && undevelopedMinors(chessAfter, move.color) >= 2) return t('coach.tutorPositionalDevelop');
+    if (ply < 24 && !hasCenterPawn(chessAfter, move.color)) return t('coach.tutorPositionalCenter');
+    return '';
+  }
+  if (tutorId === 'openings') {
+    if (openingsInBook(fenBefore, move.san) && opening) return '';
+    if (opening && ply >= 6 && ply < 24 && !openingsInBook(fenBefore, move.san)) return t('coach.tutorOpeningOut');
+    if (!opening && ply < 12) return t('coach.tutorOpeningDevelop');
+    return '';
+  }
+  if (tutorId === 'endgames') {
+    if (ply % 4 !== 0) return '';
+    const endgame = analyzeEndgame(chessAfter);
+    if (endgame) {
+      const tip = endgame.tips[0];
+      if (tip) return t('coach.tutorEndgameFocus', { tip: t(tip.key, tip.params) });
+    }
+    return '';
+  }
+  return '';
+}
+
+function openingsInBook(fenBefore, san) {
+  try {
+    return isBookMove(fenBefore, san);
+  } catch {
+    return false;
+  }
+}
+
+function findKing(chess, color) {
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (cell?.type === 'k' && cell.color === color) return cell.square;
+    }
+  }
+  return null;
+}
+
+function hasQueens(chess) {
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (cell?.type === 'q') return true;
+    }
+  }
+  return false;
+}
+
+function undevelopedMinors(chess, color) {
+  const squares = color === 'w' ? ['b1', 'c1', 'f1', 'g1'] : ['b8', 'c8', 'f8', 'g8'];
+  return squares.filter((square) => {
+    const cell = chess.get(square);
+    return cell && ['n', 'b'].includes(cell.type) && cell.color === color;
+  }).length;
+}
+
+function hasCenterPawn(chess, color) {
+  const squares = color === 'w' ? ['d4', 'e4', 'd5', 'e5'] : ['d5', 'e5', 'd4', 'e4'];
+  return squares.some((square) => {
+    const cell = chess.get(square);
+    return cell?.type === 'p' && cell.color === color;
+  });
+}
+
+function isHanging(chess, square, ownerColor, attackerColor) {
+  const cell = chess.get(square);
+  if (!cell) return false;
+  const attackers = chess.attackers(square, attackerColor) ?? [];
+  if (!attackers.length) return false;
+  const defenders = chess.attackers(square, ownerColor) ?? [];
+  const value = PIECE_VALUES[cell.type] ?? 0;
+  const cheapestAttacker = Math.min(
+    ...attackers.map((attackerSquare) => PIECE_VALUES[chess.get(attackerSquare)?.type] ?? 99),
+  );
+  return defenders.length === 0 || cheapestAttacker < value;
 }
