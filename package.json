@@ -6,6 +6,7 @@
   "description": "Ajedrez para navegador con motor Stockfish WASM, tutor y análisis.",
   "scripts": {
     "start": "node server.mjs",
-    "check:openings": "node tools/validate-openings.mjs"
+    "check:openings": "node tools/validate-openings.mjs",
+    "prepare:web": "node tools/prepare-web.mjs"
   }
 }

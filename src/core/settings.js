@@ -39,7 +39,9 @@ export const DEFAULT_SETTINGS = {
   preferredTime: 'none',
   preferredTutor: 'balanced',
   speechEnabled: false,
+  speechEngine: 'auto',
   speechVoice: '',
+  speechPiperVoice: '',
 };
 
 let cache = null;

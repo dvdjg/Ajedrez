@@ -1,0 +1,8 @@
+{
+  "appId": "local.ajedrez.app",
+  "appName": "Ajedrez",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

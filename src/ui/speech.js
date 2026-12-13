@@ -1,9 +1,8 @@
-export class SpeechPlayer {
+import { PIPER_VOICES, PiperProvider } from './piper.js';
+
+export class WebSpeechProvider {
   constructor() {
     this.supported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-    this.language = 'es';
-    this.enabled = false;
-    this.voiceURI = '';
     this.voices = [];
     this.onVoicesChanged = null;
     this.lastError = null;
@@ -24,17 +23,12 @@ export class SpeechPlayer {
     if (this.onVoicesChanged) this.onVoicesChanged(this.voices);
   }
 
-  setLanguage(language) {
-    this.language = language;
-  }
-
-  setEnabled(value) {
-    this.enabled = Boolean(value);
-    if (!this.enabled) this.cancel();
-  }
-
-  setVoice(voiceURI) {
-    this.voiceURI = voiceURI ?? '';
+  hasVoiceForLanguage(language) {
+    const wanted = (language ?? '').toLowerCase();
+    return this.getVoices().some((voice) => {
+      const lang = (voice.lang ?? '').toLowerCase();
+      return lang === wanted || lang.startsWith(`${wanted}-`);
+    });
   }
 
   speak(text, options = {}) {
@@ -44,20 +38,21 @@ export class SpeechPlayer {
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(clean);
-      const voice = options.voiceURI
-        ? this.voices.find((item) => item.voiceURI === options.voiceURI)
-        : (this.voiceURI ? this.voices.find((item) => item.voiceURI === this.voiceURI) : null) ?? this.pickVoice(options.language ?? this.language);
+      const voice = options.voiceId
+        ? this.getVoices().find((item) => item.voiceURI === options.voiceId)
+        : this.pickVoice(options.language);
       if (voice) {
         utterance.voice = voice;
         utterance.lang = voice.lang;
       } else {
-        utterance.lang = languageTag(options.language ?? this.language);
+        utterance.lang = languageTag(options.language);
       }
       utterance.rate = options.rate ?? 0.98;
       utterance.pitch = 1;
       utterance.volume = 1;
       window.speechSynthesis.speak(utterance);
       this.lastError = null;
+      options.onStatus?.({ engine: 'system', state: 'ready' });
       return true;
     } catch (error) {
       this.lastError = error;
@@ -66,9 +61,9 @@ export class SpeechPlayer {
   }
 
   pickVoice(language) {
-    if (!this.voices.length) this.loadVoices();
-    const wanted = (language ?? this.language).toLowerCase();
-    const candidates = this.voices.filter((voice) => {
+    const voices = this.getVoices();
+    const wanted = (language ?? '').toLowerCase();
+    const candidates = voices.filter((voice) => {
       const lang = (voice.lang ?? '').toLowerCase();
       return lang === wanted || lang.startsWith(`${wanted}-`);
     });
@@ -90,6 +85,116 @@ export class SpeechPlayer {
   }
 }
 
+export class SpeechPlayer {
+  constructor() {
+    this.web = new WebSpeechProvider();
+    this.piper = new PiperProvider();
+    this.providers = new Map([['web', this.web], ['piper', this.piper]]);
+    this.supported = this.web.supported || this.piper.supported;
+    this.language = 'es';
+    this.mode = 'auto';
+    this.enabled = false;
+    this.webVoiceURI = '';
+    this.piperVoiceId = '';
+    this.onVoicesChanged = null;
+    this.onStatus = null;
+    this.piper.onStatus = (status) => this.onStatus?.(status);
+    this.web.onVoicesChanged = (voices) => this.onVoicesChanged?.(voices);
+  }
+
+  registerProvider(id, provider) {
+    this.providers.set(id, provider);
+    this.supported = [...this.providers.values()].some((item) => item.supported);
+  }
+
+  getVoices() {
+    return this.web.getVoices();
+  }
+
+  getPiperVoices() {
+    return PIPER_VOICES;
+  }
+
+  setLanguage(language) {
+    this.language = language;
+  }
+
+  setMode(mode) {
+    this.mode = mode === 'auto' || this.providers.has(mode) ? mode : 'auto';
+  }
+
+  setEnabled(value) {
+    this.enabled = Boolean(value);
+    if (!this.enabled) this.cancel();
+  }
+
+  setWebVoice(voiceURI) {
+    this.webVoiceURI = voiceURI ?? '';
+  }
+
+  setPiperVoice(voiceId) {
+    this.piperVoiceId = voiceId ?? '';
+  }
+
+  resolveEngine(language = this.language) {
+    if (this.mode === 'piper') {
+      if (this.piperVoiceId || this.piper.hasVoiceForLanguage(language)) return 'piper';
+      if (this.web.supported) return 'web';
+      return 'piper';
+    }
+    if (this.mode !== 'auto' && this.providers.has(this.mode)) return this.mode;
+    if (this.web.hasVoiceForLanguage(language)) return 'web';
+    if (this.piper.hasVoiceForLanguage(language)) return 'piper';
+    return 'web';
+  }
+
+  willUsePiper(language = this.language) {
+    return this.resolveEngine(language) === 'piper';
+  }
+
+  speak(text, options = {}) {
+    const language = options.language ?? this.language;
+    const engine = this.resolveEngine(language);
+    const provider = this.providers.get(engine);
+    if (!provider) return Promise.reject(new Error(`Motor de voz no registrado: ${engine}`));
+    const voiceId = engine === 'piper'
+      ? (this.piperVoiceId || this.piper.voiceForLanguage(language))
+      : this.webVoiceURI;
+    if (engine === 'piper' && !voiceId) {
+      return Promise.reject(new Error('No hay voz Piper para este idioma'));
+    }
+    return Promise.resolve(provider.speak(text, {
+      language,
+      voiceId,
+      onStatus: options.onStatus,
+      onProgress: options.onProgress,
+      rate: options.rate,
+    })).catch((error) => {
+      if (this.mode === 'auto' && this.web.supported) {
+        const fallback = this.web.speak(text, {
+          language,
+          voiceId: this.webVoiceURI,
+          onStatus: options.onStatus,
+        });
+        if (fallback) return true;
+      }
+      throw error;
+    });
+  }
+
+  preloadPiper(voiceId, options = {}) {
+    return this.piper.preload(voiceId, options);
+  }
+
+  cancel() {
+    for (const provider of this.providers.values()) provider.cancel?.();
+  }
+
+  isSpeaking() {
+    return this.web.isSpeaking();
+  }
+}
+
 function languageTag(language) {
   return { es: 'es-ES', en: 'en-US', fr: 'fr-FR', de: 'de-DE', it: 'it-IT' }[language] ?? language;
 }
@@ -100,8 +205,4 @@ function normalizeSpeechText(text) {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 900);
-}
-
-export function voiceLabel(voice) {
-  return `${voice.name} — ${voice.lang}`;
 }

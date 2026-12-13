@@ -80,14 +80,20 @@ La tarjeta «Jugar online» de la portada documenta el próximo paso sin incluir
 
 ## Voz
 
-`SpeechPlayer` usa `window.speechSynthesis` y `SpeechSynthesisUtterance`. La voz automática intenta una voz local que coincida con el idioma de la interfaz y, si no existe, deja que el navegador use su voz por defecto. Ajustes lista todas las voces instaladas para elegir una manualmente. Los botones de escucha funcionan aunque la narración automática esté desactivada.
+La voz está detrás de la fachada `SpeechPlayer` (`src/ui/speech.js`), que separa selección de motor, voz, síntesis, reproducción, progreso y cancelación. Hay dos proveedores:
 
-La calidad y la disponibilidad dependen del sistema. Para garantizar español e inglés se puede añadir un motor neuronal local:
+- `WebSpeechProvider`: Web Speech API nativa. Se usa cuando hay una voz local para el idioma en modo automático.
+- `PiperProvider` (`src/ui/piper.js`): Web Worker clásico (`vendor/piper/piper-worker.js`) que importa ONNX Runtime WebAssembly y `piper_phonemize`. Carga una voz ONNX local, ejecuta la inferencia y devuelve WAV; la reproducción se hace con Web Audio. El contexto de audio se desbloquea en el primer gesto para cumplir las políticas de autoplay móvil.
 
-- Piper (MIT, WASM): voces ONNX de 30–115 MB, licencias por voz; opción ligera y local.
-- Kokoro-82M (Apache 2.0): mayor calidad y tamaño (modelo de ~326 MB), tres voces españolas y 28 inglesas; requiere Transformers.js/kokoro-js y eSpeak NG (GPL) para algunos idiomas.
+El modo `auto` usa la voz del sistema si coincide con el idioma; si no, usa Piper para español o inglés. Los modos explícitos permiten forzar cualquiera de los dos. Solo se conserva una sesión ONNX en memoria y se libera al cambiar de voz; el modelo se vuelve a cargar desde disco si hace falta.
 
-No se incluyen en el repositorio para mantener la carga inicial ligera y evitar licencias de voz dispares. La integración de Piper sería el siguiente paso si se necesita una voz homogénea entre dispositivos.
+Los proveedores deben implementar `hasVoiceForLanguage`, `speak`, `cancel` y el contrato de voces correspondiente. Añadir Kokoro u otro motor implica crear un proveedor nuevo y registrar su modo en la fachada, sin tocar las vistas de partida o análisis.
+
+Assets:
+
+- `assets/piper/voices/`: dos voces CC0 de 63 MB cada una con sus MODEL_CARD.
+- `vendor/piper/`: ONNX Runtime Web 1.18 (MIT), piper_phonemize (MIT), datos de eSpeak NG (GPLv3) y el worker de integración.
+- Todo es local, sin CDN ni peticiones externas, y se puede empaquetar en una APK o WebView. La primera carga es bajo demanda; después se reutiliza la sesión.
 
 ## Depuración
 
@@ -108,5 +114,6 @@ Navegador real (Chromium), escritorio 1280×900 y móvil 390×844:
 - PGN de mate del loco: análisis completo, precisión, errores, momentos clave, mejores momentos y demostración de la mejor línea.
 - Aperturas legales validadas (99 líneas, 0 errores).
 - Cambio entre los cinco tutores y regeneración de comentarios.
-- Web Speech API con voces españolas del sistema, botones por comentario y narración automática; sin errores de consola.
+- Web Speech API con voces españolas del sistema, botones por comentario y narración automática sin errores de consola.
+- Piper local en español e inglés desde el Worker, con progreso de carga, reproducción de audio y selector de motor/voz.
 - Motor Stockfish 19 WASM cargado desde el servidor local.

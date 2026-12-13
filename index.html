@@ -519,12 +519,16 @@
           <div class="toggle-list">
             <label class="toggle-row"><span><strong data-i18n="settings.speechEnabled">Narrar los comentarios automáticamente</strong><small class="toggle-help" data-i18n="settings.speechHelp">La voz se genera con las voces del navegador y del sistema; la calidad depende del dispositivo.</small></span><input type="checkbox" id="settings-speech"><span class="switch"></span></label>
             <div class="setting-row compact-row">
+              <div class="setting-label"><strong data-i18n="settings.speechEngine">Motor de voz</strong></div>
+              <label class="select-field"><select id="settings-speech-engine"></select></label>
+            </div>
+            <div class="setting-row compact-row">
               <div class="setting-label"><strong data-i18n="settings.speechVoice">Voz</strong></div>
               <label class="select-field"><select id="settings-speech-voice"></select></label>
             </div>
             <div class="speech-test-row">
               <button class="btn btn-ghost btn-sm" type="button" id="settings-speech-test"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="settings.speechTest">Probar voz</span></button>
-              <span class="field-meta" id="settings-speech-note"></span>
+              <span class="field-meta" id="settings-speech-note" aria-live="polite"></span>
             </div>
           </div>
         </section>

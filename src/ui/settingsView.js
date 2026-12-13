@@ -19,6 +19,7 @@ export class SettingsView {
     this.previewContainer = document.getElementById('settings-preview');
     this.depthSelect = document.getElementById('settings-depth');
     this.speechToggle = document.getElementById('settings-speech');
+    this.speechEngine = document.getElementById('settings-speech-engine');
     this.speechVoice = document.getElementById('settings-speech-voice');
     this.speechNote = document.getElementById('settings-speech-note');
     this.speechTest = document.getElementById('settings-speech-test');
@@ -69,8 +70,13 @@ export class SettingsView {
     this.speechToggle.addEventListener('change', () => {
       updateSettings({ speechEnabled: this.speechToggle.checked });
     });
+    this.speechEngine.addEventListener('change', () => {
+      updateSettings({ speechEngine: this.speechEngine.value });
+    });
     this.speechVoice.addEventListener('change', () => {
-      updateSettings({ speechVoice: this.speechVoice.value });
+      const mode = getSettings().speechEngine;
+      if (mode === 'piper') updateSettings({ speechPiperVoice: this.speechVoice.value });
+      else if (mode === 'system') updateSettings({ speechVoice: this.speechVoice.value });
     });
     this.speechTest.addEventListener('click', () => {
       if (!this.app.speech.supported) {
@@ -201,38 +207,84 @@ export class SettingsView {
   refreshSpeechVoices(settings = getSettings()) {
     const supported = Boolean(this.app.speech?.supported);
     this.speechToggle.disabled = !supported;
-    this.speechVoice.disabled = !supported;
+    this.speechEngine.disabled = !supported;
     this.speechTest.disabled = !supported;
+    const modes = [
+      ['auto', t('settings.speechEngineAuto')],
+      ['system', t('settings.speechEngineSystem')],
+      ['piper', t('settings.speechEnginePiper')],
+    ];
+    this.speechEngine.innerHTML = modes.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
+    this.speechEngine.value = settings.speechEngine;
     if (!supported) {
       this.speechVoice.innerHTML = '';
+      this.speechVoice.disabled = true;
       this.speechNote.textContent = t('settings.speechUnsupported');
       return;
     }
-    const voices = this.app.getSpeechVoices()
-      .slice()
-      .sort((a, b) => (a.lang ?? '').localeCompare(b.lang ?? '') || (a.name ?? '').localeCompare(b.name ?? ''));
+    const mode = settings.speechEngine;
     this.speechVoice.innerHTML = '';
+    this.speechVoice.disabled = mode === 'auto';
     const auto = document.createElement('option');
     auto.value = '';
     auto.textContent = t('settings.speechAutomatic');
     this.speechVoice.append(auto);
-    for (const voice of voices) {
-      const option = document.createElement('option');
-      option.value = voice.voiceURI;
-      option.textContent = `${voice.name} — ${voice.lang}`;
-      this.speechVoice.append(option);
+    if (mode === 'piper') {
+      for (const voice of this.app.getPiperVoices()) {
+        const option = document.createElement('option');
+        option.value = voice.id;
+        option.textContent = t(voice.labelKey);
+        this.speechVoice.append(option);
+      }
+      this.speechVoice.value = settings.speechPiperVoice || '';
+      this.speechNote.textContent = t('settings.speechPiperHelp');
+      return;
     }
-    if (settings.speechVoice && voices.some((voice) => voice.voiceURI === settings.speechVoice)) {
-      this.speechVoice.value = settings.speechVoice;
-    } else if (settings.speechVoice) {
-      this.speechVoice.value = '';
+    if (mode === 'system' || mode === 'auto') {
+      const voices = this.app.getSpeechVoices()
+        .slice()
+        .sort((a, b) => (a.lang ?? '').localeCompare(b.lang ?? '') || (a.name ?? '').localeCompare(b.name ?? ''));
+      for (const voice of voices) {
+        const option = document.createElement('option');
+        option.value = voice.voiceURI;
+        option.textContent = `${voice.name} — ${voice.lang}`;
+        this.speechVoice.append(option);
+      }
+      if (mode === 'system') {
+        if (settings.speechVoice && voices.some((voice) => voice.voiceURI === settings.speechVoice)) {
+          this.speechVoice.value = settings.speechVoice;
+        } else if (settings.speechVoice) {
+          this.speechVoice.value = '';
+        }
+        const hasLanguageVoice = voices.some((voice) => (voice.lang ?? '').toLowerCase().startsWith(settings.language));
+        this.speechNote.textContent = !voices.length
+          ? t('settings.speechNoVoices')
+          : !hasLanguageVoice
+            ? t('settings.speechNoLanguageVoice')
+            : '';
+      } else {
+        this.speechVoice.disabled = true;
+        this.speechNote.textContent = this.app.speech.willUsePiper(settings.language)
+          ? t('settings.speechUsingPiper')
+          : t('settings.speechUsingSystem');
+      }
     }
-    const hasLanguageVoice = voices.some((voice) => (voice.lang ?? '').toLowerCase().startsWith(settings.language));
-    this.speechNote.textContent = !voices.length
-      ? t('settings.speechNoVoices')
-      : !hasLanguageVoice
-        ? t('settings.speechNoLanguageVoice')
-        : '';
+  }
+
+  handleSpeechStatus(status) {
+    if (!this.speechNote) return;
+    if (status.state === 'loading') {
+      const percent = Number.isFinite(status.progress) ? Math.round(status.progress * 100) : null;
+      this.speechNote.textContent = percent == null
+        ? t('settings.speechLoading')
+        : t('settings.speechLoadingProgress', { percent });
+    } else if (status.state === 'synthesizing') {
+      this.speechNote.textContent = t('settings.speechSynthesizing');
+    } else if (status.state === 'ready') {
+      this.speechNote.textContent = t('settings.speechReady');
+    } else if (status.state === 'error') {
+      this.speechNote.textContent = t('settings.speechError');
+    }
   }
 
   refreshPieces(settings) {

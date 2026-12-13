@@ -61,15 +61,24 @@ class App {
     setLanguage(this.settings.language, { silent: true });
     applyStaticTranslations(document);
     this.sound.setEnabled(this.settings.sound);
-    this.speech.setLanguage(this.settings.language);
-    this.speech.setEnabled(this.settings.speechEnabled);
-    this.speech.setVoice(this.settings.speechVoice);
+    this.configureSpeech(this.settings);
     this.populateLanguageSelects();
     this.bindHeader();
     this.bindGlobalKeys();
     this.bindNavigation();
     this.buildViews();
     this.speech.onVoicesChanged = () => this.views.settings?.refreshSpeechVoices?.();
+    const unlockSpeech = () => this.speech.piper.unlockAudio();
+    document.addEventListener('pointerdown', unlockSpeech, { capture: true, passive: true });
+    document.addEventListener('keydown', unlockSpeech, { capture: true });
+    this.speech.onStatus = (status) => {
+      this.views.settings?.handleSpeechStatus?.(status);
+      if (status.state === 'loading' && this.currentScreen !== 'settings' && !this.piperLoadingToast) {
+        this.piperLoadingToast = true;
+        showToast(t('settings.speechLoading'), 'info', 2200);
+      }
+      if (status.state === 'ready' || status.state === 'error') this.piperLoadingToast = false;
+    };
     onSettingsChange((settings) => this.handleSettingsChange(settings));
     onLanguageChange(() => this.refreshLanguage());
     this.showScreen('home');
@@ -145,9 +154,7 @@ class App {
     this.settings = settings;
     this.lastLanguage = settings.language;
     this.sound.setEnabled(settings.sound);
-    this.speech.setLanguage(settings.language);
-    this.speech.setEnabled(settings.speechEnabled);
-    this.speech.setVoice(settings.speechVoice);
+    this.configureSpeech(settings);
     this.applyHeaderState();
     if (languageChanged) this.refreshLanguage();
     this.views.game?.refreshAppearance();
@@ -384,20 +391,37 @@ class App {
     this.sound.play(type);
   }
 
+  configureSpeech(settings) {
+    this.speech.setLanguage(settings.language);
+    this.speech.setEnabled(settings.speechEnabled);
+    this.speech.setMode(settings.speechEngine === 'system' ? 'web' : settings.speechEngine);
+    this.speech.setWebVoice(settings.speechVoice);
+    this.speech.setPiperVoice(settings.speechPiperVoice);
+  }
+
   speak(text, options = {}) {
     if (!this.speech.supported) {
       if (!options.silent) showToast(t('settings.speechUnsupported'), 'info');
-      return false;
+      return Promise.resolve(false);
     }
-    if (!options.force && !this.settings.speechEnabled) return false;
+    if (!options.force && !this.settings.speechEnabled) return Promise.resolve(false);
     return this.speech.speak(text, {
-      language: this.settings.language,
-      voiceURI: this.settings.speechVoice,
+      language: options.language ?? this.settings.language,
+      onStatus: options.onStatus,
+      onProgress: options.onProgress,
+    }).catch((error) => {
+      console.error(error);
+      if (!options.silent) showToast(t('settings.speechError'), 'error');
+      return false;
     });
   }
 
   getSpeechVoices() {
     return this.speech.getVoices();
+  }
+
+  getPiperVoices() {
+    return this.speech.getPiperVoices();
   }
 
   getAnalystCached(fen) {
@@ -446,6 +470,7 @@ class App {
         <p>${t('settings.licenseIntro')}</p>
         <ul>
           <li>${t('settings.licenseStockfish')}</li>
+          <li>${t('settings.licensePiper')}</li>
           <li>${t('settings.licenseChessjs')}</li>
           <li>${t('settings.licensePieces')}</li>
           <li>${t('settings.licenseFonts')}</li>

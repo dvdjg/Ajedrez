@@ -36,7 +36,7 @@ No abras `index.html` con doble clic. El motor WebAssembly y los módulos ES nec
 - **Relojes** opcionales: sin límite, 3+2, 5+0, 10+0, 15+10 y 30+0, con incremento y restauración correcta al deshacer.
 - **Tableros y estilos**: seis temas, colores personalizados, tres juegos de piezas, coordenadas, puntos de jugadas legales, animaciones, resaltado del último movimiento y modo claro/oscuro/automático.
 - **Cinco idiomas**: español, inglés, francés, alemán e italiano, tanto para la interfaz como para las frases del tutor. El idioma se cambia desde la cabecera o desde Ajustes.
-- **Narración por voz opcional** de los comentarios del tutor con la Web Speech API: botón de escucha en cada comentario, narración automática configurable y selector de voces instaladas. No descarga modelos; la voz concreta y la disponibilidad de voces españolas o inglesas dependen del sistema.
+- **Narración por voz opcional** de los comentarios del tutor: botón de escucha en cada comentario, narración automática configurable y dos motores intercambiables. Usa la voz del sistema cuando existe o **Piper neuronal local** (español e inglés, incluido en la app y ejecutado en WebAssembly) para funcionar igual en móvil, escritorio o una APK, sin depender de las voces instaladas.
 - **Responsive**: interfaz adaptada a PC y teléfono, navegación inferior en móvil y tablero dimensionado para que quepa con los controles principales.
 - **Preparado para online**: la partida, el motor y la interfaz están separados; la tarjeta «Jugar online» y la sección de arquitectura describen el punto de extensión previsto sin añadir promesas de red.
 
@@ -75,6 +75,8 @@ server.mjs                    Servidor estático sin dependencias, MIME y apertu
 iniciar.cmd                   Arranque para Windows
 assets/pieces/                Piezas SVG (cburnett, merida, chessnut) y créditos
 assets/fonts/                 Inter y Fraunces con sus licencias
+assets/piper/                 Voces neuronales locales Piper (español e inglés)
+vendor/piper/                 Runtime WASM de Piper, ONNX Runtime y fonemizador
 vendor/stockfish/             Stockfish 19 lite single-thread WASM + ASM de reserva
 vendor/chessjs/               chess.js (reglas, PGN, FEN)
 src/core/                     Lógica pura, sin DOM: partida, motor, analista, calidad, aperturas,
@@ -82,7 +84,9 @@ src/core/                     Lógica pura, sin DOM: partida, motor, analista, c
 src/ui/                       Tablero, componentes, sonidos y las cinco vistas
 src/styles/                   Sistema de diseño, tablero y pantallas responsive
 tools/validate-openings.mjs   Revisa que todas las líneas de apertura sean legales
-docs/                         Arquitectura, capturas de verificación y créditos de piezas
+tools/prepare-web.mjs         Genera www/ para empaquetar la app (Capacitor/APK)
+capacitor.config.json         Configuración de referencia para envolver la app en Android
+docs/                         Arquitectura, guía de APK, capturas de verificación y créditos
 ```
 
 La entrada de la aplicación es `src/main.js`. Cada pantalla tiene su propia vista (`homeView`, `gameView`, `analysisView`, `libraryView`, `settingsView`) y comparte el tablero, los componentes y el analista.
@@ -99,14 +103,16 @@ La documentación detallada de módulos y del futuro modo online está en [`docs
 
 ## Voz
 
-La síntesis incluida usa la Web Speech API: es gratuita, no requiere descarga y aprovecha las voces instaladas en el navegador o sistema operativo. En el equipo de prueba aparecieron voces españolas de Microsoft; si no hay una voz para el idioma de la interfaz, Ajustes lo advierte y se puede elegir manualmente otra voz o instalar el idioma en el sistema.
+La aplicación incluye dos proveedores de voz intercambiables:
 
-Para una calidad neuronal garantizada en español e inglés sin depender del sistema hay dos opciones gratuitas que se pueden integrar opcionalmente:
+- **Sistema (Web Speech API)**: gratuito, cero descarga y buena calidad en escritorio cuando el sistema tiene voces instaladas.
+- **Piper neuronal local**: voces `es_ES-davefx-medium` (español, CC0) y `en_US-joe-medium` (inglés, CC0), empaquetadas en `assets/piper/voices/`. Piper y su fonemizador corren en un Web Worker con ONNX Runtime WebAssembly; no hay peticiones de red ni dependencia de voces del sistema. Es la opción portable para móvil, APK o entornos con pocas voces.
 
-- **Piper**: código MIT y ejecución WASM en el navegador; cada voz es un archivo ONNX de unos 30–115 MB con licencia propia. Hay voces españolas como `es_ES-davefx-medium` (CC0) y numerosas inglesas. Es la opción más ligera para uso local.
-- **Kokoro-82M**: pesos y código Apache 2.0, calidad alta, unos 326 MB de modelo más las voces; `kokoro-js`/Transformers.js permite ejecutarlo en el navegador y tiene tres voces españolas y 28 inglesas. La fonemización usa eSpeak NG (GPL), compatible con este proyecto GPLv3.
+En Ajustes se elige el motor: Automático (usa la voz del sistema si hay una para el idioma y, si no, Piper), Voz del sistema o Piper local. También se puede seleccionar una voz concreta. La narración automática está desactivada por defecto; los botones de escucha de cada comentario funcionan siempre.
 
-No se empaquetan esos modelos por defecto para no añadir cientos de MB ni imponer una descarga; la integración de Piper queda preparada como siguiente paso si se quiere una voz uniforme en todos los dispositivos.
+La primera vez que se usa una voz Piper se carga el modelo local de unos 63 MB y se crea la sesión ONNX; en las siguientes locuciones se reutiliza. Solo se mantiene una sesión de voz en memoria para reducir el consumo en dispositivos móviles. El runtime añade unos 30 MB y las dos voces unos 121 MB; todo va empaquetado y se carga bajo demanda. Si el motor Piper falla, el modo automático vuelve a la voz del sistema.
+
+Existe una guía de empaquetado Android en [`docs/APK.md`](docs/APK.md). Kokoro-82M u otros motores pueden añadirse como proveedores alternativos sin cambiar la interfaz: la fachada `SpeechPlayer` ya separa selección de motor, voz, síntesis, reproducción y cancelación.
 
 ## Créditos y licencias
 
@@ -115,18 +121,20 @@ No se empaquetan esos modelos por defecto para no añadir cientos de MB ni impon
 - Piezas: cburnett y merida, GPLv2+; chessnut, Apache 2.0. Proceden de los recursos de [Lichess](https://github.com/lichess-org/lila) y conservan sus licencias; ver `assets/pieces/README.md`.
 - Tipografías: Inter y Fraunces, SIL Open Font License; ver `assets/fonts/`.
 - Iconos: trazos propios inspirados en [Lucide](https://lucide.dev/), ISC.
+- Voz: Piper (MIT), ONNX Runtime Web (MIT), piper-wasm (MIT), eSpeak NG (GPLv3) y voces Dave/Joe (CC0); créditos completos en `vendor/piper/README.md` y `assets/piper/README.md`.
 - El proyecto se distribuye bajo GPLv3; consulta `LICENSE`.
 
 Las capturas de verificación están en `docs/*.png` y se generaron con el navegador durante el desarrollo.
 
 ## Verificación realizada
 
-Se probaron en navegador real: inicio y cambio de idioma, partida contra la engine, selección con puntos legales, arrastre de piezas, respuesta del motor, pista con flecha, coach y calificaciones, deshacer, reloj con incremento, guardado, biblioteca, reanudación, importación y análisis de un PGN con mate, informe con precisión y momentos clave, demostración de variante, cambio de tutor, narración de comentarios, temas claro/oscuro, cambio de tablero y piezas, y disposición móvil a 390×844. También se auditó a 320, 360 y 390 px en español y alemán que ningún botón visible recorta su texto. El motor WASM cargó correctamente y el validador de aperturas no encontró líneas ilegales.
+Se probaron en navegador real: inicio y cambio de idioma, partida contra la engine, selección con puntos legales, arrastre de piezas, respuesta del motor, pista con flecha, coach y calificaciones, deshacer, reloj con incremento, guardado, biblioteca, reanudación, importación y análisis de un PGN con mate, informe con precisión y momentos clave, demostración de variante, cambio de tutor, narración de comentarios, temas claro/oscuro, cambio de tablero y piezas, y disposición móvil a 390×844. También se auditó a 320, 360 y 390 px en español y alemán que ningún botón visible recorta su texto. Piper sintetizó correctamente en español y en inglés desde el Worker local; en este equipo solo había voces del sistema en español, por lo que el inglés usó automáticamente la voz Piper. El motor WASM cargó correctamente y el validador de aperturas no encontró líneas ilegales.
 
 ## Próximos pasos
 
 - Añadir juego online mediante un transporte WebSocket que reutilice el mismo modelo de `Game` y los mismos eventos de tablero.
 - Incorporar un servicio worker para uso offline completo tras la primera visita.
-- Valorar la integración opcional de una voz neuronal local (Piper o Kokoro) para garantizar español e inglés con independencia de las voces del sistema; ver la sección de voz en `docs/ARQUITECTURA.md`.
+- Empaquetar para Android con la guía de `docs/APK.md` si se quiere distribuir como APK.
+- Valorar Kokoro-82M u otros motores como proveedor alternativo dentro de la misma interfaz de voz.
 - Añadir tests automatizados de UI y de clasificación.
 - Opcionalmente, permitir dos jugadores en local y guardar variantes de análisis.
