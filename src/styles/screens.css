@@ -2553,8 +2553,35 @@
 }
 
 @media (max-width: 640px) {
-  #screen-game .player-bar {
+  #screen-game,
+  #screen-analysis {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  #screen-game .player-bar,
+  #screen-analysis .player-bar {
     min-height: 40px;
+    padding-left: 3px;
+    padding-right: 3px;
+  }
+
+  #screen-game .screen-head,
+  #screen-analysis .screen-head {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .board-column {
+    max-width: 100%;
+  }
+
+  .board-stage {
+    gap: 4px;
+  }
+
+  .board-toolbar {
+    margin-top: 6px;
   }
 }
 

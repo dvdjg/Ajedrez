@@ -57,8 +57,10 @@ export class PiperProvider {
         this.source = null;
       }
     }
-    const voiceId = options.voiceId ?? this.voiceForLanguage(options.language);
-    if (!voiceId) throw new Error('No hay voz Piper disponible');
+    const requested = PIPER_VOICES.find((voice) => voice.id === options.voiceId && voice.lang === options.language);
+    const voice = requested ?? PIPER_VOICES.find((item) => item.lang === options.language);
+    if (!voice) throw new Error('No hay una voz Piper para este idioma');
+    const voiceId = voice.id;
     const id = ++this.counter;
     this.latestId = id;
     this.loading.add(voiceId);

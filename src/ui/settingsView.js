@@ -5,6 +5,7 @@ import { BOARD_THEMES, PIECE_SETS } from '../core/settings.js';
 import { confirmDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
+import { voiceMatchesLanguage } from './speech.js';
 
 const PREVIEW_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O';
 
@@ -208,7 +209,6 @@ export class SettingsView {
     const supported = Boolean(this.app.speech?.supported);
     this.speechToggle.disabled = !supported;
     this.speechEngine.disabled = !supported;
-    this.speechTest.disabled = !supported;
     const modes = [
       ['auto', t('settings.speechEngineAuto')],
       ['system', t('settings.speechEngineSystem')],
@@ -219,10 +219,16 @@ export class SettingsView {
     if (!supported) {
       this.speechVoice.innerHTML = '';
       this.speechVoice.disabled = true;
+      this.speechTest.disabled = true;
       this.speechNote.textContent = t('settings.speechUnsupported');
       return;
     }
     const mode = settings.speechEngine;
+    const webVoices = this.app.getSpeechVoices()
+      .filter((voice) => voiceMatchesLanguage(voice, settings.language))
+      .sort((a, b) => (a.lang ?? '').localeCompare(b.lang ?? '') || (a.name ?? '').localeCompare(b.name ?? ''));
+    const piperVoices = this.app.getPiperVoices()
+      .filter((voice) => voice.lang === settings.language);
     this.speechVoice.innerHTML = '';
     this.speechVoice.disabled = mode === 'auto';
     const auto = document.createElement('option');
@@ -230,60 +236,48 @@ export class SettingsView {
     auto.textContent = t('settings.speechAutomatic');
     this.speechVoice.append(auto);
     if (mode === 'piper') {
-      for (const voice of this.app.getPiperVoices()) {
+      if (!piperVoices.length) {
+        this.speechVoice.disabled = true;
+        this.speechTest.disabled = true;
+        this.speechNote.textContent = t('settings.speechPiperLanguageUnsupported');
+        return;
+      }
+      for (const voice of piperVoices) {
         const option = document.createElement('option');
         option.value = voice.id;
         option.textContent = t(voice.labelKey);
         this.speechVoice.append(option);
       }
-      this.speechVoice.value = settings.speechPiperVoice || '';
+      this.speechVoice.value = piperVoices.some((voice) => voice.id === settings.speechPiperVoice)
+        ? settings.speechPiperVoice
+        : '';
+      this.speechTest.disabled = false;
       this.speechNote.textContent = t('settings.speechPiperHelp');
       return;
     }
-    if (mode === 'system' || mode === 'auto') {
-      const voices = this.app.getSpeechVoices()
-        .slice()
-        .sort((a, b) => (a.lang ?? '').localeCompare(b.lang ?? '') || (a.name ?? '').localeCompare(b.name ?? ''));
-      for (const voice of voices) {
-        const option = document.createElement('option');
-        option.value = voice.voiceURI;
-        option.textContent = `${voice.name} — ${voice.lang}`;
-        this.speechVoice.append(option);
-      }
-      if (mode === 'system') {
-        if (settings.speechVoice && voices.some((voice) => voice.voiceURI === settings.speechVoice)) {
-          this.speechVoice.value = settings.speechVoice;
-        } else if (settings.speechVoice) {
-          this.speechVoice.value = '';
-        }
-        const hasLanguageVoice = voices.some((voice) => (voice.lang ?? '').toLowerCase().startsWith(settings.language));
-        this.speechNote.textContent = !voices.length
-          ? t('settings.speechNoVoices')
-          : !hasLanguageVoice
-            ? t('settings.speechNoLanguageVoice')
-            : '';
-      } else {
-        this.speechVoice.disabled = true;
-        this.speechNote.textContent = this.app.speech.willUsePiper(settings.language)
-          ? t('settings.speechUsingPiper')
-          : t('settings.speechUsingSystem');
-      }
+    for (const voice of webVoices) {
+      const option = document.createElement('option');
+      option.value = voice.voiceURI;
+      option.textContent = `${voice.name} — ${voice.lang}`;
+      this.speechVoice.append(option);
     }
-  }
-
-  handleSpeechStatus(status) {
-    if (!this.speechNote) return;
-    if (status.state === 'loading') {
-      const percent = Number.isFinite(status.progress) ? Math.round(status.progress * 100) : null;
-      this.speechNote.textContent = percent == null
-        ? t('settings.speechLoading')
-        : t('settings.speechLoadingProgress', { percent });
-    } else if (status.state === 'synthesizing') {
-      this.speechNote.textContent = t('settings.speechSynthesizing');
-    } else if (status.state === 'ready') {
-      this.speechNote.textContent = t('settings.speechReady');
-    } else if (status.state === 'error') {
-      this.speechNote.textContent = t('settings.speechError');
+    if (mode === 'system') {
+      this.speechVoice.disabled = false;
+      if (settings.speechVoice && webVoices.some((voice) => voice.voiceURI === settings.speechVoice)) {
+        this.speechVoice.value = settings.speechVoice;
+      }
+      const available = webVoices.length > 0;
+      this.speechTest.disabled = !available;
+      this.speechNote.textContent = available ? '' : t('settings.speechNoLanguageVoice');
+    } else {
+      this.speechVoice.disabled = true;
+      const available = webVoices.length > 0 || piperVoices.length > 0;
+      this.speechTest.disabled = !available;
+      this.speechNote.textContent = webVoices.length
+        ? t('settings.speechUsingSystem')
+        : piperVoices.length
+          ? t('settings.speechUsingPiper')
+          : t('settings.speechNoLanguageVoice');
     }
   }
 

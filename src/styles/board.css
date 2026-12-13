@@ -227,9 +227,9 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 50%;
+  height: var(--eval-share, 50%);
   background: linear-gradient(180deg, #f7f3e7, #e6dfcc);
-  transition: height 0.35s var(--ease);
+  transition: height 0.35s var(--ease), width 0.35s var(--ease);
 }
 
 .evalbar.flipped .evalbar-white {
@@ -268,26 +268,45 @@
   border-radius: 8px;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .cb {
     border-width: 4px;
     border-radius: 8px;
   }
 
   .board-stage {
-    grid-template-columns: 16px minmax(0, 1fr);
-    gap: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    grid-template-columns: none;
+  }
+
+  .evalbar-slot {
+    width: 100%;
   }
 
   .evalbar {
-    width: 16px;
-    border-radius: 5px;
+    width: 100%;
+    height: 7px;
+    min-height: 7px;
+    border-radius: 999px;
+  }
+
+  .evalbar-white {
+    top: 0;
+    bottom: auto;
+    left: 0;
+    height: 100%;
+    width: var(--eval-share, 50%);
+  }
+
+  .evalbar.flipped .evalbar-white {
+    left: auto;
+    right: 0;
   }
 
   .evalbar-label {
-    font-size: 7px;
-    padding: 2px 2px;
-    top: 5px;
+    display: none;
   }
 
   .cb .coord {

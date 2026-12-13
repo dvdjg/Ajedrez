@@ -230,7 +230,7 @@ export class EvalBar {
       return;
     }
     this.element.classList.remove('is-empty');
-    this.white.style.height = `${clamp(whiteShare * 100, 3, 97)}%`;
+    this.element.style.setProperty('--eval-share', `${clamp(whiteShare * 100, 3, 97)}%`);
     this.label.textContent = text;
   }
 
@@ -255,8 +255,6 @@ export class EvalBar {
   }
 
   applyLast() {
-    this.white.style.top = this.orientation === 'w' ? 'auto' : '0';
-    this.white.style.bottom = this.orientation === 'w' ? '0' : 'auto';
     if (this.lastShare != null) this.setValue(this.lastShare, this.lastText);
   }
 }

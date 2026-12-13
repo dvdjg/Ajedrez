@@ -409,6 +409,9 @@ class App {
       language: options.language ?? this.settings.language,
       onStatus: options.onStatus,
       onProgress: options.onProgress,
+    }).then((ok) => {
+      if (!ok && !options.silent) showToast(t('settings.speechNoLanguageVoice'), 'info');
+      return ok;
     }).catch((error) => {
       console.error(error);
       if (!options.silent) showToast(t('settings.speechError'), 'error');

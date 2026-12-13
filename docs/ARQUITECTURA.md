@@ -85,7 +85,7 @@ La voz está detrás de la fachada `SpeechPlayer` (`src/ui/speech.js`), que sepa
 - `WebSpeechProvider`: Web Speech API nativa. Se usa cuando hay una voz local para el idioma en modo automático.
 - `PiperProvider` (`src/ui/piper.js`): Web Worker clásico (`vendor/piper/piper-worker.js`) que importa ONNX Runtime WebAssembly y `piper_phonemize`. Carga una voz ONNX local, ejecuta la inferencia y devuelve WAV; la reproducción se hace con Web Audio. El contexto de audio se desbloquea en el primer gesto para cumplir las políticas de autoplay móvil.
 
-El modo `auto` usa la voz del sistema si coincide con el idioma; si no, usa Piper para español o inglés. Los modos explícitos permiten forzar cualquiera de los dos. Solo se conserva una sesión ONNX en memoria y se libera al cambiar de voz; el modelo se vuelve a cargar desde disco si hace falta.
+El modo `auto` usa la voz del sistema si coincide con el idioma; si no, usa Piper para español o inglés. Los modos explícitos permiten forzar cualquiera de los dos. Las listas de voces se filtran por idioma y ambos proveedores validan que la voz elegida coincida con el texto; si no hay voz nativa, no se usa una voz de otro idioma. Solo se conserva una sesión ONNX en memoria y se libera al cambiar de voz; el modelo se vuelve a cargar desde disco si hace falta.
 
 Los proveedores deben implementar `hasVoiceForLanguage`, `speak`, `cancel` y el contrato de voces correspondiente. Añadir Kokoro u otro motor implica crear un proveedor nuevo y registrar su modo en la fachada, sin tocar las vistas de partida o análisis.
 
@@ -116,4 +116,5 @@ Navegador real (Chromium), escritorio 1280×900 y móvil 390×844:
 - Cambio entre los cinco tutores y regeneración de comentarios.
 - Web Speech API con voces españolas del sistema, botones por comentario y narración automática sin errores de consola.
 - Piper local en español e inglés desde el Worker, con progreso de carga, reproducción de audio y selector de motor/voz.
+- Filtrado estricto de voces por idioma y ocho conjuntos de piezas SVG verificados en ajustes y tablero.
 - Motor Stockfish 19 WASM cargado desde el servidor local.

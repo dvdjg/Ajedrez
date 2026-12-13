@@ -38,15 +38,19 @@ export class WebSpeechProvider {
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(clean);
-      const voice = options.voiceId
+      const explicit = options.voiceId
         ? this.getVoices().find((item) => item.voiceURI === options.voiceId)
+        : null;
+      const voice = explicit && voiceMatchesLanguage(explicit, options.language)
+        ? explicit
         : this.pickVoice(options.language);
-      if (voice) {
-        utterance.voice = voice;
-        utterance.lang = voice.lang;
-      } else {
-        utterance.lang = languageTag(options.language);
+      if (!voice) {
+        this.lastError = new Error('no-voice-for-language');
+        options.onStatus?.({ engine: 'system', state: 'error', code: 'no-voice' });
+        return false;
       }
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
       utterance.rate = options.rate ?? 0.98;
       utterance.pitch = 1;
       utterance.volume = 1;
@@ -63,10 +67,7 @@ export class WebSpeechProvider {
   pickVoice(language) {
     const voices = this.getVoices();
     const wanted = (language ?? '').toLowerCase();
-    const candidates = voices.filter((voice) => {
-      const lang = (voice.lang ?? '').toLowerCase();
-      return lang === wanted || lang.startsWith(`${wanted}-`);
-    });
+    const candidates = voices.filter((voice) => voiceMatchesLanguage(voice, language));
     if (!candidates.length) return null;
     return candidates.find((voice) => voice.localService) ?? candidates[0];
   }
@@ -195,8 +196,10 @@ export class SpeechPlayer {
   }
 }
 
-function languageTag(language) {
-  return { es: 'es-ES', en: 'en-US', fr: 'fr-FR', de: 'de-DE', it: 'it-IT' }[language] ?? language;
+export function voiceMatchesLanguage(voice, language) {
+  const wanted = String(language ?? '').toLowerCase();
+  const lang = String(voice?.lang ?? '').toLowerCase();
+  return Boolean(wanted) && (lang === wanted || lang.startsWith(`${wanted}-`));
 }
 
 function normalizeSpeechText(text) {

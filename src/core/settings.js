@@ -16,6 +16,11 @@ export const PIECE_SETS = [
   { id: 'merida', nameKey: 'settings.piecesMerida' },
   { id: 'cburnett', nameKey: 'settings.piecesClassic' },
   { id: 'chessnut', nameKey: 'settings.piecesModern' },
+  { id: 'rhosgfx', nameKey: 'settings.piecesRhosgfx' },
+  { id: 'firi', nameKey: 'settings.piecesFiri' },
+  { id: 'spatial', nameKey: 'settings.piecesSpatial' },
+  { id: 'kiwen-suwi', nameKey: 'settings.piecesKiwen' },
+  { id: 'mpchess', nameKey: 'settings.piecesMpchess' },
 ];
 
 export const DEFAULT_SETTINGS = {
