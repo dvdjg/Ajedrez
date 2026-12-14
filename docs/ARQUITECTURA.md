@@ -23,9 +23,9 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - `board.js` es el único responsable de dibujar el tablero, piezas, coordenadas, selección, arrastre, promoción visual, resaltados y flechas. Recibe FEN y movimientos legales; no calcula reglas ni elige jugadas.
 - `gameView.js` orquesta una partida: tablero, relojes, motor de juego, pistas, coach, undo, guardado y modales.
 - `analysisView.js` orquesta el análisis: navegación, análisis por posición, informe, líneas del motor, coach y demostraciones.
-- `homeView.js`, `libraryView.js` y `settingsView.js` son vistas independientes con su propio estado de presentación.
+- `homeView.js`, `libraryView.js`, `settingsView.js` y `onlineView.js` son vistas independientes con su propio estado de presentación. `onlineView` reutiliza `ChessBoard` y recibe solo instantáneas autoritativas del servidor.
 - `render.js` centraliza el render de barras de jugador, listas de jugadas y tarjetas de final.
-- `speech.js` encapsula la Web Speech API, la selección de voz por idioma, el selector manual y la cancelación de la locución.
+- `speech.js` encapsula la Web Speech API, la selección de voz por idioma, el selector manual y la cancelación de la locución. `onlineClient.js` gestiona el WebSocket, los tokens, el ping y la reconexión; `voiceChat.js` gestiona una malla WebRTC de audio con señalización por la sala.
 - `components.js` contiene modales accesibles, toasts, selector de promoción y barra de evaluación.
 - `main.js` es el compositor: navegación, ajustes, idiomas, sesión, biblioteca, motores compartidos y diálogos comunes.
 
@@ -67,16 +67,40 @@ Los perfiles de tutor (`balanced`, `tactical`, `positional`, `openings`, `endgam
 - El registro de una partida en curso se actualiza en la biblioteca; al terminar se marca `autoSaved`.
 - Exportar el JSON de la biblioteca y los PGN es la vía de portabilidad.
 
-## Extensión a juego online
+## Juego online
 
-La interfaz no habla con la red. Un modo online puede añadirse sin reescribir el tablero ni las reglas:
+El modo online es una capa independiente del modo local. No modifica `Game` ni el motor: usa `ChessBoard` para dibujar la posición y aplica únicamente las instantáneas que envía el servidor.
 
-1. Crear un `Transport` con la misma superficie que usa `GameView` para aplicar jugadas remotas: recibir `move`, `resign`, `drawOffer`, `clock`, `gameOver`.
-2. Sustituir el motor de juego por un oponente remoto: el turno y la validación siguen en `Game`, que ya acepta movimientos y serializa PGN/FEN.
-3. Añadir un servidor autoritativo (WebSocket o servicio existente) que valide legalidad, relojes y reconexión. La UI puede reutilizar la barra de jugador, el chat del tutor y la biblioteca.
-4. Mantener el analista local como evaluación privada o desactivarlo si la partida es competitiva; ya es un módulo independiente.
+### Servidor (`server.mjs`, `server/lobbyHub.js`)
 
-La tarjeta «Jugar online» de la portada documenta el próximo paso sin incluir lógica de red incompleta.
+- `server.mjs` sirve los archivos estáticos, expone `/api/health` y `/api/server-info`, escucha en la red local y adjunta un WebSocket en `/ws` usando la copia vendorizada de `ws` (`vendor/ws`).
+- `lobbyHub.js` mantiene las salas en memoria. Cada sala tiene código de seis caracteres, propietario, asientos de blancas y negras, hasta ocho miembros, un `chess.js` autoritativo, versión de partida, registro de eventos y temporizadores.
+- Los miembros reciben un token de sesión. Al reconectar con el token se reutiliza la identidad, el asiento y el nombre; sin token se crea un miembro nuevo. La desconexión tiene dos minutos de gracia y el traspaso de propiedad doce segundos.
+- El servidor valida turno, legalidad, versión, asientos, conexión de ambos jugadores, permisos de chat y permisos de voz. El cliente no aplica movimientos localmente: espera el mensaje `game` con el FEN y el historial.
+- El chat y los eventos pasan por el servidor. La voz solo usa el servidor para señalización (`voice-signal`); el audio viaja por WebRTC entre navegadores.
+- La partida termina por mate, ahogado, material insuficiente, rendición, tablas acordadas o abandono. Una nueva partida la inicia el propietario; el servidor reinicia el `chess.js` y sube la versión.
+
+### Protocolo
+
+Mensajes del cliente: `create`, `join`, `resume`, `sync`, `move` (con `version`), `resign`, `offer-draw`, `accept-draw`, `decline-draw`, `new-game`, `take-seat`, `leave-seat`, `chat`, `moderate`, `kick`, `voice` y `voice-signal`.
+
+Mensajes del servidor: `joined` (con token y snapshot), `state` (miembros, asientos, propietario y oferta de tablas), `game` (FEN, PGN, historial, último movimiento, versión y resultado), `log`, `moderation`, `kicked`, `lobby-closed`, `session-moved`, `error` y `voice-signal`.
+
+La versión evita condiciones de carrera: si llega un movimiento con una versión antigua, el servidor lo rechaza y reenvía un snapshot. La UI deshabilita las jugadas cuando no está sincronizada, está desconectada o el oponente no está presente.
+
+### Voz
+
+- `VoiceChat` crea un `RTCPeerConnection` por miembro activo y negocia ofertas con una regla determinista por identificador. Usa STUN público (`stun.l.google.com`) y no incluye TURN.
+- El micrófono se captura con `getUserMedia`; solo se activa tras una acción explícita. `navigator.mediaDevices` y `isSecureContext` condicionan la disponibilidad: en HTTP de LAN el navegador bloquea el micrófono.
+- El anfitrión puede silenciar la voz de un miembro; el servidor marca `voiceActive` como falso y los demás cierran su conexión. El silencio local del micrófono y el silencio de altavoces no cambian el estado del servidor.
+- En redes restrictivas o con NAT simétrico hace falta un TURN propio. Sin él, la malla puede no conectar aunque el resto de la sala funcione.
+
+### Límites y seguridad
+
+- Las salas no se persisten: un reinicio del servidor las elimina.
+- El token de sala es la única credencial; no hay cuentas de usuario. No expongas el servidor a Internet sin TLS, control de acceso y revisión de la red.
+- El servidor aplica límites de miembros, tamaño de mensaje, saneado de texto, rate limit de chat y validación de mensajes. No se incluye autenticación federada.
+- El audio no pasa por el servidor; el chat, los nombres y las jugadas sí. La voz usa STUN externo para descubrir la conexión.
 
 ## Voz
 
@@ -93,7 +117,7 @@ Assets:
 
 - `assets/piper/voices/`: dos voces CC0 de 63 MB cada una con sus MODEL_CARD.
 - `vendor/piper/`: ONNX Runtime Web 1.18 (MIT), piper_phonemize (MIT), datos de eSpeak NG (GPLv3) y el worker de integración.
-- Todo es local, sin CDN ni peticiones externas, y se puede empaquetar en una APK o WebView. La primera carga es bajo demanda; después se reutiliza la sesión.
+- La narración Piper es local, sin CDN ni peticiones externas, y se puede empaquetar en una APK o WebView. La primera carga es bajo demanda; después se reutiliza la sesión. El modo online sí usa la red y STUN para la voz, como se describe arriba.
 
 ## Depuración
 

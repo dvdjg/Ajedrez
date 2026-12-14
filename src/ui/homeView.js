@@ -49,7 +49,7 @@ export class HomeView {
     document.getElementById('btn-start-tutor').addEventListener('click', () => this.quickStart(true));
     document.getElementById('card-tutorial').addEventListener('click', () => this.quickStart(true));
     document.getElementById('card-analysis').addEventListener('click', () => this.app.openAnalysisCurrent());
-    document.getElementById('card-online').addEventListener('click', () => this.app.showOnlineSoon());
+    document.getElementById('card-online').addEventListener('click', () => this.app.navigate('online'));
     this.colorGroup.addEventListener('click', (event) => {
       const button = event.target.closest('[data-color]');
       if (!button) return;

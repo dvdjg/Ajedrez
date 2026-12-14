@@ -35,6 +35,7 @@ import { GameView } from './ui/gameView.js';
 import { AnalysisView } from './ui/analysisView.js';
 import { LibraryView } from './ui/libraryView.js';
 import { SettingsView } from './ui/settingsView.js';
+import { OnlineView } from './ui/onlineView.js';
 
 class App {
   constructor() {
@@ -84,7 +85,11 @@ class App {
     this.showScreen('home');
     this.views.home.activate();
     this.applyHeaderState();
-    window.addEventListener('pagehide', () => this.flushSession());
+    if (new URLSearchParams(location.search).get('sala')) this.navigate('online');
+    window.addEventListener('pagehide', () => {
+      this.flushSession();
+      this.views.online?.handlePageHide?.();
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.views.game?.handleVisibility(false);
       else this.views.game?.handleVisibility(true);
@@ -97,6 +102,7 @@ class App {
     this.views.analysis = new AnalysisView(this);
     this.views.library = new LibraryView(this);
     this.views.settings = new SettingsView(this);
+    this.views.online = new OnlineView(this);
   }
 
   bindNavigation() {
@@ -159,6 +165,7 @@ class App {
     if (languageChanged) this.refreshLanguage();
     this.views.game?.refreshAppearance();
     this.views.analysis?.refreshAppearance();
+    this.views.online?.refreshAppearance?.();
     const view = this.views[this.currentScreen];
     view?.refresh?.();
   }
@@ -166,7 +173,7 @@ class App {
   refreshLanguage() {
     applyStaticTranslations(document);
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online']) {
       this.views[name]?.refreshLanguage?.();
     }
   }
@@ -184,13 +191,27 @@ class App {
     });
   }
 
-  navigate(name) {
+  async navigate(name) {
     if (!this.views[name]) name = 'home';
+    if (this.currentScreen === 'online' && name !== 'online') {
+      if (this.views.online?.isInRoom()) {
+        const confirmed = await confirmDialog({
+          title: t('online.leaveConfirmTitle'),
+          message: t('online.leaveConfirmText'),
+          confirmLabel: t('online.leave'),
+        });
+        if (!confirmed) return;
+        this.views.online.leaveRoom({ silent: true });
+      } else {
+        this.views.online?.deactivate?.();
+      }
+    }
     if (name === this.currentScreen) {
       if (name === 'home') this.views.home.refresh();
       if (name === 'library') this.views.library.refresh();
       if (name === 'settings') this.views.settings.refresh();
       if (name === 'analysis') this.views.analysis.refresh();
+      if (name === 'online') this.views.online.refresh();
       return;
     }
     if (this.currentScreen === 'game' && name !== 'game') {
@@ -556,10 +577,6 @@ class App {
       body.querySelector('#pgn-textarea').value = text;
     });
     setTimeout(() => body.querySelector('#pgn-textarea')?.focus(), 60);
-  }
-
-  showOnlineSoon() {
-    showToast(t('online.message'), 'info', 3600);
   }
 
   clearSavedGames() {

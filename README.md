@@ -1,9 +1,9 @@
 # Ajedrez
 Ajedrez portable
 
-Aplicación de ajedrez completa para navegador, en local, con motor Stockfish 19 compilado a WebAssembly, tutor multilingüe, análisis con informe de precisión y demostración de mejores líneas, biblioteca de aperturas y consejos de finales.
+Aplicación de ajedrez completa para navegador, en local, con motor Stockfish 19 compilado a WebAssembly, tutor multilingüe, análisis con informe de precisión y demostración de mejores líneas, biblioteca de aperturas y consejos de finales. Incluye salas online con enlace, chat y voz WebRTC entre navegadores conectados al mismo servidor.
 
-No necesita internet ni instalar dependencias: el motor, las piezas, las fuentes y las librerías están incluidas en el repositorio. Solo hace falta Node.js 18 o superior para servir los archivos por HTTP.
+El modo local no necesita internet ni instalar dependencias: el motor, las piezas, las fuentes y las librerías están incluidas en el repositorio. Solo hace falta Node.js 18 o superior para servir los archivos por HTTP. El modo online usa ese mismo servidor y no requiere cuentas ni un proveedor externo de salas.
 
 ## Arranque rápido
 
@@ -38,7 +38,18 @@ No abras `index.html` con doble clic. El motor WebAssembly y los módulos ES nec
 - **Cinco idiomas**: español, inglés, francés, alemán e italiano, tanto para la interfaz como para las frases del tutor. El idioma se cambia desde la cabecera o desde Ajustes.
 - **Narración por voz opcional** de los comentarios del tutor: botón de escucha en cada comentario, narración automática configurable y dos motores intercambiables. Usa la voz del sistema cuando existe o **Piper neuronal local** (español e inglés, incluido en la app y ejecutado en WebAssembly) para funcionar igual en móvil, escritorio o una APK, sin depender de las voces instaladas.
 - **Responsive**: interfaz adaptada a PC y teléfono, navegación inferior en móvil y tablero dimensionado para que quepa con los controles principales.
-- **Preparado para online**: la partida, el motor y la interfaz están separados; la tarjeta «Jugar online» y la sección de arquitectura describen el punto de extensión previsto sin añadir promesas de red.
+- **Salas online (beta)**: crea una sala, comparte el enlace y jugad desde dos navegadores. Incluye asientos de blancas y negras, espectadores, chat, presencia, reconexión, traspaso de anfitrión, expulsión y silenciado de chat o voz. La partida la valida el servidor con chess.js; el cliente no aplica jugadas por su cuenta.
+- **Voz online**: malla WebRTC entre los miembros de la sala, con micrófono, silencio local, silencio de altavoces y moderación del anfitrión. Usa STUN público para descubrir la conexión; no incluye TURN. El micrófono requiere HTTPS o localhost.
+
+## Juego online
+
+La sala se crea desde la tarjeta **Sala online** de la portada. El servidor genera un código de seis caracteres y un enlace con `?sala=`. Para jugar desde otro dispositivo de la misma red, comparte el enlace LAN que muestra **Copiar enlace** (por ejemplo, `http://192.168.1.134:4173/?sala=ABC123`). El anfitrión ocupa inicialmente las blancas; al entrar la segunda persona se ocupa el asiento libre y la partida empieza automáticamente. Los demás miembros entran como espectadores y pueden sentarse si queda un asiento antes de empezar.
+
+Las salas viven en memoria: si reinicias el servidor se cierran. Hay un máximo de ocho miembros por sala. El servidor guarda el estado autoritativo, valida cada jugada con chess.js, aplica versiones para rechazar movimientos obsoletos y conserva tokens de sesión para reconectar durante dos minutos. Si el anfitrión se desconecta, el traspaso se produce a los doce segundos. El anfitrión puede expulsar, silenciar el chat o silenciar la voz de otros miembros.
+
+La voz usa WebRTC entre navegadores. En localhost funciona sin configuración; desde otro dispositivo necesita HTTPS y, en redes restrictivas, un servidor TURN propio que no se incluye. El servidor solo retransmite la señalización; el audio no pasa por él. El chat y los eventos de la sala sí pasan por el servidor. Para activar HTTPS, define `HTTPS_KEY` y `HTTPS_CERT` con las rutas a los archivos PEM antes de arrancar `node server.mjs`.
+
+El servidor escucha en la red local y no tiene autenticación de usuarios más allá del token de sala. No lo expongas directamente a Internet sin TLS, control de acceso y revisión de las reglas de tu red.
 
 ## Niveles
 
@@ -63,7 +74,7 @@ La precisión es una estimación basada en la variación esperada de la evaluaci
 
 ## Uso y privacidad
 
-Las partidas, ajustes y sesión se guardan solo en el navegador (`localStorage`). No hay cuentas, telemetría ni peticiones externas. Para conservar datos entre navegadores o equipos, exporta el PGN o el JSON de la biblioteca.
+Las partidas, ajustes y sesión se guardan solo en el navegador (`localStorage`). No hay cuentas ni telemetría. El modo local no hace peticiones externas. El modo online envía al servidor elegido el estado de la sala, el chat y la señalización de voz; el audio viaja directamente entre navegadores cuando la red lo permite, con STUN público para descubrir la conexión. Para conservar datos entre navegadores o equipos, exporta el PGN o el JSON de la biblioteca.
 
 Si el navegador bloquea el almacenamiento local, la partida sigue siendo jugable, pero no se conservará al cerrar.
 
@@ -71,7 +82,8 @@ Si el navegador bloquea el almacenamiento local, la partida sigue siendo jugable
 
 ```text
 index.html                    Estructura de pantallas, iconos SVG y textos estáticos
-server.mjs                    Servidor estático sin dependencias, MIME y apertura del navegador
+server.mjs                    Servidor estático, API de red y WebSocket de salas; apertura del navegador
+server/lobbyHub.js            Autoridad de salas: asientos, movimientos, chat, moderación y voz
 iniciar.cmd                   Arranque para Windows
 assets/pieces/                Piezas SVG (cburnett, merida, chessnut) y créditos
 assets/fonts/                 Inter y Fraunces con sus licencias
@@ -81,7 +93,8 @@ vendor/stockfish/             Stockfish 19 lite single-thread WASM + ASM de rese
 vendor/chessjs/               chess.js (reglas, PGN, FEN)
 src/core/                     Lógica pura, sin DOM: partida, motor, analista, calidad, aperturas,
                               finales, informe, almacenamiento, ajustes e i18n
-src/ui/                       Tablero, componentes, sonidos y las cinco vistas
+src/ui/                       Tablero, componentes, sonidos, las seis vistas y el cliente online
+vendor/ws/                    Servidor WebSocket vendorizado (MIT)
 src/styles/                   Sistema de diseño, tablero y pantallas responsive
 tools/validate-openings.mjs   Revisa que todas las líneas de apertura sean legales
 tools/prepare-web.mjs         Genera www/ para empaquetar la app (Capacitor/APK)
@@ -89,7 +102,7 @@ capacitor.config.json         Configuración de referencia para envolver la app 
 docs/                         Arquitectura, guía de APK, capturas de verificación y créditos
 ```
 
-La entrada de la aplicación es `src/main.js`. Cada pantalla tiene su propia vista (`homeView`, `gameView`, `analysisView`, `libraryView`, `settingsView`) y comparte el tablero, los componentes y el analista.
+La entrada de la aplicación es `src/main.js`. Cada pantalla tiene su propia vista (`homeView`, `gameView`, `analysisView`, `libraryView`, `settingsView`, `onlineView`) y comparte el tablero, los componentes y el analista. El transporte online está en `onlineClient.js` y la voz en `voiceChat.js`.
 
 ## Depuración y ampliación
 
@@ -99,7 +112,7 @@ La entrada de la aplicación es `src/main.js`. Cada pantalla tiene su propia vis
 - Los temas y juegos de piezas se declaran en `src/core/settings.js` y se aplican con `src/ui/render.js`.
 - El tablero es un componente aislado (`src/ui/board.js`) que solo recibe FEN, jugadas legales y flechas; no conoce el motor ni la partida.
 
-La documentación detallada de módulos y del futuro modo online está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+La documentación detallada de módulos y del modo online está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 ## Voz
 
@@ -120,6 +133,7 @@ Existe una guía de empaquetado Android en [`docs/APK.md`](docs/APK.md). Kokoro-
 - Reglas, FEN y PGN: [chess.js](https://github.com/jhlywa/chess.js), licencia BSD.
 - Piezas: cburnett y merida (GPLv2+), chessnut (Apache 2.0), RhosGFX (CC0), Firi y Kiwen Suwi (CC BY 4.0), Spatial (MIT) y MPchess (GPLv3+). Proceden de Lichess o de los repositorios de sus autores y conservan sus licencias; ver `assets/pieces/README.md`. No se incluyen los conjuntos CC BY-NC-SA (Staunty, Tatiana, Maestro, etc.) por incompatibilidad con la distribución GPLv3.
 - Tipografías: Inter y Fraunces, SIL Open Font License; ver `assets/fonts/`.
+- WebSocket: [ws](https://github.com/websockets/ws), MIT, vendorizado en `vendor/ws`. La voz usa las APIs nativas WebRTC del navegador.
 - Iconos: trazos propios inspirados en [Lucide](https://lucide.dev/), ISC.
 - Voz: Piper (MIT), ONNX Runtime Web (MIT), piper-wasm (MIT), eSpeak NG (GPLv3) y voces Dave/Joe (CC0); créditos completos en `vendor/piper/README.md` y `assets/piper/README.md`.
 - El proyecto se distribuye bajo GPLv3; consulta `LICENSE`.
@@ -130,9 +144,11 @@ Las capturas de verificación están en `docs/*.png` y se generaron con el naveg
 
 Se probaron en navegador real: inicio y cambio de idioma, partida contra la engine, selección con puntos legales, arrastre de piezas, respuesta del motor, pista con flecha, coach y calificaciones, deshacer, reloj con incremento, guardado, biblioteca, reanudación, importación y análisis de un PGN con mate, informe con precisión y momentos clave, demostración de variante, cambio de tutor, narración de comentarios, temas claro/oscuro, cambio de tablero y piezas, y disposición móvil a 390×844. También se auditó a 320, 360 y 390 px en español y alemán que ningún botón visible recorta su texto. Piper sintetizó correctamente en español y en inglés desde el Worker local; en este equipo solo había voces del sistema en español, por lo que el inglés usó automáticamente la voz Piper. Se comprobó el filtrado de voces por idioma en español, inglés y francés, el tablero a ancho completo en 320/390 px y los ocho conjuntos de piezas. El motor WASM cargó correctamente y el validador de aperturas no encontró líneas ilegales.
 
+En el modo online se probaron con dos sesiones de Chrome visibles la creación y unión por enlace, el inicio automático, movimientos validados por el servidor, historial, chat, silencio y reactivación del chat, silencio de voz, expulsión, traspaso de anfitrión tras desconexión, reconexión con token, nueva partida y resultado por tablas y abandono. La malla de voz se verificó con dos pistas de audio sintéticas en ambas sesiones: las conexiones WebRTC llegaron a `connected`, se recibió audio remoto y funcionaron los controles de micrófono y auriculares. No se ha probado con micrófonos físicos ni con TURN en una red restrictiva. La interfaz móvil se revisó a 390×844 sin desbordamiento horizontal.
+
 ## Próximos pasos
 
-- Añadir juego online mediante un transporte WebSocket que reutilice el mismo modelo de `Game` y los mismos eventos de tablero.
+- Servir el modo online por HTTPS y añadir un TURN propio para voz en redes restrictivas.
 - Incorporar un servicio worker para uso offline completo tras la primera visita.
 - Empaquetar para Android con la guía de `docs/APK.md` si se quiere distribuir como APK.
 - Valorar Kokoro-82M u otros motores como proveedor alternativo dentro de la misma interfaz de voz.
