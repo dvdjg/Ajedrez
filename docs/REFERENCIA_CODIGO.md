@@ -360,6 +360,7 @@ Funciones de render compartidas; no mantienen estado.
 ### `src/ui/speech.js`
 
 - `WebSpeechProvider`: Web Speech API; campos `supported`, `voices`, `onVoicesChanged`, `lastError`; métodos `getVoices`, `loadVoices`, `hasVoiceForLanguage`, `speak`, `pickVoice`, `cancel`, `isSpeaking`.
+- El constructor de `ChessBoard` aplica `is-disabled` cuando `interactive: false`, de modo que los tableros de vista previa (Inicio y Ajustes) permiten el arrastre vertical de la pantalla (`touch-action: pan-y`).
 - `SpeechPlayer`: fachada de voz; hooks `onSpeakStart`, `onSpeakEnd` y `onAmplitude` para sincronizar el avatar; método `getAvatarProfile(language)` para deducir el género de la voz; campos `web`, `piper`, `providers`, `supported`, `language`, `mode`, `enabled`, `webVoiceURI`, `piperVoiceId`, `onVoicesChanged`, `onStatus`; métodos `registerProvider`, `getVoices`, `getPiperVoices`, `setLanguage`, `setMode`, `setEnabled`, `setWebVoice`, `setPiperVoice`, `resolveEngine`, `willUsePiper`, `speak`, `preloadPiper`, `cancel`, `isSpeaking`.
 - `voiceMatchesLanguage(voice,language)`, `normalizeSpeechText(text)`: helpers.
 - Consumidores: `App.configureSpeech/speak`, ajustes, tutor y análisis.

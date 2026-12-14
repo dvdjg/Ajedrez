@@ -33,6 +33,8 @@ export class SettingsView {
     this.speechVoice = document.getElementById('settings-speech-voice');
     this.speechNote = document.getElementById('settings-speech-note');
     this.speechTest = document.getElementById('settings-speech-test');
+    this.narratePlayer = document.getElementById('settings-narrate-player');
+    this.commentaryLevel = document.getElementById('settings-commentary-level');
     this.updateChecks = document.getElementById('settings-update-checks');
     this.speechDownloadRow = document.getElementById('settings-speech-download-row');
     this.speechDownload = document.getElementById('settings-speech-download');
@@ -100,6 +102,12 @@ export class SettingsView {
     this.updateChecks.addEventListener('change', () => {
       updateSettings({ checkUpdates: this.updateChecks.checked });
     });
+    this.narratePlayer.addEventListener('change', () => {
+      updateSettings({ narratePlayerMoves: this.narratePlayer.checked });
+    });
+    this.commentaryLevel.addEventListener('change', () => {
+      updateSettings({ commentaryLevel: this.commentaryLevel.value });
+    });
     this.speechDownload.addEventListener('click', () => this.downloadSpeechVoice());
     this.speechTest.addEventListener('click', () => {
       if (!this.app.speech.supported) {
@@ -165,7 +173,9 @@ export class SettingsView {
     this.refreshAppearanceButtons(settings);
     this.refreshToggles(settings);
     this.depthSelect.value = settings.analysisDepth;
+    this.commentaryLevel.value = settings.commentaryLevel;
     this.speechToggle.checked = settings.speechEnabled;
+    this.narratePlayer.checked = settings.narratePlayerMoves;
     this.refreshSpeechVoices(settings);
     this.refreshSpeechDownload(settings);
     document.getElementById('settings-light-square').value = settings.customBoard.light;

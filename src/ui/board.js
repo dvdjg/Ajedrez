@@ -78,6 +78,7 @@ export class ChessBoard {
     this.root.addEventListener('pointerup', (event) => this.onPointerUp(event));
     this.root.addEventListener('pointercancel', () => this.cancelPointer());
     this.root.addEventListener('contextmenu', (event) => event.preventDefault());
+    this.root.classList.toggle('is-disabled', !this.options.interactive);
   }
 
   setInteractive(value) {

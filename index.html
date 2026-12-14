@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.6">
+  <meta name="ajedrez-version" content="1.0.7">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -677,6 +677,14 @@
               <div class="setting-label"><strong data-i18n="settings.analysisDepth">Profundidad de análisis</strong><small data-i18n="settings.analysisDepthHelp">A mayor profundidad, más precisión y más tiempo de espera.</small></div>
               <label class="select-field"><select id="settings-depth"><option value="quick" data-i18n="analysis.depthQuick">Rápida</option><option value="balanced" data-i18n="analysis.depthBalanced">Equilibrada</option><option value="deep" data-i18n="analysis.depthDeep">Profunda</option><option value="max" data-i18n="analysis.depthMax">Máxima</option></select></label>
             </div>
+            <div class="setting-row compact-row">
+              <div class="setting-label"><strong data-i18n="settings.commentaryLevel">Nivel de comentarios</strong><small data-i18n="settings.commentaryLevelHelp">Normal, ampliado (teoría, transposiciones, riesgos) o centrado en amenazas y debilidades.</small></div>
+              <label class="select-field"><select id="settings-commentary-level">
+                <option value="normal" data-i18n="settings.commentaryNormal">Normal</option>
+                <option value="extended" data-i18n="settings.commentaryExtended">Ampliado</option>
+                <option value="threats" data-i18n="settings.commentaryThreats">Amenazas y debilidades</option>
+              </select></label>
+            </div>
           </div>
         </section>
 
@@ -684,6 +692,7 @@
           <header class="card-head"><div><h2 data-i18n="settings.voiceTitle">Voz del tutor</h2></div><span class="card-icon"><svg class="ic"><use href="#i-volume"></use></svg></span></header>
           <div class="toggle-list">
             <label class="toggle-row"><span><strong data-i18n="settings.speechEnabled">Narrar los comentarios automáticamente</strong><small class="toggle-help" data-i18n="settings.speechHelp">La voz se genera con las voces del navegador y del sistema; la calidad depende del dispositivo.</small></span><input type="checkbox" id="settings-speech"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="settings.narratePlayerMoves">Narrar también mis jugadas</strong><small class="toggle-help" data-i18n="settings.narratePlayerMovesHelp">Si se desactiva, el narrador solo lee los comentarios de las jugadas del rival.</small></span><input type="checkbox" id="settings-narrate-player"><span class="switch"></span></label>
             <div class="setting-row compact-row">
               <div class="setting-label"><strong data-i18n="settings.speechEngine">Motor de voz</strong></div>
               <label class="select-field"><select id="settings-speech-engine"></select></label>
@@ -726,7 +735,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.6</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.7</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

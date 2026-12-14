@@ -425,6 +425,8 @@ export class GameView {
       quality,
       beforeAnalysis,
       opening,
+      previousOpening: ply > 0 ? detectOpening(this.game.chess.history().slice(0, ply)) : null,
+      commentaryLevel: getSettings().commentaryLevel,
       playerColor: this.game.playerColor,
       tutorId: this.game.tutorProfile,
     });
@@ -433,7 +435,15 @@ export class GameView {
     } else {
       this.game.setCoachEntry(ply, { san: move.san, color: move.color, text, quality });
     }
-    if (this.viewActive && getSettings().speechEnabled) this.app.speak(text, { silent: true });
+    const willAnnotate = this.analysisEnabled && this.shouldAnnotate() && !this.game.isOver;
+    if (this.viewActive && getSettings().speechEnabled && !willAnnotate && this.shouldNarrateMove(move)) {
+      this.app.speak(text, { silent: true });
+    }
+  }
+
+  shouldNarrateMove(move) {
+    if (!this.game || !move) return false;
+    return move.color !== this.game.playerColor || Boolean(getSettings().narratePlayerMoves);
   }
 
   ensureCoachEntries() {
@@ -460,6 +470,8 @@ export class GameView {
           quality,
           beforeAnalysis: this.app.getAnalystCached(move.before),
           opening,
+          previousOpening: index > 0 ? detectOpening(historySan.slice(0, index)) : null,
+          commentaryLevel: getSettings().commentaryLevel,
           playerColor: this.game.playerColor,
           tutorId: this.game.tutorProfile,
         });
@@ -577,9 +589,11 @@ export class GameView {
       });
       if (!quality) {
         this.annotated.delete(ply);
+        this.speakCoachFallback(gameRef, ply, move);
         return;
       }
-      const opening = detectOpening(gameRef.chess.history().slice(0, ply + 1));
+      const historySan = gameRef.chess.history();
+      const opening = detectOpening(historySan.slice(0, ply + 1));
       const text = describeMove({
         move,
         fenBefore: move.before,
@@ -588,6 +602,8 @@ export class GameView {
         quality,
         beforeAnalysis: before,
         opening,
+        previousOpening: ply > 0 ? detectOpening(historySan.slice(0, ply)) : null,
+        commentaryLevel: getSettings().commentaryLevel,
         playerColor: gameRef.playerColor,
         tutorId: gameRef.tutorProfile,
       });
@@ -602,9 +618,24 @@ export class GameView {
       this.renderCoachPanel();
       if (this.activeTab !== 'coach') this.coachDot.hidden = false;
       this.app.saveSessionFor(gameRef);
+      if (
+        this.viewActive
+        && getSettings().speechEnabled
+        && this.shouldNarrateMove(move)
+      ) {
+        this.app.speak(text, { silent: true });
+      }
     } catch {
       this.annotated.delete(ply);
+      const moveAgain = this.game?.moveLog?.[ply];
+      if (moveAgain) this.speakCoachFallback(this.game, ply, moveAgain);
     }
+  }
+
+  speakCoachFallback(gameRef, ply, move) {
+    if (!this.viewActive || !getSettings().speechEnabled || !this.shouldNarrateMove(move)) return;
+    const text = gameRef.getCoachEntry(ply)?.text;
+    if (text) this.app.speak(text, { silent: true });
   }
 
   async maybeEngineMove() {
@@ -1216,6 +1247,8 @@ export class GameView {
         quality,
         beforeAnalysis: this.app.getAnalystCached(move.before),
         opening,
+        previousOpening: index > 0 ? detectOpening(history.slice(0, index)) : null,
+        commentaryLevel: getSettings().commentaryLevel,
         playerColor: this.game.playerColor,
         tutorId: this.game.tutorProfile,
       });

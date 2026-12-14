@@ -52,6 +52,8 @@ export const DEFAULT_SETTINGS = {
   preferredTime: 'none',
   preferredTutor: 'balanced',
   speechEnabled: true,
+  narratePlayerMoves: true,
+  commentaryLevel: 'normal',
   checkUpdates: true,
   speechEngine: 'auto',
   speechVoice: '',

@@ -23,6 +23,8 @@ export function describeMove({
   opening,
   playerColor,
   tutorId = 'balanced',
+  commentaryLevel = 'normal',
+  previousOpening = null,
 }) {
   if (!move) return '';
   const chessAfter = safeChess(fenAfter);
@@ -42,6 +44,14 @@ export function describeMove({
         seed,
       ),
     );
+  }
+
+  const extended = commentaryLevel !== 'normal';
+  if (extended) {
+    const extra = extendedCommentary({
+      move, chessAfter, fenBefore, ply, quality, opening, previousOpening, commentaryLevel,
+    });
+    sentences.push(...extra);
   }
 
   sentences.push(baseSentence(move, chessAfter));
@@ -64,7 +74,65 @@ export function describeMove({
     if (strategic) sentences.push(strategic);
   }
 
-  return dedupe(sentences).slice(0, 5).join(' ');
+  return dedupe(sentences).slice(0, extended ? 7 : 5).join(' ');
+}
+
+
+function extendedCommentary({ move, chessAfter, fenBefore, ply, quality, opening, previousOpening, commentaryLevel }) {
+  const notes = [];
+  const openName = opening ? openingDisplayName(opening, getLanguage()) : '';
+  const previousName = previousOpening ? openingDisplayName(previousOpening, getLanguage()) : '';
+  const inBook = openingsInBook(fenBefore, move.san);
+  const isGambit = /gambit|gambito/i.test(openName) || /gambit|gambito/i.test(previousName);
+  if (inBook && opening && opening.matchedPlies >= ply + 1 && ply < 24) {
+    notes.push(t('coach.extendedBook'));
+  } else if (isGambit && !inBook && ply < 24) {
+    notes.push(t('coach.extendedGambitDeclined'));
+  }
+  if (previousOpening && opening && previousName && previousName !== openName && previousOpening.eco !== opening.eco && ply > 0) {
+    notes.push(t('coach.extendedTransposition', { name: openName }));
+  }
+  if (!chessAfter) return notes;
+  const enemy = move.color === 'w' ? 'b' : 'w';
+  const ownHanging = move.piece !== 'k' && move.piece !== 'p' && isHanging(chessAfter, move.to, move.color, enemy);
+  const sacrifice = quality?.key === 'brilliant'
+    || (ownHanging && move.captured && (PIECE_VALUES[move.piece] ?? 0) > (PIECE_VALUES[move.captured] ?? 0));
+  if (sacrifice) notes.push(t('coach.extendedBrave'));
+  else if (ownHanging) {
+    notes.push(t('coach.extendedRisky', { piece: piece(move.piece, 'nom'), square: move.to }));
+  }
+  if (!inBook && !move.captured && ply < 16 && !move.san.includes('#') && ['q', 'k'].includes(move.piece)) {
+    notes.push(t('coach.extendedRare'));
+  }
+  const threats = threatsCreated(chessAfter, move);
+  if (threats.length) {
+    const list = threats.map((item) => t('coach.threatItem', { piece: piece(item.type, 'nom'), square: item.square })).join(', ');
+    notes.push(t('coach.threatsCreated', { list }));
+  } else if (commentaryLevel === 'threats') {
+    notes.push(t('coach.threatsNone'));
+  }
+  const ownWeak = ownWeaknesses(chessAfter, move);
+  if (ownWeak.length) {
+    const item = ownWeak[0];
+    notes.push(t('coach.weaknessHanging', { piece: piece(item.type, 'nom'), square: item.square }));
+  }
+  return notes;
+}
+
+function threatsCreated(chess, move) {
+  const enemy = move.color === 'w' ? 'b' : 'w';
+  return piecesOfColor(chess, enemy)
+    .filter((item) => item.type !== 'k' && isHanging(chess, item.square, enemy, move.color))
+    .sort((a, b) => (PIECE_VALUES[b.type] ?? 0) - (PIECE_VALUES[a.type] ?? 0))
+    .slice(0, 2);
+}
+
+function ownWeaknesses(chess, move) {
+  const enemy = move.color === 'w' ? 'b' : 'w';
+  return piecesOfColor(chess, move.color)
+    .filter((item) => item.type !== 'k' && item.type !== 'p' && isHanging(chess, item.square, move.color, enemy))
+    .sort((a, b) => (PIECE_VALUES[b.type] ?? 0) - (PIECE_VALUES[a.type] ?? 0))
+    .slice(0, 2);
 }
 
 function baseSentence(move, chessAfter) {
