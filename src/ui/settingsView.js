@@ -32,6 +32,7 @@ export class SettingsView {
   }
 
   bind() {
+    document.getElementById('settings-back').addEventListener('click', () => this.app.navigateBack());
     this.boardThemes.addEventListener('click', (event) => {
       const button = event.target.closest('[data-theme]');
       if (!button) return;

@@ -46,6 +46,7 @@ class App {
     this.speech = new SpeechPlayer();
     this.views = {};
     this.currentScreen = 'home';
+    this.navStack = [];
     this.sessionRecord = loadSession();
     this.activeGame = null;
     this.playEngine = null;
@@ -84,6 +85,7 @@ class App {
     onLanguageChange(() => this.refreshLanguage());
     this.showScreen('home');
     this.views.home.activate();
+    this.updateBackButtons();
     this.applyHeaderState();
     if (new URLSearchParams(location.search).get('sala')) this.navigate('online');
     window.addEventListener('pagehide', () => {
@@ -191,8 +193,9 @@ class App {
     });
   }
 
-  async navigate(name) {
+  async navigate(name, options = {}) {
     if (!this.views[name]) name = 'home';
+    const fromHistory = Boolean(options.fromHistory);
     if (this.currentScreen === 'online' && name !== 'online') {
       if (this.views.online?.isInRoom()) {
         const confirmed = await confirmDialog({
@@ -214,6 +217,19 @@ class App {
       if (name === 'online') this.views.online.refresh();
       return;
     }
+    if (fromHistory) {
+      const index = this.navStack.lastIndexOf(name);
+      this.navStack = index >= 0 ? this.navStack.slice(0, index) : [];
+    } else if (name === 'home') {
+      this.navStack = [];
+    } else {
+      const index = this.navStack.lastIndexOf(name);
+      if (index >= 0) this.navStack = this.navStack.slice(0, index);
+      else if (this.currentScreen !== 'home') {
+        this.navStack.push(this.currentScreen);
+        if (this.navStack.length > 20) this.navStack.shift();
+      }
+    }
     if (this.currentScreen === 'game' && name !== 'game') {
       this.views.game.deactivate();
     }
@@ -222,6 +238,21 @@ class App {
     }
     this.showScreen(name);
     this.views[name].activate?.();
+    this.updateBackButtons();
+  }
+
+  async navigateBack() {
+    const previous = this.navStack[this.navStack.length - 1];
+    if (!previous) return;
+    await this.navigate(previous, { fromHistory: true });
+  }
+
+  updateBackButtons() {
+    const canGoBack = this.navStack.length > 0;
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back']) {
+      const button = document.getElementById(id);
+      if (button) button.hidden = !canGoBack;
+    }
   }
 
   showScreen(name) {

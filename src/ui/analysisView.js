@@ -120,7 +120,7 @@ export class AnalysisView {
   }
 
   bind() {
-    document.getElementById('analysis-back').addEventListener('click', () => this.app.navigate('home'));
+    document.getElementById('analysis-back').addEventListener('click', () => this.app.navigateBack());
     document.getElementById('analysis-import').addEventListener('click', () => this.openImport());
     document.getElementById('analysis-empty-import').addEventListener('click', () => this.openImport());
     document.getElementById('analysis-empty-library').addEventListener('click', () => this.app.navigate('library'));

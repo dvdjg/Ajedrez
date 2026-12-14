@@ -109,7 +109,7 @@ export class GameView {
   }
 
   bind() {
-    document.getElementById('game-back').addEventListener('click', () => this.app.navigate('home'));
+    document.getElementById('game-back').addEventListener('click', () => this.app.navigateBack());
     document.getElementById('game-menu-btn').addEventListener('click', () => this.showGameMenu());
     this.undoButton.addEventListener('click', () => this.undo());
     this.hintButton.addEventListener('click', () => this.showHint());

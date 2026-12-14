@@ -218,7 +218,7 @@ export class OnlineView {
       if (this.codeInput.value.trim()) this.joinFromForm();
       else this.createFromForm();
     });
-    this.backButton.addEventListener('click', () => this.app.navigate('home'));
+    this.backButton.addEventListener('click', () => this.app.navigateBack());
     this.leaveButton.addEventListener('click', () => this.leaveAndExit());
     this.copyButton.addEventListener('click', () => this.copyShareLink());
     this.linkCopyButton.addEventListener('click', () => this.copyShareLink());

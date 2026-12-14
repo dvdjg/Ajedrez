@@ -43,6 +43,8 @@ No abras `index.html` con doble clic. El motor WebAssembly y los módulos ES nec
 
 ## Juego online
 
+El hub público de referencia está desplegado en https://ajedrez-online.david-jugon-f94.workers.dev/ (Cloudflare Workers, Durable Object y assets en el mismo origen). Para desplegarlo o cambiarlo, usa [`deploy/cloudflare`](deploy/cloudflare/README.md). El paquete de Cloudflare excluye las voces Piper porque superan el límite de 25 MiB por archivo; en la nube se usan voces del sistema, mientras que la app local y la APK conservan Piper.
+
 La sala se crea desde la tarjeta **Sala online** de la portada. El servidor genera un código de seis caracteres y un enlace con `?sala=`. Para jugar desde otro dispositivo de la misma red, comparte el enlace LAN que muestra **Copiar enlace** (por ejemplo, `http://192.168.1.134:4173/?sala=ABC123`). El anfitrión ocupa inicialmente las blancas; al entrar la segunda persona se ocupa el asiento libre y la partida empieza automáticamente. Los demás miembros entran como espectadores y pueden sentarse si queda un asiento antes de empezar.
 
 Las salas viven en memoria: si reinicias el servidor se cierran. Hay un máximo de ocho miembros por sala. El servidor guarda el estado autoritativo, valida cada jugada con chess.js, aplica versiones para rechazar movimientos obsoletos y conserva tokens de sesión para reconectar durante dos minutos. Si el anfitrión se desconecta, el traspaso se produce a los doce segundos. El anfitrión puede expulsar, silenciar el chat o silenciar la voz de otros miembros.
@@ -99,6 +101,7 @@ src/styles/                   Sistema de diseño, tablero y pantallas responsive
 tools/validate-openings.mjs   Revisa que todas las líneas de apertura sean legales
 tools/prepare-web.mjs         Genera www/ para empaquetar la app (Capacitor/APK)
 capacitor.config.json         Configuración de referencia para envolver la app en Android
+deploy/cloudflare/            Worker + Durable Object + assets para el hub online público
 docs/                         Arquitectura, guía de APK, capturas de verificación y créditos
 ```
 

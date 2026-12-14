@@ -1,0 +1,10 @@
+{
+  "name": "ajedrez-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "npm run build && npx wrangler dev --port 8787",
+    "deploy": "npm run build && npx wrangler deploy"
+  }
+}

@@ -18,6 +18,7 @@ export class LibraryView {
   }
 
   bind() {
+    document.getElementById('library-back').addEventListener('click', () => this.app.navigateBack());
     document.getElementById('library-import').addEventListener('click', () => {
       this.app.showImportPgnDialog({
         saveToLibrary: true,

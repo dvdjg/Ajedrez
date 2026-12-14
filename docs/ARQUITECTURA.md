@@ -102,6 +102,10 @@ La versión evita condiciones de carrera: si llega un movimiento con una versió
 - El servidor aplica límites de miembros, tamaño de mensaje, saneado de texto, rate limit de chat y validación de mensajes. No se incluye autenticación federada.
 - El audio no pasa por el servidor; el chat, los nombres y las jugadas sí. La voz usa STUN externo para descubrir la conexión.
 
+### Despliegue Cloudflare
+
+`deploy/cloudflare` empaqueta la app y el hub en un Worker con Workers Assets y un Durable Object SQLite. El Worker atiende `/ws` y las APIs, y sirve los archivos estáticos en el mismo origen. El paquete de nube excluye las voces Piper por el límite de 25 MiB por archivo; el servidor local y la APK las conservan. La URL pública de referencia es `https://ajedrez-online.david-jugon-f94.workers.dev/`.
+
 ## Voz
 
 La voz está detrás de la fachada `SpeechPlayer` (`src/ui/speech.js`), que separa selección de motor, voz, síntesis, reproducción, progreso y cancelación. Hay dos proveedores:

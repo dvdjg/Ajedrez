@@ -5,3 +5,8 @@ Thumbs.db
 www/
 android/
 ios/
+
+deploy/cloudflare/public/
+deploy/cloudflare/.wrangler/
+deploy/cloudflare/.dev.vars
+.wrangler/

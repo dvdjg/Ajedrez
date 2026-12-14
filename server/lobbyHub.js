@@ -14,13 +14,15 @@ const RATE_WINDOW_MS = 10000;
 const CHAT_COOLDOWN_MS = 500;
 
 export class LobbyHub {
-  constructor(webSocketServer) {
+  constructor(webSocketServer, options = {}) {
     this.lobbies = new Map();
     this.sessions = new Map();
     this.webSocketServer = webSocketServer;
     webSocketServer.on('connection', (socket) => this.handleConnection(socket));
-    this.heartbeat = setInterval(() => this.pingAll(), PING_INTERVAL_MS);
-    this.heartbeat.unref?.();
+    if (options.heartbeat !== false) {
+      this.heartbeat = setInterval(() => this.pingAll(), PING_INTERVAL_MS);
+      this.heartbeat.unref?.();
+    }
   }
 
   handleConnection(socket) {
