@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.5">
+  <meta name="ajedrez-version" content="1.0.6">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -74,6 +74,7 @@
     <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/></symbol>
     <symbol id="i-headphones-off" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 12.5-6.6M20 12v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1zM3 3l18 18"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1.1-1.1"/></symbol>
+    <symbol id="i-android" viewBox="0 0 24 24"><path d="M7 9h10v10a1 1 0 0 1-1 1h-1v2h-2v-2h-2v2H9v-2H8a1 1 0 0 1-1-1zM5 9v6M19 9v6M8 6 6.5 3M16 6l1.5-3M8 7h8"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
     <symbol id="i-door" viewBox="0 0 24 24"><path d="M10 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5M14 16l4-4-4-4M8 12h10"/></symbol>
   </svg>
@@ -143,6 +144,24 @@
       </div>
 
       <div id="home-continue" class="continue-strip" hidden></div>
+
+      <section class="card install-card" id="install-card" hidden>
+        <div class="install-copy">
+          <span class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="install.eyebrow">Instalar</span></span>
+          <strong data-i18n="install.title">Lleva Ajedrez a tu Android o PC</strong>
+          <p data-i18n="install.text">Puedes usarla desde el navegador o instalarla. Elige la opción que mejor encaje contigo:</p>
+          <ul class="install-options">
+            <li><strong data-i18n="install.pwaTitle">PWA instalable</strong><span data-i18n="install.pwaText">Ligera, se actualiza sola y funciona offline; el online es opcional.</span></li>
+            <li><strong data-i18n="install.liteTitle">APK ligero (~7,8 MB)</strong><span data-i18n="install.liteText">Offline con Stockfish y tutor; voces del sistema, sin Piper.</span></li>
+            <li><strong data-i18n="install.fullTitle">APK completo (~157 MB)</strong><span data-i18n="install.fullText">Offline con las voces neuronales Piper incluidas.</span></li>
+          </ul>
+        </div>
+        <div class="install-actions">
+          <button class="btn btn-primary btn-sm" type="button" id="install-pwa" hidden><svg class="ic"><use href="#i-download"></use></svg><span data-i18n="install.pwaButton">Instalar aplicación</span></button>
+          <a class="btn btn-secondary btn-sm" id="install-apk" href="https://github.com/dvdjg/Ajedrez/releases/latest" target="_blank" rel="noopener"><svg class="ic"><use href="#i-android"></use></svg><span data-i18n="install.apkButton">Descargar APK</span></a>
+          <small class="install-hint" id="install-pwa-hint" data-i18n="install.pwaHint">Si no aparece el botón, abre el menú del navegador y elige «Instalar aplicación».</small>
+        </div>
+      </section>
 
       <div class="home-grid">
         <section class="card setup-card" aria-labelledby="setup-title">
@@ -305,6 +324,13 @@
                   <svg class="ic" aria-hidden="true"><use href="#i-graduation"></use></svg>
                   <select id="game-tutor-select" aria-label="Tutor"></select>
                 </label>
+              </div>
+              <div class="coach-tutor-row" id="game-coach-avatar-row">
+                <div id="game-coach-avatar" class="coach-avatar"></div>
+                <div class="coach-tutor-copy">
+                  <strong id="game-coach-avatar-name"></strong>
+                  <small id="game-coach-avatar-voice"></small>
+                </div>
               </div>
               <div class="coach-feed" id="coach-feed"></div>
               <div class="coach-actions">
@@ -700,7 +726,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.5</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.6</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

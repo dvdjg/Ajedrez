@@ -7,6 +7,7 @@
  */
 
 import { PIPER_VOICES, PiperProvider } from './piper.js';
+import { inferVoiceGender } from './tutorAvatar.js';
 
 /** Proveedor de voz nativo basado en SpeechSynthesis; filtra voces por idioma. */
 export class WebSpeechProvider {
@@ -15,6 +16,9 @@ export class WebSpeechProvider {
     this.voices = [];
     this.onVoicesChanged = null;
     this.lastError = null;
+    this.speaking = false;
+    this.onStart = null;
+    this.onEnd = null;
     if (this.supported) {
       this.loadVoices();
       window.speechSynthesis.addEventListener?.('voiceschanged', () => this.loadVoices());
@@ -63,6 +67,12 @@ export class WebSpeechProvider {
       utterance.rate = options.rate ?? 0.98;
       utterance.pitch = 1;
       utterance.volume = 1;
+      utterance.onstart = () => {
+        this.speaking = true;
+        this.onStart?.();
+      };
+      utterance.onend = () => this.finishSpeaking();
+      utterance.onerror = () => this.finishSpeaking();
       window.speechSynthesis.speak(utterance);
       this.lastError = null;
       options.onStatus?.({ engine: 'system', state: 'ready' });
@@ -81,6 +91,12 @@ export class WebSpeechProvider {
     return candidates.find((voice) => voice.localService) ?? candidates[0];
   }
 
+  finishSpeaking() {
+    if (!this.speaking) return;
+    this.speaking = false;
+    this.onEnd?.();
+  }
+
   cancel() {
     if (!this.supported) return;
     try {
@@ -88,6 +104,7 @@ export class WebSpeechProvider {
     } catch {
       this.lastError = new Error('speech-cancel-failed');
     }
+    this.finishSpeaking();
   }
 
   isSpeaking() {
@@ -112,6 +129,16 @@ export class SpeechPlayer {
     this.piperVoiceId = '';
     this.onVoicesChanged = null;
     this.onStatus = null;
+    this.onSpeakStart = null;
+    this.onSpeakEnd = null;
+    this.onAmplitude = null;
+    const start = () => this.onSpeakStart?.();
+    const end = () => this.onSpeakEnd?.();
+    this.web.onStart = start;
+    this.web.onEnd = end;
+    this.piper.onStart = start;
+    this.piper.onEnd = end;
+    this.piper.onAmplitude = (value) => this.onAmplitude?.(value);
     this.piper.onStatus = (status) => this.onStatus?.(status);
     this.web.onVoicesChanged = (voices) => this.onVoicesChanged?.(voices);
   }
@@ -195,6 +222,21 @@ export class SpeechPlayer {
       }
       throw error;
     });
+  }
+
+  /** Devuelve el género aproximado de la voz activa para el avatar del tutor. */
+  getAvatarProfile(language = this.language) {
+    const engine = this.resolveEngine(language);
+    if (engine === 'piper') {
+      const configured = PIPER_VOICES.find((item) => item.id === this.piperVoiceId && item.lang === language);
+      const voiceId = configured?.id || this.piper.voiceForLanguage(language);
+      const voice = PIPER_VOICES.find((item) => item.id === voiceId);
+      return { engine, voiceId, voiceName: voice?.id ?? '', gender: inferVoiceGender(voiceId) };
+    }
+    const voices = this.web.getVoices();
+    const explicit = voices.find((voice) => voice.voiceURI === this.webVoiceURI);
+    const voice = explicit && voiceMatchesLanguage(explicit, language) ? explicit : this.web.pickVoice(language);
+    return { engine: 'web', voiceId: voice?.voiceURI ?? '', voiceName: voice?.name ?? '', gender: voice ? inferVoiceGender(voice.name) : 'neutral' };
   }
 
   preloadPiper(voiceId, options = {}) {

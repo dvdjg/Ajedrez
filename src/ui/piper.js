@@ -31,6 +31,12 @@ export class PiperProvider {
     this.onStatus = null;
     this.audioContext = null;
     this.source = null;
+    this.analyser = null;
+    this.amplitudeFrame = null;
+    this.ended = true;
+    this.onStart = null;
+    this.onEnd = null;
+    this.onAmplitude = null;
     const configuredBase = window.AJEDREZ_PIPER_VOICE_BASE || document.querySelector('meta[name="ajedrez-piper-voice-base"]')?.content || '';
     this.voiceBase = configuredBase
       ? new URL(configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`, location.href).href
@@ -232,6 +238,11 @@ export class PiperProvider {
       this.audioContext.resume(),
       new Promise((resolve) => setTimeout(resolve, 300)),
     ]);
+    if (this.audioContext.state !== 'running') {
+      // Sin gesto de usuario el navegador puede dejar el contexto suspendido.
+      this.onEnd?.();
+      return false;
+    }
     const buffer = await this.audioContext.decodeAudioData(wav.slice(0));
     if (this.source) {
       try {
@@ -242,10 +253,40 @@ export class PiperProvider {
     }
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.audioContext.destination);
+    const analyser = this.audioContext.createAnalyser();
+    analyser.fftSize = 256;
+    source.connect(analyser);
+    analyser.connect(this.audioContext.destination);
     this.source = source;
+    this.analyser = analyser;
+    this.ended = false;
+    const data = new Uint8Array(analyser.fftSize);
+    const tickAmplitude = () => {
+      if (!this.analyser) return;
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 1) {
+        const value = (data[i] - 128) / 128;
+        sum += value * value;
+      }
+      this.onAmplitude?.(Math.min(1, Math.sqrt(sum / data.length) * 4.5));
+      this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
+    };
+    source.onended = () => this.finishSpeaking();
+    this.onStart?.();
+    this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
     source.start();
     return true;
+  }
+
+  finishSpeaking() {
+    if (this.ended) return;
+    this.ended = true;
+    if (this.amplitudeFrame) cancelAnimationFrame(this.amplitudeFrame);
+    this.amplitudeFrame = null;
+    this.analyser = null;
+    this.onAmplitude?.(0);
+    this.onEnd?.();
   }
 
   cancel() {
@@ -257,6 +298,7 @@ export class PiperProvider {
         this.source = null;
       }
     }
+    this.finishSpeaking();
     for (const pending of this.pending.values()) {
       pending.resolve(false);
     }

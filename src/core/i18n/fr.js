@@ -583,6 +583,21 @@ export default {
     shortcutEscape: 'Échap : fermer les dialogues ou effacer la sélection',
     close: 'Compris',
   },
+  install: {
+    eyebrow: "Installer",
+    title: "Emportez Ajedrez sur votre Android ou PC",
+    text: "Utilisez-la dans le navigateur ou installez-la. Choisissez l’option qui vous convient :",
+    pwaTitle: "PWA installable",
+    pwaText: "Légère, se met à jour toute seule et fonctionne hors ligne ; le online est optionnel.",
+    liteTitle: "APK léger (~7,8 Mo)",
+    liteText: "Hors ligne avec Stockfish et tuteur ; voix du système, sans Piper.",
+    fullTitle: "APK complet (~157 Mo)",
+    fullText: "Hors ligne avec les voix neuronales Piper incluses.",
+    pwaButton: "Installer l’application",
+    apkButton: "Télécharger l’APK",
+    pwaHint: "Si le bouton n’apparaît pas, ouvrez le menu du navigateur et choisissez « Installer l’application ».",
+  },
+
   online: {
     title: "Salon en ligne",
     subtitle: "Partagez un lien et jouez ensemble",

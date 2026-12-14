@@ -1,5 +1,5 @@
 {
-  "version": "6fab0e8845c5",
+  "version": "822b533f7f9a",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -142,6 +142,7 @@
     "src/ui/settingsView.js",
     "src/ui/sounds.js",
     "src/ui/speech.js",
+    "src/ui/tutorAvatar.js",
     "src/ui/voiceChat.js",
     "vendor/chessjs/chess.js",
     "vendor/stockfish/stockfish-19-asm.js",

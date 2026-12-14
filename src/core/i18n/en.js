@@ -583,6 +583,21 @@ export default {
     shortcutEscape: 'Esc: close dialogs or clear the selection',
     close: 'Got it',
   },
+  install: {
+    eyebrow: "Install",
+    title: "Bring Chess to your Android or PC",
+    text: "Use it in the browser or install it. Choose the option that suits you best:",
+    pwaTitle: "Installable PWA",
+    pwaText: "Lightweight, updates itself and works offline; online is optional.",
+    liteTitle: "Lite APK (~7.8 MB)",
+    liteText: "Offline with Stockfish and tutor; system voices, no Piper.",
+    fullTitle: "Full APK (~157 MB)",
+    fullText: "Offline with the bundled Piper neural voices.",
+    pwaButton: "Install app",
+    apkButton: "Download APK",
+    pwaHint: "If the button does not appear, open the browser menu and choose “Install app”.",
+  },
+
   online: {
     title: "Online room",
     subtitle: "Share a link and play together",

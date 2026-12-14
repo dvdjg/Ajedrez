@@ -49,9 +49,29 @@ export class HomeView {
     this.continueSlot = document.getElementById('home-continue');
     this.libraryList = document.getElementById('home-library-list');
     this.librarySubtitle = document.getElementById('home-library-subtitle');
+    this.installCard = document.getElementById('install-card');
+    this.installButton = document.getElementById('install-pwa');
+    this.installHint = document.getElementById('install-pwa-hint');
+    this.deferredInstall = null;
   }
 
   bind() {
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      this.deferredInstall = event;
+      this.refreshInstall();
+    });
+    window.addEventListener('appinstalled', () => {
+      this.deferredInstall = null;
+      this.refreshInstall();
+    });
+    this.installButton.addEventListener('click', async () => {
+      if (!this.deferredInstall) return;
+      this.deferredInstall.prompt();
+      try { await this.deferredInstall.userChoice; } catch {}
+      this.deferredInstall = null;
+      this.refreshInstall();
+    });
     document.getElementById('hero-start').addEventListener('click', () => this.quickStart(false));
     document.getElementById('hero-tutor').addEventListener('click', () => this.quickStart(true));
     document.getElementById('btn-start-engine').addEventListener('click', () => this.quickStart(false));
@@ -116,7 +136,16 @@ export class HomeView {
     this.resizeObserver.observe(this.heroBoard.root);
   }
 
+  refreshInstall() {
+    if (!this.installCard) return;
+    const standalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
+    this.installCard.hidden = Boolean(standalone);
+    this.installButton.hidden = !this.deferredInstall;
+    if (this.installHint) this.installHint.hidden = Boolean(this.deferredInstall);
+  }
+
   activate() {
+    this.refreshInstall();
     this.refresh();
   }
 

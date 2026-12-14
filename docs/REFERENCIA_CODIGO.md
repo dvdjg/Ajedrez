@@ -360,7 +360,7 @@ Funciones de render compartidas; no mantienen estado.
 ### `src/ui/speech.js`
 
 - `WebSpeechProvider`: Web Speech API; campos `supported`, `voices`, `onVoicesChanged`, `lastError`; métodos `getVoices`, `loadVoices`, `hasVoiceForLanguage`, `speak`, `pickVoice`, `cancel`, `isSpeaking`.
-- `SpeechPlayer`: fachada de voz; campos `web`, `piper`, `providers`, `supported`, `language`, `mode`, `enabled`, `webVoiceURI`, `piperVoiceId`, `onVoicesChanged`, `onStatus`; métodos `registerProvider`, `getVoices`, `getPiperVoices`, `setLanguage`, `setMode`, `setEnabled`, `setWebVoice`, `setPiperVoice`, `resolveEngine`, `willUsePiper`, `speak`, `preloadPiper`, `cancel`, `isSpeaking`.
+- `SpeechPlayer`: fachada de voz; hooks `onSpeakStart`, `onSpeakEnd` y `onAmplitude` para sincronizar el avatar; método `getAvatarProfile(language)` para deducir el género de la voz; campos `web`, `piper`, `providers`, `supported`, `language`, `mode`, `enabled`, `webVoiceURI`, `piperVoiceId`, `onVoicesChanged`, `onStatus`; métodos `registerProvider`, `getVoices`, `getPiperVoices`, `setLanguage`, `setMode`, `setEnabled`, `setWebVoice`, `setPiperVoice`, `resolveEngine`, `willUsePiper`, `speak`, `preloadPiper`, `cancel`, `isSpeaking`.
 - `voiceMatchesLanguage(voice,language)`, `normalizeSpeechText(text)`: helpers.
 - Consumidores: `App.configureSpeech/speak`, ajustes, tutor y análisis.
 
@@ -393,9 +393,14 @@ Funciones de render compartidas; no mantienen estado.
 
 Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `setPeerState`, `syncPeers`, `ensurePeer`, `createOffer`, `handleSignal`, `flushCandidates`, `closePeer`, `destroy`. Lo usa `OnlineView`; requiere `getUserMedia`, `RTCPeerConnection`, HTTPS en remoto y STUN accesible. No incluye TURN.
 
+### `src/ui/tutorAvatar.js`
+
+- `TutorAvatar`: avatar SVG del tutor; campos `container`, `gender`, `speaking`, `amplitude`, `open`, `raf`, `lastTime`; métodos `render`, `setGender`, `setSpeaking`, `setAmplitude`, `startLoop`, `stopSoon`, `applyMouth`, `destroy`. `setGender` usa `male`, `female` o `neutral` (andrógino). La boca se anima con la amplitud del audio Piper o con una oscilación mientras habla el sistema; es una aproximación de lip-sync, no fonema a fonema.
+- `normalizeAvatarGender(gender)` e `inferVoiceGender(voiceName)`: normalización y heurística por nombre de voz; las voces desconocidas usan `neutral`.
+
 ### `src/ui/homeView.js`
 
-`HomeView` construye la portada, la configuración de partida y las tarjetas. Campos DOM cacheados y estado de color/nivel/tutor. Getter `currentLevel` devuelve el nivel seleccionado. Métodos: `constructor`, `cacheElements`, `bind`, `buildHeroBoard`, `applyHeroAppearance`, `bindHeroBoardResize`, `activate`, `refresh`, `refreshLanguage`, `syncColor`, `syncLevel`, `renderTutors`, `syncTutor`, `renderTimeControls`, `refreshContinue`, `renderLibrary`, `quickStart`, `escape`. Consumidor: `App`; requiere `settings`, `levels`, `tutors`, biblioteca y tablero de demostración.
+`HomeView` construye la portada, la configuración de partida y las tarjetas. Campos DOM cacheados y estado de color/nivel/tutor. Getter `currentLevel` devuelve el nivel seleccionado. Métodos: `constructor`, `cacheElements`, `bind`, `refreshInstall` (aviso de instalación PWA/APK), `buildHeroBoard`, `applyHeroAppearance`, `bindHeroBoardResize`, `activate`, `refresh`, `refreshLanguage`, `syncColor`, `syncLevel`, `renderTutors`, `syncTutor`, `renderTimeControls`, `refreshContinue`, `renderLibrary`, `quickStart`, `escape`. Consumidor: `App`; requiere `settings`, `levels`, `tutors`, biblioteca y tablero de demostración.
 
 ### `src/ui/gameView.js`
 
@@ -419,6 +424,7 @@ Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `set
 | `flipBoard`, `handleKey` | Orientación y atajos. | UI | Partida. |
 | `startTimer`, `stopTimer`, `renderClocks` | Relojes por intervalo y render. | Ciclo de vida | Reloj activo. |
 | `renderAll`, `applyAppearance`, `renderHeader`, `renderBoard`, `renderPlayerBars`, `renderMoveList`, `renderTutorSelect`, `renderCoachPanel`, `renderOpening`, `renderStatus`, `updateButtons` | Render de la pantalla. | Cambios de estado | DOM. |
+| `renderTutorAvatar`, `setTutorSpeaking`, `setTutorAmplitude` | Actualizan el avatar SVG y su boca con el perfil de voz y la amplitud/estado de habla. | `renderCoachPanel`, `App.speech` | `TutorAvatar`, `SpeechPlayer.getAvatarProfile`. |
 | `resultSentence`, `handleGameOver`, `showGameOverDialog` | Resultado y archivado automático. | Fin de partida | `App.autoSaveGame`. |
 | `showGameMenu`, `showSaveDialog`, `refresh`, `refreshAppearance`, `refreshLanguage`, `regenerateCoachEntries` | Menús y actualización global. | App/ajustes/idioma | Vistas y datos. |
 

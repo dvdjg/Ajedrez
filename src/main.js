@@ -59,6 +59,9 @@ class App {
     this.debug = new URLSearchParams(location.search).has('debug');
     this.sound = new SoundPlayer();
     this.speech = new SpeechPlayer();
+    this.speech.onSpeakStart = () => this.views.game?.setTutorSpeaking?.(true);
+    this.speech.onSpeakEnd = () => this.views.game?.setTutorSpeaking?.(false);
+    this.speech.onAmplitude = (value) => this.views.game?.setTutorAmplitude?.(value);
     this.views = {};
     this.currentScreen = 'home';
     this.navStack = [];
@@ -260,6 +263,7 @@ class App {
     this.lastLanguage = settings.language;
     this.sound.setEnabled(settings.sound);
     this.configureSpeech(settings);
+    this.views.game?.renderTutorAvatar?.();
     this.applyHeaderState();
     if (languageChanged) this.refreshLanguage();
     this.views.game?.refreshAppearance();

@@ -31,6 +31,7 @@ import {
   showToast,
 } from './components.js';
 import { ChessBoard } from './board.js';
+import { TutorAvatar } from './tutorAvatar.js';
 import {
   applyBoardAppearance,
   endgameCard,
@@ -61,6 +62,7 @@ export class GameView {
     this.app = app;
     this.root = document.getElementById('screen-game');
     this.cacheElements();
+    this.tutorAvatar = new TutorAvatar(document.getElementById('game-coach-avatar'));
     this.board = new ChessBoard(document.getElementById('game-board'), {
       fen: undefined,
       interactive: false,
@@ -109,6 +111,10 @@ export class GameView {
     this.evalDepth = document.getElementById('game-eval-depth');
     this.turnChip = document.getElementById('game-turn-chip');
     this.coachFeed = document.getElementById('coach-feed');
+    this.coachAvatarRow = document.getElementById('game-coach-avatar-row');
+    this.coachAvatarName = document.getElementById('game-coach-avatar-name');
+    this.coachAvatarVoice = document.getElementById('game-coach-avatar-voice');
+    this.tutorAvatar = null;
     this.coachDot = document.getElementById('game-coach-dot');
     this.coachToggle = document.getElementById('btn-coach-toggle');
     this.coachHint = document.getElementById('btn-coach-hint');
@@ -923,8 +929,32 @@ export class GameView {
     if (label) label.title = t(`tutors.${tutor.id}.description`);
   }
 
+  renderTutorAvatar() {
+    if (!this.tutorAvatar) return;
+    const tutor = getTutor(this.game?.tutorProfile ?? getSettings().preferredTutor);
+    const profile = this.app.speech.getAvatarProfile(this.app.settings.language);
+    this.tutorAvatar.setGender(profile.gender === 'male' || profile.gender === 'female' ? profile.gender : 'neutral');
+    if (this.coachAvatarName) this.coachAvatarName.textContent = t(`tutors.${tutor.id}.name`);
+    if (this.coachAvatarVoice) {
+      const voiceLabel = profile.engine === 'piper'
+        ? t(profile.voiceId?.startsWith('es_') ? 'settings.speechPiperVoiceEs' : 'settings.speechPiperVoiceEn')
+        : (profile.voiceName || t('settings.speechUsingSystem'));
+      this.coachAvatarVoice.textContent = voiceLabel;
+    }
+  }
+
+  setTutorSpeaking(speaking) {
+    this.tutorAvatar?.setSpeaking(speaking);
+    this.coachAvatarRow?.classList.toggle('is-speaking', Boolean(speaking));
+  }
+
+  setTutorAmplitude(value) {
+    this.tutorAvatar?.setAmplitude(value);
+  }
+
   renderCoachPanel() {
     if (!this.game) return;
+    this.renderTutorAvatar();
     const entries = this.game.coachEntries;
     renderCoachFeed(this.coachFeed, entries, this.game.playerColor, {
       onSpeak: (text) => this.app.speak(text, { force: true }),

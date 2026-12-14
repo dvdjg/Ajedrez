@@ -583,6 +583,21 @@ export default {
     shortcutEscape: 'Esc: chiudi i dialoghi o annulla la selezione',
     close: 'Ho capito',
   },
+  install: {
+    eyebrow: "Installa",
+    title: "Porta Ajedrez su Android o PC",
+    text: "Usala nel browser o installala. Scegli l’opzione più adatta:",
+    pwaTitle: "PWA installabile",
+    pwaText: "Leggera, si aggiorna da sola e funziona offline; l’online è opzionale.",
+    liteTitle: "APK leggero (~7,8 MB)",
+    liteText: "Offline con Stockfish e tutor; voci di sistema, senza Piper.",
+    fullTitle: "APK completo (~157 MB)",
+    fullText: "Offline con le voci neurali Piper incluse.",
+    pwaButton: "Installa app",
+    apkButton: "Scarica APK",
+    pwaHint: "Se il pulsante non appare, apri il menu del browser e scegli «Installa app».",
+  },
+
   online: {
     title: "Sala online",
     subtitle: "Condividi un link e giocate insieme",
