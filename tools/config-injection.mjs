@@ -21,11 +21,15 @@ export async function injectRuntimeConfig(root) {
   const hubUrl = process.env.AJEDREZ_HUB_URL?.trim() ?? '';
   const piperBase = process.env.AJEDREZ_PIPER_VOICE_BASE?.trim() ?? '';
   const piperBundled = process.env.AJEDREZ_PIPER_BUNDLED?.trim() ?? '';
-  if (!hubUrl && !piperBase && !piperBundled) return;
+  const publicUrl = process.env.AJEDREZ_PUBLIC_URL?.trim() ?? '';
+  if (!hubUrl && !piperBase && !piperBundled && !publicUrl) return;
   const file = join(root, 'index.html');
   let html = await readFile(file, 'utf8');
   if (hubUrl) {
     html = html.replace(/<meta name="ajedrez-hub-url" content="[^"]*">/, `<meta name="ajedrez-hub-url" content="${escapeAttribute(hubUrl)}">`);
+  }
+  if (publicUrl) {
+    html = html.replace(/<meta name="ajedrez-public-url" content="[^"]*">/, `<meta name="ajedrez-public-url" content="${escapeAttribute(publicUrl)}">`);
   }
   if (piperBundled) {
     html = html.replace(/<meta name="ajedrez-piper-bundled" content="[^"]*">/, `<meta name="ajedrez-piper-bundled" content="${escapeAttribute(piperBundled)}">`);

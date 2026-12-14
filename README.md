@@ -5,6 +5,16 @@ Aplicación de ajedrez completa para navegador, en local, con motor Stockfish 19
 
 El modo local no necesita internet ni instalar dependencias: el motor, las piezas, las fuentes y las librerías están incluidas en el repositorio. Solo hace falta Node.js 18 o superior para servir los archivos por HTTP. El modo online usa ese mismo servidor y no requiere cuentas ni un proveedor externo de salas.
 
+## Descargas
+
+- **Última versión**: [Releases de Ajedrez](https://github.com/dvdjg/Ajedrez/releases/latest). Cada release incluye el código fuente y los APK de Android.
+- **Android offline ligero**: `ajedrez-lite-debug.apk` (~7,8 MB). Incluye Stockfish, tutor, análisis y PWA; usa las voces del sistema y no necesita red. El online es opcional si el build tiene hub configurado.
+- **Android offline completo**: `ajedrez-full-debug.apk` (~157 MB). Incluye las dos voces Piper y todo el runtime de voz para jugar y narrar sin internet.
+- **Android desde el navegador**: descarga `/downloads/ajedrez.apk` desde el despliegue web del proyecto o usa los artefactos de GitHub Actions.
+- **PWA para Android y PC**: abre https://dvdjg.github.io/Ajedrez/ en Chrome o Edge y elige **Instalar aplicación**. La app queda disponible sin red; el online solo se usa si hay un hub configurado.
+- **PC con servidor local**: `git clone https://github.com/dvdjg/Ajedrez.git`, entra en la carpeta y ejecuta `node server.mjs` o `iniciar.cmd`.
+- **Código y documentación**: el repositorio incluye la guía de [APK/PWA/voz](docs/APK.md), el tutorial de [Cloudflare](docs/CLOUDFLARE.md) y la [referencia del código](docs/REFERENCIA_CODIGO.md).
+
 ## Arranque rápido
 
 En Windows, haz doble clic en `iniciar.cmd`. El script arranca el servidor local, abre el navegador en `http://localhost:4173/` y deja la ventana abierta mientras juegas.

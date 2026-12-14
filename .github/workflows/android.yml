@@ -36,6 +36,7 @@ jobs:
       - name: Build ${{ matrix.variant }} APK
         env:
           AJEDREZ_HUB_URL: ${{ vars.AJEDREZ_HUB_URL }}
+          AJEDREZ_PUBLIC_URL: ${{ vars.AJEDREZ_PUBLIC_URL }}
           AJEDREZ_PIPER_VOICE_BASE: ${{ vars.AJEDREZ_PIPER_VOICE_BASE }}
         run: |
           if [ "${{ matrix.variant }}" = "full" ]; then
@@ -64,3 +65,6 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*.apk
+          name: Ajedrez ${{ github.ref_name }}
+          generate_release_notes: true
+          overwrite_files: true

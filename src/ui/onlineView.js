@@ -310,6 +310,16 @@ export class OnlineView {
   }
 
   async fetchServerInfo() {
+    const configuredHub = window.AJEDREZ_HUB_URL || document.querySelector('meta[name="ajedrez-hub-url"]')?.content;
+    if (configuredHub) {
+      // En una app estática (Pages/APK) el hub vive en otro origen. No se consulta
+      // /api/server-info local: se asume disponible y el WebSocket confirmará.
+      this.serverInfo = { online: true, origin: new URL(configuredHub, location.href).origin };
+      this.serverReady = true;
+      this.setEntryBusy(this.entryBusy);
+      if (this.inRoom) this.updateShareLink();
+      return;
+    }
     try {
       const response = await fetch('/api/server-info', { cache: 'no-store' });
       if (!response.ok) throw new Error(String(response.status));
@@ -1143,6 +1153,8 @@ export class OnlineView {
 
   buildShareLink() {
     if (!this.code) return '';
+    const publicUrl = window.AJEDREZ_PUBLIC_URL || document.querySelector('meta[name="ajedrez-public-url"]')?.content;
+    if (publicUrl) return `${publicUrl.replace(/\/$/, '')}/?sala=${encodeURIComponent(this.code)}`;
     let base = location.origin;
     const localHost = ['localhost', '127.0.0.1'].includes(location.hostname);
     if (localHost && this.serverInfo?.lanUrls?.length && !this.serverInfo.secure) {
