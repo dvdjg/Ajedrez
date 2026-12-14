@@ -1,5 +1,14 @@
+/**
+ * @file src/ui/speech.js
+ * @summary Fachada de voz: Web Speech API, selección de proveedor, idioma y fallback.
+ * @requires Web Speech API y PiperProvider.
+ * @usedBy App, SettingsView, GameView y AnalysisView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { PIPER_VOICES, PiperProvider } from './piper.js';
 
+/** Proveedor de voz nativo basado en SpeechSynthesis; filtra voces por idioma. */
 export class WebSpeechProvider {
   constructor() {
     this.supported = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -86,6 +95,10 @@ export class WebSpeechProvider {
   }
 }
 
+/**
+ * Fachada de voz. Resuelve motor según modo/idioma y delega en WebSpeech o Piper.
+ * La configuran App.configureSpeech y SettingsView; requiere uno de los proveedores.
+ */
 export class SpeechPlayer {
   constructor() {
     this.web = new WebSpeechProvider();
@@ -137,11 +150,12 @@ export class SpeechPlayer {
     this.piperVoiceId = voiceId ?? '';
   }
 
+  /** En modo auto prefiere una voz del sistema del idioma y cae a Piper si existe para ese idioma. */
   resolveEngine(language = this.language) {
     if (this.mode === 'piper') {
-      if (this.piperVoiceId || this.piper.hasVoiceForLanguage(language)) return 'piper';
+      if (this.piper.supported && (this.piperVoiceId || this.piper.hasVoiceForLanguage(language))) return 'piper';
       if (this.web.supported) return 'web';
-      return 'piper';
+      return 'web';
     }
     if (this.mode !== 'auto' && this.providers.has(this.mode)) return this.mode;
     if (this.web.hasVoiceForLanguage(language)) return 'web';

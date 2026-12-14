@@ -1,3 +1,11 @@
+/**
+ * @file src/core/game.js
+ * @summary Modelo de partida sobre chess.js: reglas, relojes, PGN, comentarios, capturas y resultado.
+ * @requires chess.js, niveles, tutores, aperturas y utilidades.
+ * @usedBy GameView, AnalysisView, App, reportes y pruebas.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { getLevel, getTimeControl } from './levels.js';
 import { PIECE_VALUES, oppositeColor, uid } from './util.js';
@@ -7,6 +15,10 @@ import { DEFAULT_TUTOR, getTutor } from './tutors.js';
 
 const RESULT_TEXT = { w: '1-0', b: '0-1', draw: '1/2-1/2' };
 
+/**
+ * Partida de ajedrez independiente del DOM. La usan GameView, AnalysisView, App y
+ * la biblioteca. Requiere chess.js y que los relojes se gestionen desde la vista.
+ */
 export class Game {
   constructor(options = {}) {
     this.id = options.id ?? uid('game');
@@ -36,6 +48,7 @@ export class Game {
     this.applyHeaders(options.headers);
   }
 
+  /** Rellena las cabeceras PGN traducidas y deja que las extra tengan prioridad. */
   applyHeaders(extraHeaders = {}) {
     const level = getLevel(this.levelId);
     const levelName = t(`level.${level.id}.name`);
@@ -198,6 +211,7 @@ export class Game {
       this.clocks[move.color] += this.timeControl.increment * 1000;
       this.lastTick = now;
     }
+    // La instantánea de relojes permite que undo restaure el tiempo exacto anterior.
     this.moveLog.push({ ...move, clocksBefore: clockBefore, annotation: null });
     this.clockRunning = this.timeControl.initial != null && !this.isOver;
     return move;

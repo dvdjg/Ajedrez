@@ -1,52 +1,135 @@
-# Empaquetado en una APK
+# Android, PWA, voz opcional y app de PC
 
-La aplicación es un SPA estático. Para llevarla a Android sin depender de un servidor externo se puede envolver con Capacitor, que sirve los archivos locales a través de su propio esquema HTTPS (`https://localhost`). Los Web Workers, WebAssembly, las voces Piper y el audio funcionan igual que en el navegador.
+La aplicación puede usarse de tres formas:
 
-## Preparación
+- **Navegador con servidor local**: la experiencia completa de desarrollo, con Piper y online local.
+- **PWA instalable**: se instala desde Chrome/Edge en Android o PC y funciona offline; el online es opcional y apunta al hub configurado.
+- **APK Android**: empaqueta la app y todos sus archivos para uso sin red. Hay una variante ligera sin voces y una variante completa con Piper.
 
-Requisitos: Node.js 18+, Java/Android Studio y SDK de Android.
+La app estática incluye `manifest.webmanifest`, iconos, `sw.js` y `offline-assets.json`. El service worker precarga el motor Stockfish, las piezas, las fuentes, el HTML, los estilos y el código; no cachea Piper por defecto porque sus modelos son grandes.
+
+## PWA instalable y offline
+
+Requisitos: HTTPS (Cloudflare, GitHub Pages, dominio propio) o `localhost` durante el desarrollo.
+
+1. Abre la app en Chrome o Edge.
+2. Espera a que termine la primera carga; el service worker instala la caché `ajedrez-offline-v1`.
+3. Usa **Instalar aplicación** en el menú del navegador o el icono de instalación de la barra de direcciones.
+4. Para probar sin red, activa modo avión o DevTools → Network → Offline y recarga. La app debe abrir desde caché y Stockfish debe cargar desde la copia local.
+
+El registro se omite dentro de Capacitor porque los archivos ya están empaquetados. El service worker no intercepta `/ws` ni `/api/*`; las salas online solo funcionan si hay red y un hub accesible.
+
+`offline-assets.json` se genera con:
 
 ```powershell
-npm install --save-dev @capacitor/cli @capacitor/core @capacitor/android
-npm run prepare:web
-npx cap add android
-npx cap sync android
-npx cap open android
+npm run build:offline
 ```
 
-```bash
-npm install --save-dev @capacitor/cli @capacitor/core @capacitor/android
-npm run prepare:web
-npx cap add android
-npx cap sync android
-npx cap open android
+Debe regenerarse cuando se añadan archivos a `src/`, `assets/`, `vendor/stockfish` o `vendor/chessjs`. El paquete de Cloudflare y `npm run prepare:web` lo generan automáticamente.
+
+## APK Android
+
+### Variantes
+
+- **Lite**: sin modelos Piper ni runtime de voz. Usa las voces del sistema. Es la variante que se publica en `/downloads/ajedrez.apk` del Worker y ocupa unos 7,8 MB.
+- **Full**: incluye las dos voces Piper y el runtime. Ronda los 157 MB; sirve para tener voz neuronal completamente offline. No se publica en Workers Assets porque supera el límite de 25 MiB por archivo; se distribuye como artefacto de GitHub Actions o release.
+
+El APK lite conserva el juego completo, Stockfish, tutor, análisis, PWA embebida y conexión online opcional. El campo `ajedrez-hub-url` se inyecta en el build con `AJEDREZ_HUB_URL`; si queda vacío, la pantalla online intenta el mismo origen y fallará en el APK. La app sigue siendo jugable offline aunque no haya hub.
+
+### Requisitos
+
+- Node.js 22.
+- Java 21.
+- Android SDK 36: `platform-tools`, `platforms;android-36`, `build-tools;36.0.0`.
+- Capacitor 8 (`@capacitor/cli`, `@capacitor/core`, `@capacitor/android`), ya declarado en `devDependencies`.
+- En Windows, `ANDROID_HOME` y `ANDROID_SDK_ROOT` apuntando al SDK.
+
+### Build local
+
+```powershell
+npm ci
+npm run build:android        # lite
+npm run build:android:full   # full con Piper
 ```
 
-`npm run prepare:web` genera `www/` con `index.html`, `src/`, `assets/`, `vendor/` y `LICENSE`; `capacitor.config.json` ya apunta a esa carpeta. `www/` está ignorado por Git para no duplicar los modelos de voz en el repositorio.
+El script `tools/build-android.mjs` genera `www`, inyecta la configuración, ejecuta `cap add/sync` y compila con Gradle. Los APK quedan en `artifacts/android/` (ignorado por Git):
 
-## Tamaño y Gradle
-
-La app base ocupa unos 7 MB. Las dos voces Piper añaden unos 121 MB y el runtime de voz unos 30 MB, así que la APK final rondará los 160–170 MB antes de compresión. Para que Android no comprima en exceso los modelos ni los wasm y el WebView pueda servirlos con eficiencia, añade en `android/app/build.gradle`:
-
-```gradle
-android {
-    androidResources {
-        noCompress += ['onnx', 'wasm', 'data']
-    }
-}
+```text
+artifacts/android/ajedrez-lite-debug.apk
+artifacts/android/ajedrez-full-debug.apk
 ```
 
-Si el tamaño es crítico, se pueden empaquetar solo una de las dos voces y dejar la otra como descarga opcional; el selector de voz está preparado para añadir o retirar proveedores.
+El build de Android añade `noCompress` para `onnx`, `wasm` y `data`, de modo que Android no comprime en exceso los modelos ni el motor.
 
-## Comprobaciones en el dispositivo
+### Build con GitHub Actions
 
-- La app debe cargar desde el esquema local de Capacitor, no desde `file://`.
-- Probar la voz en Ajustes → Voz del tutor → Piper local → Probar voz, con español e inglés.
-- La primera síntesis carga el modelo local y crea la sesión ONNX; puede tardar unos segundos. Después se reutiliza.
-- Verificar que el primer toque desbloquea el audio; el contexto de audio se crea en el primer gesto.
-- Comprobar que el WebView tiene WebAssembly SIMD (Android/WebView actualizado). En dispositivos muy antiguos se puede usar la voz del sistema o añadir un runtime sin SIMD.
-- Revisar memoria en teléfonos modestos: se conserva una sola sesión de voz y se libera al cambiar de idioma.
+`.github/workflows/android.yml` compila las dos variantes al lanzarlo manualmente o al empujar un tag `v*`. Los APK se adjuntan como artefactos. En un tag, el job `release` crea un GitHub Release con ambos archivos.
 
-## Alternativa PWA
+Define estas variables de repositorio si quieres inyectar configuración sin editar el código:
 
-También se puede servir desde un alojamiento HTTPS y usar la aplicación como PWA; el servidor local incluido sirve para desarrollo. Para APK, Capacitor evita depender de un hosting y mantiene todos los recursos, incluidas las voces, dentro del dispositivo.
+- `AJEDREZ_HUB_URL`: URL del hub (por ejemplo, `https://hub.example.com`).
+- `AJEDREZ_PIPER_VOICE_BASE`: URL del CDN de voces (por ejemplo, `https://usuario.github.io/repo/assets/piper/voices/`).
+
+La PWA y el APK no incluyen ninguna URL privada en la documentación; la configuración concreta se pasa en el build o en un archivo local ignorado.
+
+### Firma
+
+Los APK generados son debug y se pueden instalar activando “instalar apps de origen desconocido”. Para distribución seria hay que crear un keystore, configurar `signingConfigs` y firmar una release; no se guarda ninguna clave en el repositorio.
+
+### Instalación y prueba
+
+1. Descarga `ajedrez-lite-debug.apk` desde `/downloads/ajedrez.apk` del despliegue o desde los artefactos de Actions.
+2. Permite la instalación desde el navegador o el gestor de archivos.
+3. Abre la app sin red y comprueba que se puede iniciar una partida y que Stockfish responde.
+4. Activa la red y entra en **Sala online** solo si el build tiene un hub configurado.
+
+No se ha probado en un dispositivo físico desde este entorno; se verificó el APK con `aapt2` y `apksigner`, y la app web equivalente se probó offline en Chrome.
+
+## Voces Piper opcionales
+
+Hay tres formas de disponer de las voces:
+
+1. **APK full**: las voces van dentro del APK; no requiere red.
+2. **App local/servidor Node**: las voces viven en `assets/piper/voices/` y el worker las carga desde el mismo origen.
+3. **Packs remotos**: se alojan las voces fuera de la app y se indica la base con `AJEDREZ_PIPER_VOICE_BASE` o con la meta `ajedrez-piper-voice-base`.
+
+El worker de Piper acepta una base remota y construye las URLs `<base>/<voz>.onnx` y `<base>/<voz>.onnx.json`. El servidor debe enviar CORS para que el Worker pueda leer los archivos.
+
+### Por qué no caben en Cloudflare Workers/Pages
+
+Workers Assets y Pages limitan cada archivo estático a **25 MiB**. Cada voz Piper ocupa unos 61 MB, así que no se puede subir tal cual. El runtime de Piper también es grande y no tiene sentido subirlo sin las voces. Las alternativas son:
+
+- **Cloudflare R2**: 10 GB gratuitos al mes, sin coste de egreso y con CORS; es la opción natural si ya usas Cloudflare. Hay que habilitar R2 en la cuenta y crear un bucket público o un dominio para él.
+- **GitHub Pages**: permite archivos de hasta 100 MB y un sitio de hasta 1 GB; las dos voces y el runtime caben. Requiere activar Pages en el repositorio y publicar la carpeta. GitHub Pages envía `Access-Control-Allow-Origin: *`, por lo que sirve para cargar las voces desde otra app. Es una buena opción gratuita para un proyecto abierto, pero no es una CDN con SLA.
+- **GitHub Releases**: los assets de una release admiten archivos grandes y se pueden enlazar desde `AJEDREZ_PIPER_VOICE_BASE`; la URL de descarga redirige a un objeto con CORS. Es útil para el APK full o para packs descargables, no tanto para servir modelos directamente si el redirect no es estable.
+- **Hugging Face, S3/R2, Backblaze B2 o un servidor propio**: válidos, pero requieren cuenta, configuración de CORS y, en algunos casos, coste.
+- **jsDelivr/CDN público**: revisa los límites de tamaño del proveedor; no es una opción garantizada para modelos de 61 MB.
+
+La recomendación práctica es GitHub Pages para un repositorio público y R2 para un despliegue de producción en Cloudflare. En ambos casos hay que configurar `AJEDREZ_PIPER_VOICE_BASE` en el build de la PWA/APK o editar la meta en una copia local.
+
+### Caché offline de voces
+
+El service worker actual precarga la app sin Piper. Para que una voz remota funcione offline, el navegador debe haberla descargado y cacheado. La vía más robusta es el **APK full** o un pack local. Una evolución natural es añadir en Ajustes un botón “Descargar voz” que haga `fetch` del `.onnx` y del `.onnx.json`, los guarde en Cache Storage y haga que el service worker sirva esas respuestas cuando no haya red. No está implementado en esta iteración; la base remota y el APK full sí están preparados.
+
+## App compacta para PC
+
+La opción más compacta es la **PWA**: no añade un runtime propio, usa Chrome/Edge y ocupa la caché de la app (unos pocos MB sin voces). Se instala desde el menú del navegador y se actualiza como una web. Es la recomendación para PC si no se necesita un instalador `.exe`.
+
+Alternativas:
+
+- **Tauri**: genera un ejecutable pequeño (del orden de varios MB) usando el WebView2 de Windows y un backend Rust. Habría que portar el servidor Node o servirlo embebido; es más trabajo que la PWA.
+- **Electron**: sencillo de empaquetar, pero añade decenas de MB y un Chromium completo; no es la opción compacta.
+- **WebView2 + lanzador propio**: un envoltorio Windows que sirve `www/` localmente; pequeño, pero específico de Windows y con mantenimiento propio.
+- **Servidor local + navegador**: ya existe `iniciar.cmd`; no es una app instalable, pero es la opción más fiel para desarrollo y conserva todas las voces.
+
+## Confirmación de que el offline es real
+
+Se comprobó en Chrome con la app servida por `server.mjs` y por el Worker de Cloudflare:
+
+- El service worker quedó controlando la página y creó `ajedrez-offline-v1`.
+- Con la red desactivada, la portada se abrió desde caché.
+- Se inició una partida de tutor sin red y `window.ajedrezApp.playEngine.ready` era `true`; Stockfish WASM se sirvió desde la caché.
+- El APK lite se generó, se verificó con `aapt2`/`apksigner` y se comprobó que no incluye `assets/piper` ni `vendor/piper`.
+- El APK full incluye ambas voces y el runtime; su tamaño es de 157 MB.
+
+La prueba en un dispositivo Android físico y la descarga de packs de voz remotos quedan pendientes de validación manual.

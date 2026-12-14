@@ -1,3 +1,11 @@
+/**
+ * @file src/core/quality.js
+ * @summary Clasificación de jugadas por pérdida de evaluación, libro, forzadas y sacrificios.
+ * @requires chess.js y evaluaciones del analista.
+ * @usedBy GameView, AnalysisView, report.js y coach.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { isBookMove } from './openings.js';
 import { PIECE_VALUES } from './util.js';
@@ -18,6 +26,7 @@ export function scoreForColor(scoreWhiteCp, color) {
   return (scoreWhiteCp ?? 0) * (color === 'w' ? 1 : -1);
 }
 
+/** Clasifica una jugada comparando evaluación antes/después y reglas de libro, forzada y sacrificio. */
 export function classifyMove({ before, after, move, fenBefore, fenAfter }) {
   if (!before || !after || (before.depth ?? 0) < 9 || (after.depth ?? 0) < 9) return null;
   const color = move.color;

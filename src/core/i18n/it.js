@@ -1,3 +1,11 @@
+/**
+ * @file src/core/i18n/it.js
+ * @summary Diccionario de traducciones en italiano.
+ * @requires Ninguno.
+ * @usedBy src/core/i18n/index.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export default {
   app: {
     documentTitle: 'Scacchi · Gioca, impara e analizza',

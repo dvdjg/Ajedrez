@@ -1,7 +1,8 @@
 importScripts('./ort.wasm.min.js', './piper_phonemize.js');
 
 const BASE = new URL('./', self.location.href);
-const VOICE_BASE = new URL('../../assets/piper/voices/', self.location.href);
+const DEFAULT_VOICE_BASE = new URL('../../assets/piper/voices/', self.location.href);
+let voiceBase = DEFAULT_VOICE_BASE;
 const VOICES = {
   'es_ES-davefx-medium': 'es_ES-davefx-medium',
   'en_US-joe-medium': 'en_US-joe-medium',
@@ -101,7 +102,7 @@ async function loadVoice(voiceId, onProgress) {
   if (cached) return cached;
   const file = VOICES[voiceId];
   if (!file) throw new Error(`Voz Piper desconocida: ${voiceId}`);
-  const configResponse = await fetch(new URL(`${file}.onnx.json`, VOICE_BASE));
+  const configResponse = await fetch(new URL(`${file}.onnx.json`, voiceBase));
   if (!configResponse.ok) throw new Error('No se pudo cargar la configuración de la voz');
   const config = await configResponse.json();
   let lastEmit = 0;
@@ -113,7 +114,7 @@ async function loadVoice(voiceId, onProgress) {
     lastLoaded = loaded;
     onProgress?.(loaded, total);
   };
-  const model = await fetchWithProgress(new URL(`${file}.onnx`, VOICE_BASE).href, report);
+  const model = await fetchWithProgress(new URL(`${file}.onnx`, voiceBase).href, report);
   const session = await ort.InferenceSession.create(model, {
     executionProviders: ['wasm'],
     graphOptimizationLevel: 'all',
@@ -189,6 +190,10 @@ async function speak({ id, text, voiceId }) {
 self.onmessage = (event) => {
   const message = event.data;
   if (!message || typeof message !== 'object') return;
+  if (message.voiceBase) {
+    const base = new URL(message.voiceBase, self.location.href);
+    voiceBase = base.href.endsWith('/') ? base : new URL(`${base.href}/`);
+  }
   if (message.type === 'preload') {
     queue = queue
       .then(async () => {

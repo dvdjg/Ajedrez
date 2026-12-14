@@ -1,5 +1,4 @@
 name = "ajedrez-online"
-account_id = "f9427fb50880a53f0b4c77374e49a40e"
 main = "src/index.js"
 compatibility_date = "2026-12-14"
 compatibility_flags = ["nodejs_compat"]

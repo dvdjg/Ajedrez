@@ -7,6 +7,14 @@
   "scripts": {
     "start": "node server.mjs",
     "check:openings": "node tools/validate-openings.mjs",
-    "prepare:web": "node tools/prepare-web.mjs"
+    "build:offline": "node tools/build-offline.mjs",
+    "prepare:web": "node tools/build-offline.mjs && node tools/prepare-web.mjs",
+    "build:android": "node tools/build-android.mjs",
+    "build:android:full": "node tools/build-android.mjs --full"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^8.7.1"
   }
 }

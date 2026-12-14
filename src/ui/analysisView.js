@@ -1,3 +1,11 @@
+/**
+ * @file src/ui/analysisView.js
+ * @summary Vista de análisis: navegación, evaluación, clasificación, informe, gráfica, coach y demostraciones.
+ * @requires Analyst, Game/Chess, ChessBoard, EvalBar, report y coach.
+ * @usedBy App, LibraryView y GameView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { moveCountLabel, t } from '../core/i18n/index.js';
 import { DEPTH_PROFILES } from '../core/analyst.js';
@@ -37,6 +45,10 @@ import {
 
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
 
+/**
+ * Vista de análisis de PGN: línea temporal, evaluación, clasificación, informe,
+ * gráfica, coach y demostraciones. La usa App y recibe registros de la biblioteca.
+ */
 export class AnalysisView {
   constructor(app) {
     this.app = app;

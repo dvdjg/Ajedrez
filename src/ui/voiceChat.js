@@ -1,7 +1,20 @@
+/**
+ * @file src/ui/voiceChat.js
+ * @summary Malla WebRTC de audio con señalización por la sala y controles de silencio.
+ * @requires getUserMedia, RTCPeerConnection, STUN y contexto seguro.
+ * @usedBy OnlineView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 const ICE_SERVERS = [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
 ];
 
+/**
+ * Malla WebRTC de audio. Solo señaliza por `sendSignal`; el audio viaja P2P.
+ * La usa OnlineView. Requiere getUserMedia, RTCPeerConnection y contexto seguro;
+ * STUN público permite NAT sencillo, pero no sustituye a TURN en redes restrictivas.
+ */
 export class VoiceChat {
   constructor({ sendSignal, onState, onError } = {}) {
     this.sendSignal = sendSignal ?? (() => {});
@@ -83,6 +96,7 @@ export class VoiceChat {
     this.syncPeers(this.activePeerIds);
   }
 
+  /** Negocia solo los peers activos; el miembro con id menor inicia la oferta para evitar glarings. */
   syncPeers(activeIds) {
     for (const [id, peer] of this.peers) {
       if (!activeIds.includes(id)) {
@@ -168,6 +182,7 @@ export class VoiceChat {
           await peer.pc.setRemoteDescription(data.sdp);
           await this.flushCandidates(peer);
         }
+      // Los candidatos pueden llegar antes que la descripción remota; se encolan hasta tenerla.
       } else if (data.kind === 'candidate' && data.candidate) {
         if (peer.pc.remoteDescription) {
           await peer.pc.addIceCandidate(data.candidate);

@@ -1,3 +1,30 @@
+/**
+ * @file src/ui/onlineClient.js
+ * @summary Transporte WebSocket con identidad, token, ping JSON, reconexión y cierre.
+ * @requires Navegador con WebSocket y servidor /ws compatible.
+ * @usedBy OnlineView y VoiceChat.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
+/**
+ * Calcula la URL del WebSocket. Sin configuración usa el mismo origen; para una app
+ * estática (GitHub Pages) o un APK se puede indicar un Worker externo con la meta
+ * `ajedrez-hub-url` o `window.AJEDREZ_HUB_URL`.
+ */
+function resolveHubUrl() {
+  const configured = window.AJEDREZ_HUB_URL || document.querySelector('meta[name="ajedrez-hub-url"]')?.content;
+  if (!configured) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+  const url = new URL(configured, location.href);
+  if (url.protocol === 'https:') url.protocol = 'wss:';
+  else if (url.protocol === 'http:') url.protocol = 'ws:';
+  if (!url.pathname.endsWith('/ws')) url.pathname = `${url.pathname.replace(/\/$/, '')}/ws`;
+  return url.href;
+}
+
+/**
+ * Transporte WebSocket de la sala. Gestiona identidad create/join/resume, ping JSON,
+ * reconexión con backoff y cierre manual. Lo usa OnlineView; el servidor debe exponer /ws.
+ */
 export class OnlineClient {
   constructor({ onMessage, onStatus } = {}) {
     this.onMessage = onMessage ?? (() => {});
@@ -10,7 +37,7 @@ export class OnlineClient {
     this.pingTimer = null;
     this.attempt = 0;
     this.latency = null;
-    this.url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    this.url = resolveHubUrl();
   }
 
   connect(identity) {
@@ -39,7 +66,8 @@ export class OnlineClient {
       this.send(identity.mode === 'create'
         ? { type: 'create', name: identity.name }
         : identity.mode === 'join'
-          ? { type: 'join', code: identity.code, name: identity.name, token: identity.token }
+          // Al reconectar, la identidad ya es resume con el token recibido en joined.
+        ? { type: 'join', code: identity.code, name: identity.name, token: identity.token }
           : { type: 'resume', code: identity.code, token: identity.token });
       this.startPing();
       this.onStatus({ state: 'connected', latency: this.latency });
@@ -85,6 +113,7 @@ export class OnlineClient {
     }
   }
 
+  /** Backoff 0,8 s → 16 s; el intento se reinicia cuando llega un snapshot joined. */
   scheduleReconnect() {
     this.clearReconnect();
     const delay = Math.min(16000, 800 * 2 ** Math.min(this.attempt, 4));

@@ -1,9 +1,21 @@
+/**
+ * @file src/ui/board.js
+ * @summary Tablero interactivo: capas, piezas, orientación, selección, arrastre, animaciones, jaque y flechas.
+ * @requires DOM, assets SVG y lista de movimientos legales del llamador.
+ * @usedBy GameView, AnalysisView, OnlineView y HomeView (preview).
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { FILES } from '../core/util.js';
 import { piece, t } from '../core/i18n/index.js';
 
 const PIECE_BASE = new URL('../../assets/pieces/', import.meta.url);
 const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
+/**
+ * Tablero interactivo sin reglas propias. Recibe FEN y movimientos legales ya
+ * calculados por el llamador; emite onSelect/onMove. Requiere los SVG de assets/pieces.
+ */
 export class ChessBoard {
   constructor(root, options = {}) {
     this.root = root;
@@ -410,6 +422,7 @@ export class ChessBoard {
     }
   }
 
+  /** Traduce un destino legal en payload onMove; la promoción se resuelve en la vista. */
   attemptMove(from, to) {
     if (!from) return;
     const move = this.getMoveForTarget(to);
@@ -439,6 +452,7 @@ export class ChessBoard {
     return this.squareAt(col, row);
   }
 
+  /** Coordenada visual (0..7) según orientación; las piezas se colocan con porcentajes. */
   visualPosition(square) {
     const file = FILES.indexOf(square[0]);
     const rank = Number(square[1]);

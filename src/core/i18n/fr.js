@@ -1,3 +1,11 @@
+/**
+ * @file src/core/i18n/fr.js
+ * @summary Diccionario de traducciones en francés.
+ * @requires Ninguno.
+ * @usedBy src/core/i18n/index.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export default {
   app: {
     documentTitle: 'Échecs · Jouez, apprenez et analysez',

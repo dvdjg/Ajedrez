@@ -38,12 +38,24 @@ No abras `index.html` con doble clic. El motor WebAssembly y los módulos ES nec
 - **Cinco idiomas**: español, inglés, francés, alemán e italiano, tanto para la interfaz como para las frases del tutor. El idioma se cambia desde la cabecera o desde Ajustes.
 - **Narración por voz opcional** de los comentarios del tutor: botón de escucha en cada comentario, narración automática configurable y dos motores intercambiables. Usa la voz del sistema cuando existe o **Piper neuronal local** (español e inglés, incluido en la app y ejecutado en WebAssembly) para funcionar igual en móvil, escritorio o una APK, sin depender de las voces instaladas.
 - **Responsive**: interfaz adaptada a PC y teléfono, navegación inferior en móvil y tablero dimensionado para que quepa con los controles principales.
+- **PWA instalable y offline**: manifest, iconos y service worker precargan motor, piezas, fuentes y UI. Se instala desde Chrome/Edge en Android o PC y funciona sin red; el online es opcional.
+- **APK Android**: variante lite de 7,8 MB sin voces y variante full de 157 MB con Piper. El APK lite se publica en `/downloads/ajedrez.apk` del Worker; el full se genera con `npm run build:android:full` o en GitHub Actions.
 - **Salas online (beta)**: crea una sala, comparte el enlace y jugad desde dos navegadores. Incluye asientos de blancas y negras, espectadores, chat, presencia, reconexión, traspaso de anfitrión, expulsión y silenciado de chat o voz. La partida la valida el servidor con chess.js; el cliente no aplica jugadas por su cuenta.
 - **Voz online**: malla WebRTC entre los miembros de la sala, con micrófono, silencio local, silencio de altavoces y moderación del anfitrión. Usa STUN público para descubrir la conexión; no incluye TURN. El micrófono requiere HTTPS o localhost.
 
+## Instalación offline y APK
+
+La app es una PWA: en Chrome/Edge abre el menú del navegador y elige **Instalar aplicación**. El primer arranque crea la caché offline; después se puede abrir en modo avión, jugar contra Stockfish y usar el tutor sin red. El online solo se usa si hay un hub configurado y accesible.
+
+Para Android hay dos APK en [`docs/APK.md`](docs/APK.md): lite (sin voces, 7,8 MB) y full (con Piper, 157 MB). El build local usa `npm run build:android` o `npm run build:android:full`; GitHub Actions los compila como artefactos y los publica en un Release al crear un tag `v*`. El APK lite desplegado se sirve en `/downloads/ajedrez.apk` del Worker de Cloudflare.
+
+Las voces Piper opcionales pueden ir dentro del APK full, residir en el servidor local o descargarse desde un CDN externo configurado con `AJEDREZ_PIPER_VOICE_BASE`. Cloudflare Workers/Pages no admiten archivos de 61 MB; GitHub Pages, R2, GitHub Releases o un servidor propio sí pueden alojarlos. Los detalles y límites están en [`docs/APK.md`](docs/APK.md).
+
+Para PC, la opción más compacta es la PWA instalada; `iniciar.cmd` sigue siendo la opción local completa. Tauri/Electron se discuten en la misma guía.
+
 ## Juego online
 
-El hub público de referencia está desplegado en https://ajedrez-online.david-jugon-f94.workers.dev/ (Cloudflare Workers, Durable Object y assets en el mismo origen). Para desplegarlo o cambiarlo, usa [`deploy/cloudflare`](deploy/cloudflare/README.md). El paquete de Cloudflare excluye las voces Piper porque superan el límite de 25 MiB por archivo; en la nube se usan voces del sistema, mientras que la app local y la APK conservan Piper.
+El repositorio incluye un Worker con Durable Object y assets en el mismo origen para publicar el hub online en Cloudflare. La URL concreta de cada despliegue no se versiona: usa tu propia cuenta y tu subdominio. Para desplegarlo o cambiarlo, consulta [`deploy/cloudflare`](deploy/cloudflare/README.md) y el tutorial [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md). El paquete de Cloudflare excluye las voces Piper porque superan el límite de 25 MiB por archivo; en la nube se usan voces del sistema, mientras que la app local y la APK full conservan Piper.
 
 La sala se crea desde la tarjeta **Sala online** de la portada. El servidor genera un código de seis caracteres y un enlace con `?sala=`. Para jugar desde otro dispositivo de la misma red, comparte el enlace LAN que muestra **Copiar enlace** (por ejemplo, `http://192.168.1.134:4173/?sala=ABC123`). El anfitrión ocupa inicialmente las blancas; al entrar la segunda persona se ocupa el asiento libre y la partida empieza automáticamente. Los demás miembros entran como espectadores y pueden sentarse si queda un asiento antes de empezar.
 
@@ -101,7 +113,13 @@ src/styles/                   Sistema de diseño, tablero y pantallas responsive
 tools/validate-openings.mjs   Revisa que todas las líneas de apertura sean legales
 tools/prepare-web.mjs         Genera www/ para empaquetar la app (Capacitor/APK)
 capacitor.config.json         Configuración de referencia para envolver la app en Android
-deploy/cloudflare/            Worker + Durable Object + assets para el hub online público
+deploy/cloudflare/            Worker + Durable Object + assets y APK lite para el hub online
+manifest.webmanifest          Metadatos de instalación PWA
+sw.js                        Service worker offline
+offline-assets.json          Lista generada de recursos precargados
+tools/build-offline.mjs       Genera la lista offline
+tools/build-android.mjs       Genera APK lite/full
+.github/workflows/android.yml Compila y publica APK en Actions/Releases
 docs/                         Arquitectura, guía de APK, capturas de verificación y créditos
 ```
 
@@ -111,11 +129,12 @@ La entrada de la aplicación es `src/main.js`. Cada pantalla tiene su propia vis
 
 - Abre `http://localhost:4173/?debug=1` para registrar en la consola todo el protocolo UCI entre la interfaz y Stockfish.
 - `node tools/validate-openings.mjs` comprueba las líneas SAN de la biblioteca de aperturas.
+- `npm run build:offline` regenera la lista de la PWA; `npm run build:android` y `npm run build:android:full` generan los APK.
 - Los niveles se editan en `src/core/levels.js`; las ideas de apertura en `src/core/openings.js`; los consejos de finales en `src/core/endgames.js`; las plantillas del tutor en `src/core/coach.js` y los textos en `src/core/i18n/`.
 - Los temas y juegos de piezas se declaran en `src/core/settings.js` y se aplican con `src/ui/render.js`.
 - El tablero es un componente aislado (`src/ui/board.js`) que solo recibe FEN, jugadas legales y flechas; no conoce el motor ni la partida.
 
-La documentación detallada de módulos y del modo online está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+La documentación detallada de módulos y del modo online está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md). La referencia de clases, métodos, campos, consumidores y requisitos está en [`docs/REFERENCIA_CODIGO.md`](docs/REFERENCIA_CODIGO.md); el tutorial de despliegue en Cloudflare y otros servidores está en [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md).
 
 ## Voz
 
@@ -147,13 +166,15 @@ Las capturas de verificación están en `docs/*.png` y se generaron con el naveg
 
 Se probaron en navegador real: inicio y cambio de idioma, partida contra la engine, selección con puntos legales, arrastre de piezas, respuesta del motor, pista con flecha, coach y calificaciones, deshacer, reloj con incremento, guardado, biblioteca, reanudación, importación y análisis de un PGN con mate, informe con precisión y momentos clave, demostración de variante, cambio de tutor, narración de comentarios, temas claro/oscuro, cambio de tablero y piezas, y disposición móvil a 390×844. También se auditó a 320, 360 y 390 px en español y alemán que ningún botón visible recorta su texto. Piper sintetizó correctamente en español y en inglés desde el Worker local; en este equipo solo había voces del sistema en español, por lo que el inglés usó automáticamente la voz Piper. Se comprobó el filtrado de voces por idioma en español, inglés y francés, el tablero a ancho completo en 320/390 px y los ocho conjuntos de piezas. El motor WASM cargó correctamente y el validador de aperturas no encontró líneas ilegales.
 
+En la PWA se comprobó la instalación del service worker, la recarga con red desactivada y el arranque de una partida de tutor offline con Stockfish listo. Se generaron y verificaron con `aapt2`/`apksigner` los APK lite (7,8 MB) y full (157 MB); el APK lite se publicó en `/downloads/ajedrez.apk` y el full queda como artefacto local/release. No se probaron en un dispositivo Android físico desde este entorno.
+
 En el modo online se probaron con dos sesiones de Chrome visibles la creación y unión por enlace, el inicio automático, movimientos validados por el servidor, historial, chat, silencio y reactivación del chat, silencio de voz, expulsión, traspaso de anfitrión tras desconexión, reconexión con token, nueva partida y resultado por tablas y abandono. La malla de voz se verificó con dos pistas de audio sintéticas en ambas sesiones: las conexiones WebRTC llegaron a `connected`, se recibió audio remoto y funcionaron los controles de micrófono y auriculares. No se ha probado con micrófonos físicos ni con TURN en una red restrictiva. La interfaz móvil se revisó a 390×844 sin desbordamiento horizontal.
 
 ## Próximos pasos
 
 - Servir el modo online por HTTPS y añadir un TURN propio para voz en redes restrictivas.
 - Incorporar un servicio worker para uso offline completo tras la primera visita.
-- Empaquetar para Android con la guía de `docs/APK.md` si se quiere distribuir como APK.
 - Valorar Kokoro-82M u otros motores como proveedor alternativo dentro de la misma interfaz de voz.
+- Probar los APK en dispositivos físicos y firmar una release de Android.
 - Añadir tests automatizados de UI y de clasificación.
 - Opcionalmente, permitir dos jugadores en local y guardar variantes de análisis.

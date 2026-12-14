@@ -1,5 +1,7 @@
 # Ajedrez online en Cloudflare
 
+La guía completa, con la justificación de cada paso, límites, diagnóstico y alternativas en otros servidores, está en [`docs/CLOUDFLARE.md`](../../docs/CLOUDFLARE.md). Este archivo es el resumen operativo del directorio.
+
 Este directorio despliega la aplicación y el hub de salas en un único Worker:
 
 - El Worker sirve la aplicación estática desde `public/`.
@@ -17,7 +19,9 @@ Este directorio despliega la aplicación y el hub de salas en un único Worker:
 npx wrangler login
 ```
 
-La sesión OAuth queda guardada por Wrangler y es la que se usó para desplegar en `f942…`. No hace falta crear una API key para trabajar desde este equipo; para CI se puede usar `CLOUDFLARE_API_TOKEN` sin guardarlo en el repositorio.
+La cuenta, el subdominio y la URL concretos son datos privados de despliegue y no deben añadirse a este README; usa un archivo local ignorado o variables de CI.
+
+La sesión OAuth queda guardada por Wrangler en el equipo. No hace falta crear una API key para trabajar desde ese equipo; para CI se puede usar `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` como secretos, nunca en el repositorio.
 
 ## Desarrollo local
 
@@ -35,23 +39,19 @@ cd deploy/cloudflare
 npm run deploy
 ```
 
-Wrangler publica el Worker `ajedrez-online` en la cuenta `David.jugon@gmail.com's Account` (`f9427fb50880a53f0b4c77374e49a40e`). La URL de producción es:
-
-https://ajedrez-online.david-jugon-f94.workers.dev/
-
-Esa URL sirve la app y el WebSocket `/ws` en el mismo origen. Comprobación rápida:
+Wrangler publica el Worker `ajedrez-online` en la cuenta autenticada y muestra la URL resultante, con el formato `https://ajedrez-online.<TU_SUBDOMINIO>.workers.dev/`. Esa URL sirve la app y el WebSocket `/ws` en el mismo origen. Comprobación rápida:
 
 ```powershell
-Invoke-RestMethod https://ajedrez-online.david-jugon-f94.workers.dev/api/health
+Invoke-RestMethod https://ajedrez-online.<TU_SUBDOMINIO>.workers.dev/api/health
 ```
 
 ## Configuración
 
 - `wrangler.toml`: nombre, assets, binding `LOBBY_HUB` y migración SQLite del Durable Object.
 - `src/index.js`: Worker, adaptador WebSocket y Durable Object.
-- `build.mjs`: copia la app a `public/` y excluye `assets/piper`, `vendor/piper` y `vendor/ws`.
+- `build.mjs`: copia la app a `public/` (incluye PWA: manifest, service worker y lista offline), excluye `assets/piper`, `vendor/piper` y `vendor/ws`, inyecta la configuración y publica `artifacts/android/ajedrez-lite-debug.apk` como `/downloads/ajedrez.apk` si existe.
 
-El bundle de Cloudflare excluye las voces Piper porque sus modelos ONNX superan el límite de 25 MiB por archivo de Workers Assets. En la nube se usan las voces del sistema; el servidor local y la APK conservan Piper.
+El bundle de Cloudflare excluye las voces Piper porque sus modelos ONNX superan el límite de 25 MiB por archivo de Workers Assets. En la nube se usan las voces del sistema; el servidor local y la APK full conservan Piper. La PWA instalable y el APK lite se sirven desde el mismo Worker.
 
 ## Notas
 
@@ -60,4 +60,5 @@ El bundle de Cloudflare excluye las voces Piper porque sus modelos ONNX superan 
 - Las salas viven en memoria del Durable Object y se pierden si Cloudflare recicla el objeto sin conexiones. Es suficiente para partidas casuales; para persistencia haría falta guardar el estado en el almacenamiento SQLite del Durable Object.
 - La voz usa WebRTC entre navegadores y señalización por `/ws`. No incluye TURN; en redes restrictivas puede no conectar.
 - No hay cuentas: el enlace y el token de sala son la credencial. No publiques enlaces de salas privadas.
+- La guía de APK, PWA, voces opcionales y app de PC está en [`docs/APK.md`](../../docs/APK.md).
 - El plan gratuito de Workers/Durable Objects tiene cuotas diarias. Para uso intensivo, revisa la facturación antes de abrir el hub al público.

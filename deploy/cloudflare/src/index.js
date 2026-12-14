@@ -1,7 +1,19 @@
+/**
+ * @file deploy/cloudflare/src/index.js
+ * @summary Worker de Cloudflare, adaptador WebSocket y Durable Object del hub.
+ * @requires Wrangler, binding LOBBY_HUB, binding ASSETS y nodejs_compat.
+ * @usedBy Cloudflare Workers; cliente OnlineClient.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { LobbyHub } from '../../../server/lobbyHub.js';
 
 const HUB_NAME = 'global';
 
+/**
+ * Traduce un WebSocket de Cloudflare a la interfaz de socket que espera LobbyHub.
+ * Cloudflare entrega eventos por `addEventListener`; LobbyHub espera `.on/.send/.close`.
+ */
 class SocketAdapter {
   constructor(socket, clients) {
     this.socket = socket;
@@ -56,6 +68,10 @@ class SocketAdapter {
   ping() {}
 }
 
+/**
+ * Shim mínimo de WebSocketServer para reutilizar LobbyHub sin el paquete `ws`.
+ * Solo implementa lo que el hub usa: `.clients`, `.on('connection')` y el alta de conexiones.
+ */
 class SocketServer {
   constructor() {
     this.clients = new Set();
@@ -72,6 +88,11 @@ class SocketServer {
   }
 }
 
+/**
+ * Durable Object que aloja el hub. Usa WebSockets estándar (no Hibernation API)
+ * para conservar en memoria las salas y los timers mientras hay conexiones.
+ * Se instancia una vez por nombre lógico; el Worker usa el nombre `global`.
+ */
 export class LobbyHubDurableObject {
   constructor(state, env) {
     this.state = state;
@@ -85,6 +106,8 @@ export class LobbyHubDurableObject {
     if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket', { status: 426 });
     }
+    // El par devuelve dos extremos: el cliente vuelve en la respuesta 101 y el
+    // servidor se acepta con la API estándar para que el objeto siga activo.
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.accept();
@@ -94,9 +117,12 @@ export class LobbyHubDurableObject {
   }
 }
 
+/** Worker de entrada: enruta /ws al Durable Object y sirve APIs y assets. */
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Un único objeto `global` contiene todas las salas. El protocolo existente
+    // crea la sala después de conectar, por lo que no se conoce el código en el upgrade.
     if (url.pathname === '/ws') {
       const id = env.LOBBY_HUB.idFromName(HUB_NAME);
       return env.LOBBY_HUB.get(id).fetch(request);

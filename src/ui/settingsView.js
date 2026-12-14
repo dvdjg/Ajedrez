@@ -1,3 +1,11 @@
+/**
+ * @file src/ui/settingsView.js
+ * @summary Ajustes de apariencia, tablero, piezas, motor, análisis, sonido y voz.
+ * @requires settings, ChessBoard, SpeechPlayer y componentes.
+ * @usedBy App.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { t } from '../core/i18n/index.js';
 import { getSettings, updateSettings, resetSettings } from '../core/settings.js';
@@ -9,6 +17,7 @@ import { voiceMatchesLanguage } from './speech.js';
 
 const PREVIEW_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O';
 
+/** Ajustes de apariencia, tablero, piezas, motor, análisis, sonido y voz con previsualización. */
 export class SettingsView {
   constructor(app) {
     this.app = app;
@@ -210,13 +219,15 @@ export class SettingsView {
     const supported = Boolean(this.app.speech?.supported);
     this.speechToggle.disabled = !supported;
     this.speechEngine.disabled = !supported;
+    const piperSupported = Boolean(this.app.speech?.piper?.supported);
     const modes = [
       ['auto', t('settings.speechEngineAuto')],
       ['system', t('settings.speechEngineSystem')],
-      ['piper', t('settings.speechEnginePiper')],
     ];
+    if (piperSupported) modes.push(['piper', t('settings.speechEnginePiper')]);
     this.speechEngine.innerHTML = modes.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
-    this.speechEngine.value = settings.speechEngine;
+    const selectedMode = settings.speechEngine === 'piper' && !piperSupported ? 'auto' : settings.speechEngine;
+    this.speechEngine.value = selectedMode;
     if (!supported) {
       this.speechVoice.innerHTML = '';
       this.speechVoice.disabled = true;
@@ -224,12 +235,13 @@ export class SettingsView {
       this.speechNote.textContent = t('settings.speechUnsupported');
       return;
     }
-    const mode = settings.speechEngine;
+    const mode = selectedMode;
     const webVoices = this.app.getSpeechVoices()
       .filter((voice) => voiceMatchesLanguage(voice, settings.language))
       .sort((a, b) => (a.lang ?? '').localeCompare(b.lang ?? '') || (a.name ?? '').localeCompare(b.name ?? ''));
-    const piperVoices = this.app.getPiperVoices()
-      .filter((voice) => voice.lang === settings.language);
+    const piperVoices = piperSupported
+      ? this.app.getPiperVoices().filter((voice) => voice.lang === settings.language)
+      : [];
     this.speechVoice.innerHTML = '';
     this.speechVoice.disabled = mode === 'auto';
     const auto = document.createElement('option');

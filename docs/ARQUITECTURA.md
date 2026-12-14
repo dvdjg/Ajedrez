@@ -88,7 +88,13 @@ Mensajes del servidor: `joined` (con token y snapshot), `state` (miembros, asien
 
 La versión evita condiciones de carrera: si llega un movimiento con una versión antigua, el servidor lo rechaza y reenvía un snapshot. La UI deshabilita las jugadas cuando no está sincronizada, está desconectada o el oponente no está presente.
 
-### Voz
+### PWA, APK y voz opcional
+
+`manifest.webmanifest`, `sw.js` y `offline-assets.json` convierten la app en una PWA instalable. El service worker precarga el shell, Stockfish, piezas y fuentes; no intercepta `/ws` ni `/api/` y no incluye Piper por tamaño. `App.registerOfflineWorker` se omite en Capacitor.
+
+`tools/build-android.mjs` genera `www`, sincroniza Capacitor y compila APK lite/full. El lite (sin Piper) se publica en `/downloads/ajedrez.apk` del Worker; el full incluye las voces y se distribuye como artefacto/release. `tools/config-injection.mjs` permite apuntar a un hub o a un CDN de voces sin editar el código. La guía completa está en [`APK.md`](APK.md).
+
+## Voz
 
 - `VoiceChat` crea un `RTCPeerConnection` por miembro activo y negocia ofertas con una regla determinista por identificador. Usa STUN público (`stun.l.google.com`) y no incluye TURN.
 - El micrófono se captura con `getUserMedia`; solo se activa tras una acción explícita. `navigator.mediaDevices` y `isSecureContext` condicionan la disponibilidad: en HTTP de LAN el navegador bloquea el micrófono.
@@ -104,7 +110,7 @@ La versión evita condiciones de carrera: si llega un movimiento con una versió
 
 ### Despliegue Cloudflare
 
-`deploy/cloudflare` empaqueta la app y el hub en un Worker con Workers Assets y un Durable Object SQLite. El Worker atiende `/ws` y las APIs, y sirve los archivos estáticos en el mismo origen. El paquete de nube excluye las voces Piper por el límite de 25 MiB por archivo; el servidor local y la APK las conservan. La URL pública de referencia es `https://ajedrez-online.david-jugon-f94.workers.dev/`.
+`deploy/cloudflare` empaqueta la app y el hub en un Worker con Workers Assets y un Durable Object SQLite. El Worker atiende `/ws` y las APIs, y sirve los archivos estáticos en el mismo origen. El paquete de nube excluye las voces Piper por el límite de 25 MiB por archivo; el servidor local y la APK las conservan. La URL pública depende de la cuenta y del subdominio donde se despliegue; no se guarda en el repositorio. El tutorial completo de configuración, límites y alternativas en otros servidores está en [`CLOUDFLARE.md`](CLOUDFLARE.md); la referencia de símbolos y consumidores está en [`REFERENCIA_CODIGO.md`](REFERENCIA_CODIGO.md).
 
 ## Voz
 

@@ -1,0 +1,66 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: APK ${{ matrix.variant }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [lite, full]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - name: Build ${{ matrix.variant }} APK
+        env:
+          AJEDREZ_HUB_URL: ${{ vars.AJEDREZ_HUB_URL }}
+          AJEDREZ_PIPER_VOICE_BASE: ${{ vars.AJEDREZ_PIPER_VOICE_BASE }}
+        run: |
+          if [ "${{ matrix.variant }}" = "full" ]; then
+            node tools/build-android.mjs --full
+          else
+            node tools/build-android.mjs
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ajedrez-${{ matrix.variant }}-debug
+          path: artifacts/android/ajedrez-${{ matrix.variant }}-debug.apk
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: ajedrez-*-debug
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.apk

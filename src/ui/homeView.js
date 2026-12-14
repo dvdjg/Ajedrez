@@ -1,3 +1,11 @@
+/**
+ * @file src/ui/homeView.js
+ * @summary Portada: configuración de partida, tablero de muestra, tutores, continuar y biblioteca reciente.
+ * @requires DOM, settings, niveles, tutores, storage y ChessBoard.
+ * @usedBy App.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { gamesCountLabel, getLanguage, moveCountLabel, t } from '../core/i18n/index.js';
 import { LEVELS, TIME_CONTROLS } from '../core/levels.js';
@@ -12,6 +20,7 @@ import { applyBoardAppearance, recordResultInfo } from './render.js';
 
 const HERO_PGN_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O Qd2 Nbd7 O-O-O b5';
 
+/** Portada: configuración de nueva partida, tablero de muestra, tutores, continuar y biblioteca reciente. */
 export class HomeView {
   constructor(app) {
     this.app = app;

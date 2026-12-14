@@ -1,3 +1,11 @@
+/**
+ * @file src/main.js
+ * @summary Compositor de la aplicación: crea las vistas, coordina motores, sonido, voz, sesión y navegación.
+ * @requires DOM completo, vistas del proyecto y navegador con módulos ES.
+ * @usedBy index.html; todas las vistas; window.ajedrezApp.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../vendor/chessjs/chess.js';
 import {
   LANGUAGES,
@@ -37,6 +45,11 @@ import { LibraryView } from './ui/libraryView.js';
 import { SettingsView } from './ui/settingsView.js';
 import { OnlineView } from './ui/onlineView.js';
 
+/**
+ * Compositor de la aplicación. Mantiene el estado global de vistas, motores y navegación.
+ * Lo instancia el arranque del módulo; las vistas reciben esta instancia como `app`.
+ * Requiere el DOM de index.html y los servicios de settings, speech y storage.
+ */
 class App {
   constructor() {
     this.settings = loadSettings();
@@ -86,6 +99,7 @@ class App {
     this.showScreen('home');
     this.views.home.activate();
     this.updateBackButtons();
+    this.registerOfflineWorker();
     this.applyHeaderState();
     if (new URLSearchParams(location.search).get('sala')) this.navigate('online');
     window.addEventListener('pagehide', () => {
@@ -96,6 +110,22 @@ class App {
       if (document.hidden) this.views.game?.handleVisibility(false);
       else this.views.game?.handleVisibility(true);
     });
+  }
+
+  /**
+   * Registra el service worker que precarga la app para uso offline.
+   * No se registra dentro de Capacitor (los archivos ya están empaquetados) ni en
+   * contextos inseguros; un fallo no debe impedir jugar con conexión.
+   */
+  registerOfflineWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (window.Capacitor?.isNativePlatform?.()) return;
+    window.addEventListener('load', () => {
+      const script = new URL('../sw.js', import.meta.url);
+      navigator.serviceWorker.register(script).catch((error) => {
+        console.warn('No se pudo registrar el service worker offline', error);
+      });
+    }, { once: true });
   }
 
   buildViews() {
@@ -196,6 +226,8 @@ class App {
   async navigate(name, options = {}) {
     if (!this.views[name]) name = 'home';
     const fromHistory = Boolean(options.fromHistory);
+    // Salir de una sala online exige confirmación antes de tocar el historial:
+    // si el usuario cancela, navigateBack debe conservar la pila intacta.
     if (this.currentScreen === 'online' && name !== 'online') {
       if (this.views.online?.isInRoom()) {
         const confirmed = await confirmDialog({
@@ -217,6 +249,9 @@ class App {
       if (name === 'online') this.views.online.refresh();
       return;
     }
+    // La pila guarda solo pantallas distintas de Inicio. Al volver atrás se elimina
+    // la pantalla destino y las posteriores; al navegar a una ya visitada se recorta
+    // el historial para evitar ciclos A -> B -> A -> B con las flechas.
     if (fromHistory) {
       const index = this.navStack.lastIndexOf(name);
       this.navStack = index >= 0 ? this.navStack.slice(0, index) : [];
@@ -241,6 +276,7 @@ class App {
     this.updateBackButtons();
   }
 
+  /** Vuelve a la pantalla anterior de la pila; sin historial no navega. */
   async navigateBack() {
     const previous = this.navStack[this.navStack.length - 1];
     if (!previous) return;

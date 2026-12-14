@@ -1,3 +1,11 @@
+/**
+ * @file tools/validate-openings.mjs
+ * @summary Valida que todas las líneas SAN del catálogo de aperturas sean legales.
+ * @requires chess.js y src/core/openings.js.
+ * @usedBy npm run check:openings y CI.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../vendor/chessjs/chess.js';
 import { OPENINGS } from '../src/core/openings.js';
 

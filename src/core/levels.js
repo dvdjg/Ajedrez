@@ -1,3 +1,11 @@
+/**
+ * @file src/core/levels.js
+ * @summary Catálogo de niveles de Stockfish y controles de tiempo.
+ * @requires Ninguno.
+ * @usedBy Game, HomeView, GameView y App.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export const LEVELS = [
   { id: 'aprendiz', skill: 0, movetime: 150, elo: '~800' },
   { id: 'principiante', skill: 2, movetime: 250, elo: '~1100' },

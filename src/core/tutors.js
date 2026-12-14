@@ -1,3 +1,11 @@
+/**
+ * @file src/core/tutors.js
+ * @summary Catálogo de perfiles de tutor y claves i18n asociadas.
+ * @requires Ninguno.
+ * @usedBy Game, HomeView, GameView y coach.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export const TUTORS = [
   {
     id: 'balanced',

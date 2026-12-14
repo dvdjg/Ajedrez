@@ -1,3 +1,11 @@
+/**
+ * @file src/core/settings.js
+ * @summary Ajustes persistentes, temas, piezas, apariencia y suscripción a cambios.
+ * @requires localStorage y DOM.
+ * @usedBy App, todas las vistas y SpeechPlayer.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { isSupportedLanguage, setLanguage } from './i18n/index.js';
 
 const SETTINGS_KEY = 'ajedrez.settings.v1';
@@ -73,6 +81,7 @@ export function getSettings() {
   return loadSettings();
 }
 
+/** Fusiona ajustes, persiste y notifica a los suscriptores salvo `options.silent`. */
 export function updateSettings(patch, options = {}) {
   const next = typeof patch === 'function' ? patch(loadSettings()) : patch;
   cache = {

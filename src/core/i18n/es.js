@@ -1,3 +1,11 @@
+/**
+ * @file src/core/i18n/es.js
+ * @summary Diccionario de traducciones en español.
+ * @requires Ninguno.
+ * @usedBy src/core/i18n/index.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export default {
   app: {
     documentTitle: 'Ajedrez · Juega, aprende y analiza',

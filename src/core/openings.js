@@ -1,3 +1,11 @@
+/**
+ * @file src/core/openings.js
+ * @summary Catálogo de aperturas, índice por FEN, detección por SAN y nombres localizados.
+ * @requires chess.js e i18n.
+ * @usedBy Game, GameView, AnalysisView, coach.js y motor de juego.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { t } from './i18n/index.js';
 
@@ -141,6 +149,7 @@ function buildBookIndex() {
   return bookIndex;
 }
 
+/** Detecta la apertura cuyo prefijo SAN coincide con la línea más larga del historial. */
 export function detectOpening(sanHistory) {
   const history = Array.isArray(sanHistory) ? sanHistory : [];
   const max = Math.min(history.length, maxOpeningPlies);

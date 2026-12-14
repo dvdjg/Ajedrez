@@ -1,3 +1,11 @@
+/**
+ * @file src/core/i18n/de.js
+ * @summary Diccionario de traducciones en alemán.
+ * @requires Ninguno.
+ * @usedBy src/core/i18n/index.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export default {
   app: {
     documentTitle: 'Schach · Spielen, lernen und analysieren',

@@ -1,3 +1,11 @@
+/**
+ * @file src/core/analyst.js
+ * @summary Cola priorizada, caché y normalización de análisis de Stockfish.
+ * @requires EngineClient y chess.js.
+ * @usedBy GameView, AnalysisView y App.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { scoreToWhiteCp } from './util.js';
 
@@ -17,6 +25,10 @@ export const DEPTH_PROFILES = {
   max: { profile: 'max', depth: 26, movetime: 12000 },
 };
 
+/**
+ * Cola de análisis y caché por FEN/MultiPV. Lo crea App.ensureAnalyst y lo comparten
+ * GameView y AnalysisView. Requiere un EngineClient inicializado con Skill 20.
+ */
 export class Analyst {
   constructor(engine) {
     this.engine = engine;
@@ -47,6 +59,10 @@ export class Analyst {
     return null;
   }
 
+  /**
+   * Deduplica trabajos idénticos o menos profundos, respeta la prioridad y devuelve
+   * una promesa. Las actualizaciones parciales se limitan a ~180 ms en #pump.
+   */
   analyze(fen, options = {}) {
     const terminal = terminalAnalysis(fen);
     if (terminal) {

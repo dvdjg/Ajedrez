@@ -1,3 +1,11 @@
+/**
+ * @file server.mjs
+ * @summary Servidor Node: archivos estáticos, API de red, HTTPS opcional y WebSocket de salas.
+ * @requires Node 18+, vendor/ws y archivos del proyecto.
+ * @usedBy iniciar.cmd y usuarios que ejecutan npm start.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { createServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { networkInterfaces } from 'node:os';

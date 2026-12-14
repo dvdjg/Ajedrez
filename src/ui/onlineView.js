@@ -1,3 +1,11 @@
+/**
+ * @file src/ui/onlineView.js
+ * @summary Vista de salas online: entrada, tablero autoritativo, chat, miembros, moderación, reconexión y voz.
+ * @requires OnlineClient, VoiceChat, ChessBoard, protocolo /ws y i18n.
+ * @usedBy App y HomeView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { t } from '../core/i18n/index.js';
 import { getSettings } from '../core/settings.js';
@@ -90,6 +98,11 @@ function timeLabel(timestamp) {
   }
 }
 
+/**
+ * Vista online: entrada por código/enlace, tablero autoritativo, chat, miembros,
+ * moderación, reconexión y voz. La instancia `App` la conserva entre pantallas.
+ * Requiere OnlineClient, VoiceChat, el tablero, DOM de #screen-online y el protocolo /ws.
+ */
 export class OnlineView {
   constructor(app) {
     this.app = app;
@@ -470,6 +483,8 @@ export class OnlineView {
     this.showEntry(false);
     this.updateUrl(this.code);
     this.updateShareLink();
+    // `synced` separa «socket abierto» de «snapshot recibido»: entre reconnect y joined
+    // la UI queda bloqueada para no enviar jugadas contra un estado obsoleto.
     this.connectionState = 'connected';
     this.connected = true;
     this.synced = true;
@@ -653,6 +668,8 @@ export class OnlineView {
     this.gameData = gameData;
     this.gameVersion = Number(gameData.version) || 0;
     this.drawOffer = gameData.drawOffer ?? null;
+    // El servidor envía FEN y PGN. Se carga primero el PGN para conservar el historial
+    // (lista de jugadas, capturas y sonido); si el PGN no reproduce el FEN se usa el FEN.
     const nextGame = new Chess();
     let loadedPgn = false;
     if (gameData.pgn) {
@@ -748,6 +765,7 @@ export class OnlineView {
     this.updateShareLink();
   }
 
+  /** Pinta estado de conexión y muestra el banner si falta sincronizar tras reconectar. */
   renderConnection() {
     if (!this.inRoom) return;
     const states = {
@@ -1462,6 +1480,7 @@ export class OnlineView {
     return null;
   }
 
+  /** El tablero solo acepta jugadas si hay sesión sincronizada, turno propio y ambos asientos conectados. */
   canMove() {
     if (!this.inRoom || !this.connected || !this.synced || !this.gameData?.started || this.gameData.result) return false;
     if (this.pendingMove || this.promotionOpen) return false;

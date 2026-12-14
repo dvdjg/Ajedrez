@@ -10,3 +10,7 @@ deploy/cloudflare/public/
 deploy/cloudflare/.wrangler/
 deploy/cloudflare/.dev.vars
 .wrangler/
+
+deploy/cloudflare/DEPLOY_PRIVADO.local.md
+
+artifacts/

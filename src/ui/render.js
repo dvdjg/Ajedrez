@@ -1,9 +1,18 @@
+/**
+ * @file src/ui/render.js
+ * @summary Funciones de render sin estado para barras de jugador, listas de jugadas, coach, evaluación y finales.
+ * @requires DOM, i18n, ajustes y chess.js.
+ * @usedBy GameView, AnalysisView y OnlineView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { t, piece } from '../core/i18n/index.js';
 import { getBoardTheme } from '../core/settings.js';
 import { formatClock, oppositeColor } from '../core/util.js';
 
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
 
+/** Aplica tema, piezas, coordenadas, movimientos legales y animaciones a un tablero. */
 export function applyBoardAppearance(root, settings, board = null) {
   const theme = getBoardTheme(settings);
   if (root) {

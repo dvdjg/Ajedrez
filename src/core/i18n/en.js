@@ -1,3 +1,11 @@
+/**
+ * @file src/core/i18n/en.js
+ * @summary Diccionario de traducciones en inglés.
+ * @requires Ninguno.
+ * @usedBy src/core/i18n/index.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export default {
   app: {
     documentTitle: 'Chess · Play, learn and analyse',

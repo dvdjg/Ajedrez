@@ -1,3 +1,11 @@
+/**
+ * @file src/ui/components.js
+ * @summary Componentes accesibles compartidos: iconos, modales, confirmación, toasts, promoción y barra de evaluación.
+ * @requires DOM y estilos del proyecto.
+ * @usedBy Todas las vistas.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { t } from '../core/i18n/index.js';
 import { clamp } from '../core/util.js';
 
@@ -7,6 +15,7 @@ export function icon(name, className = 'ic') {
   return `<svg class="${className}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 }
 
+/** Crea un modal accesible, atrapa el foco y devuelve un controlador con `close()`. */
 export function showModal({
   title = '',
   body = '',
@@ -203,6 +212,7 @@ function trapFocus(event, container) {
   }
 }
 
+/** Barra visual de evaluación; recibe análisis del analista y aplica orientación/valor. */
 export class EvalBar {
   constructor(element, options = {}) {
     this.element = element;

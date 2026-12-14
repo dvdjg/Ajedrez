@@ -1,3 +1,15 @@
+/**
+ * @file src/ui/sounds.js
+ * @summary Síntesis de efectos con Web Audio y control de sonido.
+ * @requires AudioContext y gesto de usuario.
+ * @usedBy App.playSound.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
+/**
+ * Efectos de sonido sintetizados con Web Audio. Lo usa App.playSound; el contexto
+ * se crea en el primer gesto del usuario para cumplir las políticas de autoplay.
+ */
 export class SoundPlayer {
   constructor() {
     this.enabled = true;

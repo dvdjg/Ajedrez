@@ -1,11 +1,25 @@
+/**
+ * @file src/ui/piper.js
+ * @summary Proveedor Piper local con Worker, ONNX, progreso y reproducción WAV.
+ * @requires vendor/piper y assets/piper; Web Worker, Web Audio y fetch.
+ * @usedBy SpeechPlayer y SettingsView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export const PIPER_VOICES = [
   { id: 'es_ES-davefx-medium', lang: 'es', labelKey: 'settings.speechPiperVoiceEs' },
   { id: 'en_US-joe-medium', lang: 'en', labelKey: 'settings.speechPiperVoiceEn' },
 ];
 
+/**
+ * Voz neuronal local ejecutada en Web Worker. Carga ONNX bajo demanda y reproduce WAV.
+ * Requiere vendor/piper y assets/piper; el build de Cloudflare los excluye por tamaño.
+ */
 export class PiperProvider {
   constructor() {
-    this.supported = typeof Worker !== 'undefined';
+    const bundledValue = document.querySelector('meta[name="ajedrez-piper-bundled"]')?.content?.toLowerCase();
+    const bundled = bundledValue !== 'no' && bundledValue !== 'false';
+    this.supported = typeof Worker !== 'undefined' && bundled;
     this.worker = null;
     this.pending = new Map();
     this.counter = 0;
@@ -15,6 +29,7 @@ export class PiperProvider {
     this.onStatus = null;
     this.audioContext = null;
     this.source = null;
+    this.voiceBase = window.AJEDREZ_PIPER_VOICE_BASE || document.querySelector('meta[name="ajedrez-piper-voice-base"]')?.content || '';
   }
 
   getVoices() {
@@ -22,13 +37,14 @@ export class PiperProvider {
   }
 
   hasVoiceForLanguage(language) {
-    return PIPER_VOICES.some((voice) => voice.lang === language);
+    return this.supported && PIPER_VOICES.some((voice) => voice.lang === language);
   }
 
   isLoaded(voiceId) {
     return this.loaded.has(voiceId);
   }
 
+  /** El Worker se crea una sola vez y se reutiliza entre locuciones. */
   ensureWorker() {
     if (this.worker) return this.worker;
     if (!this.supported) throw new Error('Web Workers no disponibles');
@@ -68,7 +84,7 @@ export class PiperProvider {
     const result = new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject, onStatus: options.onStatus, onProgress: options.onProgress, voiceId });
     });
-    worker.postMessage({ type: 'speak', id, text, voiceId });
+    worker.postMessage({ type: 'speak', id, text, voiceId, voiceBase: this.voiceBase || undefined });
     return result;
   }
 
@@ -80,7 +96,7 @@ export class PiperProvider {
     const result = new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject, onStatus: options.onStatus, onProgress: options.onProgress, voiceId });
     });
-    worker.postMessage({ type: 'preload', id, voiceId });
+    worker.postMessage({ type: 'preload', id, voiceId, voiceBase: this.voiceBase || undefined });
     return result;
   }
 

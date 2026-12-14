@@ -1,3 +1,11 @@
+/**
+ * @file src/core/storage.js
+ * @summary Persistencia de biblioteca y sesión en localStorage con límites y tolerancia a errores.
+ * @requires localStorage.
+ * @usedBy App, HomeView, LibraryView, GameView y AnalysisView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 const GAMES_KEY = 'ajedrez.games.v1';
 const SESSION_KEY = 'ajedrez.session.v1';
 const MAX_GAMES = 250;
@@ -10,6 +18,7 @@ export function getGameRecord(id) {
   return listGames().find((game) => game.id === id) ?? null;
 }
 
+/** Inserta o actualiza una partida y mantiene la biblioteca acotada a 250 registros. */
 export function saveGameRecord(record) {
   const games = listGames();
   const index = games.findIndex((game) => game.id === record.id);

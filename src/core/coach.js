@@ -1,9 +1,18 @@
+/**
+ * @file src/core/coach.js
+ * @summary Generación de explicaciones del tutor a partir de jugadas, táctica, estrategia y evaluación.
+ * @requires chess.js, aperturas, evaluaciones y claves i18n.
+ * @usedBy GameView, AnalysisView y pruebas del tutor.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { PIECE_VALUES, seededPick } from './util.js';
 import { analyzeEndgame, detectPassedPawns } from './endgames.js';
 import { getLanguage, piece, t } from './i18n/index.js';
 import { isBookMove, openingDisplayName } from './openings.js';
 
+/** Punto de entrada del tutor: compone frase base, táctica, estrategia, evaluación y alternativa. */
 export function describeMove({
   move,
   fenBefore,

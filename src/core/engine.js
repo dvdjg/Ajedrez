@@ -1,3 +1,11 @@
+/**
+ * @file src/core/engine.js
+ * @summary Cliente UCI del Worker de Stockfish: arranque, opciones, búsquedas, timeout y parsing.
+ * @requires Worker de Stockfish en vendor/stockfish y navegador con Web Workers.
+ * @usedBy App, Analyst, GameView y AnalysisView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { uciToMove } from './util.js';
 
 const DEFAULT_FILES = {
@@ -5,6 +13,11 @@ const DEFAULT_FILES = {
   asm: new URL('../../vendor/stockfish/stockfish-19-asm.js', import.meta.url),
 };
 
+/**
+ * Cliente UCI de Stockfish en un Web Worker. Lo crean App.ensurePlayEngine y
+ * App.ensureAnalyst. Requiere los archivos de vendor/stockfish y un navegador
+ * con soporte de módulos y Web Workers.
+ */
 export class EngineClient {
   constructor(options = {}) {
     this.name = options.name ?? 'engine';
@@ -30,6 +43,7 @@ export class EngineClient {
     return this.initPromise;
   }
 
+  /** Arranque real: crea el Worker, espera uciok y aplica opciones base. */
   async #start(timeout) {
     this.worker = new Worker(this.engineUrl);
     this.worker.onmessage = (event) => this.#handleLine(String(event.data));
@@ -192,6 +206,11 @@ export class EngineClient {
     return search;
   }
 
+  /**
+   * Lanza una búsqueda y resuelve con las líneas MultiPV. Cancela la anterior para
+   * que el Worker no mezcle `info` de dos posiciones; si vence `timeout` envía stop
+   * y rechaza si el motor no responde en 1,5 s.
+   */
   async search({
     fen,
     moves = [],
@@ -224,6 +243,7 @@ export class EngineClient {
     });
     searchInfo.done = result;
     this.activeSearch = searchInfo;
+    // El timeout no mata el Worker: primero pide stop para conservar el mejor resultado parcial.
     searchInfo.timer = setTimeout(() => {
       if (this.activeSearch === searchInfo) {
         this.post('stop');

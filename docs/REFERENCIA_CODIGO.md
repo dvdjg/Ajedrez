@@ -1,0 +1,575 @@
+# Referencia del código
+
+Este documento describe las clases, métodos, funciones, constantes, variables de clase y globales del código propio del proyecto. Su objetivo es que una persona nueva pueda localizar un símbolo, entender qué hace, quién lo usa y qué necesita para funcionar sin tener que reconstruir esa información leyendo todos los módulos.
+
+## Alcance y convenciones
+
+Cada archivo propio lleva una cabecera `@file` con `@summary`, `@requires` y `@usedBy`; las clases y métodos con lógica no evidente llevan además JSDoc o comentarios junto al bloque afectado. Esta referencia amplía esa información con el inventario de símbolos, consumidores y requisitos.
+
+- Se documenta el código propio de `src/`, `server/`, `deploy/cloudflare/` y `tools/`.
+- No se documentan línea a línea las librerías de `vendor/` (Stockfish, chess.js, Piper, `ws`) ni los diccionarios de traducción `src/core/i18n/{es,en,fr,de,it}.js`: son datos o código de terceros; sí se documenta su contrato y la API que los consume.
+- En las vistas, los campos cuyo nombre coincide con un `id` del HTML son referencias DOM guardadas en el constructor o en `cacheElements()`. Se reutilizan para no consultar el DOM en cada render; la descripción del método que las crea y del render que las usa aplica a todos esos campos.
+- «Consumidor» indica el primer módulo que llama al símbolo. Si un método solo lo usa su propia clase, se indica «interno».
+- Los requisitos compartidos son: navegador con módulos ES, DOM cargado antes de instanciar vistas, `localStorage` disponible (con degradación), Node.js 18+ para el servidor y archivos de `assets/` y `vendor/` servidos por HTTP.
+
+## Mapa de capas
+
+- `src/core`: lógica sin DOM: reglas, relojes, motor, análisis, calidad, aperturas, informes, almacenamiento, ajustes e i18n.
+- `src/ui`: tablero, componentes visuales, síntesis de voz, sonido, transporte online y las seis vistas.
+- `src/main.js`: compositor `App`; crea vistas y motores, navega, aplica ajustes y coordina voz, sonido y sesión.
+- `server.mjs` y `server/lobbyHub.js`: servidor local Node y autoridad de salas.
+- `deploy/cloudflare`: adaptación del hub a Workers y Durable Objects.
+- `tools`: scripts de validación y empaquetado.
+
+## `src/main.js`
+
+### Globales y arranque
+
+- `App`: única instancia de la aplicación; se asigna a `window.ajedrezApp` para depuración y para las pruebas de navegador.
+- `app`: constante global con `new App()`.
+- `modalIsOpen()`: comprueba si hay un modal visible para que los atajos globales no interfieran con formularios. La usan `App.bindGlobalKeys`.
+- `app.boot()`: punto de entrada; aplica ajustes, idioma, eventos, vistas y pantalla inicial. Si la URL contiene `sala`, navega a `online`.
+- `pagehide`: guarda la sesión y cierra el cliente online sin enviar `leave`, para permitir reconectar con token al recargar.
+
+### `App`
+
+Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag `?debug=1`), `sound`, `speech`, `views` (mapa de vistas), `currentScreen`, `navStack` (historial de navegación), `sessionRecord`, `activeGame`, `playEngine` y `analysisEngine` (clientes UCI), `analyst`, `analystPromise`, `playEnginePromise`, `analysisEnginePromise`, `sessionTimer` y `piperLoadingToast`.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `constructor()` | Inicializa ajustes, servicios, estado de sesión y pila de navegación. | Arranque global | `loadSettings`, `loadSession`, DOM y `localStorage`. |
+| `async boot()` | Arranca la app, aplica tema/idioma, enlaza eventos, crea vistas y abre la pantalla inicial o la sala indicada en la URL. | `app.boot()` al final del módulo | Vistas y DOM disponibles; no debe llamarse dos veces. |
+| `buildViews()` | Instancia `HomeView`, `GameView`, `AnalysisView`, `LibraryView`, `SettingsView` y `OnlineView`. | `boot` | Todos los contenedores de pantalla en el HTML. |
+| `bindNavigation()` | Conecta cabecera, navegación inferior, ayuda y sonido. | `boot` | Elementos `[data-nav]`, `help-button`, `sound-toggle`. |
+| `bindHeader()` | Conecta los selects de idioma. | `boot` | Selects `[data-language-select]`. |
+| `populateLanguageSelects()` | Rellena los selects con `LANGUAGES`. | `boot`, cambios de idioma | `LANGUAGES`. |
+| `applyHeaderState()` | Sincroniza el selector de idioma y el icono de sonido con los ajustes. | `boot`, `handleSettingsChange`, `refreshLanguage` | Controles de cabecera. |
+| `updateSetting(patch)` | Delega un cambio de ajuste en `updateSettings`; el cambio llega por el evento global. | Vistas y cabecera | `settings.js`. |
+| `handleSettingsChange(settings)` | Aplica sonido, voz, tema y apariencia a las vistas; regenera textos si cambia el idioma. | Suscripción a `onSettingsChange` | Vistas creadas. |
+| `refreshLanguage()` | Aplica traducciones estáticas y refresca todas las vistas. | `onLanguageChange` y `handleSettingsChange` | Vistas creadas. |
+| `bindGlobalKeys()` | Atajos de teclado; ignora campos editables, modales y combinaciones con modificadores. | `boot` | `isEditableTarget`, `modalIsOpen`. |
+| `async navigate(name, options)` | Cambia de pantalla, mantiene el historial, confirma la salida de una sala online y activa/desactiva vistas. `options.fromHistory` evita apilar de nuevo al volver atrás. | Vistas, cabecera y navegación inferior | Vista existente; puede abrir un modal de confirmación. |
+| `async navigateBack()` | Recorre el historial inverso; si no hay pantalla anterior no hace nada. | Flechas de atrás | `navStack`; puede confirmar salida de sala. |
+| `updateBackButtons()` | Muestra u oculta las flechas `game-back`, `analysis-back`, `online-back`, `library-back` y `settings-back` según el historial. | `boot` y `navigate` | Botones en el HTML. |
+| `showScreen(name)` | Activa la sección `.screen`, marca la navegación y hace scroll al inicio. | `navigate` | Una sección `screen-<name>`. |
+| `registerOfflineWorker()` | Registra `sw.js` fuera de Capacitor y en contextos seguros para precargar la app offline. | `boot` | `manifest.webmanifest`, `sw.js` y `offline-assets.json`. |
+| `async startGame(options)` | Confirma si hay una partida en curso y delega en `GameView.startNew`. | Inicio y acciones de nueva partida | `GameView`; puede abrir confirmación. |
+| `async continueSession()` | Reabre la sesión guardada en partida o análisis. | Inicio | `loadSession` y `GameView.resume`/`AnalysisView`. |
+| `openAnalysisGame(game, title, options)` | Carga un objeto `Game` en el análisis y navega a la vista. | `GameView`/menús | `AnalysisView.loadPgn`. |
+| `openAnalysisRecord(record)` | Carga un registro de biblioteca en análisis. | Biblioteca y App | `AnalysisView.loadRecord`. |
+| `openAnalysisPgn(pgn, title)` | Carga un PGN externo en análisis. | Importador y tests | `AnalysisView.loadPgn`. |
+| `openAnalysisCurrent()` | Abre la partida actual, la sesión o la última partida guardada. | Menús de análisis | `activeGame`, `sessionRecord` o biblioteca. |
+| `saveSessionFor(game)` | Guarda sesión y biblioteca con debounce de 180 ms. | Jugadas y cambios de partida | `saveSession`, `saveGameRecord`. |
+| `flushSession()` | Fuerza el guardado inmediato de la partida activa. | `pagehide`, salida de partida | `Game.toRecord`. |
+| `autoSaveGame(game)` | Archiva automáticamente una partida terminada. | `GameView.handleGameOver` | `Game.toRecord`. |
+| `saveGame(game, title)` | Guarda una partida manualmente y actualiza biblioteca/inicio. | `GameView.showSaveDialog` | `saveGameRecord`. |
+| `deleteGame(id)` | Elimina un registro y reescribe los restantes. | Biblioteca | `listGames`, `clearGameRecords`. |
+| `async ensurePlayEngine()` | Crea y reutiliza el motor de juego. | `GameView` | Worker Stockfish y `EngineClient`. |
+| `async ensureAnalyst()` | Crea y reutiliza el analista de evaluación. | `GameView`, `AnalysisView` | Motor de análisis y `Analyst`. |
+| `async createEngine(name)` | Intenta WASM y cae a ASM con timeout; informa del fallback. | `ensurePlayEngine`, `ensureAnalyst` | Archivos de `vendor/stockfish`. |
+| `playSound(type)` | Reproduce un efecto con `SoundPlayer`. | Vistas | Ajuste de sonido y gesto de usuario para desbloquear audio. |
+| `configureSpeech(settings)` | Sincroniza idioma, modo, voz web y voz Piper. | `boot` y cambios | `SpeechPlayer`. |
+| `speak(text, options)` | Narra un texto y muestra avisos si falta voz o falla. | Tutor y análisis | Voz habilitada y proveedor disponible. |
+| `getSpeechVoices()` | Devuelve las voces del sistema. | Ajustes | `SpeechPlayer`. |
+| `getPiperVoices()` | Devuelve el catálogo Piper. | Ajustes | `PIPER_VOICES`. |
+| `getAnalystCached(fen)` | Consulta la caché del analista. | Vistas | Analista creado; si no, devuelve `null`. |
+| `showLanguageOptions()` | Modal de selección de idioma. | Cabecera/ayuda | `LANGUAGES`. |
+| `showHelp()` | Modal de ayuda y atajos. | Botón de ayuda | Traducciones `help.*`. |
+| `showLicenses()` | Modal de créditos y licencias. | Ajustes/ayuda | Traducciones `settings.license*`. |
+| `showImportPgnDialog(options)` | Modal para importar PGN, opcionalmente guardarlo en biblioteca y abrirlo. | Biblioteca | `<textarea>`, lector de archivos, `Chess`. |
+| `clearSavedGames()` | Borra biblioteca y sesión. | Ajustes | `clearGameRecords`, `clearSession`. |
+| `exportAllGames()` | Descarga todas las partidas en JSON. | Biblioteca/ajustes | `exportAllGames`. |
+| `resetAllSettings()` | Restaura ajustes por defecto y refresca la vista. | Ajustes | `resetSettings`. |
+
+## Núcleo
+
+### `src/core/i18n/index.js`
+
+Contrato de internacionalización: diccionarios anidados, resolución con fallback a inglés y español, plurales con `Intl.PluralRules` y aplicación de atributos `data-i18n*`.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `LANGUAGES` | Catálogo de códigos y etiquetas. | `App`, ajustes | Ninguno. |
+| `getLanguage()` | Devuelve el idioma actual. | Vistas | Ninguno. |
+| `isSupportedLanguage(code)` | Comprueba si existe diccionario. | `setLanguage` | Diccionarios cargados. |
+| `setLanguage(code, options)` | Cambia idioma, actualiza `<html lang>`, aplica textos y notifica listeners. | `App.boot`, ajustes | DOM. |
+| `onLanguageChange(listener)` | Suscribe un callback y devuelve la función para cancelar. | `App` | Ninguno. |
+| `t(key, params)` | Traduce una clave e interpola `{param}`; fallback `en` y `es`. | Todo el proyecto | Diccionarios. |
+| `tp(key, count, params)` | Traduce plurales `one/other`. | Etiquetas de partidas/jugadas | `Intl.PluralRules`. |
+| `moveCountLabel(plies)` / `gamesCountLabel(count)` | Etiquetas plurales de jugadas y partidas. | Biblioteca/inicio | `tp`. |
+| `piece(type, form)` | Traduce el nombre de una pieza en la forma pedida. | Tablero/tutor | Diccionarios. |
+| `localizedLevelName` / `localizedLevelDescription` | Accesos a textos de nivel. | Ajustes/inicio | Diccionarios. |
+| `applyStaticTranslations(root)` | Traduce `data-i18n`, HTML, placeholder, title y aria. | `App`, cambios de idioma | DOM con esos atributos. |
+| `formatList(items, conjunction)` | Une elementos con coma y conjunción. | Coach/reportes | Ninguno. |
+| `lookup(lang, key)` | Resuelve una ruta de clave. | `t`, `tp`, `piece` | Diccionario. |
+| `interpolate(value, params)` | Sustituye placeholders. | `t` | Ninguno. |
+
+Los archivos `es.js`, `en.js`, `fr.js`, `de.js` e `it.js` son catálogos de datos; no contienen lógica. Sus claves se agrupan por `app`, `nav`, `common`, `home`, `game`, `analysis`, `library`, `settings`, `online`, `toast`, `coach`, `reason`, `quality`, `level`, `time`, `tutors`, `pieces`, `help` y `licenses`.
+
+### `src/core/levels.js`
+
+- `LEVELS`: ocho niveles con `skill`, `movetime` y fuerza orientativa. Usado por inicio, ajustes y `Game`.
+- `DEFAULT_LEVEL_ID`: nivel de reserva. Usado por `Game` y controles.
+- `getLevel(id)`: devuelve el nivel o el intermedio.
+- `TIME_CONTROLS`: ritmos disponibles con `initial` en segundos e incremento.
+- `DEFAULT_TIME_CONTROL_ID`: ritmo sin límite.
+- `getTimeControl(id)`: devuelve el ritmo o el primero.
+
+### `src/core/tutors.js`
+
+- `TUTORS`: cinco perfiles con `id`, icono y probabilidad de libro.
+- `DEFAULT_TUTOR`: perfil equilibrado.
+- `getTutor(id)`: normaliza un perfil.
+- `tutorNameKey` / `tutorDescriptionKey`: devuelven claves i18n; los usan inicio y `GameView`.
+
+### `src/core/util.js`
+
+Funciones puras y constantes compartidas por todo el proyecto.
+
+| Símbolo | Descripción | Consumidor |
+| --- | --- | --- |
+| `PIECE_NAMES`, `PIECE_VALUES`, `FILES`, `COLOR_NAMES`, `COLOR_NAMES_SINGULAR` | Tablas de piezas, valores, columnas y colores. | Tablero, `Game`, coach, reportes. |
+| `clamp`, `lerp` | Utilidades numéricas. | Evaluación, UI. |
+| `oppositeColor(color)` | Cambia `w`/`b`. | Tablero, online, juego. |
+| `uciToMove(uci)` | Convierte `e2e4`/promoción a `{from,to,promotion}`. | Motor, analista. |
+| `squareToCoords`, `coordsToSquare` | Conversión de casilla a coordenadas y vuelta. | Tablero, reportes. |
+| `uid(prefix)` | Identificador local único. | `Game`, registros. |
+| `escapeHtml(value)` | Escapa texto para HTML. | Vistas y componentes. |
+| `formatDate`, `formatDuration`, `formatClock` | Formatos de fecha, duración y reloj. | Biblioteca, relojes. |
+| `hashString`, `seededPick`, `randomChoice` | Variación determinista y elección aleatoria. | Coach, aperturas, UI. |
+| `debounce(fn, wait)` | Retrasa ejecuciones; se usa para guardar sesión. | `App.saveSessionFor`. |
+| `nextFrame`, `sleep` | Promesas de temporización. | UI y pruebas. |
+| `downloadText`, `copyText` | Descarga y portapapeles con fallback. | Biblioteca, PGN, enlaces online. |
+| `evaluationToPercent`, `scoreToWhiteCp`, `formatEvaluation`, `formatEvaluationWhite` | Convierten evaluaciones UCI a porcentaje, centipeones y texto. | Analista, render, coach. |
+| `plural`, `moveNumberLabel`, `isEditableTarget` | Plurales, numeración y detección de campos editables. | UI y atajos. |
+
+### `src/core/settings.js`
+
+- `BOARD_THEMES` / `PIECE_SETS`: catálogos de temas y estilos SVG.
+- `DEFAULT_SETTINGS`: valores iniciales; incluye idioma, tema, piezas, voz, motor, evaluación, animaciones y coordenadas.
+- `loadSettings()`: lee y normaliza `localStorage`; si falla, usa defaults.
+- `getSettings()`: devuelve la copia en memoria.
+- `updateSettings(patch, options)`: fusiona, persiste y notifica; `options.silent` evita notificar.
+- `resetSettings()`: restaura defaults.
+- `onSettingsChange(listener)`: suscripción global.
+- `applySettings(settings)`: aplica apariencia al `<html>`.
+- `getBoardTheme(settings)`: resuelve tema, colores personalizados o defaults.
+- `resolveAppearance(appearance)`: resuelve `auto` con `prefers-color-scheme`.
+- `persist()`: escritura interna en `localStorage`.
+
+### `src/core/storage.js`
+
+Persistencia de biblioteca y sesión en `localStorage`.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `listGames()` | Lista registros; recupera de errores con array vacío. | Inicio, biblioteca, App | `localStorage`. |
+| `getGameRecord(id)` | Busca un registro. | Biblioteca | `listGames`. |
+| `saveGameRecord(record)` | Inserta o actualiza y limita a 250. | App/GameView | Registro serializable. |
+| `deleteGameRecord(id)` | Elimina una partida. | Biblioteca | `localStorage`. |
+| `clearGameRecords()` | Borra toda la biblioteca. | Ajustes/App | `localStorage`. |
+| `saveSession(record)` / `loadSession()` / `clearSession()` | Guardan y recuperan la partida en curso. | App | `localStorage`. |
+| `exportAllGames()` | Serializa biblioteca para descarga. | App | `listGames`. |
+| `readArray` / `write` | Helpers internos de lectura/escritura con try/catch. | Módulo | `localStorage`. |
+
+### `src/core/game.js`
+
+`Game` es el modelo de una partida. No toca el DOM y usa `chess.js` como fuente de reglas.
+
+Campos: `id`, `createdAt`, `updatedAt`, `mode` (`engine`/`tutorial`/`analysis`), `levelId`, `playerColor`, `tutorProfile`, `timeControl`, `chess`, `title`, `coachEntries`, `termination`, `started`, `clockRunning`, `lastTick`, `loading`, `clocks` (`w`/`b` en ms), `moveLog`.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `constructor(options)` | Crea o restaura una partida, normaliza reloj, tutor y cabeceras. | `GameView`, `App`, importador | `Chess`, niveles, tutores. |
+| `applyHeaders(extraHeaders)` | Rellena cabeceras PGN traducidas y conserva las extra. | Constructor, `loadPgn` | i18n y `chess.js`. |
+| `static fromPgn(pgn, options)` | Construye una partida desde PGN. | Importación, análisis, tests | PGN válido. |
+| `loadPgn(pgn, options)` | Carga PGN, reloj, tutor, modo y comentarios; reconstruye `moveLog`. | `fromPgn`, `GameView.resume` | `chess.js`. |
+| `legalMovesFrom(square)` / `legalMoves()` | Devuelven movimientos legales para el tablero. | `GameView`/`ChessBoard` | Turno correcto. |
+| `pieceAt(square)` | Consulta una pieza. | UI | `chess`. |
+| `inCheck()` / `kingSquare(color)` | Estado de jaque y casilla del rey. | Tablero, análisis | `chess`. |
+| `get turn()`, `get ply()`, `get fen()`, `get lastMove()` | Vistas de solo lectura del estado de chess.js. | `GameView`, `AnalysisView` | `chess`. |
+| `get isHumanTurn()`, `get isEngineTurn()`, `get result()`, `get isOver()` | Derivados del turno, color y terminación. | `GameView` | `playerColor`, `mode` y `termination`. |
+| `tick(now)` | Descuenta tiempo del reloj activo y devuelve `flag` si se agotó. | `move`, `pauseClock`, `GameView` | `performance.now`. |
+| `startClock()`, `pauseClock(now)`, `resumeClock()` | Arrancan, pausan o reanudan el reloj con marcas reales. | `GameView` | `timeControl.initial` no nulo. |
+| `move({from,to,promotion}, options)` | Valida y aplica una jugada, actualiza reloj, historial y resultado. | `GameView`, tests | Turno y legalidad. |
+| `undo()` | Deshace última jugada y restaura instantánea de reloj. | `GameView` | Historial/reloj. |
+| `end(winner, reason)` | Marca resultado y cabecera PGN. | `resign`, `GameView` | Partida activa. |
+| `resign(color)` | Finaliza por rendición. | `GameView` | Turno/color. |
+| `syncResultHeader()` | Escribe `1-0`, `0-1` o tablas en PGN. | `end`, `move` | `chess`. |
+| `annotateLast(text, meta)` | Asocia comentario del tutor a la última jugada. | `GameView` | `moveLog` no vacío. |
+| `setCoachEntry(ply,data)` / `getCoachEntry(ply)` | Guardan y leen comentarios por número de jugada. | Coach/UI | `ply` válido. |
+| `toPgn(options)` | Serializa PGN con comentarios y cabeceras. | Guardado, análisis | `chess.js`. |
+| `toRecord(options)` | Serializa el registro que consume la biblioteca. | `App`, `GameView` | Campos serializables. |
+| `getCaptured()` | Agrupa piezas capturadas por color. | Barras de jugador | `moveLog`. |
+| `getMaterial()` | Calcula ventaja material. | Barras de jugador | `chess`. |
+| `getHeaders()` | Devuelve cabeceras PGN. | `GameView` | `chess`. |
+| `normalizeTimeControl`, `formatPgnDate`, `inferTermination`, `cloneEntries` | Helpers internos de normalización/serialización. | Módulo | Datos válidos. |
+| `defaultTitle(game)` | Genera un título legible para biblioteca. | `GameView` | `Game`. |
+
+### `src/core/engine.js`
+
+`EngineClient` encapsula el Worker UCI de Stockfish.
+
+Campos: `name`, `variant`, `engineUrl`, `worker`, `ready`, `waiters`, `activeSearch`, `options` (Map), `onLog`, `initPromise`, `debug`.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `constructor(options)` | Configura variante (`wasm`/`asm`), URL, debug y callbacks. | App | Archivos de motor. |
+| `async init({timeout})` | Arranca Worker, envía `uci`, espera `uciok` y configura hilos/hash/skill. | App | Worker y motor disponibles. |
+| `#start(timeout)` | Implementación privada del arranque y `uciok`. | `init` | Worker. |
+| `post(command)` | Envía comando UCI y registra si `debug`. | Métodos de búsqueda | Worker inicializado. |
+| `#handleLine(line)` | Procesa líneas UCI, distribuye a waiters y busca. | Worker `onmessage` | Protocolo UCI. |
+| `#handleInfo(line)` / `#handleBestMove(line)` | Parsean evaluación/PV y cierran búsqueda. | `#handleLine` | Motor. |
+| `waitFor(predicate, timeout, label)` | Promesa que espera una línea o expira. | Inicialización/búsqueda | Motor. |
+| `#failAll(error)` | Rechaza waiters y búsqueda activa. | Errores del Worker | — |
+| `async sync(timeout)` | Espera `readyok` con `isready`. | Init | Motor. |
+| `async setOption(name,value)` / `async setSkill(skill)` | Configuran `setoption`. | Init/analista | Motor. |
+| `async newGame()` | Envía `ucinewgame` y resincroniza. | Nueva partida | Motor. |
+| `async cancelActive()` | Detiene una búsqueda y resuelve con resultado parcial. | Undo/nueva búsqueda | Búsqueda activa. |
+| `async search({...})` | Ejecuta búsqueda con FEN, movimientos, MultiPV, profundidad/tiempo y timeout; devuelve líneas. | `Analyst`, `GameView` | Motor listo. |
+| `async stop()` | Cancela búsqueda activa. | Vistas | Motor. |
+| `terminate()` | Detiene y libera el Worker. | Cierre | Worker. |
+| `buildGo(depth, movetime)` | Construye la línea `go`. | `search` | Parámetros numéricos. |
+| `parseInfo(line)` | Parser exportado de líneas `info`. | Tests y `EngineClient` | Formato UCI. |
+| `ENGINE_FILES` | URLs de las variantes WASM/ASM. | Constructor | Archivos vendor. |
+
+### `src/core/analyst.js`
+
+`Analyst` prioriza y cachea búsquedas del motor de análisis.
+
+Campos: `engine`, `cache` (Map), `queue`, `current`, `counter`.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `constructor(engine)` | Guarda el motor y crea cola/caché. | App | `EngineClient`. |
+| `async init()` | Inicializa motor y fija Skill 20. | App | Motor. |
+| `clearCache()` / `invalidate(fen)` | Vacían caché total o por FEN. | Vistas | — |
+| `getCached(fen,depth,multipv)` | Busca resultado suficientemente profundo. | `analyze` | Caché. |
+| `analyze(fen, options)` | Deduplica, prioriza y encola un análisis; devuelve promesa. | `GameView`, `AnalysisView` | Motor y FEN válido. |
+| `#pump()` | Ejecuta la siguiente búsqueda y publica actualizaciones. | `analyze` | Motor libre. |
+| `#linesOf(job)` | Obtiene líneas parciales de la búsqueda activa. | `#pump` | Búsqueda activa. |
+| `cancelQueued()` | Cancela trabajos pendientes. | Vistas/reinicio | Cola. |
+| `cacheKey`, `buildAnalysis`, `uciPvToSan`, `analysisToEvalInfo`, `terminalAnalysis` | Normalizan FEN/PV/evaluaciones y resuelven posiciones terminales. | Analista/UI/tests | `chess.js`. |
+| `ANALYSIS_PROFILES` | Perfiles `quick/balanced/deep/max`. | Ajustes/análisis | — |
+
+### `src/core/quality.js`
+
+- `QUALITY`: catálogo de etiquetas (brilliant, best, book, good, forced, inaccuracy, mistake, blunder).
+- `scoreForColor(scoreWhiteCp,color)`: convierte evaluación a perspectiva del bando.
+- `classifyMove({before,after,move,fenBefore,fenAfter})`: clasifica una jugada comparando evaluaciones y detectando libro/forzada/sacrificio.
+- `normalizeSan`, `isOnlyMove`, `isBrilliant`: helpers internos.
+- `qualityBadgeHtml(quality)`: devuelve markup del badge para renders antiguos.
+
+Consumidor principal: `GameView`, `AnalysisView`, `report.js` y `coach.js`.
+
+### `src/core/coach.js`
+
+Generador de explicaciones del tutor. No toca el DOM; devuelve texto localizado.
+
+- `describeMove({...})`: entrada principal; combina frase base, táctica, estrategia, evaluación y alternativa.
+- `describeAlternativeLine(analysis, fenBefore, maxPlies)`: describe la mejor línea.
+- `describePositionSummary(analysis, turn)`: resumen de posición.
+- `baseSentence`, `tacticalSentence`, `strategicSentence`, `alternativeSentence`, `bestIdea`, `evalSuffix`, `evalLabel`, `captureTradeText`, `countPawnsOnFile`, `countOwnPawnsOnFile`, `piecesOfColor`, `safeChess`, `dedupe`, `tutorAdvice`, `openingsInBook`, `findKing`, `hasQueens`, `undevelopedMinors`, `hasCenterPawn`, `isHanging`: helpers internos deterministas; algunos dependen de `chess.js`, aperturas y evaluaciones.
+
+Consumidor: `GameView.generateCoachEntry`, `AnalysisView` y pruebas.
+
+### `src/core/openings.js`
+
+- `OPENINGS`: 99 líneas legales con ECO, nombre e idea localizada.
+- `buildBookIndex()`: índice por FEN para jugadas de libro.
+- `detectOpening(sanHistory)`: detecta por prefijo; usado por `Game`, `GameView`, `AnalysisView`.
+- `openingAtPly(sanHistory, ply)`: apertura en una jugada concreta.
+- `bookMoveForPosition(fen, random)`: elige jugada de libro para el motor.
+- `isBookMove(fenBefore, san)`: valida si una jugada está en el libro.
+- `openingSummary(opening)`: resumen para UI.
+- `openingDisplayName(opening, language)`, `openingFamily`, `openingIdea`: nombres/ideas localizados.
+- `buildBookIndex` es interno del módulo; el resto se exporta.
+
+### `src/core/endgames.js`
+
+- `detectPassedPawns(chess)`, `gamePhase(chess)`, `analyzeEndgame(chess)`: detectan peones pasados, fase y consejos.
+- `onlyKingAnd`, `queenMate`, `rookMate`, `pawnEndgame`, `bishopsOppositeColors`: helpers de patrones.
+- `collect`, `count`, `materialWithoutKings`, `isPassedPawn`, `tip`: helpers internos.
+
+Consumidor: `GameView` (tarjeta de final), coach y análisis.
+
+### `src/core/report.js`
+
+- `buildTimeline(pgn)`: convierte PGN en posiciones/jugadas.
+- `deriveTitle(headers)`: título legible.
+- `winPercentWhite(scoreWhiteCp, mateForWhite)`: probabilidad de victoria blanca.
+- `accuracyFromAnalysis(before, after, moverColor)`: precisión estimada.
+- `buildReport(timeline, analyses, qualities)`: informe agregado.
+- `emptySideStats()`, `resultLabelParts(result)`, `formatAccuracy(value)`: helpers/formato.
+
+Consumidor: `AnalysisView.renderReport`, exportaciones y pruebas.
+
+## Interfaz
+
+### `src/ui/board.js`
+
+`ChessBoard` es el único componente que dibuja el tablero y gestiona puntero, selección, arrastre, promoción visual, coordenadas, último movimiento, jaque y flechas.
+
+Campos: `root`, `options`, `orientation`, `pieces` (Map), `pieceEls` (Map), `pieceSet`, `selected`, `legalMoves`, `lastMove`, `checkSquare`, `pointer`, `selectableColor`, `squares` (Map), `squaresLayer`, `piecesLayer`, `arrowsLayer`.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `constructor(root, options)` | Crea capas, casillas y posición inicial; acepta `interactive`, `orientation`, `pieceSet`, `onSelect`, `onMove`. | `GameView`, `AnalysisView`, `OnlineView`, inicio | Contenedor DOM y assets SVG. |
+| `build()` | Construye casillas y listeners de puntero. | Constructor | DOM. |
+| `setInteractive`, `setSelectableColor`, `setPieceSet`, `setShowCoordinates`, `setShowLegal`, `setAnimations` | Ajustes de presentación/interacción. | Vistas y ajustes | Tablero creado. |
+| `setOrientation`, `flip`, `applyOrientation` | Orientación y recolocación de casillas/piezas. | Vistas | Tablero. |
+| `setPosition(fen, options)` | Aplica FEN, anima último movimiento, resalta jaque y reconstruye piezas. | Vistas | FEN válido. |
+| `animateMove(move)` | Anima pieza y enroque. | `setPosition` | Elementos de pieza. |
+| `setLastMove`, `setCheck` | Resaltados de última jugada/jaque. | Vistas | Casillas. |
+| `selectSquare`, `setLegalMoves`, `clearTargets`, `clearSelection`, `getMoveForTarget` | Selección y destinos legales; el llamador pasa los movimientos de `chess.js`. | `GameView`/`OnlineView` | Lista verbose de chess.js. |
+| `onPointerDown`, `onPointerMove`, `onPointerUp`, `cancelPointer`, `resetDragElement`, `attemptMove` | Arrastre/tap, captura de puntero y emisión `onMove`. | Eventos del tablero | Puntero y piezas. |
+| `squareFromPoint`, `visualPosition`, `squareAt` | Conversión coordenada↔casilla con orientación. | Puntero | Geometría DOM. |
+| `setArrows`, `renderArrows` | Flechas de variante. | Análisis/juego | SVG. |
+| `pieceUrl`, `parseFen`, `destroy` | Resolución de SVG, parser FEN y limpieza. | Módulo/vistas | Assets y DOM. |
+
+### `src/ui/components.js`
+
+- `icon(name,className)`: devuelve SVG inline del sprite.
+- `showModal({...})`: modal accesible con acciones, cierre, foco atrapado y `onClose`; usado por todas las vistas.
+- `closeTopModal()`: cierra el modal superior; usado por Escape/atajos.
+- `confirmDialog({...})`: modal de confirmación que resuelve booleano.
+- `showToast(message,type,duration)`: notificaciones no bloqueantes.
+- `promotionDialog(color,pieceSet)`: selector de pieza; usado por tablero.
+- `trapFocus`, helpers internos de foco.
+- `EvalBar`: barra de evaluación con `setOrientation`, `setValue`, `setAnalysis`, `applyLast`; usada por análisis.
+- `setButtonLoading(button,loading,label)`: estado de carga; usado por importación/análisis.
+
+### `src/ui/render.js`
+
+Funciones de render compartidas; no mantienen estado.
+
+- `applyBoardAppearance`: aplica tema/piezas/coordenadas/animaciones a un `ChessBoard`.
+- `renderPlayerBar`: construye barra de jugador, capturas, material y reloj.
+- `renderMoveList`: lista de jugadas con calidad y navegación opcional.
+- `renderCoachFeed`: tarjetas del tutor y botón de voz.
+- `evalTextFromAnalysis`, `qualityFromKey`, `endgameCard`, `escape`, `emptyQualityMap`, `recordResultInfo`: helpers de presentación.
+- Consumidores: `GameView`, `AnalysisView`, `OnlineView`, biblioteca.
+
+### `src/ui/sounds.js`
+
+`SoundPlayer` sintetiza efectos con Web Audio. Campos `enabled`, `context`, `master`; métodos `setEnabled`, `play`, `ensureContext`, `tone`, `click`, `noise`. Lo usa `App.playSound`; requiere gesto de usuario para desbloquear el contexto.
+
+### `src/ui/speech.js`
+
+- `WebSpeechProvider`: Web Speech API; campos `supported`, `voices`, `onVoicesChanged`, `lastError`; métodos `getVoices`, `loadVoices`, `hasVoiceForLanguage`, `speak`, `pickVoice`, `cancel`, `isSpeaking`.
+- `SpeechPlayer`: fachada de voz; campos `web`, `piper`, `providers`, `supported`, `language`, `mode`, `enabled`, `webVoiceURI`, `piperVoiceId`, `onVoicesChanged`, `onStatus`; métodos `registerProvider`, `getVoices`, `getPiperVoices`, `setLanguage`, `setMode`, `setEnabled`, `setWebVoice`, `setPiperVoice`, `resolveEngine`, `willUsePiper`, `speak`, `preloadPiper`, `cancel`, `isSpeaking`.
+- `voiceMatchesLanguage(voice,language)`, `normalizeSpeechText(text)`: helpers.
+- Consumidores: `App.configureSpeech/speak`, ajustes, tutor y análisis.
+
+### `src/ui/piper.js`
+
+- `PIPER_VOICES`: catálogo de voces Piper (español/inglés).
+- `PiperProvider`: worker Piper, carga de ONNX, progreso y reproducción WAV; campos `supported`, `bundled` (meta `ajedrez-piper-bundled`), `worker`, `pending`, `counter`, `latestId`, `loaded`, `loading`, `onStatus`, `audioContext`, `source`, `voiceBase` (meta `ajedrez-piper-voice-base`); métodos `getVoices`, `hasVoiceForLanguage`, `isLoaded`, `ensureWorker`, `unlockAudio`, `speak`, `preload`, `handleMessage`, `emitStatus`, `play`, `cancel`, `voiceForLanguage`.
+- Requiere `vendor/piper` y `assets/piper`; en el build Cloudflare se excluyen.
+
+### `src/ui/onlineClient.js`
+
+`OnlineClient` gestiona el WebSocket, identidad, token, ping y reconexión. Campos `onMessage`, `onStatus`, `socket`, `identity`, `manualClose`, `connected`, `reconnectTimer`, `pingTimer`, `attempt`, `latency`, `url`.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `constructor({onMessage,onStatus})` | Guarda callbacks y calcula `ws/wss` con `location`. | `OnlineView` | Navegador con WebSocket. |
+| `connect(identity)` | Guarda identidad y abre socket. | `OnlineView.startEntry` | `identity.mode`. |
+| `open()` | Crea socket, envía create/join/resume, instala handlers y ping. | `connect`, reconexión | Servidor `/ws`. |
+| `send(message)` | Envía JSON si el socket está abierto. | OnlineView/voiceChat | Socket abierto. |
+| `scheduleReconnect()` / `clearReconnect()` | Backoff exponencial hasta 16 s. | Close/errores | — |
+| `startPing()` / `stopPing()` | Ping JSON cada 18 s. | Open/close | — |
+| `sync()` | Pide snapshot al servidor. | OnlineView | Sala activa. |
+| `leave()` | Envía `leave`, cierra y desactiva reconexión. | OnlineView | — |
+| `close()` | Cierre manual sin `leave`. | Pagehide/limpieza | — |
+| `resolveHubUrl()` | Helper de módulo: resuelve `/ws` desde la meta `ajedrez-hub-url`, `window.AJEDREZ_HUB_URL` o el mismo origen. | Constructor | URL de Worker o misma origen. |
+
+### `src/ui/voiceChat.js`
+
+`VoiceChat` crea una malla WebRTC de audio. Campos `sendSignal`, `onState`, `onError`, `selfId`, `enabled`, `localStream`, `localMuted`, `peers` (Map), `audioElements` (Map), `remoteMuted`, `deafened`, `activePeerIds`, `closed`.
+
+Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `setPeerState`, `syncPeers`, `ensurePeer`, `createOffer`, `handleSignal`, `flushCandidates`, `closePeer`, `destroy`. Lo usa `OnlineView`; requiere `getUserMedia`, `RTCPeerConnection`, HTTPS en remoto y STUN accesible. No incluye TURN.
+
+### `src/ui/homeView.js`
+
+`HomeView` construye la portada, la configuración de partida y las tarjetas. Campos DOM cacheados y estado de color/nivel/tutor. Getter `currentLevel` devuelve el nivel seleccionado. Métodos: `constructor`, `cacheElements`, `bind`, `buildHeroBoard`, `applyHeroAppearance`, `bindHeroBoardResize`, `activate`, `refresh`, `refreshLanguage`, `syncColor`, `syncLevel`, `renderTutors`, `syncTutor`, `renderTimeControls`, `refreshContinue`, `renderLibrary`, `quickStart`, `escape`. Consumidor: `App`; requiere `settings`, `levels`, `tutors`, biblioteca y tablero de demostración.
+
+### `src/ui/gameView.js`
+
+`GameView` orquesta la partida local. Campos: `app`, `root`, referencias DOM, `board`, `game`, `gameConfig`, `orientation`, `viewActive`, `engineBusy`, `searchToken`, `analysisToken`, `analysisEnabled`, `promotionOpen`, `sessionTimer`, `clocks` y estados de UI.
+
+| Símbolo | Descripción | Consumidor | Requisitos |
+| --- | --- | --- | --- |
+| `constructor(app)` | Crea tablero, eval bar, eventos y cachea DOM. | `App.buildViews` | HTML de partida. |
+| `cacheElements`, `bind` | Referencias DOM y listeners. | Constructor | IDs. |
+| `async startNew(options)` | Crea `Game`, arranca reloj, motor y render. | `App.startGame` | `Game`, motor. |
+| `async resume(record)` | Restaura registro y continúa. | `App.continueSession`, biblioteca | Registro válido. |
+| `activate`, `deactivate`, `handleVisibility` | Ciclo de vida de pestaña/ventana y reloj. | `App.navigate`, `visibilitychange` | Partida. |
+| `async initializeEngine` | Crea motor de juego y analista. | `startNew`/`resume` | WASM. |
+| `setEngineStatus`, `setTab` | Estado del motor y pestaña activa. | UI interna | DOM. |
+| `handleSelect`, `handleBoardMove`, `afterMove` | Flujo de jugada humana y efectos. | Tablero | Turno legal. |
+| `generateCoachEntry`, `ensureCoachEntries` | Genera comentarios del tutor. | Después de jugada | Coach/analista. |
+| `startAnalysisPipeline`, `ensureAnalyst`, `requestCurrentAnalysis`, `applyCurrentAnalysis`, `updateEvalDisplay`, `shouldAnnotate`, `annotateMove` | Cola de evaluación y clasificación. | Jugadas y motor | Analista. |
+| `async maybeEngineMove` | Pide y aplica la jugada de Stockfish. | Turno del motor | Motor listo. |
+| `async showHint`, `toggleAnalysis`, `updateCoachToggle` | Pista, evaluación y control del tutor. | Botones/atajos | Motor/analista. |
+| `async undo` | Deshace jugada, restaura reloj y comentarios. | Botón/tecla | Historial. |
+| `flipBoard`, `handleKey` | Orientación y atajos. | UI | Partida. |
+| `startTimer`, `stopTimer`, `renderClocks` | Relojes por intervalo y render. | Ciclo de vida | Reloj activo. |
+| `renderAll`, `applyAppearance`, `renderHeader`, `renderBoard`, `renderPlayerBars`, `renderMoveList`, `renderTutorSelect`, `renderCoachPanel`, `renderOpening`, `renderStatus`, `updateButtons` | Render de la pantalla. | Cambios de estado | DOM. |
+| `resultSentence`, `handleGameOver`, `showGameOverDialog` | Resultado y archivado automático. | Fin de partida | `App.autoSaveGame`. |
+| `showGameMenu`, `showSaveDialog`, `refresh`, `refreshAppearance`, `refreshLanguage`, `regenerateCoachEntries` | Menús y actualización global. | App/ajustes/idioma | Vistas y datos. |
+
+### `src/ui/analysisView.js`
+
+`AnalysisView` reproduce, evalúa, clasifica y genera el informe de una partida. Campos: `app`, `root`, referencias DOM, `timeline`, `moves`, `analyses`, `qualities`, `index`, `orientation`, `board`, `evalBar`, `scan`, `scanToken`, `sceneSeq`, `playTimer`, `demo`, `demoTimer`, `tab`, `arrows`.
+
+Método getter `viewActive` indica si la vista está activa. Métodos principales: `constructor`, `cacheElements`, `bind`, `activate`, `deactivate`, `showEmpty`, `openImport`, `loadPgn`, `loadRecord`, `renderAll`, `applyAppearance`, `refresh`, `refreshAppearance`, `refreshLanguage`, `renderHeader`, `renderPlayers`, `renderBoard`, `renderEval`, `renderOpening`, `renderNavigation`, `renderMoveList`, `renderTutorSelect`, `renderEnginePanel`, `renderCoach`, `renderReport`, `buildBestMoment`, `buildReportSide`, `qualitySymbol`, `buildKeyMoment`, `setTab`, `updateDepthLabels`, `updateArrowsButton`, `toggleArrows`, `flip`, `goTo`, `navigateStep`, `togglePlay`, `stopPlayback`, `updatePlayButton`, `handleKey`, `depthMeta`, `ensureAnalyst`, `analyzeIndex`, `afterAnalysis`, `tryClassify`, `requestScene`, `reanalyze`, `startFullAnalysis`, `stopFullAnalysis`, `drawGraph`, `handleGraphClick`, `startDemo`, `showDemoBanner`, `removeDemoBanner`, `renderPreview`, `toggleDemoPlayback`, `stopDemoPlayback`, `exitDemo`, `setEngineStatus`, `renderEmptyRecent`, `showMenu`, `renderEmptyRecentForView`.
+
+Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisDepth`. Consumidores: `App`, biblioteca e importador; requiere `Analyst`, `Game`, `ChessBoard`, `EvalBar` y PGN.
+
+### `src/ui/libraryView.js`
+
+`LibraryView` lista, busca y opera sobre partidas guardadas. Campos `app`, `root`, `list`, `count`, `search`, `query`. Métodos `constructor`, `bind`, `activate`, `refresh`, `refreshLanguage`, `filteredGames`, `render`, `buildCard`, `confirmDelete`; helper `escape`. Consumidor: `App`, inicio e importador; requiere `storage` y `i18n`.
+
+### `src/ui/settingsView.js`
+
+`SettingsView` edita ajustes y muestra previsualización. Campos DOM cacheados y `app`. Métodos `constructor`, `bind`, `buildPreview`, `activate`, `refresh`, `refreshLanguage`, `renderThemes`, `refreshThemes`, `renderPieces`, `refreshPieces`, `refreshSpeechVoices`, `refreshAppearanceButtons`, `refreshToggles`, `setCustomColor`. `refreshSpeechVoices` filtra las voces del sistema y Piper por idioma con `voiceMatchesLanguage` y oculta las opciones sin voz. Consumidor: `App`; requiere `settings`, `ChessBoard` y voces.
+
+### `src/ui/onlineView.js`
+
+`OnlineView` integra el lobby online, el tablero autoritativo, chat, miembros, moderación y voz. Campos: `app`, raíz y referencias DOM, `client`, `voice`, `code`, `token`, `selfId`, `ownerId`, `members`, `seats`, `snapshot`, `game`, `gameData`, `gameVersion`, `drawOffer`, `log`, `inRoom`, `connected`, `synced`, `connectionState`, `entryBusy`, `pendingMove`, `promotionOpen`, `chatMuted`, `voiceMuted`, `voiceEnabled`, `voiceJoining`, `micMuted`, `deafened`, `orientation`, `lastSeat`, `lastRenderedFen`, `lastVerbose`, `captured`, `materialDiff`, `gameInitialized`, `activeTab`, `serverInfo`, `serverReady`, `shareLink`, `resumeAttempted`.
+
+Helpers de módulo: `normalizeCode`, `normalizeName`, `seatLabel`, `kingSquare`, `languageLocale`, `reasonLabel`, `timeLabel`; constantes `EVENT_KEYS` y `ERROR_KEYS`.
+
+Métodos: `constructor`, `bind`, `activate`, `isInRoom`, `deactivate`, `showEntry`, `readName`, `fetchServerInfo`, `createFromForm`, `joinFromForm`, `startEntry`, `closeClient`, `setEntryBusy`, `showEntryError`, `handleStatus`, `handleMessage`, `handleJoined`, `handleState`, `handleGame`, `handleLog`, `handleModeration`, `handleError`, `handleKicked`, `handleLobbyClosed`, `handleSessionMoved`, `failRoom`, `forgetToken`, `applySnapshot`, `updateSelfFlags`, `syncOrientation`, `applyGame`, `renderRoom`, `renderEntry`, `renderHeader`, `renderConnection`, `renderPosition`, `renderPlayers`, `renderStatus`, `renderToolbar`, `renderMoves`, `renderResult`, `renderLog`, `renderMembers`, `badge`, `memberActionButton`, `renderVoice`, `renderChatState`, `render`, `refreshLanguage`, `refreshAppearance`, `handlePageHide`, `updateUrl`, `updateShareLink`, `buildShareLink`, `copyShareLink`, `selectTab`, `handleSelect`, `handleBoardMove`, `sendChat`, `sendCommand`, `resign`, `flipBoard`, `joinVoice`, `leaveVoice`, `stopVoice`, `toggleMic`, `toggleDeafen`, `syncVoicePeers`, `handleVoiceError`, `handleMemberAction`, `leaveAndExit`, `leaveRoom`, `resetRoom`, `selfMember`, `memberById`, `selfSeat`, `bothSeatsConnected`, `offlineSeatName`, `canMove`, `resultSummary`, `eventText`.
+
+Consumidores: `App`; requiere `OnlineClient`, `VoiceChat`, tablero, servidor `/ws` y protocolo de `server/lobbyHub.js`. Los detalles de estados y eventos están en `docs/ARQUITECTURA.md` y `docs/CLOUDFLARE.md`.
+
+## Globales de módulo
+
+Estas constantes y variables viven en el ámbito del módulo, no en una clase. Se listan las que afectan al comportamiento o a los contratos; las constantes puramente literales de una función se omiten.
+
+| Módulo | Global | Descripción |
+| --- | --- | --- |
+| `src/main.js` | `app` | Instancia única de `App`; se publica como `window.ajedrezApp`. |
+| `src/core/i18n/index.js` | `dictionaries`, `listeners`, `current` | Diccionarios cargados, suscripciones y código de idioma activo. |
+| `src/core/settings.js` | `SETTINGS_KEY`, `cache`, `listeners` | Clave de `localStorage`, copia en memoria y suscripciones. |
+| `src/core/storage.js` | `GAMES_KEY`, `SESSION_KEY`, `MAX_GAMES` | Claves de biblioteca/sesión y límite de 250 registros. |
+| `src/core/engine.js` | `DEFAULT_FILES` | URLs de las variantes WASM/ASM de Stockfish. |
+| `src/core/analyst.js` | `PROFILES` | Perfiles internos de profundidad/tiempo/MultiPV. |
+| `src/core/game.js` | `RESULT_TEXT` | Códigos PGN `1-0`, `0-1`, `1/2-1/2`. |
+| `src/core/openings.js` | `openingByKey`, `maxOpeningPlies`, `bookIndex`, `ENGLISH_NAMES`, `FAMILY_RULES` | Índices y reglas de detección/localización de aperturas. |
+| `src/ui/analysisView.js` | `PIECE_ORDER` | Orden de capturas en la barra de material. |
+| `src/ui/board.js` | `PIECE_BASE`, `DEFAULT_FEN` | Base de SVG y FEN inicial. |
+| `src/ui/components.js` | `modalStack` | Pila de modales abiertos para cerrar el superior. |
+| `src/ui/gameView.js` | `REASON_KEYS` | Mapa de motivos de fin a claves i18n. |
+| `src/ui/homeView.js` | `HERO_PGN_MOVES` | PGN de demostración del tablero de portada. |
+| `src/ui/onlineView.js` | `DEFAULT_FEN`, `NAME_KEY`, `TOKEN_PREFIX`, `PIECE_VALUE`, `EVENT_KEYS`, `ERROR_KEYS` | FEN inicial, claves de nombre/token, valores materiales y mapas de eventos/errores. |
+| `src/ui/piper.js` | `PIPER_VOICES` | Catálogo de voces Piper. |
+| `src/ui/render.js` | `PIECE_ORDER` | Orden de capturas. |
+| `src/ui/settingsView.js` | `PREVIEW_MOVES` | PGN de previsualización de ajustes. |
+| `src/ui/voiceChat.js` | `ICE_SERVERS` | Lista STUN usada por la malla. |
+| `server/lobbyHub.js` | `CODE_ALPHABET`, `MAX_MEMBERS`, `MAX_LOG`, `MAX_NAME`, `MAX_CHAT`, `DISCONNECT_GRACE_MS`, `OWNER_GRACE_MS`, `PING_INTERVAL_MS`, `MAX_MESSAGES_PER_WINDOW`, `RATE_WINDOW_MS`, `CHAT_COOLDOWN_MS` | Límites, tiempos de gracia, rate limit y alfabeto de códigos. |
+| `server.mjs` | `root`, `args`, `shouldOpen`, `startPort`, `host`, `httpsKey`, `httpsCert`, `secure`, `protocol`, `MIME`, `requestHandler`, `server`, `currentPort`, `webSocketServer`, `lobbyHub` | Configuración, servidor HTTP/HTTPS, MIME y hub. |
+| `sw.js` | `CACHE_NAME`, `ASSET_LIST` | Caché offline y lista de recursos. |
+| `tools/build-offline.mjs` | `groups`, `files` | Directorios/extractores de la lista offline. |
+| `tools/config-injection.mjs` | `injectRuntimeConfig` | Inyección de metadatos de hub/voces. |
+| `tools/build-android.mjs` | `variant`, `entries`, `excluded` | Variante y entradas del APK. |
+| `deploy/cloudflare/src/index.js` | `HUB_NAME` | Nombre lógico `global` del Durable Object. |
+| `deploy/cloudflare/build.mjs` | `root`, `output`, `entries`, `excluded` | Rutas, entradas copiadas, exclusiones de tamaño y copia opcional del APK lite. |
+| `tools/prepare-web.mjs` | `root`, `output`, `entries` | Rutas y entradas del paquete `www/`. |
+| `tools/validate-openings.mjs` | `errors`, `keys` | Contadores/índice de la validación. |
+
+## Servidor Node
+
+### `server.mjs`
+
+Archivo de arranque del servidor local. Globales: `root`, `args`, `shouldOpen`, `startPort`, `host`, `httpsKey`, `httpsCert`, `secure`, `protocol`, `MIME`, `requestHandler`, `server`, `currentPort`, `webSocketServer`, `lobbyHub`.
+
+- `serverInfo()`: enumera interfaces IPv4 y devuelve origen, protocolo, puerto y URLs LAN; la usa `/api/server-info` y la consola.
+- `requestHandler`: sirve `/api/health`, `/api/server-info`, archivos estáticos con MIME, protección de path traversal y fallback de SPA; el WebSocket se adjunta al servidor HTTP mediante `WebSocketServer`.
+- `openBrowser(url)`: abre el navegador del sistema con `spawn` (`cmd start`, `open` o `xdg-open`) si no se pasó `--no-open`.
+- Arranque superior: crea HTTP o HTTPS según `HTTPS_KEY`/`HTTPS_CERT`, busca el primer puerto libre desde `startPort`, crea `WebSocketServer` + `LobbyHub` y escucha en `host`.
+- `WebSocketServer`: se importa de `vendor/ws/wrapper.mjs`; el hub se engancha en `server/lobbyHub.js`.
+- Consumidor: `iniciar.cmd` y `npm start`; requiere Node 18+, archivos locales, puerto libre y HTTPS opcional.
+
+### `server/lobbyHub.js`
+
+`LobbyHub` es la autoridad de salas; no sirve archivos ni toca el DOM. Campos: `lobbies` (Map código→lobby), `sessions` (Map socket→sesión), `webSocketServer`, `heartbeat`.
+
+La opción `{ heartbeat: false }` permite reutilizarlo en Cloudflare, donde el runtime gestiona los ping/pong y no existe el mismo tipo de socket. En Node se mantiene el heartbeat.
+
+Métodos y responsabilidades:
+
+- `handleConnection(socket)`: registra listeners, `hello` y estado de vida. Usado por el servidor Node y el adaptador Worker.
+- `pingAll()`: heartbeat Node; cierra sockets que no respondieron. No se usa en Cloudflare.
+- `handleMessage(socket, raw)`: parser y router de `create/join/resume/sync/move/...`; aplica rate limit. Es el punto de entrada de todo el protocolo.
+- `allowMessage(session)`: ventana de 60 mensajes/10 s.
+- `createLobby`, `joinLobby`, `resumeLobby`: ciclo de entrada; generan código, token y snapshot.
+- `attachMember`, `attachSession`, `createMember`: reasignan socket, cancelan timers de desconexión y crean identidad.
+- `emptySeatForJoin`, `handleClose`, `removeMember`, `transferOwner`: presencia, asientos, gracia de 2 min, transferencia de owner a 12 s y abandono.
+- `deleteLobby`: cierra timers y avisa a los miembros.
+- `maybeStart`, `startGame`, `newGame`: inicio automático y reinicio autoritativo.
+- `takeSeat`, `leaveSeat`: asientos antes de empezar.
+- `move`, `resign`, `offerDraw`, `acceptDraw`, `declineDraw`: reglas y resultado; `move` valida versión, turno, asientos y conexión.
+- `chat`, `moderate`, `kick`: chat con sanitizado/cooldown, permisos de owner.
+- `setVoiceActive`, `relayVoiceSignal`: presencia de voz y relay de SDP/ICE.
+- `errorTo`, `sendJoined`, `snapshot`, `memberSummary`, `gameSnapshot`: mensajes hacia cliente; `snapshot` es la fuente de reconstrucción de la UI.
+- `broadcastState`, `broadcastGame`, `addEvent`, `pushLog`, `broadcast`: difusión y log acotado.
+- `send`, `closeSocket`, `generateCode`: transporte y códigos.
+- Helpers: `sanitizeName`, `sanitizeText`, `evaluateChess`.
+
+Consumidores: `server.mjs` (Node) y `deploy/cloudflare/src/index.js` (Worker). Requiere un objeto con `.on('connection')` y sockets compatibles (`.on`, `.send`, `.close`, `.ping`, `readyState`); en Node los aporta `ws`, en Cloudflare el adaptador.
+
+## Cloudflare
+
+### `deploy/cloudflare/src/index.js`
+
+- `SocketAdapter`: traduce WebSocket de Cloudflare a la interfaz del hub. Campos `socket`, `clients`, `listeners`, `readyState`, `isAlive`; métodos `on`, `emit`, `send`, `close`, `terminate`, `ping`.
+- `SocketServer`: shim de `webSocketServer`; campos `clients`, `connectionHandler`; métodos `on`, `connect`.
+- `LobbyHubDurableObject`: Durable Object; campos `state`, `env`, `server`, `hub`; `fetch` acepta WebSocket y crea el adaptador.
+- Worker por defecto: `fetch`; enruta `/ws` al DO `global`, sirve `/api/health`, `/api/server-info` y delega en `env.ASSETS`.
+- `json(value)`: respuesta JSON con `no-store`.
+
+Requiere `nodejs_compat`, binding `LOBBY_HUB`, binding `ASSETS` y migración SQLite.
+
+### `deploy/cloudflare/build.mjs`
+
+Copia la app a `public/`; excluye `assets/piper`, `vendor/piper` y `vendor/ws`. Usa `cp` con filtro. Consumidor: `npm run build`; requiere raíz del repo y Node 18+.
+
+### `deploy/cloudflare/wrangler.toml`
+
+Configuración declarativa: nombre, cuenta, main, compatibility date/flags, assets, DO y migración. Consumidor: Wrangler.
+
+## PWA y assets offline
+
+- `manifest.webmanifest`: nombre, iconos, `start_url`, `scope`, `display=standalone`, colores y categorías. Lo consume el navegador al instalar la PWA; requiere HTTPS o localhost.
+- `sw.js`: service worker de precarga. Globals `CACHE_NAME` y `ASSET_LIST`; listeners `install` (lee `offline-assets.json` y precarga), `activate` (borra cachés antiguas) y `fetch` (network-first para HTML/JS/CSS/JSON, cache-first para el resto, excluyendo `/ws` y `/api/`). Lo registra `App.registerOfflineWorker` fuera de Capacitor.
+- `offline-assets.json`: lista generada por `tools/build-offline.mjs` con `version` y `assets`; la usa el service worker y no debe editarse a mano.
+- `assets/icons/`: iconos 192/512, maskable y apple-touch; los usa el manifest y el HTML.
+- La app local y el APK no dependen del service worker; Capacitor carga los assets empaquetados.
+
+## Herramientas
+
+- `tools/prepare-web.mjs`: genera `www/` para Capacitor/APK con `index.html`, `src`, `assets`, `vendor`, manifest, service worker y lista offline. No excluye Piper.
+- `tools/build-offline.mjs`: recorre `src`, piezas, fuentes, iconos, chess.js y Stockfish con `walk` y escribe `offline-assets.json`; lo usa la PWA y `prepare:web`.
+- `tools/config-injection.mjs`: `injectRuntimeConfig` inyecta `AJEDREZ_HUB_URL`, `AJEDREZ_PIPER_VOICE_BASE` y `AJEDREZ_PIPER_BUNDLED` en copias de `index.html`; `escapeAttribute` protege los valores.
+- `tools/build-android.mjs`: `run` ejecuta procesos, `exists` comprueba rutas, genera `www` lite/full, sincroniza Capacitor, parchea `noCompress` y compila el APK en `artifacts/android/`.
+- `tools/validate-openings.mjs`: recorre `OPENINGS` y valida SAN con chess.js; se ejecuta con `npm run check:openings`.
+- `deploy/cloudflare/build.mjs` se documenta arriba.
+- `docs/APK.md`: PWA, APK lite/full, voz opcional, GitHub Pages/R2 y app compacta de PC.
+- `.github/workflows/android.yml`: compila APK lite/full y publica artefactos/release en tags.
+
+## Contratos globales y estado
+
+- `window.ajedrezApp`: instancia `App`; permite depuración y pruebas. No es API pública de terceros.
+- `localStorage`: `ajedrez.settings.v1`, `ajedrez.games.v1`, `ajedrez.session.v1`, `ajedrez.online.name`, `ajedrez.online.token.<CODE>`.
+- Eventos online: `joined`, `state`, `game`, `log`, `moderation`, `kicked`, `lobby-closed`, `session-moved`, `error`, `voice-signal`, `hello`, `pong`.
+- Requisitos de online: servidor `/ws`, HTTPS para micrófono, WebSocket abierto y token de sala.
+- Requisitos de voz: `navigator.mediaDevices.getUserMedia`, `RTCPeerConnection`, contexto seguro, STUN accesible; TURN opcional pero recomendable.
+- Requisitos de motor: Worker Stockfish y archivos WASM/ASM servidos por HTTP.
+- Requisitos de UI: IDs del HTML; si se renombra un ID hay que actualizar la vista que lo cachea.
+
+## Cómo mantener esta referencia
+
+Al añadir una clase, método, función exportada o campo de estado relevante, añadir una fila en la sección del módulo y actualizar `docs/ARQUITECTURA.md` si cambia el flujo. Los métodos privados sin efecto externo pueden agruparse en la fila del método público que los usa, pero deben figurar al menos en el inventario de la sección. Las traducciones nuevas se añaden a los cinco diccionarios y se validan con la comprobación de claves usada durante el desarrollo.

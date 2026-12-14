@@ -1,6 +1,15 @@
+/**
+ * @file src/core/report.js
+ * @summary Construcción de línea temporal, precisión, estadísticas e informe de partida.
+ * @requires chess.js, evaluaciones y calidades.
+ * @usedBy AnalysisView y pruebas.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { clamp } from './util.js';
 
+/** Convierte un PGN en una línea temporal de posiciones y jugadas para el análisis. */
 export function buildTimeline(pgn) {
   const chess = new Chess();
   chess.loadPgn(pgn);
@@ -61,6 +70,7 @@ export function accuracyFromAnalysis(before, after, moverColor) {
   return clamp(raw, 0, 100);
 }
 
+/** Agrega evaluaciones y calidades en el informe final por bando y momentos clave. */
 export function buildReport(timeline, analyses, qualities) {
   const stats = {
     w: emptySideStats(),

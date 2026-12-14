@@ -1,3 +1,11 @@
+/**
+ * @file src/core/util.js
+ * @summary Utilidades puras de casillas, piezas, evaluación, fechas, descargas, portapapeles y timing.
+ * @requires Navegador moderno; algunas funciones requieren Clipboard API o DOM.
+ * @usedBy Prácticamente todo el proyecto.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 export const PIECE_NAMES = {
   p: 'peón',
   n: 'caballo',

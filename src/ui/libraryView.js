@@ -1,3 +1,11 @@
+/**
+ * @file src/ui/libraryView.js
+ * @summary Biblioteca de partidas: búsqueda, tarjetas, reanudar, analizar, exportar, copiar y borrar.
+ * @requires storage, i18n, componentes y utilidades.
+ * @usedBy App, HomeView y AnalysisView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { gamesCountLabel, moveCountLabel, t } from '../core/i18n/index.js';
 import { getLevel } from '../core/levels.js';
 import { openingDisplayName } from '../core/openings.js';
@@ -6,6 +14,7 @@ import { copyText, downloadText, formatDate } from '../core/util.js';
 import { confirmDialog, icon, showToast } from './components.js';
 import { recordResultInfo } from './render.js';
 
+/** Biblioteca: búsqueda, tarjetas de partidas y acciones de reanudar, analizar, exportar, copiar y borrar. */
 export class LibraryView {
   constructor(app) {
     this.app = app;

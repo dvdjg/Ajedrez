@@ -1,3 +1,11 @@
+/**
+ * @file server/lobbyHub.js
+ * @summary Autoridad de salas: miembros, asientos, partida, chat, moderación, voz y reconexión.
+ * @requires chess.js, crypto y un servidor de sockets compatible.
+ * @usedBy server.mjs y deploy/cloudflare/src/index.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Chess } from '../vendor/chessjs/chess.js';
 
@@ -13,12 +21,20 @@ const MAX_MESSAGES_PER_WINDOW = 60;
 const RATE_WINDOW_MS = 10000;
 const CHAT_COOLDOWN_MS = 500;
 
+/**
+ * Autoridad de salas en memoria. Mantiene miembros, asientos, partida, chat y voz.
+ * Lo usan server.mjs (Node) y deploy/cloudflare/src/index.js (Worker).
+ * Requiere un objeto servidor con `.on('connection')` y sockets con `.on/.send/.close/.ping`;
+ * en Cloudflare se pasa `{ heartbeat: false }` porque el runtime gestiona los ping/pong.
+ */
 export class LobbyHub {
   constructor(webSocketServer, options = {}) {
     this.lobbies = new Map();
     this.sessions = new Map();
     this.webSocketServer = webSocketServer;
     webSocketServer.on('connection', (socket) => this.handleConnection(socket));
+    // El adaptador de Cloudflare no puede emitir pings de protocolo nativos; allí el
+    // cliente mantiene la conexión con su ping JSON y el runtime responde los control frames.
     if (options.heartbeat !== false) {
       this.heartbeat = setInterval(() => this.pingAll(), PING_INTERVAL_MS);
       this.heartbeat.unref?.();
@@ -254,6 +270,7 @@ export class LobbyHub {
       windowCount: 0,
       lastChat: 0,
     });
+    // Un socket nuevo cancela la cuenta atrás de abandono del miembro que vuelve.
     if (member.disconnectTimer) {
       clearTimeout(member.disconnectTimer);
       member.disconnectTimer = null;
@@ -297,6 +314,8 @@ export class LobbyHub {
     member.lastSeen = Date.now();
     this.broadcastState(lobby);
     this.addEvent(lobby, 'disconnect', { name: member.name });
+    // El owner tiene una gracia corta (12 s) para reconectar antes de transferir
+    // la propiedad; el resto de miembros conserva la gracia larga (2 min).
     if (member.id === lobby.ownerId) {
       const timer = setTimeout(() => {
         if (lobby.ownerId !== member.id || member.connected) return;
@@ -334,6 +353,8 @@ export class LobbyHub {
       this.closeSocket(member.socket, 1000, reason);
       member.socket = null;
     }
+    // Abandonar una partida en curso la cierra por abandono; si era espectador
+    // o la sala no había empezado, no se toca el resultado.
     if (lobby.started && (reason === 'leave' || reason === 'kick' || reason === 'timeout')) {
       const winner = wasSeated === 'w' ? 'b' : wasSeated === 'b' ? 'w' : null;
       lobby.result = {
@@ -448,6 +469,8 @@ export class LobbyHub {
     const black = lobby.seats.b ? lobby.members.get(lobby.seats.b) : null;
     if (!white?.connected || !black?.connected) return this.errorTo(member, 'game-paused', 'La partida está en pausa');
     if (lobby.chess.turn() !== member.seat) return this.errorTo(member, 'not-your-turn', 'No es tu turno');
+    // La versión es un control optimista: si el cliente jugó sobre una instantánea
+    // antigua se rechaza y se le reenvía el snapshot actual en vez de adivinar.
     if (Number.isInteger(message.version) && message.version !== lobby.gameVersion) {
       this.errorTo(member, 'stale-state', 'La partida ha cambiado');
       this.sendJoined(member.socket, lobby, member, false);
@@ -573,6 +596,7 @@ export class LobbyHub {
     this.broadcastState(lobby);
   }
 
+  /** Relay de SDP/ICE; el audio nunca pasa por el servidor, solo la señalización. */
   relayVoiceSignal(lobby, member, message) {
     if (!member.voiceActive) return;
     const target = lobby.members.get(String(message.to ?? ''));

@@ -1,3 +1,11 @@
+/**
+ * @file src/core/endgames.js
+ * @summary Detección de finales, peones pasados y consejos por tipo de material.
+ * @requires chess.js e i18n.
+ * @usedBy GameView, AnalysisView y coach.js.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { FILES, PIECE_VALUES } from './util.js';
 
 function collect(chess) {

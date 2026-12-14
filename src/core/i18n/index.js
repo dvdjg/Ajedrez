@@ -1,3 +1,11 @@
+/**
+ * @file src/core/i18n/index.js
+ * @summary Resolución de idioma, traducciones, plurales, piezas y aplicación de atributos data-i18n*.
+ * @requires Diccionarios es/en/fr/de/it y DOM.
+ * @usedBy Todo el proyecto.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import es from './es.js';
 import en from './en.js';
 import fr from './fr.js';

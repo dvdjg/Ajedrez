@@ -1,3 +1,11 @@
+/**
+ * @file src/ui/gameView.js
+ * @summary Vista de partida local: tablero, relojes, motor, tutor, pistas, undo, guardado y resultado.
+ * @requires Game, EngineClient, Analyst, ChessBoard, EvalBar, coach y sonido.
+ * @usedBy App y HomeView.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { moveCountLabel, t } from '../core/i18n/index.js';
 import { Game } from '../core/game.js';
@@ -44,6 +52,10 @@ const REASON_KEYS = {
   unknown: 'reason.unknown',
 };
 
+/**
+ * Vista de partida local. Orquesta tablero, relojes, motor de juego, tutor, pistas,
+ * undo, guardado y resultado. La instancia App la crea una vez y la activa/desactiva.
+ */
 export class GameView {
   constructor(app) {
     this.app = app;
