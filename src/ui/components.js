@@ -233,9 +233,13 @@ export class EvalBar {
   setValue(whiteShare, text = '') {
     this.lastShare = whiteShare;
     this.lastText = text;
+    // La altura/ancho reales los decide el CSS con --eval-share. Un height inline
+    // de la vista vertical sobrescribía también el layout horizontal y dejaba la
+    // barra vertical siempre al 50 % (empate). Por eso se limpia siempre.
+    this.white.style.height = '';
     if (whiteShare == null) {
       this.element.classList.add('is-empty');
-      this.white.style.height = '50%';
+      this.element.style.setProperty('--eval-share', '50%');
       this.label.textContent = '—';
       return;
     }
