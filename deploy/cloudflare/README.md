@@ -49,9 +49,9 @@ Invoke-RestMethod https://ajedrez-online.<TU_SUBDOMINIO>.workers.dev/api/health
 
 - `wrangler.toml`: nombre, assets, binding `LOBBY_HUB` y migración SQLite del Durable Object.
 - `src/index.js`: Worker, adaptador WebSocket y Durable Object.
-- `build.mjs`: copia la app a `public/` (incluye PWA: manifest, service worker y lista offline), excluye `assets/piper`, `vendor/piper` y `vendor/ws`, inyecta la configuración y publica `artifacts/android/ajedrez-lite-debug.apk` como `/downloads/ajedrez.apk` si existe.
+- `build.mjs`: copia la app a `public/` (incluye PWA y runtime de Piper), excluye `assets/piper` y `vendor/ws`, inyecta la configuración y publica `artifacts/android/ajedrez-lite-debug.apk` como `/downloads/ajedrez.apk` si existe. Para habilitar la descarga de voces define `AJEDREZ_PIPER_VOICE_BASE` al desplegar.
 
-El bundle de Cloudflare excluye las voces Piper porque sus modelos ONNX superan el límite de 25 MiB por archivo de Workers Assets. En la nube se usan las voces del sistema; el servidor local y la APK full conservan Piper. La PWA instalable y el APK lite se sirven desde el mismo Worker.
+El bundle de Cloudflare excluye las voces Piper porque sus modelos ONNX superan el límite de 25 MiB por archivo de Workers Assets; conserva el runtime para descargarlas desde `AJEDREZ_PIPER_VOICE_BASE` y cachearlas sin conexión. La app local y la APK full ya las incluyen. La PWA instalable y el APK lite se sirven desde el mismo Worker.
 
 ## Notas
 

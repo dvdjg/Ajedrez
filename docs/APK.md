@@ -12,6 +12,8 @@ La app estática incluye `manifest.webmanifest`, iconos, `sw.js` y `offline-asse
 
 Requisitos: HTTPS (Cloudflare, GitHub Pages, dominio propio) o `localhost` durante el desarrollo.
 
+La instalación PWA queda asociada al navegador desde el que se instala. Windows crea el acceso directo con el ejecutable de ese navegador; no hay un campo del manifest para elegir otro. Para cambiar de navegador, desinstala la app desde el navegador actual (o elimina el acceso directo) y vuelve a instalarla desde Chrome/Edge estable, no desde Chrome for Testing. Como alternativa, un acceso directo propio puede abrir `https://<app>/` con `--app=` en el navegador deseado.
+
 1. Abre la app en Chrome o Edge.
 2. Espera a que termine la primera carga; el service worker instala la caché `ajedrez-offline-v1`.
 3. Usa **Instalar aplicación** en el menú del navegador o el icono de instalación de la barra de direcciones.
@@ -109,7 +111,7 @@ La recomendación práctica es GitHub Pages para un repositorio público y R2 pa
 
 ### Caché offline de voces
 
-El service worker actual precarga la app sin Piper. Para que una voz remota funcione offline, el navegador debe haberla descargado y cacheado. La vía más robusta es el **APK full** o un pack local. Una evolución natural es añadir en Ajustes un botón “Descargar voz” que haga `fetch` del `.onnx` y del `.onnx.json`, los guarde en Cache Storage y haga que el service worker sirva esas respuestas cuando no haya red. No está implementado en esta iteración; la base remota y el APK full sí están preparados.
+El service worker actual precarga la app sin Piper. Para una voz remota, Ajustes → Voz del tutor muestra **Descargar voz** cuando se selecciona el motor Piper con una base remota configurada: descarga el `.onnx` y el `.onnx.json` a Cache Storage (`ajedrez-piper-voices-v1`), y el service worker sirve después esas respuestas al worker de Piper aunque no haya red. Se probó en el Worker de Cloudflare con la voz española: preload offline correcto tras la descarga. En el APK lite no hay runtime Piper; el APK full ya incluye las voces.
 
 ## App compacta para PC
 
@@ -121,6 +123,12 @@ Alternativas:
 - **Electron**: sencillo de empaquetar, pero añade decenas de MB y un Chromium completo; no es la opción compacta.
 - **WebView2 + lanzador propio**: un envoltorio Windows que sirve `www/` localmente; pequeño, pero específico de Windows y con mantenimiento propio.
 - **Servidor local + navegador**: ya existe `iniciar.cmd`; no es una app instalable, pero es la opción más fiel para desarrollo y conserva todas las voces.
+
+## Detección de actualizaciones
+
+`version.json` contiene la versión publicada (actualmente `1.0.3`) y el HTML lleva la misma versión en `<meta name="ajedrez-version">`. Al arrancar, cada 30 minutos y al volver a la pestaña, la app consulta `version.json` con `cache: no-store`; si difiere, muestra un diálogo con **Más tarde** y **Actualizar ahora**. Al aceptar, pide al service worker una actualización y recarga. Para publicar una versión nueva hay que actualizar `version.json`, la meta del HTML y la versión del paquete; el workflow de Android usa el tag `v*` para publicar los APK.
+
+Esta detección es para la PWA/web. Un APK instalado no se actualiza solo: hay que descargar el APK de la nueva Release e instalarlo.
 
 ## Confirmación de que el offline es real
 

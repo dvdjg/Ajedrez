@@ -1,7 +1,7 @@
 /**
  * @file src/core/i18n/index.js
  * @summary Resolución de idioma, traducciones, plurales, piezas y aplicación de atributos data-i18n*.
- * @requires Diccionarios es/en/fr/de/it y DOM.
+ * @requires Diccionarios es/en/fr/de/it/ru y DOM.
  * @usedBy Todo el proyecto.
  * @see docs/REFERENCIA_CODIGO.md
  */
@@ -11,6 +11,7 @@ import en from './en.js';
 import fr from './fr.js';
 import de from './de.js';
 import it from './it.js';
+import ru from './ru.js';
 
 export const LANGUAGES = [
   { code: 'es', label: 'Español' },
@@ -18,9 +19,10 @@ export const LANGUAGES = [
   { code: 'fr', label: 'Français' },
   { code: 'de', label: 'Deutsch' },
   { code: 'it', label: 'Italiano' },
+  { code: 'ru', label: 'Русский' },
 ];
 
-const dictionaries = { es, en, fr, de, it };
+const dictionaries = { es, en, fr, de, it, ru };
 const listeners = new Set();
 let current = 'es';
 
@@ -55,8 +57,18 @@ export function t(key, params = {}) {
 
 export function tp(key, count, params = {}) {
   const plural = new Intl.PluralRules(current).select(count);
-  const category = plural === 'one' ? 'one' : 'other';
-  const value = lookup(current, `${key}.${category}`) ?? lookup(current, `${key}.other`) ?? lookup('es', `${key}.${category}`) ?? lookup('es', `${key}.other`);
+  const categories = plural === 'one' ? ['one', 'other'] : [plural, 'other'];
+  let value = null;
+  for (const category of categories) {
+    value = lookup(current, `${key}.${category}`) ?? lookup('en', `${key}.${category}`);
+    if (value != null) break;
+  }
+  if (value == null) {
+    for (const category of categories) {
+      value = lookup('es', `${key}.${category}`);
+      if (value != null) break;
+    }
+  }
   if (value == null) return t(key, { ...params, count });
   return interpolate(value, { ...params, count });
 }

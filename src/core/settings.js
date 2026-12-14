@@ -32,7 +32,7 @@ export const PIECE_SETS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  version: 1,
+  version: 2,
   language: 'es',
   appearance: 'auto',
   boardTheme: 'bosque',
@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS = {
   preferredColor: 'w',
   preferredTime: 'none',
   preferredTutor: 'balanced',
-  speechEnabled: false,
+  speechEnabled: true,
   speechEngine: 'auto',
   speechVoice: '',
   speechPiperVoice: '',
@@ -73,6 +73,13 @@ export function loadSettings() {
     ...stored,
     customBoard: { ...DEFAULT_SETTINGS.customBoard, ...(stored.customBoard ?? {}) },
   };
+  // Migración v1→v2: la narración automática pasa a estar activa por defecto.
+  // Se aplica una sola vez; después el usuario puede desactivarla en Ajustes.
+  if ((stored.version ?? 1) < 2) {
+    cache.speechEnabled = true;
+    cache.version = 2;
+    persist();
+  }
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
   return cache;
 }

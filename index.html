@@ -7,6 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
+  <meta name="ajedrez-version" content="1.0.3">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -668,6 +669,10 @@
             <div class="speech-test-row">
               <button class="btn btn-ghost btn-sm" type="button" id="settings-speech-test"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="settings.speechTest">Probar voz</span></button>
               <span class="field-meta" id="settings-speech-note" aria-live="polite"></span>
+            </div>
+            <div class="speech-test-row speech-download-row" id="settings-speech-download-row" hidden>
+              <button class="btn btn-secondary btn-sm" type="button" id="settings-speech-download"><svg class="ic"><use href="#i-download"></use></svg><span id="settings-speech-download-label"></span></button>
+              <span class="field-meta" id="settings-speech-pack-note" aria-live="polite"></span>
             </div>
           </div>
         </section>

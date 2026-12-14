@@ -53,6 +53,9 @@ Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag
 | `updateBackButtons()` | Muestra u oculta las flechas `game-back`, `analysis-back`, `online-back`, `library-back` y `settings-back` según el historial. | `boot` y `navigate` | Botones en el HTML. |
 | `showScreen(name)` | Activa la sección `.screen`, marca la navegación y hace scroll al inicio. | `navigate` | Una sección `screen-<name>`. |
 | `registerOfflineWorker()` | Registra `sw.js` fuera de Capacitor y en contextos seguros para precargar la app offline. | `boot` | `manifest.webmanifest`, `sw.js` y `offline-assets.json`. |
+| `checkForUpdates()` | Consulta `version.json` sin caché; si hay versión distinta muestra el diálogo de actualización. | `boot`, intervalo de 30 min y `visibilitychange` | `version.json` y meta `ajedrez-version`. |
+| `promptUpdate(version,current)` | Modal con «Más tarde» y «Actualizar ahora»; guarda la versión descartada en memoria. | `checkForUpdates` | `showModal` y claves `app.update*`. |
+| `applyUpdate()` | Pide `registration.update()` al service worker y recarga la página. | `promptUpdate` | Navegador; SW opcional. |
 | `async startGame(options)` | Confirma si hay una partida en curso y delega en `GameView.startNew`. | Inicio y acciones de nueva partida | `GameView`; puede abrir confirmación. |
 | `async continueSession()` | Reabre la sesión guardada en partida o análisis. | Inicio | `loadSession` y `GameView.resume`/`AnalysisView`. |
 | `openAnalysisGame(game, title, options)` | Carga un objeto `Game` en el análisis y navega a la vista. | `GameView`/menús | `AnalysisView.loadPgn`. |
@@ -364,7 +367,7 @@ Funciones de render compartidas; no mantienen estado.
 ### `src/ui/piper.js`
 
 - `PIPER_VOICES`: catálogo de voces Piper (español/inglés).
-- `PiperProvider`: worker Piper, carga de ONNX, progreso y reproducción WAV; campos `supported`, `bundled` (meta `ajedrez-piper-bundled`), `worker`, `pending`, `counter`, `latestId`, `loaded`, `loading`, `onStatus`, `audioContext`, `source`, `voiceBase` (meta `ajedrez-piper-voice-base`); métodos `getVoices`, `hasVoiceForLanguage`, `isLoaded`, `ensureWorker`, `unlockAudio`, `speak`, `preload`, `handleMessage`, `emitStatus`, `play`, `cancel`, `voiceForLanguage`.
+- `PiperProvider`: worker Piper, carga de ONNX, progreso y reproducción WAV; campos `supported`, `bundled` (meta `ajedrez-piper-bundled`), `worker`, `pending`, `counter`, `latestId`, `loaded`, `loading`, `onStatus`, `audioContext`, `source`, `voiceBase` (meta `ajedrez-piper-voice-base`); métodos `getVoices`, `hasVoiceForLanguage`, `isLoaded`, `voiceAssetUrls`, `hasRemoteBase`, `isVoiceCached`, `downloadVoice`, `ensureWorker`, `unlockAudio`, `speak`, `preload`, `handleMessage`, `emitStatus`, `play`, `cancel`, `voiceForLanguage`. `downloadVoice` guarda `.onnx` y `.onnx.json` en Cache Storage (`ajedrez-piper-voices-v1`).
 - Requiere `vendor/piper` y `assets/piper`; en el build Cloudflare se excluyen.
 
 ### `src/ui/onlineClient.js`
@@ -544,7 +547,8 @@ Configuración declarativa: nombre, cuenta, main, compatibility date/flags, asse
 ## PWA y assets offline
 
 - `manifest.webmanifest`: nombre, iconos, `start_url`, `scope`, `display=standalone`, colores y categorías. Lo consume el navegador al instalar la PWA; requiere HTTPS o localhost.
-- `sw.js`: service worker de precarga. Globals `CACHE_NAME` y `ASSET_LIST`; listeners `install` (lee `offline-assets.json` y precarga), `activate` (borra cachés antiguas) y `fetch` (network-first para HTML/JS/CSS/JSON, cache-first para el resto, excluyendo `/ws` y `/api/`). Lo registra `App.registerOfflineWorker` fuera de Capacitor.
+- `sw.js`: service worker de precarga. Globals `CACHE_NAME`, `PIPER_CACHE` y `ASSET_LIST`; listeners `install` (lee `offline-assets.json` y precarga), `activate` (borra cachés antiguas) y `fetch` (network-first para HTML/JS/CSS/JSON, cache-first para el resto, excluyendo `/ws` y `/api/`; cachea `.onnx`/`.onnx.json` remotos en `ajedrez-piper-voices-v1`). Lo registra `App.registerOfflineWorker` fuera de Capacitor.
+- `version.json`: versión publicada; `App.checkForUpdates` la compara con la meta `ajedrez-version`.
 - `offline-assets.json`: lista generada por `tools/build-offline.mjs` con `version` y `assets`; la usa el service worker y no debe editarse a mano.
 - `assets/icons/`: iconos 192/512, maskable y apple-touch; los usa el manifest y el HTML.
 - La app local y el APK no dependen del service worker; Capacitor carga los assets empaquetados.
@@ -572,4 +576,4 @@ Configuración declarativa: nombre, cuenta, main, compatibility date/flags, asse
 
 ## Cómo mantener esta referencia
 
-Al añadir una clase, método, función exportada o campo de estado relevante, añadir una fila en la sección del módulo y actualizar `docs/ARQUITECTURA.md` si cambia el flujo. Los métodos privados sin efecto externo pueden agruparse en la fila del método público que los usa, pero deben figurar al menos en el inventario de la sección. Las traducciones nuevas se añaden a los cinco diccionarios y se validan con la comprobación de claves usada durante el desarrollo.
+Al añadir una clase, método, función exportada o campo de estado relevante, añadir una fila en la sección del módulo y actualizar `docs/ARQUITECTURA.md` si cambia el flujo. Los métodos privados sin efecto externo pueden agruparse en la fila del método público que los usa, pero deben figurar al menos en el inventario de la sección. Las traducciones nuevas se añaden a los seis diccionarios y se validan con la comprobación de claves usada durante el desarrollo.

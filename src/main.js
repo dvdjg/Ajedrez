@@ -54,6 +54,8 @@ class App {
   constructor() {
     this.settings = loadSettings();
     this.lastLanguage = this.settings.language;
+    this.updatePromptOpen = false;
+    this.updateDismissed = null;
     this.debug = new URLSearchParams(location.search).has('debug');
     this.sound = new SoundPlayer();
     this.speech = new SpeechPlayer();
@@ -100,6 +102,8 @@ class App {
     this.views.home.activate();
     this.updateBackButtons();
     this.registerOfflineWorker();
+    this.checkForUpdates();
+    window.setInterval(() => this.checkForUpdates(), 30 * 60 * 1000);
     this.applyHeaderState();
     if (new URLSearchParams(location.search).get('sala')) this.navigate('online');
     window.addEventListener('pagehide', () => {
@@ -108,7 +112,10 @@ class App {
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.views.game?.handleVisibility(false);
-      else this.views.game?.handleVisibility(true);
+      else {
+        this.views.game?.handleVisibility(true);
+        this.checkForUpdates();
+      }
     });
   }
 
@@ -126,6 +133,66 @@ class App {
         console.warn('No se pudo registrar el service worker offline', error);
       });
     }, { once: true });
+  }
+
+  /** Comprueba version.json y, si hay una versión nueva, pregunta antes de recargar. */
+  async checkForUpdates() {
+    if (this.updatePromptOpen) return;
+    const local = document.querySelector('meta[name="ajedrez-version"]')?.content;
+    if (!local) return;
+    try {
+      const response = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) return;
+      const data = await response.json();
+      const remote = String(data?.version ?? '').trim();
+      if (!remote || remote === local || remote === this.updateDismissed) return;
+      this.promptUpdate(remote, local);
+    } catch {
+      // Sin red o sin version.json: no se interrumpe la app.
+    }
+  }
+
+  promptUpdate(version, current) {
+    this.updatePromptOpen = true;
+    showModal({
+      title: t('app.updateAvailableTitle'),
+      body: `<p class="modal-text">${escapeHtml(t('app.updateAvailableText', { version, current }))}</p>`,
+      actions: [
+        {
+          label: t('app.updateLater'),
+          variant: 'btn-ghost',
+          close: true,
+          onClick: () => {
+            this.updateDismissed = version;
+            this.updatePromptOpen = false;
+          },
+        },
+        {
+          label: t('app.updateNow'),
+          variant: 'btn-primary',
+          primary: true,
+          close: true,
+          onClick: () => {
+            this.updatePromptOpen = false;
+            this.applyUpdate();
+          },
+        },
+      ],
+      onClose: () => {
+        this.updatePromptOpen = false;
+      },
+    });
+  }
+
+  async applyUpdate() {
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      if (registration) {
+        await registration.update();
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+    } catch {}
+    window.location.reload();
   }
 
   buildViews() {

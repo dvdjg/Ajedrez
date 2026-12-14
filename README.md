@@ -45,10 +45,11 @@ No abras `index.html` con doble clic. El motor WebAssembly y los módulos ES nec
 - **Importación y exportación PGN**, análisis de partidas externas y descarga de PGN.
 - **Relojes** opcionales: sin límite, 3+2, 5+0, 10+0, 15+10 y 30+0, con incremento y restauración correcta al deshacer.
 - **Tableros y estilos**: seis temas, colores personalizados, **ocho juegos de piezas SVG** (Mérida, cburnett, Chessnut, RhosGFX, Firi, Spatial, Kiwen Suwi y MPchess), coordenadas, puntos de jugadas legales, animaciones, resaltado del último movimiento y modo claro/oscuro/automático. Neo es propiedad de Chess.com y no se copia; se ofrecen alternativas libres de estética moderna. Los conjuntos CC BY-NC-SA (Staunty, Tatiana, Maestro…) no se incluyen por incompatibilidad con GPLv3.
-- **Cinco idiomas**: español, inglés, francés, alemán e italiano, tanto para la interfaz como para las frases del tutor. El idioma se cambia desde la cabecera o desde Ajustes.
+- **Seis idiomas**: español, inglés, francés, alemán, italiano y ruso, tanto para la interfaz como para las frases del tutor. El idioma se cambia desde la cabecera o desde Ajustes.
 - **Narración por voz opcional** de los comentarios del tutor: botón de escucha en cada comentario, narración automática configurable y dos motores intercambiables. Usa la voz del sistema cuando existe o **Piper neuronal local** (español e inglés, incluido en la app y ejecutado en WebAssembly) para funcionar igual en móvil, escritorio o una APK, sin depender de las voces instaladas.
 - **Responsive**: interfaz adaptada a PC y teléfono, navegación inferior en móvil y tablero dimensionado para que quepa con los controles principales.
-- **PWA instalable y offline**: manifest, iconos y service worker precargan motor, piezas, fuentes y UI. Se instala desde Chrome/Edge en Android o PC y funciona sin red; el online es opcional.
+- **PWA instalable y offline**: manifest, iconos y service worker precargan motor, piezas, fuentes y UI. Se instala desde Chrome/Edge en Android o PC y funciona sin red; el online es opcional. Detecta versiones nuevas mediante `version.json` y pregunta antes de actualizar.
+- **Voces descargables**: si la app no incluye Piper (por ejemplo, el Worker de Cloudflare), Ajustes ofrece descargar la voz seleccionada a Cache Storage y usarla después sin conexión.
 - **APK Android**: variante lite de 7,8 MB sin voces y variante full de 157 MB con Piper. El APK lite se publica en `/downloads/ajedrez.apk` del Worker; el full se genera con `npm run build:android:full` o en GitHub Actions.
 - **Salas online (beta)**: crea una sala, comparte el enlace y jugad desde dos navegadores. Incluye asientos de blancas y negras, espectadores, chat, presencia, reconexión, traspaso de anfitrión, expulsión y silenciado de chat o voz. La partida la valida el servidor con chess.js; el cliente no aplica jugadas por su cuenta.
 - **Voz online**: malla WebRTC entre los miembros de la sala, con micrófono, silencio local, silencio de altavoces y moderación del anfitrión. Usa STUN público para descubrir la conexión; no incluye TURN. El micrófono requiere HTTPS o localhost.
@@ -59,7 +60,7 @@ La app es una PWA: en Chrome/Edge abre el menú del navegador y elige **Instalar
 
 Para Android hay dos APK en [`docs/APK.md`](docs/APK.md): lite (sin voces, 7,8 MB) y full (con Piper, 157 MB). El build local usa `npm run build:android` o `npm run build:android:full`; GitHub Actions los compila como artefactos y los publica en un Release al crear un tag `v*`. El APK lite desplegado se sirve en `/downloads/ajedrez.apk` del Worker de Cloudflare.
 
-Las voces Piper opcionales pueden ir dentro del APK full, residir en el servidor local o descargarse desde un CDN externo configurado con `AJEDREZ_PIPER_VOICE_BASE`. Cloudflare Workers/Pages no admiten archivos de 61 MB; GitHub Pages, R2, GitHub Releases o un servidor propio sí pueden alojarlos. Los detalles y límites están en [`docs/APK.md`](docs/APK.md).
+Las voces Piper opcionales pueden ir dentro del APK full, residir en el servidor local o descargarse desde un CDN externo configurado con `AJEDREZ_PIPER_VOICE_BASE`; en Ajustes aparece **Descargar voz** cuando se selecciona Piper con una base remota. Cloudflare Workers/Pages no admiten archivos de 61 MB; GitHub Pages, R2, GitHub Releases o un servidor propio sí pueden alojarlos. Los detalles y límites están en [`docs/APK.md`](docs/APK.md).
 
 Para PC, la opción más compacta es la PWA instalada; `iniciar.cmd` sigue siendo la opción local completa. Tauri/Electron se discuten en la misma guía.
 
@@ -127,6 +128,7 @@ deploy/cloudflare/            Worker + Durable Object + assets y APK lite para e
 manifest.webmanifest          Metadatos de instalación PWA
 sw.js                        Service worker offline
 offline-assets.json          Lista generada de recursos precargados
+version.json                  Versión publicada para detectar actualizaciones
 tools/build-offline.mjs       Genera la lista offline
 tools/build-android.mjs       Genera APK lite/full
 .github/workflows/android.yml Compila y publica APK en Actions/Releases
@@ -153,7 +155,7 @@ La aplicación incluye dos proveedores de voz intercambiables:
 - **Sistema (Web Speech API)**: gratuito, cero descarga y buena calidad en escritorio cuando el sistema tiene voces instaladas.
 - **Piper neuronal local**: voces `es_ES-davefx-medium` (español, CC0) y `en_US-joe-medium` (inglés, CC0), empaquetadas en `assets/piper/voices/`. Piper y su fonemizador corren en un Web Worker con ONNX Runtime WebAssembly; no hay peticiones de red ni dependencia de voces del sistema. Es la opción portable para móvil, APK o entornos con pocas voces.
 
-En Ajustes se elige el motor: Automático (usa la voz del sistema si hay una para el idioma y, si no, Piper), Voz del sistema o Piper local. También se puede seleccionar una voz concreta. **Cada voz se usa únicamente con su idioma nativo**: la lista se filtra por el idioma de la interfaz y el proveedor rechaza una voz que no coincida, por lo que nunca se lee español con una voz inglesa ni al contrario. La narración automática está desactivada por defecto; los botones de escucha de cada comentario funcionan siempre.
+En Ajustes se elige el motor: Automático (usa la voz del sistema si hay una para el idioma y, si no, Piper), Voz del sistema o Piper local. También se puede seleccionar una voz concreta. **Cada voz se usa únicamente con su idioma nativo**: la lista se filtra por el idioma de la interfaz y el proveedor rechaza una voz que no coincida, por lo que nunca se lee español con una voz inglesa ni al contrario. La narración automática está activada por defecto (la migración de ajustes v1→v2 la activa una vez); se puede desactivar en Ajustes y los botones de escucha de cada comentario funcionan siempre.
 
 La primera vez que se usa una voz Piper se carga el modelo local de unos 63 MB y se crea la sesión ONNX; en las siguientes locuciones se reutiliza. Solo se mantiene una sesión de voz en memoria para reducir el consumo en dispositivos móviles. El runtime añade unos 30 MB y las dos voces unos 121 MB; todo va empaquetado y se carga bajo demanda. Si el motor Piper falla, el modo automático vuelve a la voz del sistema.
 

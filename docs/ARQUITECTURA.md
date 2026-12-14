@@ -15,7 +15,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - `tutors.js` define los cinco perfiles de tutor y su probabilidad de usar el libro de aperturas. El perfil se guarda en la partida y modifica las frases del coach, no la fuerza del análisis.
 - `endgames.js` detecta tipos de final y devuelve claves de consejos, no texto.
 - `report.js` construye la línea temporal desde PGN, calcula precisión y agrega el informe.
-- `storage.js` y `settings.js` encapsulan localStorage con versiones; `i18n/` contiene los cinco diccionarios y el aplicador de traducciones estáticas.
+- `storage.js` y `settings.js` encapsulan localStorage con versiones; `i18n/` contiene los seis diccionarios y el aplicador de traducciones estáticas.
 - `levels.js` y `util.js` contienen datos y utilidades puras.
 
 ### Interfaz (`src/ui`)
@@ -141,7 +141,7 @@ Assets:
 
 Navegador real (Chromium), escritorio 1280×900 y móvil 390×844:
 
-- Carga, temas claro/oscuro, idiomas es/en/fr/de/it.
+- Carga, temas claro/oscuro, idiomas es/en/fr/de/it/ru.
 - Partida con blancas y negras, arrastre y clic, puntos legales, capturas, respuesta del motor, pista, undo.
 - Reloj 3+2 con incremento y restauración.
 - Guardado manual, autoguardado al rendirse, biblioteca, reanudación y borrado.

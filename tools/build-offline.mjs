@@ -21,7 +21,7 @@ const groups = [
   ['vendor/stockfish', /\.(js|wasm)$/],
 ];
 
-const files = new Set(['index.html', 'manifest.webmanifest']);
+const files = new Set(['index.html', 'manifest.webmanifest', 'version.json']);
 
 async function walk(base, filter) {
   const entries = await readdir(base, { withFileTypes: true });

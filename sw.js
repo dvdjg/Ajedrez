@@ -7,6 +7,7 @@
  */
 
 const CACHE_NAME = 'ajedrez-offline-v1';
+const PIPER_CACHE = 'ajedrez-piper-voices-v1';
 const ASSET_LIST = 'offline-assets.json';
 
 self.addEventListener('install', (event) => {
@@ -37,7 +38,21 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) {
+    // Los modelos Piper pueden vivir en un CDN externo (GitHub Pages/R2). Se cachean
+    // aparte para que la voz siga disponible sin red tras descargarla desde Ajustes.
+    if (/\.onnx(?:\.json)?$/.test(url.pathname)) {
+      event.respondWith((async () => {
+        const cache = await caches.open(PIPER_CACHE);
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok) cache.put(request, response.clone());
+        return response;
+      })().catch(() => Response.error()));
+    }
+    return;
+  }
   if (url.pathname.includes('/api/') || url.pathname.endsWith('/ws')) return;
 
   if (request.mode === 'navigate') {

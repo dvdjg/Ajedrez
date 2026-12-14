@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(root, 'www');
-const entries = ['index.html', 'src', 'assets', 'vendor', 'manifest.webmanifest', 'sw.js', 'offline-assets.json', 'LICENSE'];
+const entries = ['index.html', 'src', 'assets', 'vendor', 'manifest.webmanifest', 'sw.js', 'offline-assets.json', 'version.json', 'LICENSE'];
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });

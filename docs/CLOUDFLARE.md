@@ -48,10 +48,10 @@ deploy/cloudflare/
 └── README.md            Resumen operativo
 ```
 
-`build.mjs` copia `index.html`, `src`, `assets`, `vendor`, `manifest.webmanifest`, `sw.js`, `offline-assets.json` y `LICENSE` a `public/`. Excluye `assets/piper`, `vendor/piper` y `vendor/ws`, e inyecta `AJEDREZ_PIPER_BUNDLED=false` para ocultar Piper en la nube. Si existe `artifacts/android/ajedrez-lite-debug.apk`, lo publica como `/downloads/ajedrez.apk`:
+`build.mjs` copia `index.html`, `src`, `assets`, `vendor` (incluido el runtime `vendor/piper`), `manifest.webmanifest`, `sw.js`, `offline-assets.json`, `version.json` y `LICENSE` a `public/`. Excluye `assets/piper` (las voces de 63 MB) y `vendor/ws`. Si se define `AJEDREZ_PIPER_VOICE_BASE`, inyecta esa base y `AJEDREZ_PIPER_BUNDLED=true` para que Ajustes permita descargar la voz; si no, inyecta `false`. Si existe `artifacts/android/ajedrez-lite-debug.apk`, lo publica como `/downloads/ajedrez.apk`:
 
-- `assets/piper` contiene dos modelos ONNX de 63 MB. Workers Assets limita cada archivo a 25 MiB, por lo que no se pueden subir tal cual. La nube usa voces del sistema; la app local y la APK full conservan Piper.
-- `vendor/piper` es el runtime que usa esos modelos. No sirve de nada sin las voces y ocupa espacio; la APK lite tampoco lo incluye.
+- `assets/piper` contiene dos modelos ONNX de 63 MB. Workers Assets limita cada archivo a 25 MiB, por lo que no se pueden subir tal cual. En la nube se descargan bajo demanda desde `AJEDREZ_PIPER_VOICE_BASE` (por ejemplo, GitHub Pages) y se cachean en el navegador; la app local y la APK full ya los incluyen.
+- `vendor/piper` es el runtime que usa esos modelos. Se incluye en el Worker para poder descargar voces; la APK lite lo excluye porque no tiene descarga de packs.
 - `vendor/ws` solo lo usa el servidor Node. El Worker usa la API WebSocket nativa de Cloudflare, no el paquete `ws`.
 
 `public/` es un artefacto generado y está en `.gitignore`. No se debe editar a mano.
@@ -155,7 +155,7 @@ En el plan Free:
 
 - Workers tiene límite diario de peticiones y CPU; las peticiones a assets estáticos son gratuitas e ilimitadas.
 - Durable Objects tiene un límite diario de peticiones y duración. La documentación oficial indica 100.000 peticiones/día y 13.000 GB-s/día en Free (puede cambiar; consulá la página de precios antes de abrir el hub al público).
-- Workers Assets limita cada archivo a 25 MiB y el número total de archivos. El build excluye Piper por eso.
+- Workers Assets limita cada archivo a 25 MiB y el número total de archivos. El build excluye las voces Piper por eso, pero conserva su runtime.
 - El hub usa un único Durable Object global. Si hay muchas salas simultáneas, la duración y la CPU pueden acercarse a los límites; para producción seria conviene un objeto por sala y persistencia.
 
 La URL es pública. Cualquiera que la conozca puede crear una sala; los enlaces de sala llevan un código y un token de sesión, pero no hay autenticación de usuarios. El servidor aplica límites de tamaño, saneado de texto y rate limit de chat. No publiques enlaces de salas privadas en sitios abiertos.

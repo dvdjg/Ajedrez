@@ -33,6 +33,13 @@ export class SettingsView {
     this.speechVoice = document.getElementById('settings-speech-voice');
     this.speechNote = document.getElementById('settings-speech-note');
     this.speechTest = document.getElementById('settings-speech-test');
+    this.speechDownloadRow = document.getElementById('settings-speech-download-row');
+    this.speechDownload = document.getElementById('settings-speech-download');
+    this.speechDownloadLabel = document.getElementById('settings-speech-download-label');
+    this.speechPackNote = document.getElementById('settings-speech-pack-note');
+    this.downloadVoiceId = null;
+    this.downloadingVoice = false;
+    this.downloadCheck = 0;
     this.bind();
     this.buildPreview();
     this.renderThemes();
@@ -89,6 +96,7 @@ export class SettingsView {
       if (mode === 'piper') updateSettings({ speechPiperVoice: this.speechVoice.value });
       else if (mode === 'system') updateSettings({ speechVoice: this.speechVoice.value });
     });
+    this.speechDownload.addEventListener('click', () => this.downloadSpeechVoice());
     this.speechTest.addEventListener('click', () => {
       if (!this.app.speech.supported) {
         showToast(t('settings.speechUnsupported'), 'info');
@@ -155,6 +163,7 @@ export class SettingsView {
     this.depthSelect.value = settings.analysisDepth;
     this.speechToggle.checked = settings.speechEnabled;
     this.refreshSpeechVoices(settings);
+    this.refreshSpeechDownload(settings);
     document.getElementById('settings-light-square').value = settings.customBoard.light;
     document.getElementById('settings-dark-square').value = settings.customBoard.dark;
     document.getElementById('settings-accent').value = settings.customBoard.accent;
@@ -167,6 +176,51 @@ export class SettingsView {
 
   refreshLanguage() {
     this.refresh();
+  }
+
+  async refreshSpeechDownload(settings = getSettings()) {
+    const piper = this.app.speech?.piper;
+    const mode = this.speechEngine.value;
+    const voiceId = this.speechVoice.value || piper?.voiceForLanguage(settings.language);
+    const show = Boolean(piper?.supported && piper?.hasRemoteBase() && mode === 'piper' && voiceId);
+    this.downloadVoiceId = show ? voiceId : null;
+    this.speechDownloadRow.hidden = !show;
+    if (!show) {
+      this.speechPackNote.textContent = '';
+      return;
+    }
+    const checkId = ++this.downloadCheck;
+    const cached = await piper.isVoiceCached(voiceId);
+    if (checkId !== this.downloadCheck || this.downloadingVoice) return;
+    this.speechDownload.hidden = cached;
+    this.speechDownload.disabled = cached;
+    this.speechDownloadLabel.textContent = t('settings.speechDownload');
+    this.speechPackNote.textContent = cached ? t('settings.speechDownloadReady') : t('settings.speechDownloadNeeded');
+  }
+
+  async downloadSpeechVoice() {
+    const piper = this.app.speech?.piper;
+    const voiceId = this.downloadVoiceId;
+    if (!piper || !voiceId || this.downloadingVoice) return;
+    this.downloadingVoice = true;
+    this.speechDownload.disabled = true;
+    this.speechDownloadLabel.textContent = t('settings.speechDownloading');
+    this.speechPackNote.textContent = t('settings.speechDownloading');
+    try {
+      await piper.downloadVoice(voiceId, {
+        onProgress: (loaded, total) => {
+          if (this.downloadVoiceId !== voiceId || !total) return;
+          this.speechPackNote.textContent = `${t('settings.speechDownloading')} ${Math.min(100, Math.round((loaded / total) * 100))}%`;
+        },
+      });
+      showToast(t('settings.speechDownloaded'), 'success');
+    } catch (error) {
+      console.warn('No se pudo descargar la voz', error);
+      showToast(t('settings.speechDownloadError'), 'error', 3600);
+    } finally {
+      this.downloadingVoice = false;
+      await this.refreshSpeechDownload(getSettings());
+    }
   }
 
   renderThemes() {

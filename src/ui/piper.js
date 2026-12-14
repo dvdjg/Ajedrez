@@ -6,6 +6,8 @@
  * @see docs/REFERENCIA_CODIGO.md
  */
 
+const PIPER_VOICE_CACHE = 'ajedrez-piper-voices-v1';
+
 export const PIPER_VOICES = [
   { id: 'es_ES-davefx-medium', lang: 'es', labelKey: 'settings.speechPiperVoiceEs' },
   { id: 'en_US-joe-medium', lang: 'en', labelKey: 'settings.speechPiperVoiceEn' },
@@ -29,7 +31,10 @@ export class PiperProvider {
     this.onStatus = null;
     this.audioContext = null;
     this.source = null;
-    this.voiceBase = window.AJEDREZ_PIPER_VOICE_BASE || document.querySelector('meta[name="ajedrez-piper-voice-base"]')?.content || '';
+    const configuredBase = window.AJEDREZ_PIPER_VOICE_BASE || document.querySelector('meta[name="ajedrez-piper-voice-base"]')?.content || '';
+    this.voiceBase = configuredBase
+      ? new URL(configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`, location.href).href
+      : '';
   }
 
   getVoices() {
@@ -42,6 +47,67 @@ export class PiperProvider {
 
   isLoaded(voiceId) {
     return this.loaded.has(voiceId);
+  }
+
+  /** URL absolutas de configuración y modelo de una voz (local o CDN configurado). */
+  voiceAssetUrls(voiceId) {
+    const base = this.voiceBase || new URL('../../assets/piper/voices/', import.meta.url).href;
+    const normalized = base.endsWith('/') ? base : `${base}/`;
+    return {
+      config: `${normalized}${voiceId}.onnx.json`,
+      model: `${normalized}${voiceId}.onnx`,
+    };
+  }
+
+  hasRemoteBase() {
+    return Boolean(this.voiceBase);
+  }
+
+  async isVoiceCached(voiceId) {
+    if (!voiceId || !('caches' in window)) return false;
+    try {
+      const cache = await caches.open(PIPER_VOICE_CACHE);
+      const { config, model } = this.voiceAssetUrls(voiceId);
+      return Boolean(await cache.match(config) && await cache.match(model));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Descarga una voz remota a Cache Storage. El service worker intercepta después
+   * las peticiones del worker de Piper y las sirve sin red.
+   */
+  async downloadVoice(voiceId, options = {}) {
+    if (!voiceId) throw new Error('Voz Piper desconocida');
+    if (!('caches' in window)) throw new Error('Cache Storage no disponible');
+    if (!this.voiceBase) throw new Error('No hay una URL de voces configurada');
+    const cache = await caches.open(PIPER_VOICE_CACHE);
+    const { config, model } = this.voiceAssetUrls(voiceId);
+    if (await cache.match(config) && await cache.match(model)) return true;
+    const fetchAndStore = async (url, onProgress) => {
+      const response = await fetch(url, { mode: 'cors', cache: 'no-store' });
+      if (!response.ok) throw new Error(`No se pudo descargar ${url} (${response.status})`);
+      const copy = response.clone();
+      const total = Number(response.headers.get('Content-Length') ?? 0);
+      if (response.body) {
+        const reader = response.body.getReader();
+        let loaded = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          loaded += value.byteLength;
+          onProgress?.(loaded, total);
+        }
+      } else {
+        const buffer = await response.arrayBuffer();
+        onProgress?.(buffer.byteLength, total || buffer.byteLength);
+      }
+      await cache.put(url, copy);
+    };
+    await fetchAndStore(config);
+    await fetchAndStore(model, (loaded, total) => options.onProgress?.(loaded, total));
+    return true;
   }
 
   /** El Worker se crea una sola vez y se reutiliza entre locuciones. */

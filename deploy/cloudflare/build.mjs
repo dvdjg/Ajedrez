@@ -13,11 +13,10 @@ import { injectRuntimeConfig } from '../../tools/config-injection.mjs';
 
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const output = resolve(fileURLToPath(new URL('./public', import.meta.url)));
-const entries = ['index.html', 'src', 'assets', 'vendor', 'manifest.webmanifest', 'sw.js', 'offline-assets.json', 'LICENSE'];
+const entries = ['index.html', 'src', 'assets', 'vendor', 'manifest.webmanifest', 'sw.js', 'offline-assets.json', 'version.json', 'LICENSE'];
 // Workers Assets limita a 25 MiB por archivo: los modelos Piper y el servidor ws no se suben.
 const excluded = new Set([
   resolve(root, 'assets/piper'),
-  resolve(root, 'vendor/piper'),
   resolve(root, 'vendor/ws'),
 ]);
 
@@ -33,7 +32,7 @@ for (const entry of entries) {
   });
 }
 
-if (!process.env.AJEDREZ_PIPER_BUNDLED) process.env.AJEDREZ_PIPER_BUNDLED = 'false';
+if (!process.env.AJEDREZ_PIPER_BUNDLED) process.env.AJEDREZ_PIPER_BUNDLED = process.env.AJEDREZ_PIPER_VOICE_BASE ? 'true' : 'false';
 await injectRuntimeConfig(output);
 const apk = resolve(root, 'artifacts/android/ajedrez-lite-debug.apk');
 try {
@@ -43,5 +42,5 @@ try {
   console.log('APK Android copiado a downloads/ajedrez.apk');
 } catch {}
 console.log(`Cloudflare build prepared at ${output}`);
-console.log('Piper voices and the Node WebSocket package are excluded from the cloud bundle.');
+console.log('Piper voices are excluded from the cloud bundle; el runtime se incluye para descargar packs remotos.');
 console.log('La app incluye manifest, service worker y offline-assets.json para uso PWA.');

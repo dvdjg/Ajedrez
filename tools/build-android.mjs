@@ -17,7 +17,7 @@ const www = resolve(root, 'www');
 const android = resolve(root, 'android');
 const isWindows = process.platform === 'win32';
 
-const entries = ['index.html', 'src', 'assets', 'vendor', 'manifest.webmanifest', 'sw.js', 'offline-assets.json', 'LICENSE'];
+const entries = ['index.html', 'src', 'assets', 'vendor', 'manifest.webmanifest', 'sw.js', 'offline-assets.json', 'version.json', 'LICENSE'];
 const excluded = variant === 'lite'
   ? [resolve(root, 'assets/piper'), resolve(root, 'vendor/piper'), resolve(root, 'vendor/ws')]
   : [resolve(root, 'vendor/ws')];
