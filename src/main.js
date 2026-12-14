@@ -137,7 +137,7 @@ class App {
 
   /** Comprueba version.json y, si hay una versión nueva, pregunta antes de recargar. */
   async checkForUpdates() {
-    if (this.updatePromptOpen) return;
+    if (this.updatePromptOpen || !getSettings().checkUpdates) return;
     const local = document.querySelector('meta[name="ajedrez-version"]')?.content;
     if (!local) return;
     try {

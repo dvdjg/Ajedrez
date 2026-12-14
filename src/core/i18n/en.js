@@ -524,6 +524,8 @@ export default {
     resetTitle: 'Reset settings',
     resetText: 'Settings will return to their defaults. Your games will not be touched.',
     resetDone: 'Settings reset.',
+    updateChecks: "Check for updates",
+    updateChecksHelp: "Checks for a new version at startup, every 30 minutes and when returning to the tab.",
     aboutTitle: 'About',
     version: 'Version',
     engineCredit: 'Engine: Stockfish 19 compiled to WebAssembly',

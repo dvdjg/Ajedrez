@@ -52,6 +52,7 @@ export const DEFAULT_SETTINGS = {
   preferredTime: 'none',
   preferredTutor: 'balanced',
   speechEnabled: true,
+  checkUpdates: true,
   speechEngine: 'auto',
   speechVoice: '',
   speechPiperVoice: '',

@@ -524,6 +524,8 @@ export default {
     resetTitle: 'Einstellungen zurücksetzen',
     resetText: 'Die Einstellungen kehren zu ihren Standardwerten zurück. Deine Partien bleiben unberührt.',
     resetDone: 'Einstellungen zurückgesetzt.',
+    updateChecks: "Nach Updates suchen",
+    updateChecksHelp: "Prüft beim Start, alle 30 Minuten und bei Rückkehr zum Tab auf eine neue Version.",
     aboutTitle: 'Über',
     version: 'Version',
     engineCredit: 'Engine: Stockfish 19, kompiliert nach WebAssembly',

@@ -524,6 +524,8 @@ export default {
     resetTitle: 'Ripristina impostazioni',
     resetText: 'Le impostazioni torneranno ai valori iniziali. Le tue partite non verranno toccate.',
     resetDone: 'Impostazioni ripristinate.',
+    updateChecks: "Cerca aggiornamenti",
+    updateChecksHelp: "Controlla se c’è una nuova versione all’avvio, ogni 30 minuti e al ritorno alla scheda.",
     aboutTitle: 'Informazioni',
     version: 'Versione',
     engineCredit: 'Motore: Stockfish 19 compilato in WebAssembly',

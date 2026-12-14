@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.3">
+  <meta name="ajedrez-version" content="1.0.4">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -700,9 +700,12 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.4</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
+          </div>
+          <div class="toggle-list about-updates">
+            <label class="toggle-row"><span><strong data-i18n="settings.updateChecks">Buscar actualizaciones</strong><small class="toggle-help" data-i18n="settings.updateChecksHelp">Comprueba si hay una versión nueva al iniciar, cada 30 minutos y al volver a la pestaña.</small></span><input type="checkbox" id="settings-update-checks"><span class="switch"></span></label>
           </div>
           <button class="btn btn-ghost btn-sm" type="button" id="settings-licenses"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="settings.licenses">Licencias y créditos</span></button>
         </section>

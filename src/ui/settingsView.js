@@ -33,6 +33,7 @@ export class SettingsView {
     this.speechVoice = document.getElementById('settings-speech-voice');
     this.speechNote = document.getElementById('settings-speech-note');
     this.speechTest = document.getElementById('settings-speech-test');
+    this.updateChecks = document.getElementById('settings-update-checks');
     this.speechDownloadRow = document.getElementById('settings-speech-download-row');
     this.speechDownload = document.getElementById('settings-speech-download');
     this.speechDownloadLabel = document.getElementById('settings-speech-download-label');
@@ -95,6 +96,9 @@ export class SettingsView {
       const mode = getSettings().speechEngine;
       if (mode === 'piper') updateSettings({ speechPiperVoice: this.speechVoice.value });
       else if (mode === 'system') updateSettings({ speechVoice: this.speechVoice.value });
+    });
+    this.updateChecks.addEventListener('change', () => {
+      updateSettings({ checkUpdates: this.updateChecks.checked });
     });
     this.speechDownload.addEventListener('click', () => this.downloadSpeechVoice());
     this.speechTest.addEventListener('click', () => {
@@ -372,6 +376,7 @@ export class SettingsView {
     document.getElementById('settings-show-eval').checked = settings.showEval;
     document.getElementById('settings-auto-tutor').checked = settings.autoTutor;
     document.getElementById('settings-arrows').checked = settings.showArrows;
+    this.updateChecks.checked = settings.checkUpdates;
   }
 
   setCustomColor(kind, value) {

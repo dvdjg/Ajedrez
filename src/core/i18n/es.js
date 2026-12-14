@@ -520,6 +520,8 @@ export default {
     resetTitle: 'Restablecer ajustes',
     resetText: 'Los ajustes volverán a sus valores iniciales. Tus partidas no se tocarán.',
     resetDone: 'Ajustes restablecidos.',
+    updateChecks: "Buscar actualizaciones",
+    updateChecksHelp: "Comprueba si hay una versión nueva al iniciar, cada 30 minutos y al volver a la pestaña.",
     aboutTitle: 'Acerca de',
     version: 'Versión',
     engineCredit: 'Motor: Stockfish 19 compilado a WebAssembly',

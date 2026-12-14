@@ -524,6 +524,8 @@ export default {
     resetTitle: 'Réinitialiser les réglages',
     resetText: 'Les réglages reviendront à leurs valeurs par défaut. Vos parties ne seront pas touchées.',
     resetDone: 'Réglages réinitialisés.',
+    updateChecks: "Rechercher des mises à jour",
+    updateChecksHelp: "Vérifie une nouvelle version au démarrage, toutes les 30 minutes et au retour sur l’onglet.",
     aboutTitle: 'À propos',
     version: 'Version',
     engineCredit: 'Moteur : Stockfish 19 compilé en WebAssembly',
