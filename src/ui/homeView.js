@@ -76,6 +76,7 @@ export class HomeView {
     document.getElementById('hero-tutor').addEventListener('click', () => this.quickStart(true));
     document.getElementById('btn-start-engine').addEventListener('click', () => this.quickStart(false));
     document.getElementById('btn-start-tutor').addEventListener('click', () => this.quickStart(true));
+    document.getElementById('card-lessons').addEventListener('click', () => this.app.navigate('lessons'));
     document.getElementById('card-tutorial').addEventListener('click', () => this.quickStart(true));
     document.getElementById('card-analysis').addEventListener('click', () => this.app.openAnalysisCurrent());
     document.getElementById('card-online').addEventListener('click', () => this.app.navigate('online'));

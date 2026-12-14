@@ -39,7 +39,7 @@ Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag
 | --- | --- | --- | --- |
 | `constructor()` | Inicializa ajustes, servicios, estado de sesión y pila de navegación. | Arranque global | `loadSettings`, `loadSession`, DOM y `localStorage`. |
 | `async boot()` | Arranca la app, aplica tema/idioma, enlaza eventos, crea vistas y abre la pantalla inicial o la sala indicada en la URL. | `app.boot()` al final del módulo | Vistas y DOM disponibles; no debe llamarse dos veces. |
-| `buildViews()` | Instancia `HomeView`, `GameView`, `AnalysisView`, `LibraryView`, `SettingsView` y `OnlineView`. | `boot` | Todos los contenedores de pantalla en el HTML. |
+| `buildViews()` | Instancia `HomeView`, `GameView`, `AnalysisView`, `LibraryView`, `SettingsView`, `OnlineView` y `LessonsView`. | `boot` | Todos los contenedores de pantalla en el HTML. |
 | `bindNavigation()` | Conecta cabecera, navegación inferior, ayuda y sonido. | `boot` | Elementos `[data-nav]`, `help-button`, `sound-toggle`. |
 | `bindHeader()` | Conecta los selects de idioma. | `boot` | Selects `[data-language-select]`. |
 | `populateLanguageSelects()` | Rellena los selects con `LANGUAGES`. | `boot`, cambios de idioma | `LANGUAGES`. |
@@ -436,6 +436,11 @@ Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `set
 Método getter `viewActive` indica si la vista está activa. Métodos principales: `constructor`, `cacheElements`, `bind`, `activate`, `deactivate`, `showEmpty`, `openImport`, `loadPgn`, `loadRecord`, `renderAll`, `applyAppearance`, `refresh`, `refreshAppearance`, `refreshLanguage`, `renderHeader`, `renderPlayers`, `renderBoard`, `renderEval`, `renderOpening`, `renderNavigation`, `renderMoveList`, `renderTutorSelect`, `renderEnginePanel`, `renderCoach`, `renderReport`, `buildBestMoment`, `buildReportSide`, `qualitySymbol`, `buildKeyMoment`, `setTab`, `updateDepthLabels`, `updateArrowsButton`, `toggleArrows`, `flip`, `goTo`, `navigateStep`, `togglePlay`, `stopPlayback`, `updatePlayButton`, `handleKey`, `depthMeta`, `ensureAnalyst`, `analyzeIndex`, `afterAnalysis`, `tryClassify`, `requestScene`, `reanalyze`, `startFullAnalysis`, `stopFullAnalysis`, `drawGraph`, `handleGraphClick`, `startDemo`, `showDemoBanner`, `removeDemoBanner`, `renderPreview`, `toggleDemoPlayback`, `stopDemoPlayback`, `exitDemo`, `setEngineStatus`, `renderEmptyRecent`, `showMenu`, `renderEmptyRecentForView`.
 
 Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisDepth`. Consumidores: `App`, biblioteca e importador; requiere `Analyst`, `Game`, `ChessBoard`, `EvalBar` y PGN.
+
+### `src/ui/lessonsView.js`
+
+- `LessonsView`: lecciones guiadas con tablero no interactivo (scroll táctil permitido), selector de lección, reproducción automática con pausa, pasos anterior/siguiente, botón “¿Por qué?” con explicación ampliada y voz, botón “Escuchar” y evaluación Stockfish de una alternativa legal. Campos `lessonId`, `stepIndex`, `steps`, `playing`, `timer`, `whyOpen`, `altResult`, `analyzing`; métodos `bind`, `activate`, `deactivate`, `refresh`, `refreshLanguage`, `refreshAppearance`, `applyAppearance`, `rebuild`, `selectLesson`, `renderLessonList`, `renderStep`, `renderAlternatives`, `renderPlayButton`, `step`, `togglePlay`, `pause`, `showWhy`, `listen`, `evaluateAlternative`. Las alternativas se evalúan con `App.ensureAnalyst()` y `evalForMover`; los textos se regeneran con `buildLessonSteps` al cambiar el idioma.
+- `src/core/lessons.js`: define `LESSONS` (italiano/Giuoco Piano, Siciliana, Gambito de Dama rehusado y Gambito de Rey aceptado), `getLesson`, `lessonTitle`, `buildLessonSteps`, `moveLabel`; reutiliza `describeMove` en nivel normal para el paso y `extended` para “¿Por qué?”.
 
 ### `src/ui/libraryView.js`
 

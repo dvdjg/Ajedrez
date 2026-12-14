@@ -84,9 +84,10 @@ function extendedCommentary({ move, chessAfter, fenBefore, ply, quality, opening
   const previousName = previousOpening ? openingDisplayName(previousOpening, getLanguage()) : '';
   const inBook = openingsInBook(fenBefore, move.san);
   const isGambit = /gambit|gambito/i.test(openName) || /gambit|gambito/i.test(previousName);
+  const gambitResolved = /accepted|declined|aceptado|rehusado|accepté|refusé|angenommen|abgelehnt|accettato|rifiutato|принят|отклон/i.test(`${previousOpening?.name ?? ''} ${openName}`);
   if (inBook && opening && opening.matchedPlies >= ply + 1 && ply < 24) {
     notes.push(t('coach.extendedBook'));
-  } else if (isGambit && !inBook && ply < 24) {
+  } else if (isGambit && !gambitResolved && !inBook && ply < 24) {
     notes.push(t('coach.extendedGambitDeclined'));
   }
   if (previousOpening && opening && previousName && previousName !== openName && previousOpening.eco !== opening.eco && ply > 0) {

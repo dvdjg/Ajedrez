@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.7">
+  <meta name="ajedrez-version" content="1.0.8">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -214,6 +214,15 @@
         </section>
 
         <div class="home-side">
+          <button class="card feature-card feature-lessons" type="button" id="card-lessons">
+            <span class="feature-icon"><svg class="ic"><use href="#i-book"></use></svg></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="lessons.eyebrow">Lecciones guiadas</span>
+              <strong data-i18n="lessons.homeCardTitle">Aprende aperturas y gambitos paso a paso</strong>
+              <span class="feature-text" data-i18n="lessons.homeCardText">Reproduce la línea con pausa, pregunta el porqué de cada jugada y compara alternativas con Stockfish.</span>
+            </span>
+            <span class="feature-link"><span data-i18n="lessons.homeCardCta">Abrir lecciones</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+          </button>
           <button class="card feature-card feature-tutor" type="button" id="card-tutorial">
             <span class="feature-icon"><svg class="ic"><use href="#i-graduation"></use></svg></span>
             <span class="feature-body">
@@ -589,6 +598,55 @@
       </div>
     </section>
 
+    <section id="screen-lessons" class="screen">
+      <div class="screen-head">
+        <button class="icon-btn" type="button" id="lessons-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
+        <div class="screen-head-title">
+          <h1 data-i18n="lessons.title">Lecciones guiadas</h1>
+          <p data-i18n="lessons.subtitle">Aperturas, defensas y gambitos comentados paso a paso</p>
+        </div>
+      </div>
+      <div class="lessons-layout">
+        <aside class="card lessons-list-card" aria-label="Lecciones">
+          <h2 data-i18n="lessons.choose">Elige una lección</h2>
+          <div id="lessons-list" class="lessons-list"></div>
+        </aside>
+        <div class="lessons-main">
+          <section class="card lessons-board-card">
+            <header class="lessons-board-head">
+              <div>
+                <span class="lesson-kind" id="lessons-lesson-kind"></span>
+                <h2 id="lessons-lesson-title"></h2>
+              </div>
+              <span class="lesson-counter" id="lessons-counter"></span>
+            </header>
+            <div class="lessons-board-wrap"><div id="lessons-board"></div></div>
+            <div class="lessons-controls">
+              <button class="btn btn-ghost btn-sm" type="button" id="lessons-prev"><svg class="ic"><use href="#i-chevron-left"></use></svg><span data-i18n="lessons.prev">Anterior</span></button>
+              <button class="btn btn-primary btn-sm" type="button" id="lessons-play"><svg class="ic"><use href="#i-play"></use></svg><span data-i18n="lessons.play">Reproducir</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="lessons-next"><span data-i18n="lessons.next">Siguiente</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
+            </div>
+          </section>
+          <section class="card lessons-panel">
+            <div id="lessons-step-text" class="lesson-step-text"></div>
+            <div class="lessons-actions">
+              <button class="btn btn-secondary btn-sm" type="button" id="lessons-why" aria-expanded="false"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="lessons.why">¿Por qué?</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="lessons-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="lessons.listen">Escuchar</span></button>
+            </div>
+            <p id="lessons-why-text" class="lessons-why" hidden></p>
+            <div class="lessons-alt">
+              <label class="field-label" for="lessons-alt-move" data-i18n="lessons.alternative">Probar una alternativa</label>
+              <div class="lessons-alt-row">
+                <label class="select-field"><select id="lessons-alt-move"></select></label>
+                <button class="btn btn-secondary btn-sm" type="button" id="lessons-eval-alt"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="lessons.evaluate">Evaluar con Stockfish</span></button>
+              </div>
+              <p id="lessons-alt-result" class="lessons-alt-result" hidden></p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
     <section id="screen-library" class="screen">
       <div class="screen-head">
         <button class="icon-btn" type="button" id="library-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
@@ -735,7 +793,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.7</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.8</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

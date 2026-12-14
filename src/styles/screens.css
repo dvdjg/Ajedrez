@@ -3795,3 +3795,249 @@
   color: var(--muted);
   font-size: 0.68rem;
 }
+
+/* Lecciones guiadas */
+.feature-lessons {
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--accent-soft) 65%, transparent), transparent 60%),
+    var(--surface-2);
+}
+
+.feature-lessons .feature-icon {
+  background: var(--accent-deep, #355a45);
+}
+
+.lessons-layout {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.lessons-list-card {
+  padding: 16px;
+  min-width: 0;
+}
+
+.lessons-list-card h2 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+}
+
+.lessons-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.lesson-item:hover {
+  border-color: var(--line-strong);
+}
+
+.lesson-item.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.lesson-item strong {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.lesson-item-eyebrow {
+  color: var(--muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lesson-item-meta {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.lessons-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.lessons-board-card,
+.lessons-panel {
+  padding: 16px;
+  min-width: 0;
+}
+
+.lessons-board-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.lessons-board-head h2 {
+  margin: 2px 0 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.lesson-kind {
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lesson-counter {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.lessons-board-wrap {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.lessons-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.lessons-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lesson-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson-step-text p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.lesson-move-badge {
+  align-self: flex-start;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #f4f0e4;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.lessons-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lessons-why {
+  margin: 0;
+  padding: 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  line-height: 1.5;
+}
+
+.lessons-alt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.lessons-alt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.lessons-alt-row .select-field {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.lessons-alt-row select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lessons-alt-result {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1040px) {
+  .lessons-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 800px) {
+  .lessons-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lessons-list {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .lesson-item {
+    flex: 0 0 170px;
+    width: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .lessons-board-card,
+  .lessons-panel,
+  .lessons-list-card {
+    padding: 12px;
+  }
+
+  .lessons-controls .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

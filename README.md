@@ -37,7 +37,8 @@ No abras `index.html` con doble clic. El motor WebAssembly y los módulos ES nec
 
 - **Partida contra Stockfish 19** con ocho niveles de fuerza, desde aprendiz hasta gran maestro. La evaluación y el entrenamiento usan siempre Stockfish a fuerza máxima (Skill 20), independientemente del nivel del rival.
 - **Indicador de Stockfish** con estado del motor, profundidad alcanzada, barra de evaluación y puntuación en perspectiva blanca.
-- **Modo tutor** que comenta cada jugada de ambos bandos, clasifica la calidad (mejor, buena, libro, imprecisión, error o error grave), propone la mejor alternativa y permite deshacer, pedir pistas y ver variantes.
+- **Modo tutor** que comenta cada jugada de ambos bandos (las propias se pueden silenciar en Ajustes), clasifica la calidad (mejor, buena, libro, imprecisión, error o error grave), propone la mejor alternativa y permite deshacer, pedir pistas y ver variantes. El nivel de comentarios puede ser normal, ampliado (libro, gambito no aceptado, transposiciones, riesgos, sacrificios) o centrado en amenazas y debilidades.
+- **Lecciones guiadas**: italiano, Siciliana, Gambito de Dama rehusado y Gambito de Rey aceptado, con reproducción automática pausable, explicación del porqué de cada jugada y evaluación Stockfish de alternativas legales.
 - **Cinco tutores especializados**: Equilibrado, Táctico, Posicional, Aperturas y Finales. Cambian el enfoque de los comentarios y el uso del libro de aperturas; se eligen en la portada y se pueden cambiar durante la partida. El perfil queda guardado con la partida.
 - **Informe de partida**: precisión estimada por bando, recuento de mejores jugadas, imprecisiones, errores y errores graves, momentos clave y mejores momentos.
 - **Demostraciones**: reproduce sobre el tablero la línea recomendada por Stockfish desde la posición anterior a una jugada mejorable, con flechas y navegación paso a paso.
@@ -66,7 +67,7 @@ Para PC, la opción más compacta es la PWA instalada; `iniciar.cmd` sigue siend
 
 ## Juego online
 
-El repositorio incluye un Worker con Durable Object y assets en el mismo origen para publicar el hub online en Cloudflare. La URL concreta de cada despliegue no se versiona: usa tu propia cuenta y tu subdominio. Para desplegarlo o cambiarlo, consulta [`deploy/cloudflare`](deploy/cloudflare/README.md) y el tutorial [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md). El paquete de Cloudflare excluye las voces Piper porque superan el límite de 25 MiB por archivo; en la nube se usan voces del sistema, mientras que la app local y la APK full conservan Piper.
+El repositorio incluye un Worker con Durable Object y assets en el mismo origen para publicar el hub online en Cloudflare. La URL concreta de cada despliegue no se versiona: usa tu propia cuenta y tu subdominio. Para desplegarlo o cambiarlo, consulta [`deploy/cloudflare`](deploy/cloudflare/README.md) y el tutorial [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md). El paquete de Cloudflare excluye las voces Piper porque superan el límite de 25 MiB por archivo; en la nube el Worker incluye el runtime de Piper y descarga las voces desde GitHub Pages o permite usar las del sistema; la app local y la APK full conservan Piper.
 
 La sala se crea desde la tarjeta **Sala online** de la portada. El servidor genera un código de seis caracteres y un enlace con `?sala=`. Para jugar desde otro dispositivo de la misma red, comparte el enlace LAN que muestra **Copiar enlace** (por ejemplo, `http://192.168.1.134:4173/?sala=ABC123`). El anfitrión ocupa inicialmente las blancas; al entrar la segunda persona se ocupa el asiento libre y la partida empieza automáticamente. Los demás miembros entran como espectadores y pueden sentarse si queda un asiento antes de empezar.
 

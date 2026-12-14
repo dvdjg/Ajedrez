@@ -44,6 +44,7 @@ import { AnalysisView } from './ui/analysisView.js';
 import { LibraryView } from './ui/libraryView.js';
 import { SettingsView } from './ui/settingsView.js';
 import { OnlineView } from './ui/onlineView.js';
+import { LessonsView } from './ui/lessonsView.js';
 
 /**
  * Compositor de la aplicación. Mantiene el estado global de vistas, motores y navegación.
@@ -205,6 +206,7 @@ class App {
     this.views.library = new LibraryView(this);
     this.views.settings = new SettingsView(this);
     this.views.online = new OnlineView(this);
+    this.views.lessons = new LessonsView(this);
   }
 
   bindNavigation() {
@@ -269,6 +271,7 @@ class App {
     this.views.game?.refreshAppearance();
     this.views.analysis?.refreshAppearance();
     this.views.online?.refreshAppearance?.();
+    this.views.lessons?.refreshAppearance?.();
     const view = this.views[this.currentScreen];
     view?.refresh?.();
   }
@@ -276,7 +279,7 @@ class App {
   refreshLanguage() {
     applyStaticTranslations(document);
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'lessons']) {
       this.views[name]?.refreshLanguage?.();
     }
   }
@@ -318,6 +321,7 @@ class App {
       if (name === 'settings') this.views.settings.refresh();
       if (name === 'analysis') this.views.analysis.refresh();
       if (name === 'online') this.views.online.refresh();
+      if (name === 'lessons') this.views.lessons.refresh();
       return;
     }
     // La pila guarda solo pantallas distintas de Inicio. Al volver atrás se elimina
@@ -342,6 +346,9 @@ class App {
     if (this.currentScreen === 'analysis' && name !== 'analysis') {
       this.views.analysis.deactivate();
     }
+    if (this.currentScreen === 'lessons' && name !== 'lessons') {
+      this.views.lessons.deactivate();
+    }
     this.showScreen(name);
     this.views[name].activate?.();
     this.updateBackButtons();
@@ -356,7 +363,7 @@ class App {
 
   updateBackButtons() {
     const canGoBack = this.navStack.length > 0;
-    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back']) {
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'lessons-back']) {
       const button = document.getElementById(id);
       if (button) button.hidden = !canGoBack;
     }
