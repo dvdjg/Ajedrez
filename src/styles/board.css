@@ -23,6 +23,8 @@
 
 .cb.is-disabled {
   cursor: default;
+  /* Un tablero no interactivo (portada, vista previa) no debe bloquear el scroll táctil. */
+  touch-action: pan-y;
 }
 
 .cb-squares,
