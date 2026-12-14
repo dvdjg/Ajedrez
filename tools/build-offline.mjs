@@ -17,6 +17,7 @@ const groups = [
   ['assets/pieces', /\.svg$/],
   ['assets/fonts', /\.woff2$/],
   ['assets/icons', /\.png$/],
+  ['assets/history', /\.webp$/],
   ['vendor/chessjs', /\.js$/],
   ['vendor/stockfish', /\.(js|wasm)$/],
 ];

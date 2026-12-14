@@ -454,6 +454,67 @@ export default {
     noOpponent: 'Sans adversaire',
     saveFailed: 'La partie n’a pas pu être enregistrée.',
   },
+  history: {
+      "eyebrow": "Histoire",
+      "title": "Histoire des échecs",
+      "subtitle": "Joueurs, œuvres et moments qui ont changé le jeu",
+      "homeCardTitle": "Un voyage dans l’histoire des échecs",
+      "homeCardText": "Découvrez les champions, les idées qui ont transformé le jeu et les images qui conservent leur mémoire.",
+      "homeCardCta": "Ouvrir l’histoire",
+      "sourceLabel": "Lire l’article",
+      "credit": "Image : {artist} · {license}",
+      "note": "Textes de vulgarisation fondés sur des sources encyclopédiques. Chaque image renvoie à sa fiche Wikimedia Commons avec auteur et licence.",
+      "entries": {
+          "libroJuegos": {
+              "role": "Manuscrit médiéval",
+              "title": "Les échecs arrivent en Europe",
+              "body": "Le Libro de los juegos, commandé par Alphonse X de Castille, réunit échecs, dés et tables. Ses miniatures montrent les échecs de l’époque, avant la dame et le fou modernes.",
+              "fact": "Ses miniatures montrent les échecs d’avant la dame et le fou modernes."
+          },
+          "morphy": {
+              "role": "Génie romantique",
+              "title": "L’attaque avant la défense",
+              "body": "Avocat de La Nouvelle-Orléans, il domina les échecs européens en 1858 par un jeu ouvert et direct. Sa partie de l’Opéra de Paris est l’une des attaques du roi les plus citées.",
+              "fact": "Il se retira jeune et son style marqua des générations d’attaquants."
+          },
+          "lasker": {
+              "role": "Champion et mathématicien",
+              "title": "Les échecs comme lutte psychologique",
+              "body": "Il fut champion du monde pendant 27 ans, de 1894 à 1921, le règne le plus long de l’histoire. Il s’illustra aussi comme mathématicien et philosophe.",
+              "fact": "Il défendit son titre cinq fois et ne le perdit que face à Capablanca."
+          },
+          "capablanca": {
+              "role": "Machine des finales",
+              "title": "La technique cubaine",
+              "body": "Champion du monde de 1921 à 1927, il se distingua par sa précision et sa maîtrise des finales. Il proposa une variante 10×8 pour équilibrer les échecs modernes.",
+              "fact": "Son livre Fondements des échecs reste une référence."
+          },
+          "alekhine": {
+              "role": "Champion combatif",
+              "title": "Calcul et surprise",
+              "body": "Né en Russie puis naturalisé français, il prit le titre à Capablanca en 1927. Attaquant imaginatif, il mourut champion du monde.",
+              "fact": "C’est le seul champion décédé en possession du titre."
+          },
+          "fischer": {
+              "role": "Révolutionnaire",
+              "title": "Du duel de 1972 aux Chess960",
+              "body": "En 1972, il battit Boris Spassky à Reykjavik et devint le premier champion américain du XXe siècle. En 1996, il proposa les échecs aléatoires Fischer, aujourd’hui appelés Chess960.",
+              "fact": "Sa victoire brisa des décennies d’hégémonie soviétique."
+          },
+          "kasparov": {
+              "role": "Champion et rival des machines",
+              "title": "L’homme face à Deep Blue",
+              "body": "Champion du monde de 1985 à 2000, il domina le classement pendant des années. En 1997, il perdit un match historique en six parties face à l’ordinateur Deep Blue d’IBM.",
+              "fact": "Son style agressif et sa longévité en firent une référence moderne."
+          },
+          "carlsen": {
+              "role": "Numéro un moderne",
+              "title": "L’ère des échecs totaux",
+              "body": "Le Norvégien fut champion du monde de 2013 à 2023 et numéro un du classement pendant plus d’une décennie. Il allie précision, défense tenace et immense capacité pratique.",
+              "fact": "Il atteignit 2882 points Elo en 2014, le meilleur classement enregistré jusqu’alors."
+          }
+      }
+  },
   lessons: {
     title: "Leçons guidées",
     subtitle: "Ouvertures, défenses et gambits commentés pas à pas",

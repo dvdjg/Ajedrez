@@ -4041,3 +4041,149 @@
     justify-content: center;
   }
 }
+
+/* Historia del ajedrez */
+.feature-history {
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--gold-soft) 60%, transparent), transparent 60%),
+    var(--surface);
+}
+
+.feature-history .feature-icon {
+  background: var(--gold);
+  color: #2f2414;
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.history-card {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  align-items: start;
+  min-width: 0;
+}
+
+.history-figure {
+  margin: 0;
+  min-width: 0;
+}
+
+.history-figure img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 10px;
+  background: var(--surface-3);
+}
+
+.history-credit {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.64rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.history-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.history-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-role {
+  display: block;
+  color: var(--muted);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.history-head h2 {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.history-years {
+  display: inline-block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.history-title {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.history-body p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.history-fact {
+  color: var(--ink-soft);
+  padding: 7px 9px;
+  border-left: 3px solid var(--gold);
+  border-radius: 6px;
+  background: var(--gold-soft);
+}
+
+.history-link {
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--accent-deep, #355a45);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.history-link:hover {
+  text-decoration: underline;
+}
+
+.history-note {
+  margin: 16px 2px 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 560px) {
+  .history-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+
+  .history-figure img {
+    aspect-ratio: 16 / 10;
+    max-height: 220px;
+    object-position: center 22%;
+  }
+}

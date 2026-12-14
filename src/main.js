@@ -45,6 +45,7 @@ import { LibraryView } from './ui/libraryView.js';
 import { SettingsView } from './ui/settingsView.js';
 import { OnlineView } from './ui/onlineView.js';
 import { LessonsView } from './ui/lessonsView.js';
+import { HistoryView } from './ui/historyView.js';
 
 /**
  * Compositor de la aplicación. Mantiene el estado global de vistas, motores y navegación.
@@ -207,6 +208,7 @@ class App {
     this.views.settings = new SettingsView(this);
     this.views.online = new OnlineView(this);
     this.views.lessons = new LessonsView(this);
+    this.views.history = new HistoryView(this);
   }
 
   bindNavigation() {
@@ -279,7 +281,7 @@ class App {
   refreshLanguage() {
     applyStaticTranslations(document);
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'lessons']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'lessons', 'history']) {
       this.views[name]?.refreshLanguage?.();
     }
   }
@@ -322,6 +324,7 @@ class App {
       if (name === 'analysis') this.views.analysis.refresh();
       if (name === 'online') this.views.online.refresh();
       if (name === 'lessons') this.views.lessons.refresh();
+      if (name === 'history') this.views.history.refresh();
       return;
     }
     // La pila guarda solo pantallas distintas de Inicio. Al volver atrás se elimina
@@ -363,7 +366,7 @@ class App {
 
   updateBackButtons() {
     const canGoBack = this.navStack.length > 0;
-    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'lessons-back']) {
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'lessons-back', 'history-back']) {
       const button = document.getElementById(id);
       if (button) button.hidden = !canGoBack;
     }

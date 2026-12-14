@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.8">
+  <meta name="ajedrez-version" content="1.0.9">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -214,6 +214,15 @@
         </section>
 
         <div class="home-side">
+          <button class="card feature-card feature-history" type="button" id="card-history">
+            <span class="feature-icon"><svg class="ic"><use href="#i-library"></use></svg></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="history.eyebrow">Historia</span>
+              <strong data-i18n="history.homeCardTitle">Un viaje por la historia del ajedrez</strong>
+              <span class="feature-text" data-i18n="history.homeCardText">Conoce a los campeones, las ideas que transformaron el juego y las imágenes que conservan su memoria.</span>
+            </span>
+            <span class="feature-link"><span data-i18n="history.homeCardCta">Abrir historia</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+          </button>
           <button class="card feature-card feature-lessons" type="button" id="card-lessons">
             <span class="feature-icon"><svg class="ic"><use href="#i-book"></use></svg></span>
             <span class="feature-body">
@@ -647,6 +656,18 @@
       </div>
     </section>
 
+    <section id="screen-history" class="screen">
+      <div class="screen-head">
+        <button class="icon-btn" type="button" id="history-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
+        <div class="screen-head-title">
+          <h1 data-i18n="history.title">Historia del ajedrez</h1>
+          <p data-i18n="history.subtitle">Jugadores, obras y momentos que cambiaron el juego</p>
+        </div>
+      </div>
+      <div id="history-list" class="history-grid"></div>
+      <p id="history-note" class="history-note"></p>
+    </section>
+
     <section id="screen-library" class="screen">
       <div class="screen-head">
         <button class="icon-btn" type="button" id="library-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
@@ -793,7 +814,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.8</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.9</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

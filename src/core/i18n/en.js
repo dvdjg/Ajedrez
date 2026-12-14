@@ -454,6 +454,67 @@ export default {
     noOpponent: 'No opponent',
     saveFailed: 'The game could not be saved.',
   },
+  history: {
+      "eyebrow": "History",
+      "title": "History of chess",
+      "subtitle": "Players, works and moments that changed the game",
+      "homeCardTitle": "A journey through chess history",
+      "homeCardText": "Meet the champions, the ideas that transformed the game and the images that preserve their memory.",
+      "homeCardCta": "Open history",
+      "sourceLabel": "Read article",
+      "credit": "Image: {artist} · {license}",
+      "note": "Educational texts based on encyclopaedic sources. Each image links to its Wikimedia Commons page with author and licence.",
+      "entries": {
+          "libroJuegos": {
+              "role": "Medieval manuscript",
+              "title": "Chess reaches Europe",
+              "body": "The Libro de los juegos, commissioned by Alfonso X of Castile, collected chess, dice and tables. Its miniatures show the chess of the time, before the modern queen and bishop.",
+              "fact": "Its miniatures show chess before the modern queen and bishop."
+          },
+          "morphy": {
+              "role": "Romantic genius",
+              "title": "Attack before defence",
+              "body": "A New Orleans lawyer, he dominated European chess in 1858 with open, direct play. His Paris Opera game is one of the most cited attacks on the king in history.",
+              "fact": "He retired young and his style influenced generations of attackers."
+          },
+          "lasker": {
+              "role": "Champion and mathematician",
+              "title": "Chess as psychological struggle",
+              "body": "He was world champion for 27 years, from 1894 to 1921, the longest reign in history. He also stood out as a mathematician and philosopher.",
+              "fact": "He defended the title five times and lost it only to Capablanca."
+          },
+          "capablanca": {
+              "role": "Endgame machine",
+              "title": "The Cuban technique",
+              "body": "World champion from 1921 to 1927, he stood out for his precision and endgame mastery. He proposed a 10×8 variant to balance modern chess.",
+              "fact": "His book Chess Fundamentals remains a reference work."
+          },
+          "alekhine": {
+              "role": "Combative champion",
+              "title": "Calculation and surprise",
+              "body": "Born in Russia and later a French citizen, he took the title from Capablanca in 1927. He was an imaginative attacker and died as world champion.",
+              "fact": "He is the only champion who died while holding the title."
+          },
+          "fischer": {
+              "role": "Revolutionary",
+              "title": "From the 1972 duel to Chess960",
+              "body": "In 1972 he beat Boris Spassky in Reykjavik and became the first American champion of the 20th century. In 1996 he proposed Fischer Random Chess, now known as Chess960.",
+              "fact": "His victory broke decades of Soviet dominance."
+          },
+          "kasparov": {
+              "role": "Champion and machine rival",
+              "title": "Man against Deep Blue",
+              "body": "World champion from 1985 to 2000, he topped the ranking for years. In 1997 he lost a historic six-game match to IBM's Deep Blue computer.",
+              "fact": "His aggressive style and longevity made him a modern reference."
+          },
+          "carlsen": {
+              "role": "Modern number one",
+              "title": "The era of total chess",
+              "body": "The Norwegian was world champion from 2013 to 2023 and ranked number one for over a decade. He combines precision, tenacious defence and enormous practical ability.",
+              "fact": "He reached 2882 Elo in 2014, the highest rating recorded until then."
+          }
+      }
+  },
   lessons: {
     title: "Guided lessons",
     subtitle: "Openings, defences and gambits explained step by step",

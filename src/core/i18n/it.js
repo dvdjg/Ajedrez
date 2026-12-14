@@ -454,6 +454,67 @@ export default {
     noOpponent: 'Senza avversario',
     saveFailed: 'Impossibile salvare la partita.',
   },
+  history: {
+      "eyebrow": "Storia",
+      "title": "Storia degli scacchi",
+      "subtitle": "Giocatori, opere e momenti che hanno cambiato il gioco",
+      "homeCardTitle": "Un viaggio nella storia degli scacchi",
+      "homeCardText": "Scopri i campioni, le idee che hanno trasformato il gioco e le immagini che ne conservano la memoria.",
+      "homeCardCta": "Apri la storia",
+      "sourceLabel": "Leggi l’articolo",
+      "credit": "Immagine: {artist} · {license}",
+      "note": "Testi divulgativi basati su fonti enciclopediche. Ogni immagine rimanda alla sua scheda su Wikimedia Commons con autore e licenza.",
+      "entries": {
+          "libroJuegos": {
+              "role": "Manoscritto medievale",
+              "title": "Gli scacchi arrivano in Europa",
+              "body": "Il Libro de los juegos, commissionato da Alfonso X di Castiglia, riuniva scacchi, dadi e tavole. Le sue miniature mostrano gli scacchi dell’epoca, prima della donna e dell’alfiere moderni.",
+              "fact": "Le miniature mostrano gli scacchi prima della donna e dell’alfiere moderni."
+          },
+          "morphy": {
+              "role": "Genio romantico",
+              "title": "L’attacco prima della difesa",
+              "body": "Avvocato di New Orleans, dominò gli scacchi europei nel 1858 con un gioco aperto e diretto. La sua partita dell’Opera di Parigi è uno degli attacchi al re più citati della storia.",
+              "fact": "Si ritirò giovane e il suo stile influenzò generazioni di attaccanti."
+          },
+          "lasker": {
+              "role": "Campione e matematico",
+              "title": "Gli scacchi come lotta psicologica",
+              "body": "Fu campione del mondo per 27 anni, dal 1894 al 1921, il regno più lungo della storia. Si distinse anche come matematico e filosofo.",
+              "fact": "Difese il titolo cinque volte e lo perse solo contro Capablanca."
+          },
+          "capablanca": {
+              "role": "Macchina dei finali",
+              "title": "La tecnica cubana",
+              "body": "Campione del mondo dal 1921 al 1927, si distinse per precisione e dominio dei finali. Propose una variante 10×8 per equilibrare gli scacchi moderni.",
+              "fact": "Il suo libro Fondamenti degli scacchi resta un’opera di riferimento."
+          },
+          "alekhine": {
+              "role": "Campione combattivo",
+              "title": "Calcolo e sorpresa",
+              "body": "Nato in Russia e naturalizzato francese, tolse il titolo a Capablanca nel 1927. Fu un attaccante fantasioso e morì da campione del mondo.",
+              "fact": "È l’unico campione morto mentre deteneva il titolo."
+          },
+          "fischer": {
+              "role": "Rivoluzionario",
+              "title": "Dal duello del 1972 al Chess960",
+              "body": "Nel 1972 sconfisse Boris Spasskij a Reykjavík e divenne il primo campione statunitense del XX secolo. Nel 1996 propose gli scacchi casuali Fischer, oggi noti come Chess960.",
+              "fact": "La sua vittoria interruppe decenni di egemonia sovietica."
+          },
+          "kasparov": {
+              "role": "Campione e rivale delle macchine",
+              "title": "L’uomo contro Deep Blue",
+              "body": "Campione del mondo dal 1985 al 2000, dominò la classifica per anni. Nel 1997 perse uno storico match di sei partite contro il computer Deep Blue di IBM.",
+              "fact": "Il suo stile aggressivo e la longevità lo resero un riferimento moderno."
+          },
+          "carlsen": {
+              "role": "Numero uno moderno",
+              "title": "L’era degli scacchi totali",
+              "body": "Il norvegese è stato campione del mondo dal 2013 al 2023 e numero uno in classifica per oltre un decennio. Unisce precisione, difesa tenace e grande capacità pratica.",
+              "fact": "Nel 2014 raggiunse 2882 punti Elo, il punteggio più alto registrato fino ad allora."
+          }
+      }
+  },
   lessons: {
     title: "Lezioni guidate",
     subtitle: "Aperture, difese e gambetti commentati passo dopo passo",

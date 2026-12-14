@@ -450,6 +450,67 @@ export default {
     noOpponent: 'Sin rival',
     saveFailed: 'No se pudo guardar la partida.',
   },
+  history: {
+      "eyebrow": "Historia",
+      "title": "Historia del ajedrez",
+      "subtitle": "Jugadores, obras y momentos que cambiaron el juego",
+      "homeCardTitle": "Un viaje por la historia del ajedrez",
+      "homeCardText": "Conoce a los campeones, las ideas que transformaron el juego y las imágenes que conservan su memoria.",
+      "homeCardCta": "Abrir historia",
+      "sourceLabel": "Ver artículo",
+      "credit": "Imagen: {artist} · {license}",
+      "note": "Textos divulgativos basados en fuentes enciclopédicas. Cada imagen enlaza a su ficha de Wikimedia Commons con autoría y licencia.",
+      "entries": {
+          "libroJuegos": {
+              "role": "Manuscrito medieval",
+              "title": "El ajedrez llega a Europa",
+              "body": "El Libro de los juegos, encargado por Alfonso X de Castilla, reunió ajedrez, dados y tablas. Sus miniaturas muestran el ajedrez de la época, anterior a la dama y el alfil modernos.",
+              "fact": "Conserva miniaturas que muestran el ajedrez anterior a la dama y el alfil modernos."
+          },
+          "morphy": {
+              "role": "Genio romántico",
+              "title": "El ataque antes que la defensa",
+              "body": "Abogado de Nueva Orleans, dominó el ajedrez europeo en 1858 con un juego abierto y directo. Su partida de la Ópera de París es uno de los ataques al rey más citados de la historia.",
+              "fact": "Se retiró joven y su estilo marcó a generaciones de atacantes."
+          },
+          "lasker": {
+              "role": "Campeón y matemático",
+              "title": "El ajedrez como lucha psicológica",
+              "body": "Fue campeón del mundo durante 27 años, de 1894 a 1921, el reinado más largo de la historia. También destacó como matemático y filósofo.",
+              "fact": "Defendió el título cinco veces y solo lo perdió ante Capablanca."
+          },
+          "capablanca": {
+              "role": "Máquina de finales",
+              "title": "La técnica cubana",
+              "body": "Campeón del mundo entre 1921 y 1927, destacó por su precisión y su dominio de los finales. Propuso una variante de 10×8 para equilibrar el ajedrez moderno.",
+              "fact": "Su libro Fundamentos del ajedrez sigue siendo una obra de referencia."
+          },
+          "alekhine": {
+              "role": "Campeón combativo",
+              "title": "Cálculo y sorpresa",
+              "body": "Nacido en Rusia y nacionalizado francés, arrebató el título a Capablanca en 1927. Fue un atacante imaginativo y murió siendo campeón del mundo.",
+              "fact": "Es el único campeón que falleció con el título en su poder."
+          },
+          "fischer": {
+              "role": "Revolucionario",
+              "title": "Del duelo de 1972 a Chess960",
+              "body": "En 1972 venció a Boris Spasski en Reikiavik y se convirtió en el primer campeón estadounidense del siglo XX. En 1996 propuso el ajedrez aleatorio Fischer, hoy conocido como Chess960.",
+              "fact": "Su victoria rompió décadas de hegemonía soviética."
+          },
+          "kasparov": {
+              "role": "Campeón y rival de máquinas",
+              "title": "El hombre frente a Deep Blue",
+              "body": "Campeón del mundo de 1985 a 2000, dominó el ranking durante años. En 1997 perdió un histórico duelo de seis partidas contra la computadora Deep Blue de IBM.",
+              "fact": "Su estilo agresivo y su longevidad lo convirtieron en un referente moderno."
+          },
+          "carlsen": {
+              "role": "Número uno moderno",
+              "title": "La era del ajedrez total",
+              "body": "Noruego, campeón del mundo entre 2013 y 2023 y número uno del ranking durante más de una década. Combina precisión, defensa tenaz y una enorme capacidad práctica.",
+              "fact": "Alcanzó 2882 puntos Elo en 2014, la puntuación más alta registrada hasta entonces."
+          }
+      }
+  },
   lessons: {
     title: "Lecciones guiadas",
     subtitle: "Aperturas, defensas y gambitos comentados paso a paso",

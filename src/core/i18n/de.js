@@ -454,6 +454,67 @@ export default {
     noOpponent: 'Kein Gegner',
     saveFailed: 'Die Partie konnte nicht gespeichert werden.',
   },
+  history: {
+      "eyebrow": "Geschichte",
+      "title": "Geschichte des Schachs",
+      "subtitle": "Spieler, Werke und Momente, die das Spiel veränderten",
+      "homeCardTitle": "Eine Reise durch die Schachgeschichte",
+      "homeCardText": "Lerne die Weltmeister, die Ideen, die das Spiel veränderten, und die Bilder kennen, die ihre Erinnerung bewahren.",
+      "homeCardCta": "Geschichte öffnen",
+      "sourceLabel": "Artikel lesen",
+      "credit": "Bild: {artist} · {license}",
+      "note": "Allgemein verständliche Texte auf Basis enzyklopädischer Quellen. Jedes Bild verlinkt auf seine Wikimedia-Commons-Seite mit Urheber und Lizenz.",
+      "entries": {
+          "libroJuegos": {
+              "role": "Mittelalterliche Handschrift",
+              "title": "Das Schach erreicht Europa",
+              "body": "Das Libro de los juegos, in Auftrag gegeben von Alfons X. von Kastilien, vereinte Schach, Würfel und Trictrac. Seine Miniaturen zeigen das Schach jener Zeit, vor Dame und Läufer in ihrer heutigen Form.",
+              "fact": "Seine Miniaturen zeigen das Schach vor der modernen Dame und dem modernen Läufer."
+          },
+          "morphy": {
+              "role": "Romantisches Genie",
+              "title": "Angriff vor Verteidigung",
+              "body": "Als Anwalt aus New Orleans beherrschte er 1858 das europäische Schach mit offenem, direktem Spiel. Seine Pariser Opernpartie gehört zu den bekanntesten Königsangriffen der Geschichte.",
+              "fact": "Er zog sich jung zurück und prägte ganze Generationen von Angriffsspielern."
+          },
+          "lasker": {
+              "role": "Weltmeister und Mathematiker",
+              "title": "Schach als psychologischer Kampf",
+              "body": "Er war 27 Jahre lang Weltmeister, von 1894 bis 1921, die längste Regentschaft der Geschichte. Auch als Mathematiker und Philosoph trat er hervor.",
+              "fact": "Er verteidigte den Titel fünfmal und verlor ihn nur gegen Capablanca."
+          },
+          "capablanca": {
+              "role": "Endspielmaschine",
+              "title": "Die kubanische Technik",
+              "body": "Weltmeister von 1921 bis 1927, überzeugte er durch Präzision und Endspielbeherrschung. Er schlug eine 10×8-Variante vor, um das moderne Schach auszugleichen.",
+              "fact": "Sein Buch Grundlagen des Schachspiels ist bis heute ein Nachschlagewerk."
+          },
+          "alekhine": {
+              "role": "Kämpferischer Weltmeister",
+              "title": "Berechnung und Überraschung",
+              "body": "In Russland geboren und später Franzose, nahm er Capablanca 1927 den Titel ab. Er war ein einfallsreicher Angreifer und starb als Weltmeister.",
+              "fact": "Er ist der einzige Weltmeister, der im Besitz des Titels starb."
+          },
+          "fischer": {
+              "role": "Revolutionär",
+              "title": "Vom Duell 1972 zu Chess960",
+              "body": "1972 besiegte er Boris Spasski in Reykjavik und wurde der erste US-Weltmeister des 20. Jahrhunderts. 1996 schlug er das Fischer-Schach vor, heute Chess960 genannt.",
+              "fact": "Sein Sieg beendete Jahrzehnte sowjetischer Dominanz."
+          },
+          "kasparov": {
+              "role": "Weltmeister und Maschinenrivale",
+              "title": "Der Mensch gegen Deep Blue",
+              "body": "Weltmeister von 1985 bis 2000, führte er jahrelang die Weltrangliste an. 1997 verlor er einen historischen Sechs-Partien-Wettkampf gegen IBMs Computer Deep Blue.",
+              "fact": "Sein aggressiver Stil und seine Langlebigkeit machten ihn zur modernen Referenz."
+          },
+          "carlsen": {
+              "role": "Moderne Nummer eins",
+              "title": "Die Ära des totalen Schachs",
+              "body": "Der Norweger war von 2013 bis 2023 Weltmeister und über ein Jahrzehnt lang Nummer eins der Weltrangliste. Er verbindet Präzision, zähe Verteidigung und enorme praktische Stärke.",
+              "fact": "2014 erreichte er 2882 Elo-Punkte, die damals höchste registrierte Wertung."
+          }
+      }
+  },
   lessons: {
     title: "Geführte Lektionen",
     subtitle: "Eröffnungen, Verteidigungen und Gambits Schritt für Schritt erklärt",
