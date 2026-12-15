@@ -91,6 +91,7 @@ export default {
     live: 'En vivo',
   },
   home: {
+    rivalOverridesLevel: "La fuerza y el estilo los define este perfil; el nivel general no se aplica.",
     rivalLabel: "Rival",
     curiosityTitle: "Dato curioso",
     curiosityNext: "Otro dato",

@@ -91,6 +91,7 @@ export default {
     live: 'Live',
   },
   home: {
+    rivalOverridesLevel: "Strength and style are defined by this profile; the general level does not apply.",
     rivalLabel: "Opponent",
     curiosityTitle: "Did you know?",
     curiosityNext: "Another fact",

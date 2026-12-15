@@ -48,6 +48,8 @@ export class HomeView {
     this.levelDescription = document.getElementById('home-level-description');
     this.levelElo = document.getElementById('home-level-elo');
     this.timeChips = document.getElementById('home-time');
+    this.levelBlock = document.getElementById('home-level-block');
+    this.rivalNote = document.getElementById('home-rival-note');
     this.rivalGrid = document.getElementById('home-rival');
     this.rivalName = document.getElementById('home-rival-name');
     this.rivalDescription = document.getElementById('home-rival-description');
@@ -253,6 +255,9 @@ export class HomeView {
     });
     this.rivalName.textContent = `${t(`rivals.${rival.id}.name`)}${rival.elo ? ` · ${rival.elo} Elo` : ''}`;
     this.rivalDescription.textContent = t(`rivals.${rival.id}.description`);
+    const humanRival = rival.id !== 'standard';
+    this.levelBlock.hidden = humanRival;
+    this.rivalNote.hidden = !humanRival;
   }
 
   renderTutors() {

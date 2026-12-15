@@ -448,7 +448,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### `src/core/rivals.js`, `src/ui/rivalAvatar.js`
 
-- `RIVALS` / `getRival`: perfiles `standard`, `bruto`, `garrulo`, `aficionado`, `club` y `veterano` con `depth`, `movetime`, `multipv`, `temperature`, `maxLossCp`, `blunderChance`, `blunderMaxLossCp`, `bookDepth`, `bookChance`, `schemaConfusion` y `habits`. `chooseRivalMove` convierte las líneas MultiPV en candidatas, calcula pérdida respecto a la mejor, aplica softmax con temperatura, sesgos de hábitos y un despiste ocasional. `GameView.maybeEngineMove` usa `Game.rivalId`, solicita MultiPV al Stockfish actual y elige la jugada; `renderPlayerBar` muestra el avatar del rival (`rivalAvatarSvg`). `rivals.<id>` está en i18n (es/en y fallback en).
+- `RIVALS` / `getRival`: perfiles `standard`, `bruto`, `garrulo`, `aficionado`, `club` y `veterano` con `depth`, `movetime`, `multipv`, `temperature`, `maxLossCp`, `blunderChance`, `blunderMaxLossCp`, `bookDepth`, `bookChance`, `schemaConfusion` y `habits`. `chooseRivalMove` convierte las líneas MultiPV en candidatas, calcula pérdida respecto a la mejor, aplica softmax con temperatura, sesgos de hábitos y un despiste ocasional. En Inicio, al elegir un rival humano simulado se oculta el bloque `#home-level-block` y se muestra la nota `home.rivalOverridesLevel`; el nivel general solo se aplica a Stockfish clásico. `GameView.maybeEngineMove` usa `Game.rivalId`, solicita MultiPV al Stockfish actual y elige la jugada; `renderPlayerBar` muestra el avatar del rival (`rivalAvatarSvg`). `rivals.<id>` está en i18n (es/en y fallback en).
 
 ### `src/ui/chess960View.js`
 
