@@ -8,6 +8,8 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { activeStartFen } from '../core/startPositions.js';
+import { VariantChess } from '../core/variantChess.js';
+import { generate960Position } from '../core/chess960.js';
 import { t } from '../core/i18n/index.js';
 import { getSettings } from '../core/settings.js';
 import { oppositeColor } from '../core/util.js';
@@ -113,6 +115,7 @@ export class OnlineView {
     this.nameInput = document.getElementById('online-name');
     this.codeInput = document.getElementById('online-code');
     this.createButton = document.getElementById('online-create');
+    this.c960Toggle = document.getElementById('online-c960');
     this.joinButton = document.getElementById('online-join');
     this.entryStatus = document.getElementById('online-entry-status');
     this.backButton = document.getElementById('online-back');
@@ -176,6 +179,8 @@ export class OnlineView {
     this.synced = false;
     this.connectionState = 'idle';
     this.entryBusy = false;
+    this.roomVariant = 'standard';
+    this.roomStartFen = null;
     this.pendingMove = false;
     this.promotionOpen = false;
     this.chatMuted = false;
@@ -343,7 +348,9 @@ export class OnlineView {
     const name = this.readName();
     this.nameInput.value = name;
     localStorage.setItem(NAME_KEY, name);
-    this.startEntry({ mode: 'create', name, startFen: activeStartFen(getSettings()) });
+    const chess960 = Boolean(this.c960Toggle?.checked);
+    const startFen = chess960 ? generate960Position().fen : activeStartFen(getSettings());
+    this.startEntry({ mode: 'create', name, variant: chess960 ? '960' : 'standard', startFen });
   }
 
   joinFromForm() {
@@ -512,6 +519,8 @@ export class OnlineView {
   }
 
   handleState(state) {
+    if (state.variant) this.roomVariant = state.variant === '960' ? '960' : 'standard';
+    if (state.startFen !== undefined) this.roomStartFen = state.startFen;
     this.ownerId = state.ownerId;
     this.seats = { ...state.seats };
     this.members = Array.isArray(state.members) ? state.members : this.members;
@@ -531,6 +540,8 @@ export class OnlineView {
 
   handleGame(gameData) {
     if (!gameData) return;
+    if (gameData.variant) this.roomVariant = gameData.variant === '960' ? '960' : 'standard';
+    if (gameData.startFen !== undefined) this.roomStartFen = gameData.startFen;
     this.applyGame(gameData, { animate: true });
     this.renderPlayers();
     this.renderStatus();
@@ -647,6 +658,8 @@ export class OnlineView {
     this.log = Array.isArray(snapshot.log) ? [...snapshot.log] : [];
     this.updateSelfFlags();
     this.syncOrientation();
+    this.roomVariant = snapshot.game?.variant === '960' ? '960' : (snapshot.variant === '960' ? '960' : 'standard');
+    this.roomStartFen = snapshot.game?.startFen ?? snapshot.startFen ?? this.roomStartFen;
     this.applyGame(snapshot.game, { animate: false, initial: true });
   }
 
@@ -679,20 +692,32 @@ export class OnlineView {
     this.gameData = gameData;
     this.gameVersion = Number(gameData.version) || 0;
     this.drawOffer = gameData.drawOffer ?? null;
-    // El servidor envía FEN y PGN. Se carga primero el PGN para conservar el historial
-    // (lista de jugadas, capturas y sonido); si el PGN no reproduce el FEN se usa el FEN.
-    const nextGame = new Chess();
-    let loadedPgn = false;
-    if (gameData.pgn) {
-      try {
-        nextGame.loadPgn(gameData.pgn);
-        loadedPgn = nextGame.fen() === (gameData.fen || DEFAULT_FEN);
-      } catch {
-        loadedPgn = false;
+    // El servidor envía FEN, PGN e historial. En Chess960 se reconstruye con VariantChess
+    // desde la posición inicial y las jugadas SAN; en ajedrez estándar se conserva el PGN.
+    const isVariant = gameData.variant === '960' || this.roomVariant === '960';
+    let nextGame;
+    let verbose;
+    if (isVariant) {
+      const startFen = gameData.startFen ?? this.roomStartFen ?? undefined;
+      nextGame = new VariantChess(startFen);
+      const sans = Array.isArray(gameData.history) ? gameData.history : [];
+      if (sans.length) nextGame.replay(sans, startFen);
+      if (gameData.fen && nextGame.fen() !== gameData.fen) nextGame.load(gameData.fen);
+      verbose = nextGame.history({ verbose: true });
+    } else {
+      nextGame = new Chess();
+      let loadedPgn = false;
+      if (gameData.pgn) {
+        try {
+          nextGame.loadPgn(gameData.pgn);
+          loadedPgn = nextGame.fen() === (gameData.fen || DEFAULT_FEN);
+        } catch {
+          loadedPgn = false;
+        }
       }
+      if (!loadedPgn) nextGame.load(gameData.fen || DEFAULT_FEN);
+      verbose = nextGame.history({ verbose: true });
     }
-    if (!loadedPgn) nextGame.load(gameData.fen || DEFAULT_FEN);
-    const verbose = nextGame.history({ verbose: true });
     this.lastVerbose = verbose[verbose.length - 1] ?? null;
     const fenChanged = previousFen !== nextGame.fen();
     const resultChanged = Boolean(gameData.result) && !previousResult;
@@ -1413,6 +1438,8 @@ export class OnlineView {
   }
 
   resetRoom({ code = null } = {}) {
+    this.roomVariant = 'standard';
+    this.roomStartFen = null;
     this.inRoom = false;
     this.entryBusy = false;
     this.selfId = null;

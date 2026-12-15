@@ -762,6 +762,8 @@ export default {
   },
 
   online: {
+    c960Label: "Chess960 mode",
+    c960Help: "The room will use a random Chess960 starting position and 960 castling.",
     title: "Online room",
     subtitle: "Share a link and play together",
     createTitle: "Create a room",

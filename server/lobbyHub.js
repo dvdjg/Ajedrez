@@ -8,6 +8,8 @@
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Chess } from '../vendor/chessjs/chess.js';
+import { VariantChess } from '../src/core/variantChess.js';
+import { generate960Position } from '../src/core/chess960.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_MEMBERS = 8;
@@ -160,7 +162,10 @@ export class LobbyHub {
 
   createLobby(socket, message) {
     const name = sanitizeName(message.name);
-    const startFen = this.validateStartFen(message.startFen);
+    const variant = message.variant === '960' ? '960' : 'standard';
+    const startFen = variant === '960'
+      ? this.validateStartFen(message.startFen, '960') || generate960Position().fen
+      : this.validateStartFen(message.startFen);
     const code = this.generateCode();
     const member = this.createMember(name, socket, true);
     const lobby = {
@@ -170,8 +175,9 @@ export class LobbyHub {
       members: new Map([[member.id, member]]),
       order: [member.id],
       seats: { w: member.id, b: null },
+      variant,
       startFen,
-      chess: this.createChess(startFen),
+      chess: this.createChess(variant, startFen),
       started: false,
       result: null,
       gameVersion: 0,
@@ -422,9 +428,13 @@ export class LobbyHub {
     this.startGame(lobby);
   }
 
-  validateStartFen(value) {
+  validateStartFen(value, variant = 'standard') {
     if (!value) return null;
     try {
+      if (variant === '960') {
+        const probe = new VariantChess(String(value));
+        return probe.fen() ? String(value) : null;
+      }
       const probe = new Chess(String(value));
       return probe.fen() ? String(value) : null;
     } catch {
@@ -432,16 +442,17 @@ export class LobbyHub {
     }
   }
 
-  createChess(startFen) {
+  createChess(variant, startFen) {
     try {
+      if (variant === '960') return new VariantChess(startFen || undefined);
       return startFen ? new Chess(startFen) : new Chess();
     } catch {
-      return new Chess();
+      return variant === '960' ? new VariantChess() : new Chess();
     }
   }
 
   startGame(lobby) {
-    lobby.chess = this.createChess(lobby.startFen);
+    lobby.chess = this.createChess(lobby.variant, lobby.startFen);
     lobby.started = true;
     lobby.result = null;
     lobby.drawOffer = null;
@@ -644,6 +655,8 @@ export class LobbyHub {
     return {
       code: lobby.code,
       ownerId: lobby.ownerId,
+      variant: lobby.variant ?? 'standard',
+      startFen: lobby.startFen ?? null,
       selfId,
       seats: { ...lobby.seats },
       members: [...lobby.members.values()].map((member) => this.memberSummary(lobby, member)),
@@ -671,6 +684,8 @@ export class LobbyHub {
     const verbose = lobby.chess.history({ verbose: true });
     const last = verbose[verbose.length - 1] ?? null;
     return {
+      variant: lobby.variant ?? 'standard',
+      startFen: lobby.chess.startFen ?? lobby.startFen ?? null,
       fen: lobby.chess.fen(),
       pgn: lobby.chess.pgn(),
       history: lobby.chess.history(),
@@ -688,6 +703,8 @@ export class LobbyHub {
     this.broadcast(lobby, {
       type: 'state',
       ownerId: lobby.ownerId,
+      variant: lobby.variant ?? 'standard',
+      startFen: lobby.startFen ?? null,
       seats: { ...lobby.seats },
       members: [...lobby.members.values()].map((member) => this.memberSummary(lobby, member)),
       drawOffer: lobby.drawOffer,

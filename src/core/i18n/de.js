@@ -762,6 +762,8 @@ export default {
   },
 
   online: {
+    c960Label: "Chess960-Modus",
+    c960Help: "Der Raum verwendet eine zufällige Chess960-Startstellung und die 960-Rochade.",
     title: "Online-Raum",
     subtitle: "Teile einen Link und spielt zusammen",
     createTitle: "Raum erstellen",

@@ -762,6 +762,8 @@ export default {
   },
 
   online: {
+    c960Label: "Modalità Chess960",
+    c960Help: "La stanza userà una posizione iniziale Chess960 casuale e l’arrocco 960.",
     title: "Sala online",
     subtitle: "Condividi un link e giocate insieme",
     createTitle: "Crea una sala",

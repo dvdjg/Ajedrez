@@ -758,6 +758,8 @@ export default {
   },
 
   online: {
+    c960Label: "Modo Chess960",
+    c960Help: "La sala usará una posición inicial aleatoria de Chess960 y enroque 960.",
     title: "Sala online",
     subtitle: "Comparte un enlace y jugad juntos",
     createTitle: "Crear una sala",

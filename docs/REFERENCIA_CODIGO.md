@@ -455,6 +455,10 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 - `START_POSITIONS`: biblioteca de posiciones iniciales estándar (estándar, Ruy López, QGD, Gambito de Rey, Giuoco Piano). `isValidStartFen(fen)` valida con chess.js y `activeStartFen(settings)` resuelve el preset o la FEN personalizada del perfil. `Game` acepta `startFen`; `GameView.startNew` lo pasa al crear la partida; el servidor online acepta `startFen` validado con chess.js al crear la sala y lo reutiliza en `startGame`.
 
+### `src/core/variantChess.js`
+
+- `VariantChess`: adaptador Chess960 con la API mínima de chess.js que usan `OnlineView` y `LobbyHub` (`load`, `replay`, `fen`, `turn`, `moveNumber`, `board`, `moves`, `move`, `history`, `pgn`, `inCheck`, `isCheckmate`, `isStalemate`, `isInsufficientMaterial`, `isDrawByFiftyMoves`, `isDraw`). Usa chessops y soporta enroque 960 (el rey puede jugarse a g1/c1 o capturando la torre propia). Las salas online llevan `variant: '960'` y `startFen`; el servidor valida la posición y crea `VariantChess`, el cliente reconstruye el historial con `replay` y el formulario de creación ofrece el modo Chess960.
+
 ### `src/ui/historyView.js`
 
 - `HistoryView`: vista de historia del ajedrez; renderiza `HISTORY_ENTRIES` (`src/core/history.js`) como tarjetas con imagen WebP local, crédito enlazado a Wikimedia Commons, licencia, época, rol, título, cuerpo, curiosidad y enlace externo. Métodos `bind`, `activate`, `refresh`, `refreshLanguage`, `render`, `renderCard`. Los textos están en `history.*` de los seis diccionarios; los créditos y orígenes de las imágenes se documentan también en `assets/history/CREDITS.md`.
