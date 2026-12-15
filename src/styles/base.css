@@ -1583,3 +1583,40 @@ textarea {
     flex: 1 1 100%;
   }
 }
+
+/*
+ * PWA de Windows con Window Controls Overlay: reserva la franja de los botones
+ * nativos y convierte la cabecera en una zona arrastrable sin tapar los controles.
+ */
+@media (display-mode: window-controls-overlay) {
+  body {
+    padding-top: env(titlebar-area-height, 0px);
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(titlebar-area-height, 0px);
+    background: var(--bg);
+    -webkit-app-region: drag;
+    app-region: drag;
+    z-index: 100;
+  }
+
+  .app-header {
+    top: env(titlebar-area-height, 0px);
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+
+  .app-header button,
+  .app-header a,
+  .app-header input,
+  .app-header select,
+  .header-tools,
+  .main-nav {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+}
