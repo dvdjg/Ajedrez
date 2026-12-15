@@ -32,6 +32,8 @@ export class CatalogView {
     this.stepIndex = 0;
     this.playing = false;
     this.timer = null;
+    this.waitResolve = null;
+    this.playToken = 0;
     this.currentTutorText = '';
     this.board = new ChessBoard(this.boardEl, {
       interactive: false,
@@ -65,10 +67,10 @@ export class CatalogView {
     document.getElementById('catalog-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
     document.getElementById('catalog-listen').addEventListener('click', () => this.app.speak(this.currentTutorText, { silent: true }));
     document.getElementById('catalog-solution').addEventListener('click', () => this.showSolution());
-    document.getElementById('catalog-step-prev').addEventListener('click', () => this.goToStep(this.stepIndex - 1, true));
-    document.getElementById('catalog-step-next').addEventListener('click', () => this.goToStep(this.stepIndex + 1, true));
-    document.getElementById('catalog-step-start').addEventListener('click', () => this.goToStep(0, true));
-    document.getElementById('catalog-step-end').addEventListener('click', () => this.goToStep(this.steps.length, true));
+    document.getElementById('catalog-step-prev').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex - 1, true); });
+    document.getElementById('catalog-step-next').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex + 1, true); });
+    document.getElementById('catalog-step-start').addEventListener('click', () => { this.pause(); this.goToStep(0, true); });
+    document.getElementById('catalog-step-end').addEventListener('click', () => { this.pause(); this.goToStep(this.steps.length, true); });
     document.getElementById('catalog-step-play').addEventListener('click', () => this.togglePlay());
   }
 
@@ -285,9 +287,11 @@ export class CatalogView {
     this.renderStepBar();
 
     const note = CATALOG_NOTES[item.id];
+    const atTargetPosition = Boolean(item.fen) || this.stepIndex >= this.steps.length;
+    const contextualNote = atTargetPosition && item.category !== 'historicas' ? note : null;
     const reviewSection = document.getElementById('catalog-review-section');
-    reviewSection.hidden = !note?.review;
-    document.getElementById('catalog-review-text').textContent = note?.review ?? '';
+    reviewSection.hidden = !contextualNote?.review;
+    document.getElementById('catalog-review-text').textContent = contextualNote?.review ?? '';
     document.getElementById('catalog-continuation-text').textContent = note?.continuation
       ?? this.defaultContinuation(item, chess, step);
 
@@ -344,27 +348,71 @@ export class CatalogView {
     if (this.steps.length === 0) return;
     if (this.stepIndex >= this.steps.length) this.goToStep(0, false);
     this.playing = true;
+    this.playToken += 1;
+    const token = this.playToken;
     this.renderStepBar();
-    this.timer = window.setInterval(() => {
+    this.runPlayback(token);
+  }
+
+  async runPlayback(token) {
+    while (this.playing && token === this.playToken) {
+      await this.narrateAndWait(token);
+      if (!this.playing || token !== this.playToken) return;
       if (this.stepIndex >= this.steps.length) {
         this.pause();
         return;
       }
       this.stepIndex += 1;
       this.renderDetail();
-      if (getSettings().speechEnabled && this.currentTutorText) {
-        this.app.speak(this.currentTutorText, { silent: true });
+      if (this.stepIndex >= this.steps.length) {
+        await this.narrateAndWait(token);
+        if (this.playing && token === this.playToken) this.pause();
+        return;
       }
-      if (this.stepIndex >= this.steps.length) this.pause();
-    }, AUTOPLAY_MS);
+    }
+  }
+
+  async narrateAndWait(token) {
+    const text = this.currentTutorText;
+    if (!text) return;
+    if (getSettings().speechEnabled) {
+      let ok = false;
+      try {
+        ok = await this.app.speak(text, { silent: true });
+      } catch {
+        ok = false;
+      }
+      if (!this.playing || token !== this.playToken) return;
+      await this.wait(ok === false ? AUTOPLAY_MS : 450);
+    } else {
+      await this.wait(AUTOPLAY_MS);
+    }
+  }
+
+  wait(ms) {
+    return new Promise((resolve) => {
+      this.waitResolve = resolve;
+      this.timer = window.setTimeout(() => {
+        this.timer = null;
+        this.waitResolve = null;
+        resolve();
+      }, ms);
+    });
   }
 
   pause() {
-    if (this.timer) window.clearInterval(this.timer);
+    this.playToken += 1;
+    if (this.timer) window.clearTimeout(this.timer);
     this.timer = null;
+    if (this.waitResolve) {
+      const resolve = this.waitResolve;
+      this.waitResolve = null;
+      resolve();
+    }
     if (this.playing) {
       this.playing = false;
       this.renderStepBar();
+      this.app.speech?.cancel?.();
     }
   }
 

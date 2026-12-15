@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.21">
+  <meta name="ajedrez-version" content="1.0.22">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -298,6 +298,14 @@
           <button class="btn btn-ghost btn-sm" type="button" data-nav="library"><span data-i18n="home.libraryCta">Ver todas</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
         </header>
         <div id="home-library-list" class="mini-game-list"></div>
+      </section>
+
+      <section class="card home-curiosity" id="home-curiosity" aria-live="polite">
+        <div class="home-curiosity-head">
+          <span class="feature-eyebrow" data-i18n="home.curiosityTitle">Dato curioso</span>
+          <button class="btn btn-ghost btn-sm" type="button" id="home-curiosity-next"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="home.curiosityNext">Otro dato</span></button>
+        </div>
+        <p id="home-curiosity-text"></p>
       </section>
     </section>
 
@@ -1004,7 +1012,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.21</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.22</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

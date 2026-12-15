@@ -11,6 +11,7 @@ import { gamesCountLabel, getLanguage, moveCountLabel, t } from '../core/i18n/in
 import { LEVELS, TIME_CONTROLS } from '../core/levels.js';
 import { openingDisplayName } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
+import { CURIOSITIES } from '../core/curiosities.js';
 import { listGames } from '../core/storage.js';
 import { DEFAULT_TUTOR, TUTORS, getTutor } from '../core/tutors.js';
 import { formatDate } from '../core/util.js';
@@ -30,6 +31,7 @@ export class HomeView {
     this.timeControlId = getSettings().preferredTime ?? 'none';
     this.tutorId = getSettings().preferredTutor ?? DEFAULT_TUTOR;
     this.currentViewSettings = getSettings();
+    this.curiosityIndex = -1;
     this.cacheElements();
     this.bind();
     this.buildHeroBoard();
@@ -109,6 +111,7 @@ export class HomeView {
       const record = listGames().find((game) => game.id === button.dataset.gameId);
       if (record) this.app.openAnalysisRecord(record);
     });
+    document.getElementById('home-curiosity-next')?.addEventListener('click', () => this.showCuriosity());
   }
 
   get currentLevel() {
@@ -152,6 +155,19 @@ export class HomeView {
   activate() {
     this.refreshInstall();
     this.refresh();
+    this.showCuriosity();
+  }
+
+  showCuriosity() {
+    if (!CURIOSITIES.length) return;
+    let index = Math.floor(Math.random() * CURIOSITIES.length);
+    if (CURIOSITIES.length > 1 && index === this.curiosityIndex) index = (index + 1) % CURIOSITIES.length;
+    this.curiosityIndex = index;
+    const language = getLanguage();
+    const item = CURIOSITIES[index];
+    const text = item[language] || item.es;
+    const element = document.getElementById('home-curiosity-text');
+    if (element) element.textContent = text;
   }
 
   refresh() {

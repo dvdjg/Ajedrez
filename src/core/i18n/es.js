@@ -91,6 +91,8 @@ export default {
     live: 'En vivo',
   },
   home: {
+    curiosityTitle: "Dato curioso",
+    curiosityNext: "Otro dato",
     eyebrow: 'Ajedrez de club, en tu navegador',
     title: 'Piensa, juega y <em>aprende</em>.',
     subtitle: 'Partidas contra un motor de nivel mundial, un tutor que explica cada jugada, análisis profundo e informe completo de tus partidas.',

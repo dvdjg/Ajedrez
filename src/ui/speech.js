@@ -132,8 +132,12 @@ export class SpeechPlayer {
     this.onSpeakStart = null;
     this.onSpeakEnd = null;
     this.onAmplitude = null;
+    this.endWaiters = new Set();
     const start = () => this.onSpeakStart?.();
-    const end = () => this.onSpeakEnd?.();
+    const end = () => {
+      this.onSpeakEnd?.();
+      for (const waiter of [...this.endWaiters]) waiter();
+    };
     this.web.onStart = start;
     this.web.onEnd = end;
     this.piper.onStart = start;
@@ -205,6 +209,27 @@ export class SpeechPlayer {
     if (engine === 'piper' && !voiceId) {
       return Promise.reject(new Error('No hay voz Piper para este idioma'));
     }
+    const webOptions = {
+      language,
+      voiceId: this.webVoiceURI,
+      onStatus: options.onStatus,
+    };
+    const speakWithWeb = () => {
+      const waiter = this.waitForSpeechEnd(120000);
+      let started = false;
+      try {
+        started = this.web.speak(text, webOptions);
+      } catch (error) {
+        waiter.cancel();
+        return Promise.reject(error);
+      }
+      if (!started) {
+        waiter.cancel();
+        return Promise.resolve(false);
+      }
+      return waiter.promise.then(() => true);
+    };
+    if (engine === 'web') return speakWithWeb();
     return Promise.resolve(provider.speak(text, {
       language,
       voiceId,
@@ -212,16 +237,27 @@ export class SpeechPlayer {
       onProgress: options.onProgress,
       rate: options.rate,
     })).catch((error) => {
-      if (this.mode === 'auto' && this.web.supported) {
-        const fallback = this.web.speak(text, {
-          language,
-          voiceId: this.webVoiceURI,
-          onStatus: options.onStatus,
-        });
-        if (fallback) return true;
-      }
+      if (this.mode === 'auto' && this.web.supported) return speakWithWeb();
       throw error;
     });
+  }
+
+  /** Espera al evento real de fin de habla; Web Speech no devuelve promesa por sí solo. */
+  waitForSpeechEnd(timeoutMs = 120000) {
+    let done;
+    const promise = new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.endWaiters.delete(done);
+        resolve(false);
+      }, timeoutMs);
+      done = () => {
+        clearTimeout(timer);
+        this.endWaiters.delete(done);
+        resolve(true);
+      };
+      this.endWaiters.add(done);
+    });
+    return { promise, cancel: () => done() };
   }
 
   /** Devuelve el género aproximado de la voz activa para el avatar del tutor. */

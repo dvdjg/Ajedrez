@@ -47,6 +47,8 @@ export class LessonsView {
     this.tree = null;
     this.playing = false;
     this.timer = null;
+    this.waitResolve = null;
+    this.playToken = 0;
     this.whyOpen = false;
     this.evaluating = false;
     this.promotionOpen = false;
@@ -232,7 +234,7 @@ export class LessonsView {
     this.commitMove(move, fenBefore, chess.fen());
   }
 
-  playBranch(san, { keepPlaying = false } = {}) {
+  playBranch(san, { keepPlaying = false, narrate = true } = {}) {
     if (this.evaluating) return;
     if (!keepPlaying) this.pause();
     const fenBefore = this.currentFen();
@@ -244,10 +246,10 @@ export class LessonsView {
       move = null;
     }
     if (!move) return;
-    this.commitMove(move, fenBefore, chess.fen());
+    this.commitMove(move, fenBefore, chess.fen(), { narrate });
   }
 
-  commitMove(move, fenBefore, fenAfter) {
+  commitMove(move, fenBefore, fenAfter, { narrate = true } = {}) {
     const branch = this.tree ? findBranch(this.tree, move.san) : null;
     const previousSan = this.history.map((item) => item.san);
     const previousOpening = previousSan.length ? detectOpening(previousSan) : null;
@@ -270,7 +272,7 @@ export class LessonsView {
     this.history.push(item);
     this.tree = branch ? branch.children : null;
     this.whyOpen = false;
-    this.renderStep({ animate: true, narrate: Boolean(branch) });
+    this.renderStep({ animate: true, narrate: narrate && Boolean(branch) });
     if (!branch) this.evaluateFreeMove(item);
   }
 
@@ -483,24 +485,72 @@ export class LessonsView {
       this.selectLesson(this.lessonId);
     }
     this.playing = true;
+    this.playToken += 1;
+    const token = this.playToken;
     this.renderPlayButton();
-    this.timer = window.setInterval(() => {
-      const nextBranch = this.tree?.[0];
-      if (!nextBranch) {
+    this.runPlayback(token);
+  }
+
+  async runPlayback(token) {
+    while (this.playing && token === this.playToken) {
+      await this.narrateAndWait(token);
+      if (!this.playing || token !== this.playToken) return;
+      const next = this.tree?.[0];
+      if (!next) {
         this.pause();
         return;
       }
-      this.playBranch(nextBranch.san, { keepPlaying: true });
-      if (!this.tree?.length) this.pause();
-    }, AUTOPLAY_MS);
+      this.playBranch(next.san, { keepPlaying: true, narrate: false });
+      if (!this.playing || token !== this.playToken) return;
+      if (!this.tree?.length) {
+        await this.narrateAndWait(token);
+        if (this.playing && token === this.playToken) this.pause();
+        return;
+      }
+    }
+  }
+
+  async narrateAndWait(token) {
+    const text = this.currentStepText;
+    if (!text) return;
+    if (getSettings().speechEnabled) {
+      let ok = false;
+      try {
+        ok = await this.app.speak(text, { silent: true });
+      } catch {
+        ok = false;
+      }
+      if (!this.playing || token !== this.playToken) return;
+      await this.wait(ok === false ? AUTOPLAY_MS : 450);
+    } else {
+      await this.wait(AUTOPLAY_MS);
+    }
+  }
+
+  wait(ms) {
+    return new Promise((resolve) => {
+      this.waitResolve = resolve;
+      this.timer = window.setTimeout(() => {
+        this.timer = null;
+        this.waitResolve = null;
+        resolve();
+      }, ms);
+    });
   }
 
   pause() {
-    if (this.timer) window.clearInterval(this.timer);
+    this.playToken += 1;
+    if (this.timer) window.clearTimeout(this.timer);
     this.timer = null;
+    if (this.waitResolve) {
+      const resolve = this.waitResolve;
+      this.waitResolve = null;
+      resolve();
+    }
     if (this.playing) {
       this.playing = false;
       this.renderPlayButton();
+      this.app.speech?.cancel?.();
     }
   }
 

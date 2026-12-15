@@ -1,5 +1,5 @@
 {
-  "version": "5cb15bd574e3",
+  "version": "647f3298d682",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -123,6 +123,7 @@
     "src/core/catalogNotes.js",
     "src/core/chess960.js",
     "src/core/coach.js",
+    "src/core/curiosities.js",
     "src/core/endgames.js",
     "src/core/engine.js",
     "src/core/game.js",

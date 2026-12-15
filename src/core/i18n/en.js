@@ -91,6 +91,8 @@ export default {
     live: 'Live',
   },
   home: {
+    curiosityTitle: "Did you know?",
+    curiosityNext: "Another fact",
     eyebrow: 'Club chess, in your browser',
     title: 'Think, play and <em>learn</em>.',
     subtitle: 'Games against a world-class engine, a tutor that explains every move, deep analysis and a complete report of your games.',
