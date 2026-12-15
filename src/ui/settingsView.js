@@ -121,7 +121,9 @@ export class SettingsView {
       else if (mode === 'system') updateSettings({ speechVoice: this.speechVoice.value });
     });
     this.updateChecks.addEventListener('change', () => {
-      updateSettings({ checkUpdates: this.updateChecks.checked });
+      const enabled = this.updateChecks.checked;
+      updateSettings({ checkUpdates: enabled });
+      if (enabled) this.app.checkForUpdates?.();
     });
     this.narratePlayer.addEventListener('change', () => {
       updateSettings({ narratePlayerMoves: this.narratePlayer.checked });

@@ -53,7 +53,7 @@ Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag
 | `updateBackButtons()` | Muestra u oculta las flechas `game-back`, `analysis-back`, `online-back`, `library-back` y `settings-back` según el historial. | `boot` y `navigate` | Botones en el HTML. |
 | `showScreen(name)` | Activa la sección `.screen`, marca la navegación y hace scroll al inicio. | `navigate` | Una sección `screen-<name>`. |
 | `registerOfflineWorker()` | Registra `sw.js` fuera de Capacitor y en contextos seguros para precargar la app offline. | `boot` | `manifest.webmanifest`, `sw.js` y `offline-assets.json`. |
-| `checkForUpdates()` | Consulta `version.json` sin caché si `checkUpdates` está activo; si hay versión distinta muestra el diálogo de actualización. | `boot`, intervalo de 30 min y `visibilitychange` | `version.json` y meta `ajedrez-version`. |
+| `checkForUpdates()` | Consulta `version.json` sin caché si `checkUpdates` (al activarlo, `SettingsView` llama en el acto a `App.checkForUpdates()`) está activo; si hay versión distinta muestra el diálogo de actualización. | `boot`, intervalo de 30 min y `visibilitychange` | `version.json` y meta `ajedrez-version`. |
 | `promptUpdate(version,current)` | Modal con «Más tarde» y «Actualizar ahora»; guarda la versión descartada en memoria. | `checkForUpdates` | `showModal` y claves `app.update*`. |
 | `applyUpdate()` | Pide `registration.update()` al service worker y recarga la página. | `promptUpdate` | Navegador; SW opcional. |
 | `async startGame(options)` | Confirma si hay una partida en curso y delega en `GameView.startNew`. | Inicio y acciones de nueva partida | `GameView`; puede abrir confirmación. |
