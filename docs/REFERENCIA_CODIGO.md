@@ -39,7 +39,7 @@ Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag
 | --- | --- | --- | --- |
 | `constructor()` | Inicializa ajustes, servicios, estado de sesión y pila de navegación. | Arranque global | `loadSettings`, `loadSession`, DOM y `localStorage`. |
 | `async boot()` | Arranca la app, aplica tema/idioma, enlaza eventos, crea vistas y abre la pantalla inicial o la sala indicada en la URL. | `app.boot()` al final del módulo | Vistas y DOM disponibles; no debe llamarse dos veces. |
-| `buildViews()` | Instancia `HomeView`, `GameView`, `AnalysisView`, `LibraryView`, `SettingsView`, `OnlineView`, `LessonsView` y `HistoryView`. | `boot` | Todos los contenedores de pantalla en el HTML. |
+| `buildViews()` | Instancia `HomeView`, `GameView`, `AnalysisView`, `LibraryView`, `SettingsView`, `OnlineView`, `LessonsView`, `HistoryView` y `Chess960View`. | `boot` | Todos los contenedores de pantalla en el HTML. |
 | `bindNavigation()` | Conecta cabecera, navegación inferior, ayuda y sonido. | `boot` | Elementos `[data-nav]`, `help-button`, `sound-toggle`. |
 | `bindHeader()` | Conecta los selects de idioma. | `boot` | Selects `[data-language-select]`. |
 | `populateLanguageSelects()` | Rellena los selects con `LANGUAGES`. | `boot`, cambios de idioma | `LANGUAGES`. |
@@ -441,6 +441,11 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 - `LessonsView`: lecciones en árbol con tablero **interactivo**. El estado es `history` (jugadas exploradas), `tree` (ramas hijas de la posición actual), `playing`, `timer`, `whyOpen`, `evaluating`, `promotionOpen`, `currentStepText`, `currentWhyText`. Métodos `bind`, `activate`, `deactivate`, `refresh`, `refreshLanguage`, `refreshAppearance`, `applyAppearance`, `selectLesson`, `renderLessonList`, `recomputeTree`, `describeHistoryItem`, `handleSelect`, `handleBoardMove`, `playBranch`, `commitMove`, `evaluateFreeMove`, `renderStep`, `renderBranches`, `renderSources`, `renderFreeResult`, `step`, `backToTheory`, `togglePlay`, `pause`, `speakCurrent`, `showWhy`, `listen`. Cada paso (siguiente, anterior, rama o reproducción) llama a `speakCurrent` si la narración está activa; `pause` y `deactivate` cancelan la voz. Una jugada del tablero que coincide con el árbol sigue la teoría; si no, `evaluateFreeMove` analiza antes/después con `App.ensureAnalyst()`, clasifica con `classifyMove`, comenta con `describeMove` ampliado y ofrece `Volver a la teoría`.
 - `src/core/lessons.js`: árboles de `LESSONS` (Italiano, Siciliana, Gambito de Dama y Gambito de Rey) con ramas principales, variantes y transposiciones; `getLesson`, `getMainLine`, `lessonTitle`, `findBranch`, `moveLabel`, `validateLessonTree` (comprueba que todas las SAN son legales). Las ideas pedagógicas se localizan con `lessons.ideas.*` y las referencias externas viven en `lesson.sources` (Lichess, Chess.com y FIDE).
+
+### `src/ui/chess960View.js`
+
+- `Chess960View`: modo opcional de ajedrez aleatorio de Fischer contra Stockfish. Usa el bundle `vendor/chessops/chess960.js` (reglas y enroque Chess960), `generate960Position` de `src/core/chess960.js`, `ChessBoard` y `App.ensurePlayEngine()`. Campos `pos`, `moves`, `engineBusy`, `gameToken`, `engine`; métodos `activate`, `deactivate`, `newGame`, `render`, `handleSelect`, `legalMovesFrom`, `handleBoardMove`, `applyUserMove`, `playMove`, `findMove`, `engineMove`, `ensureEngine`. El motor conserva Stockfish actual y activa `UCI_Chess960`; el FEN se serializa con derechos de enroque de ajedrez aleatorio.
+- `src/core/chess960.js`: `generate960Position` crea una de las 960 disposiciones válidas (alfiles en colores opuestos, rey entre torres), devuelve FEN y posición chessops; reexporta `Chess`, `parseFen` y `makeFen`.
 
 ### `src/ui/historyView.js`
 

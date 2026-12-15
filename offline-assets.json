@@ -1,5 +1,5 @@
 {
-  "version": "d2ae615768d5",
+  "version": "ef8d69e7afb6",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -118,6 +118,7 @@
     "index.html",
     "manifest.webmanifest",
     "src/core/analyst.js",
+    "src/core/chess960.js",
     "src/core/coach.js",
     "src/core/endgames.js",
     "src/core/engine.js",
@@ -145,6 +146,7 @@
     "src/styles/screens.css",
     "src/ui/analysisView.js",
     "src/ui/board.js",
+    "src/ui/chess960View.js",
     "src/ui/components.js",
     "src/ui/gameView.js",
     "src/ui/historyView.js",
@@ -161,6 +163,7 @@
     "src/ui/tutorAvatar.js",
     "src/ui/voiceChat.js",
     "vendor/chessjs/chess.js",
+    "vendor/chessops/chess960.js",
     "vendor/stockfish/stockfish-19-asm.js",
     "vendor/stockfish/stockfish-19-lite-single.js",
     "vendor/stockfish/stockfish-19-lite-single.wasm",

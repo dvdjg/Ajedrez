@@ -1,0 +1,254 @@
+/**
+ * @file src/ui/chess960View.js
+ * @summary Modo Chess960 opcional: posición aleatoria, reglas con enroque 960 y partida contra Stockfish.
+ * @requires Chess960, ChessBoard, EngineClient y componentes.
+ * @usedBy App.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
+import { generate960Position, makeFen } from '../core/chess960.js';
+import { makeSanAndPlay } from '../../vendor/chessops/chess960.js';
+import { getSettings } from '../core/settings.js';
+import { t } from '../core/i18n/index.js';
+import { promotionDialog, showToast } from './components.js';
+import { ChessBoard } from './board.js';
+import { applyBoardAppearance } from './render.js';
+
+/** Modo Chess960 local contra Stockfish. Mantiene reglas y enroque mediante chessops. */
+export class Chess960View {
+  constructor(app) {
+    this.app = app;
+    this.boardEl = document.getElementById('c960-board');
+    this.statusEl = document.getElementById('c960-status');
+    this.fenEl = document.getElementById('c960-fen');
+    this.movesEl = document.getElementById('c960-moves');
+    this.newButton = document.getElementById('c960-new');
+    this.engineBusy = false;
+    this.gameToken = 0;
+    this.engine = null;
+    this.playerColor = 'w';
+    this.pos = null;
+    this.moves = [];
+    this.board = new ChessBoard(this.boardEl, {
+      interactive: true,
+      orientation: 'w',
+      pieceSet: getSettings().pieceSet,
+      showCoordinates: true,
+      animate: true,
+      onSelect: (square) => this.handleSelect(square),
+      onMove: (move) => this.handleBoardMove(move),
+    });
+    this.applyAppearance();
+    this.bind();
+  }
+
+  bind() {
+    document.getElementById('c960-back').addEventListener('click', () => this.app.navigateBack());
+    this.newButton.addEventListener('click', () => this.newGame());
+    this.boardEl.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
+  activate() {
+    this.applyAppearance();
+    if (!this.pos) this.newGame();
+    else this.render();
+  }
+
+  deactivate() {
+    this.gameToken += 1;
+  }
+
+  refresh() {
+    this.applyAppearance();
+    this.render();
+  }
+
+  refreshLanguage() {
+    this.applyAppearance();
+    this.render();
+  }
+
+  refreshAppearance() {
+    this.applyAppearance();
+  }
+
+  applyAppearance() {
+    applyBoardAppearance(this.boardEl, getSettings(), this.board);
+  }
+
+  newGame() {
+    this.gameToken += 1;
+    const generated = generate960Position();
+    this.pos = generated.position;
+    this.startFen = generated.fen;
+    this.moves = [];
+    this.playerColor = 'w';
+    this.engineBusy = false;
+    this.board.setInteractive(true);
+    this.board.setOrientation('w');
+    this.render();
+  }
+
+  render() {
+    if (!this.pos) return;
+    const fen = makeFen(this.pos.toSetup());
+    this.board.setPosition(fen, { animate: false });
+    this.board.setLegalMoves([]);
+    this.board.setSelectableColor(this.pos.turn === 'white' ? 'w' : 'b');
+    this.fenEl.textContent = fen;
+    this.movesEl.innerHTML = '';
+    this.moves.forEach((move, index) => {
+      const item = document.createElement('span');
+      item.className = 'c960-move';
+      const number = Math.floor(index / 2) + 1;
+      item.textContent = `${index % 2 === 0 ? number + '.' : number + '...'} ${move}`;
+      this.movesEl.append(item);
+    });
+    const outcome = this.pos.outcome();
+    if (outcome) {
+      const winner = outcome.winner === 'white' ? t('common.white') : outcome.winner === 'black' ? t('common.black') : '';
+      this.statusEl.textContent = winner
+        ? t('c960.winner', { color: winner })
+        : this.pos.isCheckmate() ? t('c960.checkmate') : t('c960.draw');
+      this.board.setInteractive(false);
+      return;
+    }
+    if (this.pos.isCheck()) {
+      this.board.setCheck(findKingSquare(this.pos, this.pos.turn));
+    } else {
+      this.board.setCheck(null);
+    }
+    const turn = this.pos.turn === 'white' ? t('common.white') : t('common.black');
+    this.statusEl.textContent = this.engineBusy ? t('c960.thinking') : t('c960.turn', { color: turn });
+    this.board.setInteractive(!this.engineBusy && this.pos.turn === 'white');
+  }
+
+  handleSelect(square) {
+    if (!this.pos || this.engineBusy) return;
+    this.board.setLegalMoves(this.legalMovesFrom(square));
+  }
+
+  legalMovesFrom(from) {
+    const moves = [];
+    if (!this.pos) return moves;
+    const piece = this.pos.board.get(squareIndex(from));
+    if (!piece || piece.color !== this.pos.turn) return moves;
+    for (const to of this.pos.dests(squareIndex(from))) {
+      const base = { from, to: squareName(to) };
+      if (piece.role === 'pawn' && (to < 8 || to >= 56)) {
+        for (const promotion of ['q', 'r', 'b', 'n']) moves.push({ ...base, promotion });
+      } else {
+        moves.push(base);
+      }
+      if (piece.role === 'king' && fileOf(to) !== fileOf(squareIndex(from))) {
+        const kingTo = castlingKingTo(this.pos.turn, fileOf(to) > fileOf(squareIndex(from)));
+        moves.push({ from, to: squareName(kingTo) });
+      }
+    }
+    return moves;
+  }
+
+  handleBoardMove(payload) {
+    if (!this.pos || this.engineBusy || this.pos.turn !== 'white') return;
+    if (payload.needsPromotion) {
+      promotionDialog('w', getSettings().pieceSet).then((choice) => {
+        if (choice) this.applyUserMove(payload.from, payload.to, choice);
+      });
+      return;
+    }
+    this.applyUserMove(payload.from, payload.to, payload.promotion);
+  }
+
+  applyUserMove(from, to, promotion) {
+    const move = this.findMove(from, to, promotion);
+    if (!move) {
+      this.app.playSound?.('illegal');
+      this.render();
+      return;
+    }
+    this.playMove(move, 'w');
+    this.render();
+    if (!this.pos.outcome()) this.engineMove();
+  }
+
+  playMove(move, color) {
+    const san = makeSanAndPlay(this.pos, move);
+    this.moves.push(san);
+    this.lastMove = move;
+    this.board.setLastMove({ from: squareName(move.from), to: squareName(move.to) });
+    this.render();
+    if (color === 'w') this.engineBusy = false;
+  }
+
+  findMove(from, to, promotion) {
+    const fromIndex = squareIndex(from);
+    const toIndex = squareIndex(to);
+    const piece = this.pos.board.get(fromIndex);
+    if (!piece || piece.color !== this.pos.turn) return null;
+    for (const target of this.pos.dests(fromIndex)) {
+      if (target === toIndex) return { from: fromIndex, to: target, promotion: promotion || undefined };
+      if (piece.role === 'king' && fileOf(target) !== fileOf(fromIndex)) {
+        const side = fileOf(target) > fileOf(fromIndex);
+        if (castlingKingTo(this.pos.turn, side) === toIndex) return { from: fromIndex, to: target };
+      }
+    }
+    return null;
+  }
+
+  async engineMove() {
+    const token = ++this.gameToken;
+    this.engineBusy = true;
+    this.render();
+    try {
+      const engine = await this.ensureEngine();
+      if (token !== this.gameToken) return;
+      const fen = makeFen(this.pos.toSetup());
+      const result = await engine.search({ fen, depth: 12, movetime: 1000, skill: 5, timeout: 30000 });
+      if (token !== this.gameToken || !result.move) return;
+      const best = result.move;
+      const move = this.findMove(best.from, best.to, best.promotion);
+      if (!move) return;
+      this.engineBusy = false;
+      this.playMove(move, 'b');
+      this.render();
+    } catch (error) {
+      console.error(error);
+      if (token === this.gameToken) {
+        this.engineBusy = false;
+        this.statusEl.textContent = t('c960.engineError');
+        showToast(t('c960.engineError'), 'error');
+        this.render();
+      }
+    }
+  }
+
+  async ensureEngine() {
+    if (!this.engine) {
+      this.engine = await this.app.ensurePlayEngine();
+    }
+    await this.engine.setOption('UCI_Chess960', true);
+    await this.engine.newGame();
+    return this.engine;
+  }
+}
+
+function squareIndex(name) {
+  return 'abcdefgh'.indexOf(name[0]) + (Number(name[1]) - 1) * 8;
+}
+
+function squareName(index) {
+  return 'abcdefgh'[index % 8] + String(Math.floor(index / 8) + 1);
+}
+
+function fileOf(index) {
+  return index % 8;
+}
+
+function castlingKingTo(color, kingside) {
+  return color === 'white' ? (kingside ? 6 : 2) : (kingside ? 62 : 58);
+}
+
+function findKingSquare(position, color) {
+  const square = position.board.kingOf(color);
+  return square == null ? null : squareName(square);
+}
