@@ -457,6 +457,8 @@ export default {
     saveFailed: 'The game could not be saved.',
   },
   c960: {
+    layoutLabel: "Back-rank layout",
+    pieceAt: "{piece} on {square}",
     eyebrow: "Chess960",
     homeTitle: "Play random positions",
     homeText: "960 legal positions, special castling and Stockfish. A way to train understanding without relying on memorised theory.",

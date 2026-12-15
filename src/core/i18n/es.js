@@ -453,6 +453,8 @@ export default {
     saveFailed: 'No se pudo guardar la partida.',
   },
   c960: {
+    layoutLabel: "Disposición de la primera fila",
+    pieceAt: "{piece} en {square}",
     eyebrow: "Chess960",
     homeTitle: "Juega posiciones aleatorias",
     homeText: "960 posiciones legales, enroque especial y Stockfish. Una forma de entrenar la comprensión sin depender de la teoría memorizada.",

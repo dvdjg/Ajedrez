@@ -9,7 +9,7 @@
 import { generate960Position, makeFen } from '../core/chess960.js';
 import { makeSanAndPlay } from '../../vendor/chessops/chess960.js';
 import { getSettings } from '../core/settings.js';
-import { t } from '../core/i18n/index.js';
+import { piece, t } from '../core/i18n/index.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -20,7 +20,7 @@ export class Chess960View {
     this.app = app;
     this.boardEl = document.getElementById('c960-board');
     this.statusEl = document.getElementById('c960-status');
-    this.fenEl = document.getElementById('c960-fen');
+    this.layoutEl = document.getElementById('c960-layout-text');
     this.movesEl = document.getElementById('c960-moves');
     this.newButton = document.getElementById('c960-new');
     this.engineBusy = false;
@@ -118,7 +118,7 @@ export class Chess960View {
     this.board.setPosition(fen, { animate: false });
     this.board.setLegalMoves([]);
     this.board.setSelectableColor(this.turnColor());
-    this.fenEl.textContent = fen;
+    this.layoutEl.textContent = this.describeLayout(fen);
     this.movesEl.innerHTML = '';
     this.moves.forEach((move, index) => {
       const item = document.createElement('span');
@@ -144,6 +144,27 @@ export class Chess960View {
     const turn = this.pos.turn === 'white' ? t('common.white') : t('common.black');
     this.statusEl.textContent = this.engineBusy ? t('c960.thinking') : t('c960.turn', { color: turn });
     this.board.setInteractive(!this.engineBusy && this.turnColor() === this.playerColor);
+  }
+
+  describeLayout(fen) {
+    const backRank = String(fen ?? '').split(' ')[0]?.split('/')?.[7] ?? '';
+    if (!backRank) return '';
+    const entries = [];
+    let file = 0;
+    for (const symbol of backRank) {
+      if (/[1-8]/.test(symbol)) {
+        file += Number(symbol);
+        continue;
+      }
+      const type = symbol.toLowerCase();
+      const raw = piece(type, 'nom');
+      const stripped = String(raw).replace(/^(el|la|los|las|le|les|the|der|die|das|il|lo)\s+/i, '');
+      const name = stripped.charAt(0).toUpperCase() + stripped.slice(1);
+      const square = `${'abcdefgh'[file]}1`;
+      entries.push(t('c960.pieceAt', { piece: name, square }));
+      file += 1;
+    }
+    return entries.join(' · ');
   }
 
   handleSelect(square) {
