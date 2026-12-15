@@ -27,6 +27,7 @@ export class Chess960View {
     this.gameToken = 0;
     this.engine = null;
     this.playerColor = 'w';
+    this.colorChoice = 'w';
     this.pos = null;
     this.moves = [];
     this.board = new ChessBoard(this.boardEl, {
@@ -45,6 +46,11 @@ export class Chess960View {
   bind() {
     document.getElementById('c960-back').addEventListener('click', () => this.app.navigateBack());
     this.newButton.addEventListener('click', () => this.newGame());
+    document.getElementById('c960-color').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-c960-color]');
+      if (!button) return;
+      this.setColorChoice(button.dataset.c960Color);
+    });
     this.boardEl.addEventListener('contextmenu', (event) => event.preventDefault());
   }
 
@@ -76,17 +82,34 @@ export class Chess960View {
     applyBoardAppearance(this.boardEl, getSettings(), this.board);
   }
 
+  setColorChoice(choice) {
+    this.colorChoice = choice;
+    document.querySelectorAll('#c960-color [data-c960-color]').forEach((button) => {
+      const active = button.dataset.c960Color === choice;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-checked', String(active));
+    });
+    this.newGame();
+  }
+
   newGame() {
     this.gameToken += 1;
     const generated = generate960Position();
     this.pos = generated.position;
     this.startFen = generated.fen;
     this.moves = [];
-    this.playerColor = 'w';
+    this.playerColor = this.colorChoice === 'random'
+      ? (Math.random() < 0.5 ? 'w' : 'b')
+      : this.colorChoice;
     this.engineBusy = false;
     this.board.setInteractive(true);
-    this.board.setOrientation('w');
+    this.board.setOrientation(this.playerColor);
     this.render();
+    if (this.turnColor() !== this.playerColor) this.engineMove();
+  }
+
+  turnColor() {
+    return this.pos?.turn === 'white' ? 'w' : 'b';
   }
 
   render() {
@@ -94,7 +117,7 @@ export class Chess960View {
     const fen = makeFen(this.pos.toSetup());
     this.board.setPosition(fen, { animate: false });
     this.board.setLegalMoves([]);
-    this.board.setSelectableColor(this.pos.turn === 'white' ? 'w' : 'b');
+    this.board.setSelectableColor(this.turnColor());
     this.fenEl.textContent = fen;
     this.movesEl.innerHTML = '';
     this.moves.forEach((move, index) => {
@@ -120,7 +143,7 @@ export class Chess960View {
     }
     const turn = this.pos.turn === 'white' ? t('common.white') : t('common.black');
     this.statusEl.textContent = this.engineBusy ? t('c960.thinking') : t('c960.turn', { color: turn });
-    this.board.setInteractive(!this.engineBusy && this.pos.turn === 'white');
+    this.board.setInteractive(!this.engineBusy && this.turnColor() === this.playerColor);
   }
 
   handleSelect(square) {
@@ -149,7 +172,7 @@ export class Chess960View {
   }
 
   handleBoardMove(payload) {
-    if (!this.pos || this.engineBusy || this.pos.turn !== 'white') return;
+    if (!this.pos || this.engineBusy || this.turnColor() !== this.playerColor) return;
     if (payload.needsPromotion) {
       promotionDialog('w', getSettings().pieceSet).then((choice) => {
         if (choice) this.applyUserMove(payload.from, payload.to, choice);
@@ -166,7 +189,7 @@ export class Chess960View {
       this.render();
       return;
     }
-    this.playMove(move, 'w');
+    this.playMove(move, this.playerColor);
     this.render();
     if (!this.pos.outcome()) this.engineMove();
   }
@@ -209,7 +232,8 @@ export class Chess960View {
       const move = this.findMove(best.from, best.to, best.promotion);
       if (!move) return;
       this.engineBusy = false;
-      this.playMove(move, 'b');
+      this.playMove(move, this.playerColor === 'w' ? 'b' : 'w');
+      if (!this.pos.outcome() && this.turnColor() !== this.playerColor) this.engineMove();
       this.render();
     } catch (error) {
       console.error(error);

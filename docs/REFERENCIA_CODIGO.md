@@ -444,7 +444,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### `src/ui/chess960View.js`
 
-- `Chess960View`: modo opcional de ajedrez aleatorio de Fischer contra Stockfish. Usa el bundle `vendor/chessops/chess960.js` (reglas y enroque Chess960), `generate960Position` de `src/core/chess960.js`, `ChessBoard` y `App.ensurePlayEngine()`. Campos `pos`, `moves`, `engineBusy`, `gameToken`, `engine`; métodos `activate`, `deactivate`, `newGame`, `render`, `handleSelect`, `legalMovesFrom`, `handleBoardMove`, `applyUserMove`, `playMove`, `findMove`, `engineMove`, `ensureEngine`. El motor conserva Stockfish actual y activa `UCI_Chess960`; el FEN se serializa con derechos de enroque de ajedrez aleatorio.
+- `Chess960View`: modo opcional de ajedrez aleatorio de Fischer contra Stockfish. Usa el bundle `vendor/chessops/chess960.js` (reglas y enroque Chess960), `generate960Position` de `src/core/chess960.js`, `ChessBoard` y `App.ensurePlayEngine()`. Campos `pos`, `moves`, `engineBusy`, `gameToken`, `engine`; métodos `activate`, `deactivate`, `newGame`, `render`, `handleSelect`, `legalMovesFrom`, `handleBoardMove`, `applyUserMove`, `playMove`, `findMove`, `engineMove`, `ensureEngine`. El jugador puede elegir blancas, negras o aleatorio (`colorChoice` y `setColorChoice`); si juega con negras, Stockfish mueve primero. El motor conserva Stockfish actual y activa `UCI_Chess960`; el FEN se serializa con derechos de enroque de ajedrez aleatorio.
 - `src/core/chess960.js`: `generate960Position` crea una de las 960 disposiciones válidas (alfiles en colores opuestos, rey entre torres), devuelve FEN y posición chessops; reexporta `Chess`, `parseFen` y `makeFen`.
 
 ### `src/ui/historyView.js`

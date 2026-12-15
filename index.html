@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.11">
+  <meta name="ajedrez-version" content="1.0.12">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -681,7 +681,12 @@
           <h1 data-i18n="c960.title">Chess960</h1>
           <p data-i18n="c960.subtitle">Ajedrez aleatorio de Fischer contra Stockfish</p>
         </div>
-        <div class="head-actions">
+        <div class="head-actions c960-actions">
+          <div class="chips" id="c960-color" role="radiogroup" aria-label="Color">
+            <button class="chip is-active" type="button" role="radio" aria-checked="true" data-c960-color="w"><span class="color-disc white"></span><span data-i18n="common.white">Blancas</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-c960-color="b"><span class="color-disc black"></span><span data-i18n="common.black">Negras</span></button>
+            <button class="chip" type="button" role="radio" aria-checked="false" data-c960-color="random"><span data-i18n="common.random">Aleatorio</span></button>
+          </div>
           <button class="btn btn-primary btn-sm" type="button" id="c960-new"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="c960.newGame">Nueva posición</span></button>
         </div>
       </div>
@@ -855,7 +860,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.11</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.12</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>
