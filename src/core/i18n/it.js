@@ -467,7 +467,7 @@ export default {
     rulesTitle: "Cosa cambia",
     rule1: "L’arrocco esiste ancora, ma re e torre possono partire da altre colonne.",
     rule2: "Vanno nelle solite case finali: re in g1/c1 e torre in f1/d1.",
-    rule3: "Tutte le altre regole sono gli scacchi normali. Stockfish usa UCI_Chess960.",
+    rule3: "Tutte le altre regole sono gli scacchi normali: vince lo scacco matto e puoi ancora arroccare, promuovere e mangiare en passant.",
     whyTitle: "Perché allenarlo",
     whyText: "Impedisce alla memoria delle aperture di decidere la partita e allena principi, calcolo e creatività dalla prima mossa.",
     fenLabel: "FEN della posizione",

@@ -1,7 +1,7 @@
 # Ajedrez
 Ajedrez portable
 
-Aplicación de ajedrez completa para navegador, en local, con motor Stockfish 19 compilado a WebAssembly, tutor multilingüe, análisis con informe de precisión y demostración de mejores líneas, biblioteca de aperturas y consejos de finales. Incluye salas online con enlace, chat y voz WebRTC entre navegadores conectados al mismo servidor.
+Aplicación de ajedrez completa para navegador, en local, con motor Stockfish 19 compilado a WebAssembly, tutor multilingüe, análisis con informe de precisión y demostración de mejores líneas, biblioteca de aperturas y consejos de finales. Incluye explicación de Stockfish en Ajustes → Acerca de (motor de código abierto, compilación WebAssembly reducida y nivel ajustado al Elo). Incluye salas online con enlace, chat y voz WebRTC entre navegadores conectados al mismo servidor.
 
 El modo local no necesita internet ni instalar dependencias: el motor, las piezas, las fuentes y las librerías están incluidas en el repositorio. Solo hace falta Node.js 18 o superior para servir los archivos por HTTP. El modo online usa ese mismo servidor y no requiere cuentas ni un proveedor externo de salas.
 

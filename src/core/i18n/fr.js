@@ -467,7 +467,7 @@ export default {
     rulesTitle: "Ce qui change",
     rule1: "Le roque existe toujours, mais le roi et la tour peuvent commencer sur d’autres colonnes.",
     rule2: "Ils vont vers leurs cases finales habituelles : roi en g1/c1 et tour en f1/d1.",
-    rule3: "Toutes les autres règles sont celles des échecs normaux. Stockfish utilise UCI_Chess960.",
+    rule3: "Toutes les autres règles sont celles des échecs classiques : le mat gagne, et vous pouvez toujours roquer, promouvoir et prendre en passant.",
     whyTitle: "Pourquoi l’entraîner",
     whyText: "Cela empêche la mémoire des ouvertures de décider la partie et entraîne principes, calcul et créativité dès le premier coup.",
     fenLabel: "FEN de la position",

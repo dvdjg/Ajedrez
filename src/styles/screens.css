@@ -4440,3 +4440,11 @@
 
 .c960-position-box { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); }
 .c960-layout-text { margin: 0; font-size: 0.84rem; line-height: 1.5; color: var(--ink-soft); }
+
+.about-stockfish { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.about-stockfish summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; }
+.about-stockfish p { margin: 8px 0 0; font-size: 0.82rem; line-height: 1.55; color: var(--ink-soft); }
+
+.about-stockfish { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.about-stockfish summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; }
+.about-stockfish p { margin: 8px 0 0; font-size: 0.82rem; line-height: 1.55; color: var(--ink-soft); }

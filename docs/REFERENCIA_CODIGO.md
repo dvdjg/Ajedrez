@@ -444,7 +444,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Ventana de Windows (PWA)
 
-- `manifest.webmanifest` usa `display_override: ["window-controls-overlay", "standalone"]`. En `src/styles/base.css` la media query `@media (display-mode: window-controls-overlay)` reserva `env(titlebar-area-height)` con relleno del `body`, una franja fija arrastrable y desplaza la cabecera; `.app-header` es zona de arrastre (`app-region: drag`) y sus botones/nav vuelven a `no-drag`. Esto evita que los botones nativos tapen la cabecera y permite mover la ventana desde la barra de la app.
+- `manifest.webmanifest` usa `display_override: ["window-controls-overlay", "standalone"]`. En `src/styles/base.css` la media query `@media (display-mode: window-controls-overlay)` reserva `env(titlebar-area-height)` con relleno del `body`, una franja fija arrastrable y desplaza la cabecera; `.app-header` es zona de arrastre (`app-region: drag`) y sus botones/nav vuelven a `no-drag`. La tarjeta «Acerca de» de Ajustes incluye un desplegable `about-stockfish` que explica qué es Stockfish, por qué se usa y que la compilación WebAssembly incluida es reducida (single-thread) y no la más potente; el nivel se ajusta al Elo indicado. Esto evita que los botones nativos tapen la cabecera y permite mover la ventana desde la barra de la app.
 
 ### `src/ui/chess960View.js`
 

@@ -467,7 +467,7 @@ export default {
     rulesTitle: "Was sich ändert",
     rule1: "Die Rochade bleibt, aber König und Turm können auf anderen Linien starten.",
     rule2: "Sie ziehen auf ihre üblichen Endfelder: König nach g1/c1 und Turm nach f1/d1.",
-    rule3: "Alle anderen Regeln sind normales Schach. Stockfish nutzt UCI_Chess960.",
+    rule3: "Alle anderen Regeln sind normales Schach: Schachmatt gewinnt, und du kannst weiterhin rochieren, umwandeln und en passant schlagen.",
     whyTitle: "Warum trainieren",
     whyText: "Es verhindert, dass Eröffnungswissen die Partie entscheidet, und trainiert Prinzipien, Rechnen und Kreativität ab dem ersten Zug.",
     fenLabel: "FEN der Stellung",

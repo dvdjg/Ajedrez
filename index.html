@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.23">
+  <meta name="ajedrez-version" content="1.0.24">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -1014,10 +1014,15 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.23</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.24</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>
+          <details class="about-stockfish">
+            <summary data-i18n="settings.stockfishTitle">¿Qué es Stockfish y por qué lo usamos?</summary>
+            <p data-i18n="settings.stockfishText">Stockfish es un motor de ajedrez de código abierto: calcula jugadas y evalúa posiciones, pero no es una base de datos ni un rival con estilo propio. Lo usamos porque es libre, fiable y funciona sin conexión dentro de la app.</p>
+            <p data-i18n="settings.stockfishWhy">La versión incluida es una compilación WebAssembly reducida (de un solo hilo y pensada para pesar poco), no la variante más potente del motor. En las partidas el nivel se ajusta con límites de fuerza, tiempo y profundidad para ofrecer un rival acorde al ELO indicado; en análisis se usa el mismo motor con más tiempo para obtener una valoración objetiva.</p>
+          </details>
           <div class="toggle-list about-updates">
             <label class="toggle-row"><span><strong data-i18n="settings.updateChecks">Buscar actualizaciones</strong><small class="toggle-help" data-i18n="settings.updateChecksHelp">Comprueba si hay una versión nueva al iniciar, cada 30 minutos y al volver a la pestaña.</small></span><input type="checkbox" id="settings-update-checks"><span class="switch"></span></label>
           </div>

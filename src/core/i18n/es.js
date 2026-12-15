@@ -467,7 +467,7 @@ export default {
     rulesTitle: "Reglas que cambian",
     rule1: "El enroque sigue existiendo, pero el rey y la torre pueden empezar en otras columnas.",
     rule2: "Se mueven a sus casillas finales habituales: rey a g1/c1 y torre a f1/d1.",
-    rule3: "El resto de reglas es el ajedrez normal. Stockfish usa UCI_Chess960 para calcular.",
+    rule3: "El resto de reglas es el ajedrez normal: gana quien da jaque mate, y también puedes enrocar, coronar y capturar al paso.",
     whyTitle: "Por qué entrenarlo",
     whyText: "Evita que la memoria de aperturas decida la partida y entrena principios, cálculo y creatividad desde la primera jugada.",
     fenLabel: "FEN de la posición",
@@ -679,6 +679,9 @@ export default {
     error: "No se pudo evaluar la alternativa. Inténtalo de nuevo.",
   },
   settings: {
+    stockfishTitle: "¿Qué es Stockfish y por qué lo usamos?",
+    stockfishText: "Stockfish es un motor de ajedrez de código abierto: calcula jugadas y evalúa posiciones, pero no es una base de datos ni un rival con estilo propio. Lo usamos porque es libre, fiable y funciona sin conexión dentro de la app.",
+    stockfishWhy: "La versión incluida es una compilación WebAssembly reducida (de un solo hilo y pensada para pesar poco), no la variante más potente del motor. En las partidas el nivel se ajusta con límites de fuerza, tiempo y profundidad para ofrecer un rival acorde al ELO indicado; en análisis se usa el mismo motor con más tiempo para obtener una valoración objetiva.",
     startPositionTitle: "Posición inicial",
     startPositionText: "Elige una posición de biblioteca o define una FEN para tus partidas locales.",
     startPositionLabel: "Biblioteca del perfil",

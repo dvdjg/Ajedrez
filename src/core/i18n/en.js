@@ -471,7 +471,7 @@ export default {
     rulesTitle: "What changes",
     rule1: "Castling still exists, but the king and rook may start on other files.",
     rule2: "They move to their usual final squares: king to g1/c1 and rook to f1/d1.",
-    rule3: "All other rules are normal chess. Stockfish uses UCI_Chess960 for search.",
+    rule3: "All other rules are standard chess: checkmate wins, and you can still castle, promote pawns and capture en passant.",
     whyTitle: "Why train it",
     whyText: "It stops opening memory from deciding the game and trains principles, calculation and creativity from the first move.",
     fenLabel: "Position FEN",
@@ -683,6 +683,9 @@ export default {
     error: "Could not evaluate the alternative. Please try again.",
   },
   settings: {
+    stockfishTitle: "What is Stockfish and why do we use it?",
+    stockfishText: "Stockfish is an open-source chess engine: it calculates moves and evaluates positions, but it is not a database or an opponent with a personality. We use it because it is free, reliable and runs offline inside the app.",
+    stockfishWhy: "The bundled version is a reduced single-thread WebAssembly build designed to stay lightweight, not the most powerful variant of the engine. In games, strength, time and depth limits are adjusted to provide an opponent suited to the stated Elo; analysis uses the same engine with more time for an objective evaluation.",
     startPositionTitle: "Starting position",
     startPositionText: "Pick a library position or define a FEN for your local games.",
     startPositionLabel: "Profile library",
