@@ -1,9 +1,10 @@
 {
-  "version": "d7905f5dc72d",
+  "version": "d2ae615768d5",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
     "assets/history/alekhine.webp",
+    "assets/history/botvinnik.webp",
     "assets/history/capablanca.webp",
     "assets/history/carlsen.webp",
     "assets/history/fischer.webp",
@@ -11,6 +12,9 @@
     "assets/history/lasker.webp",
     "assets/history/libro-juegos.webp",
     "assets/history/morphy.webp",
+    "assets/history/polgar.webp",
+    "assets/history/steinitz.webp",
+    "assets/history/tal.webp",
     "assets/icons/apple-touch-icon.png",
     "assets/icons/icon-192.png",
     "assets/icons/icon-512.png",

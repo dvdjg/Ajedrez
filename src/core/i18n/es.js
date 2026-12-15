@@ -461,6 +461,7 @@ export default {
       "credit": "Imagen: {artist} · {license}",
       "note": "Textos divulgativos basados en fuentes enciclopédicas. Cada imagen enlaza a su ficha de Wikimedia Commons con autoría y licencia.",
       "entries": {
+"steinitz": {"role": "Primer campeón del mundo", "title": "De Viena a Nueva York", "body": "Nacido en Praga y formado en Viena, Steinitz fue campeón del mundo de 1886 a 1894. Sustituyó el ataque romántico por el juego posicional y las pequeñas ventajas acumuladas.", "fact": "Defendía que el ataque debe justificarse con una ventaja concreta."}, "botvinnik": {"role": "Patriarca soviético", "title": "La escuela del método", "body": "Campeón del mundo en tres etapas (1948–1957, 1958–1960 y 1961–1963), formó a generaciones de grandes maestros y defendió el estudio riguroso de la técnica.", "fact": "Compaginó el ajedrez con su carrera de ingeniero eléctrico."}, "tal": {"role": "Mago de Riga", "title": "El sacrificio como lenguaje", "body": "Campeón del mundo en 1960 tras derrotar a Botvinnik, fascinó por sus sacrificios y su ajedrez de ataque. Su estilo influyó en toda una generación.", "fact": "Le apodaron el Mago de Riga por su creatividad táctica."}, "polgar": {"role": "Rompe récords", "title": "La mejor jugadora de la historia", "body": "Húngara, desafió a los mejores del mundo desde niña y llegó a ser número ocho del ranking absoluto. Venció a varios campeones mundiales y demostró que el talento no entiende de géneros.", "fact": "Es la única mujer que ha estado entre los diez mejores jugadores del mundo."},
           "libroJuegos": {
               "role": "Manuscrito medieval",
               "title": "El ajedrez llega a Europa",
@@ -512,6 +513,30 @@ export default {
       }
   },
   lessons: {
+    intro: "Estás en {name}. Elige una variante o mueve cualquier pieza en el tablero para explorar.",
+    introWhy: "Las aperturas son árboles: cada jugada del rival abre respuestas distintas. Empieza por la línea principal y prueba las alternativas del tablero para entender por qué unas funcionan y otras no.",
+    branchesCount: "{count} ramas",
+    historyCount: "{count} jugadas exploradas",
+    variants: "Variantes de esta posición",
+    mainLine: "Línea principal",
+    sideLine: "Variante",
+    boardHint: "Mueve una pieza en el tablero para probar otra jugada: si no está en la teoría, el tutor la evaluará con Stockfish.",
+    backToTheory: "Volver a la teoría",
+    freeEvaluating: "Evaluando tu jugada con Stockfish…",
+    freeMove: "Tu jugada {san}:",
+    sources: "Referencias y lecciones",
+    ideas: {
+      center: "Idea: controla el centro y abre paso a tus piezas.",
+      develop: "Idea: desarrolla una pieza y prepárala para el enroque.",
+      kingSafety: "Idea: prioriza la seguridad del rey y la coordinación.",
+      tactics: "Idea: busca amenazas concretas antes de seguir un plan.",
+      transpose: "Idea: esta línea puede transponer a otra apertura conocida.",
+      gambit: "Idea: el gambito entrega material a cambio de tiempo y actividad.",
+      space: "Idea: gana espacio para limitar las piezas rivales.",
+      counterplay: "Idea: busca contrajuego en el otro flanco.",
+      structure: "Idea: la estructura de peones decide los planes a largo plazo.",
+      activity: "Idea: activa las piezas y evita quedarte sin contrajuego.",
+    },
     title: "Lecciones guiadas",
     subtitle: "Aperturas, defensas y gambitos comentados paso a paso",
     eyebrow: "Lecciones guiadas",

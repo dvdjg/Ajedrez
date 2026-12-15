@@ -465,6 +465,7 @@ export default {
       "credit": "Immagine: {artist} · {license}",
       "note": "Testi divulgativi basati su fonti enciclopediche. Ogni immagine rimanda alla sua scheda su Wikimedia Commons con autore e licenza.",
       "entries": {
+"steinitz": {"role": "Primo campione del mondo", "title": "Da Vienna a New York", "body": "Nato a Praga e formatosi a Vienna, Steinitz fu campione del mondo dal 1886 al 1894. Sostituì l’attacco romantico con il gioco posizionale e l’accumulo di piccoli vantaggi.", "fact": "Sosteneva che l’attacco debba essere giustificato da un vantaggio concreto."}, "botvinnik": {"role": "Patriarca sovietico", "title": "La scuola del metodo", "body": "Campione del mondo in tre periodi (1948–1957, 1958–1960 e 1961–1963), formò generazioni di grandi maestri e difese lo studio rigoroso della tecnica.", "fact": "Affiancò gli scacchi alla carriera di ingegnere elettrico."}, "tal": {"role": "Mago di Riga", "title": "Il sacrificio come linguaggio", "body": "Campione del mondo nel 1960 dopo aver battuto Botvinnik, affascinò per i suoi sacrifici e il suo gioco d’attacco. Il suo stile influenzò un’intera generazione.", "fact": "Era soprannominato il Mago di Riga per la sua creatività tattica."}, "polgar": {"role": "Raccoglitrice di record", "title": "La più forte giocatrice della storia", "body": "Ungherese, sfidò i migliori del mondo fin da bambina e arrivò all’ottavo posto della classifica assoluta. Batté diversi campioni del mondo e dimostrò che il talento non ha genere.", "fact": "È l’unica donna ad aver fatto parte dei dieci migliori giocatori del mondo."},
           "libroJuegos": {
               "role": "Manoscritto medievale",
               "title": "Gli scacchi arrivano in Europa",
@@ -516,6 +517,30 @@ export default {
       }
   },
   lessons: {
+    intro: "Sei in {name}. Scegli una variante o muovi un pezzo sulla scacchiera per esplorare.",
+    introWhy: "Le aperture sono alberi: ogni mossa avversaria apre risposte diverse. Parti dalla linea principale e prova le alternative sulla scacchiera per capire perché alcune funzionano e altre no.",
+    branchesCount: "{count} rami",
+    historyCount: "{count} mosse esplorate",
+    variants: "Varianti di questa posizione",
+    mainLine: "Linea principale",
+    sideLine: "Variante",
+    boardHint: "Muovi un pezzo sulla scacchiera per provare un’altra mossa: se non è in teoria, il tutor la valuterà con Stockfish.",
+    backToTheory: "Torna alla teoria",
+    freeEvaluating: "Valutazione della tua mossa con Stockfish…",
+    freeMove: "La tua mossa {san}:",
+    sources: "Riferimenti e lezioni",
+    ideas: {
+      center: "Idea: controlla il centro e apri linee per i tuoi pezzi.",
+      develop: "Idea: sviluppa un pezzo e prepara l’arrocco.",
+      kingSafety: "Idea: privilegia la sicurezza del re e la coordinazione.",
+      tactics: "Idea: cerca minacce concrete prima di seguire un piano.",
+      transpose: "Idea: questa linea può trasporre in un’altra apertura nota.",
+      gambit: "Idea: il gambetto cede materiale in cambio di tempo e attività.",
+      space: "Idea: guadagna spazio per limitare i pezzi avversari.",
+      counterplay: "Idea: cerca controgioco sull’altro lato.",
+      structure: "Idea: la struttura di pedoni decide i piani a lungo termine.",
+      activity: "Idea: attiva i pezzi ed evita di vagare.",
+    },
     title: "Lezioni guidate",
     subtitle: "Aperture, difese e gambetti commentati passo dopo passo",
     eyebrow: "Lezioni guidate",

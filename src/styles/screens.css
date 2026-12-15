@@ -4187,3 +4187,85 @@
     object-position: center 22%;
   }
 }
+
+.lessons-branches-box h3,
+.lessons-sources h3 {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.lesson-branches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lesson-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.lesson-branch:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.lesson-branch-move {
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.lesson-branch-note {
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.lesson-move-badge.is-free {
+  background: var(--gold);
+  color: #2f2414;
+}
+
+.lessons-board-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.lessons-board-hint .ic {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.lessons-theory-btn {
+  align-self: flex-start;
+}
+
+.lessons-sources ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lessons-sources a {
+  color: var(--accent-deep, #355a45);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

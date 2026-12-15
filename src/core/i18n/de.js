@@ -465,6 +465,7 @@ export default {
       "credit": "Bild: {artist} · {license}",
       "note": "Allgemein verständliche Texte auf Basis enzyklopädischer Quellen. Jedes Bild verlinkt auf seine Wikimedia-Commons-Seite mit Urheber und Lizenz.",
       "entries": {
+"steinitz": {"role": "Erster Weltmeister", "title": "Von Wien nach New York", "body": "In Prag geboren und in Wien ausgebildet, war Steinitz von 1886 bis 1894 Weltmeister. Er ersetzte den romantischen Angriff durch Positionsspiel und das Sammeln kleiner Vorteile.", "fact": "Er vertrat die Ansicht, dass ein Angriff durch einen konkreten Vorteil begründet sein muss."}, "botvinnik": {"role": "Sowjetischer Patriarch", "title": "Die Schule der Methode", "body": "Weltmeister in drei Abschnitten (1948–1957, 1958–1960 und 1961–1963), bildete er Generationen von Großmeistern aus und forderte gründliches technisches Studium.", "fact": "Er verband Schach mit einer Karriere als Elektroingenieur."}, "tal": {"role": "Zauberer von Riga", "title": "Das Opfer als Sprache", "body": "Weltmeister 1960 nach seinem Sieg über Botvinnik, faszinierte er mit Opfern und Angriffsschach. Sein Stil beeinflusste eine ganze Generation.", "fact": "Wegen seiner taktischen Kreativität nannte man ihn den Zauberer von Riga."}, "polgar": {"role": "Rekordbrecherin", "title": "Die beste Spielerin der Geschichte", "body": "Die Ungarin forderte schon als Kind die Weltspitze heraus und erreichte Platz acht der Gesamtweltrangliste. Sie besiegte mehrere Weltmeister und zeigte, dass Talent kein Geschlecht kennt.", "fact": "Sie ist die einzige Frau, die unter den zehn besten Spielern der Welt stand."},
           "libroJuegos": {
               "role": "Mittelalterliche Handschrift",
               "title": "Das Schach erreicht Europa",
@@ -516,6 +517,30 @@ export default {
       }
   },
   lessons: {
+    intro: "Du bist in {name}. Wähle eine Variante oder bewege eine Figur auf dem Brett, um zu erkunden.",
+    introWhy: "Eröffnungen sind Bäume: Jeder gegnerische Zug eröffnet andere Antworten. Beginne mit der Hauptlinie und probiere Alternativen auf dem Brett, um zu verstehen, warum manche funktionieren und andere nicht.",
+    branchesCount: "{count} Zweige",
+    historyCount: "{count} Züge erkundet",
+    variants: "Varianten aus dieser Stellung",
+    mainLine: "Hauptlinie",
+    sideLine: "Variante",
+    boardHint: "Bewege eine Figur auf dem Brett, um einen anderen Zug zu testen: Steht er nicht in der Theorie, bewertet der Trainer ihn mit Stockfish.",
+    backToTheory: "Zurück zur Theorie",
+    freeEvaluating: "Dein Zug wird mit Stockfish bewertet…",
+    freeMove: "Dein Zug {san}:",
+    sources: "Quellen und Lektionen",
+    ideas: {
+      center: "Idee: Kontrolliere das Zentrum und öffne Linien für deine Figuren.",
+      develop: "Idee: Entwickle eine Figur und bereite die Rochade vor.",
+      kingSafety: "Idee: Stelle Königssicherheit und Koordination an erste Stelle.",
+      tactics: "Idee: Suche konkrete Drohungen, bevor du einem Plan folgst.",
+      transpose: "Idee: Diese Linie kann in eine andere bekannte Eröffnung übergehen.",
+      gambit: "Idee: Das Gambit gibt Material für Zeit und Aktivität.",
+      space: "Idee: Gewinne Raum, um die gegnerischen Figuren einzuschränken.",
+      counterplay: "Idee: Suche Gegenspiel auf dem anderen Flügel.",
+      structure: "Idee: Die Bauernstruktur bestimmt die langfristigen Pläne.",
+      activity: "Idee: Bringe deine Figuren ins Spiel und vermeide Leerlauf.",
+    },
     title: "Geführte Lektionen",
     subtitle: "Eröffnungen, Verteidigungen und Gambits Schritt für Schritt erklärt",
     eyebrow: "Geführte Lektionen",

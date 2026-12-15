@@ -465,6 +465,7 @@ export default {
       "credit": "Image: {artist} · {license}",
       "note": "Educational texts based on encyclopaedic sources. Each image links to its Wikimedia Commons page with author and licence.",
       "entries": {
+"steinitz": {"role": "First world champion", "title": "From Vienna to New York", "body": "Born in Prague and trained in Vienna, Steinitz was world champion from 1886 to 1894. He replaced romantic attacks with positional play and the accumulation of small advantages.", "fact": "He argued that an attack must be justified by a concrete advantage."}, "botvinnik": {"role": "Soviet patriarch", "title": "The school of method", "body": "World champion in three spells (1948–1957, 1958–1960 and 1961–1963), he trained generations of grandmasters and championed rigorous technical study.", "fact": "He combined chess with a career as an electrical engineer."}, "tal": {"role": "Wizard of Riga", "title": "Sacrifice as a language", "body": "World champion in 1960 after beating Botvinnik, he fascinated fans with his sacrifices and attacking chess. His style influenced an entire generation.", "fact": "He was nicknamed the Wizard of Riga for his tactical creativity."}, "polgar": {"role": "Record breaker", "title": "The greatest female player", "body": "The Hungarian challenged the world’s best from childhood and reached number eight in the overall ranking. She beat several world champions and showed that talent knows no gender.", "fact": "She is the only woman to have been ranked among the world’s top ten players."},
           "libroJuegos": {
               "role": "Medieval manuscript",
               "title": "Chess reaches Europe",
@@ -516,6 +517,30 @@ export default {
       }
   },
   lessons: {
+    intro: "You are in {name}. Pick a variation or move any piece on the board to explore.",
+    introWhy: "Openings are trees: every opponent move opens different replies. Start with the main line and try board alternatives to understand why some work and others do not.",
+    branchesCount: "{count} branches",
+    historyCount: "{count} moves explored",
+    variants: "Variations from this position",
+    mainLine: "Main line",
+    sideLine: "Variation",
+    boardHint: "Move a piece on the board to try another move: if it is not in the theory, the tutor will evaluate it with Stockfish.",
+    backToTheory: "Back to theory",
+    freeEvaluating: "Evaluating your move with Stockfish…",
+    freeMove: "Your move {san}:",
+    sources: "References and lessons",
+    ideas: {
+      center: "Idea: control the centre and open lines for your pieces.",
+      develop: "Idea: develop a piece and prepare to castle.",
+      kingSafety: "Idea: prioritise king safety and coordination.",
+      tactics: "Idea: look for concrete threats before following a plan.",
+      transpose: "Idea: this line can transpose into another known opening.",
+      gambit: "Idea: the gambit gives material for time and activity.",
+      space: "Idea: gain space to restrict the opponent’s pieces.",
+      counterplay: "Idea: look for counterplay on the other wing.",
+      structure: "Idea: the pawn structure decides long-term plans.",
+      activity: "Idea: activate your pieces and avoid drifting.",
+    },
     title: "Guided lessons",
     subtitle: "Openings, defences and gambits explained step by step",
     eyebrow: "Guided lessons",

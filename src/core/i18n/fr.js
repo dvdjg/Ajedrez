@@ -465,6 +465,7 @@ export default {
       "credit": "Image : {artist} · {license}",
       "note": "Textes de vulgarisation fondés sur des sources encyclopédiques. Chaque image renvoie à sa fiche Wikimedia Commons avec auteur et licence.",
       "entries": {
+"steinitz": {"role": "Premier champion du monde", "title": "De Vienne à New York", "body": "Né à Prague et formé à Vienne, Steinitz fut champion du monde de 1886 à 1894. Il remplaça l’attaque romantique par le jeu positionnel et l’accumulation de petits avantages.", "fact": "Il soutenait que l’attaque doit être justifiée par un avantage concret."}, "botvinnik": {"role": "Patriarche soviétique", "title": "L’école de la méthode", "body": "Champion du monde en trois périodes (1948–1957, 1958–1960 et 1961–1963), il forma des générations de grands maîtres et défendit l’étude rigoureuse de la technique.", "fact": "Il mena de front les échecs et une carrière d’ingénieur électricien."}, "tal": {"role": "Magicien de Riga", "title": "Le sacrifice comme langage", "body": "Champion du monde en 1960 après avoir battu Botvinnik, il fascina par ses sacrifices et son jeu d’attaque. Son style influença toute une génération.", "fact": "On le surnommait le Magicien de Riga pour sa créativité tactique."}, "polgar": {"role": "Briseuse de records", "title": "La meilleure joueuse de l’histoire", "body": "Hongroise, elle défia les meilleurs mondiaux dès l’enfance et atteignit le huitième rang du classement général. Elle battit plusieurs champions du monde et montra que le talent ignore le genre.", "fact": "C’est la seule femme à avoir figuré parmi les dix meilleurs joueurs du monde."},
           "libroJuegos": {
               "role": "Manuscrit médiéval",
               "title": "Les échecs arrivent en Europe",
@@ -516,6 +517,30 @@ export default {
       }
   },
   lessons: {
+    intro: "Vous êtes dans {name}. Choisissez une variante ou déplacez une pièce sur l’échiquier pour explorer.",
+    introWhy: "Les ouvertures sont des arbres : chaque coup adverse ouvre des réponses différentes. Commencez par la ligne principale et essayez les alternatives sur l’échiquier pour comprendre pourquoi certaines marchent et d’autres non.",
+    branchesCount: "{count} branches",
+    historyCount: "{count} coups explorés",
+    variants: "Variantes de cette position",
+    mainLine: "Ligne principale",
+    sideLine: "Variante",
+    boardHint: "Déplacez une pièce sur l’échiquier pour essayer un autre coup : s’il n’est pas dans la théorie, le tuteur l’évaluera avec Stockfish.",
+    backToTheory: "Retour à la théorie",
+    freeEvaluating: "Évaluation de votre coup avec Stockfish…",
+    freeMove: "Votre coup {san} :",
+    sources: "Références et leçons",
+    ideas: {
+      center: "Idée : contrôlez le centre et ouvrez des lignes à vos pièces.",
+      develop: "Idée : développez une pièce et préparez le roque.",
+      kingSafety: "Idée : privilégiez la sécurité du roi et la coordination.",
+      tactics: "Idée : cherchez des menaces concrètes avant de suivre un plan.",
+      transpose: "Idée : cette ligne peut transposer vers une autre ouverture connue.",
+      gambit: "Idée : le gambit donne du matériel contre du temps et de l’activité.",
+      space: "Idée : gagnez de l’espace pour limiter les pièces adverses.",
+      counterplay: "Idée : cherchez du contre-jeu sur l’autre aile.",
+      structure: "Idée : la structure de pions décide des plans à long terme.",
+      activity: "Idée : activez vos pièces et évitez de dériver.",
+    },
     title: "Leçons guidées",
     subtitle: "Ouvertures, défenses et gambits commentés pas à pas",
     eyebrow: "Leçons guidées",

@@ -1,55 +1,65 @@
 /**
  * @file src/ui/lessonsView.js
- * @summary Lecciones guiadas: tablero, reproducción con pausa, explicaciones, preguntas y evaluación de alternativas.
- * @requires ChessBoard, lessons, coach, Analyst de App, i18n y componentes.
+ * @summary Lecciones guiadas en árbol: tablero interactivo, variantes, evaluación de jugadas libres y narración.
+ * @requires ChessBoard, lessons, coach, quality, openings, Analyst de App, i18n y componentes.
  * @usedBy App.
  * @see docs/REFERENCIA_CODIGO.md
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
-import { buildLessonSteps, getLesson, LESSONS, lessonTitle, moveLabel } from '../core/lessons.js';
+import { describeMove } from '../core/coach.js';
+import { findBranch, getLesson, getMainLine, LESSONS, lessonTitle, moveLabel, START_FEN } from '../core/lessons.js';
+import { detectOpening } from '../core/openings.js';
+import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { t } from '../core/i18n/index.js';
-import { showToast } from './components.js';
+import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
-import { applyBoardAppearance, evalTextFromAnalysis } from './render.js';
+import { applyBoardAppearance } from './render.js';
 
-const AUTOPLAY_MS = 2800;
+const AUTOPLAY_MS = 3200;
 
-/** Vista de lecciones guiadas con reproducción pausable y evaluación Stockfish de alternativas. */
+/**
+ * Lecciones con árbol de variantes. El tablero acepta cualquier jugada legal:
+ * si pertenece al árbol se sigue la teoría; si no, Stockfish la evalúa y el tutor la comenta.
+ */
 export class LessonsView {
   constructor(app) {
     this.app = app;
-    this.root = document.getElementById('screen-lessons');
-    this.boardEl = document.getElementById('lessons-board');
     this.listEl = document.getElementById('lessons-list');
+    this.boardEl = document.getElementById('lessons-board');
     this.titleEl = document.getElementById('lessons-lesson-title');
     this.kindEl = document.getElementById('lessons-lesson-kind');
     this.counterEl = document.getElementById('lessons-counter');
     this.stepEl = document.getElementById('lessons-step-text');
+    this.branchesEl = document.getElementById('lessons-branches');
     this.whyEl = document.getElementById('lessons-why-text');
-    this.altSelect = document.getElementById('lessons-alt-move');
-    this.altButton = document.getElementById('lessons-eval-alt');
-    this.altResultEl = document.getElementById('lessons-alt-result');
+    this.freeResultEl = document.getElementById('lessons-free-result');
+    this.sourcesEl = document.getElementById('lessons-sources');
     this.prevButton = document.getElementById('lessons-prev');
     this.nextButton = document.getElementById('lessons-next');
     this.playButton = document.getElementById('lessons-play');
     this.whyButton = document.getElementById('lessons-why');
     this.listenButton = document.getElementById('lessons-listen');
+    this.theoryButton = document.getElementById('lessons-theory');
     this.lessonId = LESSONS[0].id;
-    this.stepIndex = 0;
-    this.steps = [];
+    this.history = [];
+    this.tree = null;
     this.playing = false;
     this.timer = null;
     this.whyOpen = false;
-    this.altResult = '';
-    this.analyzing = false;
+    this.evaluating = false;
+    this.promotionOpen = false;
+    this.currentStepText = '';
+    this.currentWhyText = '';
     this.board = new ChessBoard(this.boardEl, {
-      interactive: false,
+      interactive: true,
       orientation: 'w',
       showCoordinates: true,
       pieceSet: getSettings().pieceSet,
       animate: true,
+      onSelect: (square) => this.handleSelect(square),
+      onMove: (move) => this.handleBoardMove(move),
     });
     this.applyAppearance();
     this.bind();
@@ -67,34 +77,33 @@ export class LessonsView {
     this.playButton.addEventListener('click', () => this.togglePlay());
     this.whyButton.addEventListener('click', () => this.showWhy());
     this.listenButton.addEventListener('click', () => this.listen());
-    this.altButton.addEventListener('click', () => this.evaluateAlternative());
-    this.altSelect.addEventListener('change', () => {
-      this.altResult = '';
-      this.renderAltResult();
+    this.theoryButton.addEventListener('click', () => this.backToTheory());
+    this.branchesEl.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-branch-san]');
+      if (!button) return;
+      this.playBranch(button.dataset.branchSan);
     });
   }
 
   activate() {
     this.applyAppearance();
-    this.rebuild();
-    this.renderLessonList();
-    this.renderStep(false);
+    this.selectLesson(this.lessonId);
   }
 
   deactivate() {
     this.pause();
+    this.stopSpeech();
   }
 
   refresh() {
     this.applyAppearance();
-    this.renderStep(false);
+    this.renderStep({ animate: false });
   }
 
   refreshLanguage() {
     this.applyAppearance();
-    this.rebuild();
     this.renderLessonList();
-    this.renderStep(false);
+    this.renderStep({ animate: false });
   }
 
   refreshAppearance() {
@@ -105,27 +114,31 @@ export class LessonsView {
     applyBoardAppearance(this.boardEl, getSettings(), this.board);
   }
 
-  rebuild() {
-    const lesson = getLesson(this.lessonId);
-    this.steps = buildLessonSteps(lesson);
-    this.stepIndex = Math.min(this.stepIndex, Math.max(0, this.steps.length - 1));
+  stopSpeech() {
+    this.app.speech?.cancel?.();
   }
 
   selectLesson(id) {
     this.pause();
+    this.stopSpeech();
     this.lessonId = getLesson(id).id;
-    this.stepIndex = 0;
+    this.history = [];
+    this.tree = getLesson(this.lessonId).tree;
     this.whyOpen = false;
-    this.altResult = '';
-    this.rebuild();
+    this.evaluating = false;
     this.renderLessonList();
-    this.renderStep(true);
+    this.renderStep({ animate: false });
   }
 
   kindKey(lesson) {
     if (lesson.kind === 'defense') return 'lessons.kindDefense';
     if (lesson.kind === 'gambit') return 'lessons.kindGambit';
     return 'lessons.kindOpening';
+  }
+
+  countBranches(branches) {
+    if (!branches?.length) return 0;
+    return branches.reduce((total, branch) => total + 1 + this.countBranches(branch.children), 0);
   }
 
   renderLessonList() {
@@ -142,68 +155,287 @@ export class LessonsView {
       title.textContent = lessonTitle(lesson);
       const meta = document.createElement('span');
       meta.className = 'lesson-item-meta';
-      meta.textContent = t('lessons.movesCount', { count: lesson.moves.length });
+      meta.textContent = t('lessons.branchesCount', { count: this.countBranches(lesson.tree) });
       button.append(eyebrow, title, meta);
       this.listEl.append(button);
     }
   }
 
-  renderStep(animate = false) {
-    const step = this.steps[this.stepIndex];
-    if (!step) return;
-    const lesson = getLesson(this.lessonId);
-    this.board.setPosition(step.fenAfter, { animate });
-    this.board.setLastMove({ from: step.from, to: step.to });
-    const probe = new Chess(step.fenAfter);
-    if (probe.inCheck()) {
-      this.board.setCheck(findKingSquare(probe, probe.turn()));
-    } else {
-      this.board.setCheck(null);
+  get lesson() {
+    return getLesson(this.lessonId);
+  }
+
+  currentFen() {
+    const last = this.history[this.history.length - 1];
+    return last ? last.fenAfter : (this.lesson.startFen ?? START_FEN);
+  }
+
+  recomputeTree() {
+    let branches = this.lesson.tree;
+    for (const item of this.history) {
+      const branch = branches ? findBranch(branches, item.san) : null;
+      branches = branch ? branch.children : null;
     }
+    this.tree = branches;
+  }
+
+  describeHistoryItem(item, level, quality = null) {
+    return describeMove({
+      move: item.move,
+      fenBefore: item.fenBefore,
+      fenAfter: item.fenAfter,
+      ply: item.ply,
+      quality,
+      beforeAnalysis: null,
+      opening: item.opening,
+      previousOpening: item.previousOpening,
+      playerColor: null,
+      commentaryLevel: level,
+    });
+  }
+
+  handleSelect(square) {
+    if (this.evaluating || this.promotionOpen) return;
+    const chess = new Chess(this.currentFen());
+    const moves = chess.moves({ square, verbose: true });
+    this.board.setLegalMoves(moves);
+  }
+
+  async handleBoardMove(payload) {
+    if (this.evaluating || this.promotionOpen) return;
+    this.pause();
+    const fenBefore = this.currentFen();
+    const chess = new Chess(fenBefore);
+    let promotion = payload.promotion;
+    if (payload.needsPromotion) {
+      this.promotionOpen = true;
+      this.board.setInteractive(false);
+      promotion = await promotionDialog(chess.turn(), getSettings().pieceSet);
+      this.promotionOpen = false;
+      if (!promotion) {
+        this.board.setInteractive(true);
+        this.renderStep({ animate: false });
+        return;
+      }
+    }
+    let move;
+    try {
+      move = chess.move({ from: payload.from, to: payload.to, promotion });
+    } catch {
+      move = null;
+    }
+    if (!move) {
+      this.app.playSound?.('illegal');
+      this.renderStep({ animate: false });
+      return;
+    }
+    this.commitMove(move, fenBefore, chess.fen());
+  }
+
+  playBranch(san, { keepPlaying = false } = {}) {
+    if (this.evaluating) return;
+    if (!keepPlaying) this.pause();
+    const fenBefore = this.currentFen();
+    const chess = new Chess(fenBefore);
+    let move;
+    try {
+      move = chess.move(san);
+    } catch {
+      move = null;
+    }
+    if (!move) return;
+    this.commitMove(move, fenBefore, chess.fen());
+  }
+
+  commitMove(move, fenBefore, fenAfter) {
+    const branch = this.tree ? findBranch(this.tree, move.san) : null;
+    const previousSan = this.history.map((item) => item.san);
+    const previousOpening = previousSan.length ? detectOpening(previousSan) : null;
+    const opening = detectOpening([...previousSan, move.san]);
+    const item = {
+      san: move.san,
+      color: move.color,
+      ply: this.history.length,
+      from: move.from,
+      to: move.to,
+      move: { ...move, before: fenBefore, after: fenAfter },
+      fenBefore,
+      fenAfter,
+      opening,
+      previousOpening,
+      inTree: Boolean(branch),
+      idea: branch?.idea ?? null,
+      freeText: null,
+    };
+    this.history.push(item);
+    this.tree = branch ? branch.children : null;
+    this.whyOpen = false;
+    this.renderStep({ animate: true, narrate: Boolean(branch) });
+    if (!branch) this.evaluateFreeMove(item);
+  }
+
+  async evaluateFreeMove(item) {
+    const targetLength = this.history.length;
+    this.evaluating = true;
+    this.board.setInteractive(false);
+    this.freeResultEl.hidden = false;
+    this.freeResultEl.textContent = t('lessons.freeEvaluating');
+    try {
+      const analyst = await this.app.ensureAnalyst();
+      const [before, after] = await Promise.all([
+        analyst.analyze(item.fenBefore, { profile: 'game', priority: 8 }),
+        analyst.analyze(item.fenAfter, { profile: 'game', priority: 8 }),
+      ]);
+      if (this.history.length !== targetLength || this.history[targetLength - 1] !== item) return;
+      const quality = classifyMove({
+        before,
+        after,
+        move: item.move,
+        fenBefore: item.fenBefore,
+        fenAfter: item.fenAfter,
+      });
+      const explanation = this.describeHistoryItem(item, 'extended', quality);
+      item.freeText = `${t('lessons.freeMove', { san: item.san })} ${explanation}`;
+      item.quality = quality;
+      this.evaluating = false;
+      this.freeResultEl.hidden = false;
+      this.freeResultEl.textContent = item.freeText;
+      if (this.app.speech) this.app.speak(item.freeText, { silent: true });
+      this.renderStep({ animate: false });
+    } catch (error) {
+      console.error(error);
+      if (this.history.length === targetLength) {
+        this.freeResultEl.textContent = t('lessons.error');
+        showToast(t('lessons.error'), 'error');
+      }
+    } finally {
+      this.evaluating = false;
+      if (this.promotionOpen === false) this.board.setInteractive(true);
+    }
+  }
+
+  renderStep({ animate = false, narrate = false } = {}) {
+    const lesson = this.lesson;
+    const step = this.history[this.history.length - 1] ?? null;
+    const chess = new Chess(this.currentFen());
+    this.board.setPosition(chess.fen(), { animate });
+    if (step) {
+      this.board.setLastMove({ from: step.from, to: step.to });
+    } else {
+      this.board.setLastMove(null);
+    }
+    if (chess.inCheck()) this.board.setCheck(findKingSquare(chess, chess.turn()));
+    else this.board.setCheck(null);
     this.board.setArrows([]);
+    this.board.setLegalMoves([]);
+    this.board.setSelectableColor(chess.turn());
+    if (!this.evaluating) this.board.setInteractive(true);
+
     this.titleEl.textContent = lessonTitle(lesson);
     this.kindEl.textContent = t(this.kindKey(lesson));
-    this.counterEl.textContent = t('lessons.stepOf', {
-      current: this.stepIndex + 1,
-      total: this.steps.length,
-    });
+    this.counterEl.textContent = t('lessons.historyCount', { count: this.history.length });
+
     this.stepEl.innerHTML = '';
-    const badge = document.createElement('span');
-    badge.className = 'lesson-move-badge';
-    badge.textContent = moveLabel(step.san, step.color, step.ply);
-    const text = document.createElement('p');
-    text.textContent = step.text;
-    this.stepEl.append(badge, text);
-    this.whyEl.textContent = step.why;
+    if (!step) {
+      this.currentStepText = t('lessons.intro', { name: lessonTitle(lesson) });
+      this.currentWhyText = t('lessons.introWhy');
+      const intro = document.createElement('p');
+      intro.textContent = this.currentStepText;
+      this.stepEl.append(intro);
+    } else if (step.inTree) {
+      const text = this.describeHistoryItem(step, getSettings().commentaryLevel);
+      const idea = step.idea ? t(`lessons.ideas.${step.idea}`) : '';
+      this.currentStepText = idea ? `${text} ${idea}` : text;
+      this.currentWhyText = this.describeHistoryItem(step, 'extended');
+      const badge = document.createElement('span');
+      badge.className = 'lesson-move-badge';
+      badge.textContent = moveLabel(step.san, step.color, step.ply);
+      const body = document.createElement('p');
+      body.textContent = this.currentStepText;
+      this.stepEl.append(badge, body);
+    } else {
+      this.currentStepText = step.freeText || this.describeHistoryItem(step, getSettings().commentaryLevel);
+      this.currentWhyText = step.freeText || this.describeHistoryItem(step, 'extended');
+      const badge = document.createElement('span');
+      badge.className = 'lesson-move-badge is-free';
+      badge.textContent = moveLabel(step.san, step.color, step.ply);
+      const body = document.createElement('p');
+      body.textContent = this.currentStepText;
+      this.stepEl.append(badge, body);
+    }
+
+    this.whyEl.textContent = this.currentWhyText;
     this.whyEl.hidden = !this.whyOpen;
     this.whyButton.setAttribute('aria-expanded', String(this.whyOpen));
     this.whyButton.classList.toggle('is-active', this.whyOpen);
-    this.prevButton.disabled = this.stepIndex <= 0;
-    this.nextButton.disabled = this.stepIndex >= this.steps.length - 1;
+
+    const hasMain = Boolean(this.tree?.length);
+    this.prevButton.disabled = this.history.length === 0;
+    this.nextButton.disabled = !hasMain;
+    this.theoryButton.hidden = !(this.history.some((item) => item.inTree) && step && !step.inTree);
     this.renderPlayButton();
-    this.renderAlternatives(step);
-    this.renderAltResult();
+    this.renderBranches(chess);
+    this.renderSources();
+    this.renderFreeResult(step);
+    if (narrate && step) this.speakCurrent();
   }
 
-  renderAlternatives(step) {
-    this.altSelect.innerHTML = '';
-    const placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = t('lessons.altChoose');
-    this.altSelect.append(placeholder);
-    for (const san of step.alternatives) {
-      const option = document.createElement('option');
-      option.value = san;
-      option.textContent = san;
-      this.altSelect.append(option);
+  renderBranches(chess) {
+    this.branchesEl.innerHTML = '';
+    if (!this.tree?.length) return;
+    const heading = document.createElement('h3');
+    heading.textContent = t('lessons.variants');
+    this.branchesEl.append(heading);
+    const list = document.createElement('div');
+    list.className = 'lesson-branches';
+    this.tree.forEach((branch, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'lesson-branch';
+      button.dataset.branchSan = branch.san;
+      const main = document.createElement('span');
+      main.className = 'lesson-branch-move';
+      main.textContent = moveLabel(branch.san, chess.turn(), this.history.length);
+      const note = document.createElement('span');
+      note.className = 'lesson-branch-note';
+      note.textContent = index === 0 ? t('lessons.mainLine') : t('lessons.sideLine');
+      button.append(main, note);
+      list.append(button);
+    });
+    this.branchesEl.append(list);
+  }
+
+  renderSources() {
+    this.sourcesEl.innerHTML = '';
+    const heading = document.createElement('h3');
+    heading.textContent = t('lessons.sources');
+    this.sourcesEl.append(heading);
+    const list = document.createElement('ul');
+    for (const source of this.lesson.sources ?? []) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = source.label;
+      item.append(link);
+      list.append(item);
     }
-    this.altSelect.disabled = !step.alternatives.length;
-    this.altSelect.value = '';
+    this.sourcesEl.append(list);
   }
 
-  renderAltResult() {
-    this.altResultEl.textContent = this.altResult;
-    this.altResultEl.hidden = !this.altResult;
+  renderFreeResult(step) {
+    if (!step || step.inTree) {
+      this.freeResultEl.hidden = true;
+      this.freeResultEl.textContent = '';
+      return;
+    }
+    this.freeResultEl.hidden = false;
+    if (this.evaluating) {
+      this.freeResultEl.textContent = t('lessons.freeEvaluating');
+    } else {
+      this.freeResultEl.textContent = step.freeText || t('lessons.freeEvaluating');
+    }
   }
 
   renderPlayButton() {
@@ -215,12 +447,31 @@ export class LessonsView {
 
   step(delta) {
     this.pause();
-    const next = this.stepIndex + delta;
-    if (next < 0 || next >= this.steps.length) return;
-    this.stepIndex = next;
+    if (delta < 0) {
+      if (!this.history.length) return;
+      this.history.pop();
+      this.recomputeTree();
+      this.whyOpen = false;
+      this.evaluating = false;
+      this.renderStep({ animate: true, narrate: this.history.length > 0 });
+      return;
+    }
+    const nextBranch = this.tree?.[0];
+    if (!nextBranch) return;
+    this.playBranch(nextBranch.san);
+  }
+
+  backToTheory() {
+    this.pause();
+    let lastInTree = -1;
+    this.history.forEach((item, index) => {
+      if (item.inTree) lastInTree = index;
+    });
+    this.history = this.history.slice(0, Math.max(0, lastInTree + 1));
+    this.recomputeTree();
     this.whyOpen = false;
-    this.altResult = '';
-    this.renderStep(true);
+    this.evaluating = false;
+    this.renderStep({ animate: true, narrate: false });
   }
 
   togglePlay() {
@@ -228,24 +479,19 @@ export class LessonsView {
       this.pause();
       return;
     }
-    if (this.stepIndex >= this.steps.length - 1) {
-      this.stepIndex = 0;
-      this.whyOpen = false;
-      this.altResult = '';
-      this.renderStep(true);
+    if (!this.tree?.length) {
+      this.selectLesson(this.lessonId);
     }
     this.playing = true;
     this.renderPlayButton();
     this.timer = window.setInterval(() => {
-      if (this.stepIndex >= this.steps.length - 1) {
+      const nextBranch = this.tree?.[0];
+      if (!nextBranch) {
         this.pause();
         return;
       }
-      this.stepIndex += 1;
-      this.whyOpen = false;
-      this.altResult = '';
-      this.renderStep(true);
-      if (this.stepIndex >= this.steps.length - 1) this.pause();
+      this.playBranch(nextBranch.san, { keepPlaying: true });
+      if (!this.tree?.length) this.pause();
     }, AUTOPLAY_MS);
   }
 
@@ -258,75 +504,36 @@ export class LessonsView {
     }
   }
 
+  speakCurrent() {
+    if (!getSettings().speechEnabled || !this.currentStepText) return;
+    this.app.speak(this.currentStepText, { silent: true });
+  }
+
   showWhy() {
-    const step = this.steps[this.stepIndex];
-    if (!step) return;
+    const step = this.history[this.history.length - 1];
+    if (!step) {
+      this.whyOpen = true;
+      this.whyEl.textContent = t('lessons.introWhy');
+      this.whyEl.hidden = false;
+      this.whyButton.setAttribute('aria-expanded', 'true');
+      this.whyButton.classList.add('is-active');
+      this.app.speak(t('lessons.introWhy'), { silent: true });
+      return;
+    }
     this.pause();
     this.whyOpen = true;
-    this.whyEl.textContent = step.why;
+    this.whyEl.textContent = this.currentWhyText;
     this.whyEl.hidden = false;
     this.whyButton.setAttribute('aria-expanded', 'true');
     this.whyButton.classList.add('is-active');
-    this.app.speak(step.why, { silent: true });
+    this.app.speak(this.currentWhyText, { silent: true });
   }
 
   listen() {
-    const step = this.steps[this.stepIndex];
-    if (!step) return;
     this.pause();
-    this.app.speak(`${step.text} ${step.why}`, { silent: true });
+    const text = `${this.currentStepText} ${this.currentWhyText}`.trim();
+    this.app.speak(text, { silent: true });
   }
-
-  async evaluateAlternative() {
-    const step = this.steps[this.stepIndex];
-    const altSan = this.altSelect.value;
-    if (!step || !altSan || this.analyzing) return;
-    this.pause();
-    const lessonId = this.lessonId;
-    const stepIndex = this.stepIndex;
-    this.analyzing = true;
-    this.altButton.disabled = true;
-    this.altResult = t('lessons.analyzing');
-    this.renderAltResult();
-    try {
-      const analyst = await this.app.ensureAnalyst();
-      const lessonChess = new Chess(step.fenBefore);
-      lessonChess.move(step.san);
-      const altChess = new Chess(step.fenBefore);
-      altChess.move(altSan);
-      const [lessonAnalysis, altAnalysis] = await Promise.all([
-        analyst.analyze(lessonChess.fen(), { profile: 'game', priority: 7 }),
-        analyst.analyze(altChess.fen(), { profile: 'game', priority: 7 }),
-      ]);
-      if (this.lessonId !== lessonId || this.stepIndex !== stepIndex) return;
-      const lessonEval = evalTextFromAnalysis(lessonAnalysis);
-      const altEval = evalTextFromAnalysis(altAnalysis);
-      const diff = evalForMover(altAnalysis, step.color) - evalForMover(lessonAnalysis, step.color);
-      let verdict = 'lessons.altEqual';
-      if (diff > 35) verdict = 'lessons.altBetter';
-      else if (diff < -35) verdict = 'lessons.altWorse';
-      this.altResult = `${t('lessons.altLesson', { san: step.san, eval: lessonEval })} ${t('lessons.altChosen', { san: altSan, eval: altEval })} ${t(verdict)}`;
-      this.renderAltResult();
-      this.app.speak(this.altResult, { silent: true });
-    } catch (error) {
-      console.error(error);
-      if (this.lessonId === lessonId && this.stepIndex === stepIndex) {
-        this.altResult = t('lessons.error');
-        this.renderAltResult();
-        showToast(t('lessons.error'), 'error');
-      }
-    } finally {
-      this.analyzing = false;
-      this.altButton.disabled = false;
-    }
-  }
-}
-
-function evalForMover(analysis, color) {
-  const white = Number.isFinite(analysis?.mateForWhite)
-    ? (analysis.mateForWhite > 0 ? 1 : -1) * (100000 - Math.abs(analysis.mateForWhite) * 100)
-    : (analysis?.scoreWhiteCp ?? 0);
-  return color === 'w' ? white : -white;
 }
 
 function findKingSquare(chess, color) {
