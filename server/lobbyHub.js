@@ -160,6 +160,7 @@ export class LobbyHub {
 
   createLobby(socket, message) {
     const name = sanitizeName(message.name);
+    const startFen = this.validateStartFen(message.startFen);
     const code = this.generateCode();
     const member = this.createMember(name, socket, true);
     const lobby = {
@@ -169,7 +170,8 @@ export class LobbyHub {
       members: new Map([[member.id, member]]),
       order: [member.id],
       seats: { w: member.id, b: null },
-      chess: new Chess(),
+      startFen,
+      chess: this.createChess(startFen),
       started: false,
       result: null,
       gameVersion: 0,
@@ -420,8 +422,26 @@ export class LobbyHub {
     this.startGame(lobby);
   }
 
+  validateStartFen(value) {
+    if (!value) return null;
+    try {
+      const probe = new Chess(String(value));
+      return probe.fen() ? String(value) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  createChess(startFen) {
+    try {
+      return startFen ? new Chess(startFen) : new Chess();
+    } catch {
+      return new Chess();
+    }
+  }
+
   startGame(lobby) {
-    lobby.chess = new Chess();
+    lobby.chess = this.createChess(lobby.startFen);
     lobby.started = true;
     lobby.result = null;
     lobby.drawOffer = null;

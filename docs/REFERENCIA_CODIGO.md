@@ -447,6 +447,10 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 - `Chess960View`: modo opcional de ajedrez aleatorio de Fischer contra Stockfish. Usa el bundle `vendor/chessops/chess960.js` (reglas y enroque Chess960), `generate960Position` de `src/core/chess960.js`, `ChessBoard` y `App.ensurePlayEngine()`. Campos `pos`, `moves`, `engineBusy`, `gameToken`, `engine`; métodos `activate`, `deactivate`, `newGame`, `render`, `handleSelect`, `legalMovesFrom`, `handleBoardMove`, `applyUserMove`, `playMove`, `findMove`, `engineMove`, `ensureEngine`. El jugador puede elegir blancas, negras o aleatorio (`colorChoice` y `setColorChoice`); si juega con negras, Stockfish mueve primero. El motor conserva Stockfish actual y activa `UCI_Chess960`; el FEN se serializa con derechos de enroque de ajedrez aleatorio.
 - `src/core/chess960.js`: `generate960Position` crea una de las 960 disposiciones válidas (alfiles en colores opuestos, rey entre torres), devuelve FEN y posición chessops; reexporta `Chess`, `parseFen` y `makeFen`.
 
+### `src/core/startPositions.js`
+
+- `START_POSITIONS`: biblioteca de posiciones iniciales estándar (estándar, Ruy López, QGD, Gambito de Rey, Giuoco Piano). `isValidStartFen(fen)` valida con chess.js y `activeStartFen(settings)` resuelve el preset o la FEN personalizada del perfil. `Game` acepta `startFen`; `GameView.startNew` lo pasa al crear la partida; el servidor online acepta `startFen` validado con chess.js al crear la sala y lo reutiliza en `startGame`.
+
 ### `src/ui/historyView.js`
 
 - `HistoryView`: vista de historia del ajedrez; renderiza `HISTORY_ENTRIES` (`src/core/history.js`) como tarjetas con imagen WebP local, crédito enlazado a Wikimedia Commons, licencia, época, rol, título, cuerpo, curiosidad y enlace externo. Métodos `bind`, `activate`, `refresh`, `refreshLanguage`, `render`, `renderCard`. Los textos están en `history.*` de los seis diccionarios; los créditos y orígenes de las imágenes se documentan también en `assets/history/CREDITS.md`.

@@ -30,6 +30,9 @@ export class Game {
     this.tutorProfile = getTutor(options.tutorProfile ?? DEFAULT_TUTOR).id;
     this.timeControl = normalizeTimeControl(options.timeControl);
     this.chess = new Chess();
+    if (options.startFen) {
+      try { this.chess.load(String(options.startFen)); } catch { this.chess = new Chess(); }
+    }
     this.title = options.title ?? '';
     this.coachEntries = options.coachEntries ? cloneEntries(options.coachEntries) : [];
     this.termination = options.termination ?? null;

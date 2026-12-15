@@ -21,6 +21,7 @@ import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
+import { activeStartFen } from '../core/startPositions.js';
 import { formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
   confirmDialog,
@@ -170,6 +171,7 @@ export class GameView {
       playerColor: color,
       tutorProfile: options.tutorId ?? getSettings().preferredTutor,
       timeControl,
+      startFen: activeStartFen(getSettings()),
     });
     this.game = game;
     this.app.activeGame = game;

@@ -64,7 +64,7 @@ export class OnlineClient {
       this.connected = true;
       const identity = this.identity;
       this.send(identity.mode === 'create'
-        ? { type: 'create', name: identity.name }
+        ? { type: 'create', name: identity.name, startFen: identity.startFen }
         : identity.mode === 'join'
           // Al reconectar, la identidad ya es resume con el token recibido en joined.
         ? { type: 'join', code: identity.code, name: identity.name, token: identity.token }

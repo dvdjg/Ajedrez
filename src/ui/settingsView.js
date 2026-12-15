@@ -14,6 +14,7 @@ import { confirmDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 import { voiceMatchesLanguage } from './speech.js';
+import { isValidStartFen, START_POSITIONS } from '../core/startPositions.js';
 
 const PREVIEW_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O';
 
@@ -36,6 +37,9 @@ export class SettingsView {
     this.narratePlayer = document.getElementById('settings-narrate-player');
     this.commentaryLevel = document.getElementById('settings-commentary-level');
     this.updateChecks = document.getElementById('settings-update-checks');
+    this.startPositionSelect = document.getElementById('settings-start-position');
+    this.customFenInput = document.getElementById('settings-custom-fen');
+    this.applyFenButton = document.getElementById('settings-apply-fen');
     this.speechDownloadRow = document.getElementById('settings-speech-download-row');
     this.speechDownload = document.getElementById('settings-speech-download');
     this.speechDownloadLabel = document.getElementById('settings-speech-download-label');
@@ -87,6 +91,23 @@ export class SettingsView {
     }
     this.depthSelect.addEventListener('change', () => {
       updateSettings({ analysisDepth: this.depthSelect.value });
+    });
+    this.startPositionSelect.addEventListener('change', () => {
+      if (this.startPositionSelect.value === 'custom' && !isValidStartFen(this.customFenInput.value)) {
+        showToast(t('settings.startPositionInvalid'), 'info');
+        return;
+      }
+      updateSettings({ startPositionId: this.startPositionSelect.value });
+    });
+    this.applyFenButton.addEventListener('click', () => {
+      const fen = this.customFenInput.value.trim();
+      if (!isValidStartFen(fen)) {
+        showToast(t('settings.startPositionInvalid'), 'error');
+        return;
+      }
+      updateSettings({ startPositionId: 'custom', customStartFen: fen });
+      this.startPositionSelect.value = 'custom';
+      showToast(t('settings.startPositionSaved'), 'success');
     });
     this.speechToggle.addEventListener('change', () => {
       updateSettings({ speechEnabled: this.speechToggle.checked });
@@ -176,6 +197,8 @@ export class SettingsView {
     this.commentaryLevel.value = settings.commentaryLevel;
     this.speechToggle.checked = settings.speechEnabled;
     this.narratePlayer.checked = settings.narratePlayerMoves;
+    this.startPositionSelect.value = START_POSITIONS.some((item) => item.id === settings.startPositionId) || settings.startPositionId === 'custom' ? settings.startPositionId : 'standard';
+    this.customFenInput.value = settings.customStartFen || '';
     this.refreshSpeechVoices(settings);
     this.refreshSpeechDownload(settings);
     document.getElementById('settings-light-square').value = settings.customBoard.light;

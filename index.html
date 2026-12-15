@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.12">
+  <meta name="ajedrez-version" content="1.0.13">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -813,6 +813,23 @@
           </div>
         </section>
 
+        <section class="card settings-card" id="start-position-card">
+          <header class="card-head"><div><h2 data-i18n="settings.startPositionTitle">Posición inicial</h2><p data-i18n="settings.startPositionText">Elige una posición de biblioteca o define una FEN para tus partidas locales.</p></div><span class="card-icon"><svg class="ic"><use href="#i-target"></use></svg></span></header>
+          <div class="setting-row compact-row">
+            <div class="setting-label"><strong data-i18n="settings.startPositionLabel">Biblioteca del perfil</strong></div>
+            <label class="select-field"><select id="settings-start-position">
+              <option value="standard" data-i18n="startPositions.standard">Ajedrez estándar</option>
+              <option value="ruy-lopez" data-i18n="startPositions.ruyLopez">Ruy López tras 3.Bb5</option>
+              <option value="qgd" data-i18n="startPositions.qgd">Gambito de Dama rehusado tras 2...e6</option>
+              <option value="kings-gambit" data-i18n="startPositions.kingsGambit">Gambito de Rey tras 2.f4</option>
+              <option value="italian" data-i18n="startPositions.italian">Giuoco Piano tras 3...Bc5</option>
+              <option value="custom" data-i18n="settings.startPositionCustom">FEN personalizada</option>
+            </select></label>
+          </div>
+          <div class="field-row"><input class="text-input" id="settings-custom-fen" type="text" placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" data-i18n-placeholder="settings.startPositionPlaceholder"><button class="btn btn-secondary btn-sm" type="button" id="settings-apply-fen"><span data-i18n="settings.startPositionApply">Usar FEN</span></button></div>
+          <p class="field-help" data-i18n="settings.startPositionHelp">La posición se usará al iniciar partidas locales contra el motor o con tutor y al crear una sala online estándar.</p>
+        </section>
+
         <section class="card settings-card" id="speech-settings-card">
           <header class="card-head"><div><h2 data-i18n="settings.voiceTitle">Voz del tutor</h2></div><span class="card-icon"><svg class="ic"><use href="#i-volume"></use></svg></span></header>
           <div class="toggle-list">
@@ -860,7 +877,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.12</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.13</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

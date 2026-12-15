@@ -1,5 +1,5 @@
 {
-  "version": "ac8d4fcb0a90",
+  "version": "300c5a12438e",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -137,6 +137,7 @@
     "src/core/quality.js",
     "src/core/report.js",
     "src/core/settings.js",
+    "src/core/startPositions.js",
     "src/core/storage.js",
     "src/core/tutors.js",
     "src/core/util.js",

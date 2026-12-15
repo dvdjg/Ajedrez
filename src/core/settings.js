@@ -51,6 +51,8 @@ export const DEFAULT_SETTINGS = {
   preferredColor: 'w',
   preferredTime: 'none',
   preferredTutor: 'balanced',
+  startPositionId: 'standard',
+  customStartFen: '',
   speechEnabled: true,
   narratePlayerMoves: true,
   commentaryLevel: 'normal',

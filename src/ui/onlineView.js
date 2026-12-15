@@ -7,6 +7,7 @@
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
+import { activeStartFen } from '../core/startPositions.js';
 import { t } from '../core/i18n/index.js';
 import { getSettings } from '../core/settings.js';
 import { oppositeColor } from '../core/util.js';
@@ -342,7 +343,7 @@ export class OnlineView {
     const name = this.readName();
     this.nameInput.value = name;
     localStorage.setItem(NAME_KEY, name);
-    this.startEntry({ mode: 'create', name });
+    this.startEntry({ mode: 'create', name, startFen: activeStartFen(getSettings()) });
   }
 
   joinFromForm() {
