@@ -1,5 +1,5 @@
 {
-  "version": "2362955e11ad",
+  "version": "a9e48a4d7b5a",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -128,12 +128,16 @@
     "src/core/engine.js",
     "src/core/game.js",
     "src/core/history.js",
+    "src/core/i18n/ca.js",
     "src/core/i18n/de.js",
     "src/core/i18n/en.js",
     "src/core/i18n/es.js",
+    "src/core/i18n/eu.js",
     "src/core/i18n/fr.js",
+    "src/core/i18n/gl.js",
     "src/core/i18n/index.js",
     "src/core/i18n/it.js",
+    "src/core/i18n/ro.js",
     "src/core/i18n/ru.js",
     "src/core/lessons.js",
     "src/core/levels.js",

@@ -12,6 +12,10 @@ import fr from './fr.js';
 import de from './de.js';
 import it from './it.js';
 import ru from './ru.js';
+import ro from './ro.js';
+import ca from './ca.js';
+import gl from './gl.js';
+import eu from './eu.js';
 
 export const LANGUAGES = [
   { code: 'es', label: 'Español' },
@@ -20,9 +24,13 @@ export const LANGUAGES = [
   { code: 'de', label: 'Deutsch' },
   { code: 'it', label: 'Italiano' },
   { code: 'ru', label: 'Русский' },
+  { code: 'ro', label: 'Română' },
+  { code: 'ca', label: 'Català' },
+  { code: 'gl', label: 'Galego' },
+  { code: 'eu', label: 'Euskara' },
 ];
 
-const dictionaries = { es, en, fr, de, it, ru };
+const dictionaries = { es, en, fr, de, it, ru, ro, ca, gl, eu };
 const listeners = new Set();
 let current = 'es';
 
