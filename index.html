@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.16">
+  <meta name="ajedrez-version" content="1.0.17">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -214,6 +214,15 @@
         </section>
 
         <div class="home-side">
+          <button class="card feature-card feature-catalog" type="button" id="card-catalog">
+            <span class="feature-icon"><svg class="ic"><use href="#i-library"></use></svg></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="catalog.eyebrow">Catálogo guiado</span>
+              <strong data-i18n="catalog.homeTitle">Elige qué aprender o jugar</strong>
+              <span class="feature-text" data-i18n="catalog.homeText">Aperturas clásicas y modernas, gambitos, finales, partidas históricas y desafíos explicados con el tutor, listos para analizar o jugar desde la posición.</span>
+            </span>
+            <span class="feature-link"><span data-i18n="catalog.homeCta">Abrir catálogo</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+          </button>
           <button class="card feature-card feature-explorer" type="button" id="card-explorer">
             <span class="feature-icon"><svg class="ic"><use href="#i-globe"></use></svg></span>
             <span class="feature-body">
@@ -740,7 +749,6 @@
         <section class="card explorer-board-card">
           <div class="explorer-board-wrap"><div id="explorer-board"></div></div>
           <p class="explorer-status" id="explorer-status"></p>
-          <code class="explorer-fen" id="explorer-fen"></code>
         </section>
         <div class="explorer-side">
           <section class="card explorer-panel">
@@ -760,12 +768,54 @@
             </div>
           </section>
           <section class="card explorer-panel">
-            <h3 data-i18n="explorer.importTitle">Importar partida de Lichess</h3>
-            <p class="field-help" data-i18n="explorer.importHelp">Pega el ID o la URL de una partida pública de Lichess para abrirla en el análisis.</p>
-            <div class="field-row"><input class="text-input" id="explorer-pgn-input" type="text" placeholder="2R0nbIaL o https://lichess.org/2R0nbIaL" data-i18n-placeholder="explorer.importPlaceholder"><button class="btn btn-secondary btn-sm" type="button" id="explorer-import"><svg class="ic"><use href="#i-download"></use></svg><span data-i18n="explorer.import">Importar y analizar</span></button></div>
-            <p class="field-help" id="explorer-import-status"></p>
+            <h3 data-i18n="explorer.catalogTitle">¿Buscas una partida histórica o una apertura concreta?</h3>
+            <p class="field-help" data-i18n="explorer.catalogHelp">Abre el catálogo guiado para elegir por menús entre aperturas, gambitos, finales, partidas históricas y desafíos, sin escribir códigos ni posiciones.</p>
+            <button class="btn btn-secondary btn-sm" type="button" data-nav="catalog"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="explorer.catalogCta">Ir al catálogo guiado</span></button>
           </section>
+
         </div>
+      </div>
+    </section>
+
+    <section id="screen-catalog" class="screen">
+      <div class="screen-head">
+        <button class="icon-btn" type="button" id="catalog-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
+        <div class="screen-head-title">
+          <h1 data-i18n="catalog.title">Catálogo guiado</h1>
+          <p data-i18n="catalog.subtitle">Elige una categoría y descubre qué explicar, analizar o jugar</p>
+        </div>
+      </div>
+      <div id="catalog-categories" class="catalog-categories" role="menu"></div>
+      <div class="catalog-layout">
+        <aside class="card catalog-list-card">
+          <h2 data-i18n="catalog.choose">Elige una opción</h2>
+          <div id="catalog-items" class="catalog-items"></div>
+        </aside>
+        <section class="card catalog-detail-card" id="catalog-detail">
+          <div class="catalog-detail-head">
+            <div>
+              <span class="lesson-kind" id="catalog-level"></span>
+              <h2 id="catalog-title"></h2>
+              <p id="catalog-subtitle" class="field-help"></p>
+            </div>
+          </div>
+          <div class="catalog-board-wrap"><div id="catalog-board"></div></div>
+          <p id="catalog-description" class="catalog-description"></p>
+          <div class="catalog-tutor-box">
+            <h3 data-i18n="catalog.tutorTitle">Explicación del tutor</h3>
+            <p id="catalog-tutor-text"></p>
+            <button class="btn btn-ghost btn-sm" type="button" id="catalog-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="catalog.listen">Escuchar</span></button>
+          </div>
+          <div id="catalog-solution-row" class="catalog-solution-row" hidden>
+            <button class="btn btn-secondary btn-sm" type="button" id="catalog-solution"><span data-i18n="catalog.showSolution">Mostrar solución</span></button>
+            <p id="catalog-solution-text" class="lessons-why" hidden></p>
+          </div>
+          <div class="lessons-actions catalog-actions">
+            <button class="btn btn-primary btn-sm" type="button" id="catalog-analyze"><svg class="ic"><use href="#i-chart"></use></svg><span data-i18n="catalog.analyze">Analizar con Stockfish</span></button>
+            <button class="btn btn-secondary btn-sm" type="button" id="catalog-play"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="catalog.play">Jugar desde aquí</span></button>
+            <button class="btn btn-secondary btn-sm" type="button" id="catalog-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="catalog.tutorPlay">Jugar con tutor</span></button>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -932,7 +982,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.16</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.17</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

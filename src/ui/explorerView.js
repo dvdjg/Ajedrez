@@ -25,9 +25,6 @@ export class ExplorerView {
     this.statsEl = document.getElementById('explorer-stats');
     this.movesEl = document.getElementById('explorer-moves');
     this.tutorEl = document.getElementById('explorer-tutor');
-    this.fenEl = document.getElementById('explorer-fen');
-    this.pgnInput = document.getElementById('explorer-pgn-input');
-    this.importStatus = document.getElementById('explorer-import-status');
     this.chess = new Chess();
     this.stack = [];
     this.explorer = null;
@@ -56,7 +53,6 @@ export class ExplorerView {
     document.getElementById('explorer-play').addEventListener('click', () => this.playFromHere());
     document.getElementById('explorer-play-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
     document.getElementById('explorer-listen').addEventListener('click', () => this.listen());
-    document.getElementById('explorer-import').addEventListener('click', () => this.importPgn());
     this.movesEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-explorer-san]');
       if (button) this.playSan(button.dataset.explorerSan);
@@ -105,13 +101,11 @@ export class ExplorerView {
     const last = this.stack[this.stack.length - 1];
     this.board.setLastMove(last ? { from: last.from, to: last.to } : null);
     this.board.setCheck(chess.inCheck() ? findKingSquare(chess, chess.turn()) : null);
-    this.fenEl.textContent = chess.fen();
     this.statusEl.textContent = chess.isGameOver()
       ? t('explorer.gameOver')
       : t('explorer.turn', { color: t(chess.turn() === 'w' ? 'common.white' : 'common.black') });
     document.getElementById('explorer-back-move').disabled = !this.stack.length;
     document.getElementById('explorer-analyze').disabled = !this.stack.length;
-    this.importStatus.textContent = '';
     this.renderTutor();
     if (fetchStats) this.loadExplorer();
     else this.renderExplorer();

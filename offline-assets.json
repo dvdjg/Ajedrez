@@ -1,5 +1,5 @@
 {
-  "version": "e6a8257df914",
+  "version": "43cda7b7d871",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -118,6 +118,7 @@
     "index.html",
     "manifest.webmanifest",
     "src/core/analyst.js",
+    "src/core/catalog.js",
     "src/core/chess960.js",
     "src/core/coach.js",
     "src/core/endgames.js",
@@ -149,6 +150,7 @@
     "src/styles/screens.css",
     "src/ui/analysisView.js",
     "src/ui/board.js",
+    "src/ui/catalogView.js",
     "src/ui/chess960View.js",
     "src/ui/components.js",
     "src/ui/explorerView.js",
