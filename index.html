@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.19">
+  <meta name="ajedrez-version" content="1.0.20">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -803,15 +803,34 @@
             </div>
           </div>
           <div class="catalog-board-wrap"><div id="catalog-board"></div></div>
+          <div id="catalog-step-bar" class="catalog-step-bar" hidden>
+            <span class="lesson-counter" id="catalog-step-counter"></span>
+            <div class="lessons-actions">
+              <button class="btn btn-ghost btn-sm" type="button" id="catalog-step-start"><span data-i18n="catalog.stepStart">Inicio</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="catalog-step-prev"><svg class="ic"><use href="#i-chevron-left"></use></svg><span data-i18n="catalog.stepPrev">Anterior</span></button>
+              <button class="btn btn-primary btn-sm" type="button" id="catalog-step-play"><svg class="ic"><use href="#i-play"></use></svg><span data-i18n="catalog.playSteps">Reproducir</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="catalog-step-next"><span data-i18n="catalog.stepNext">Siguiente</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="catalog-step-end"><span data-i18n="catalog.stepEnd">Final</span></button>
+            </div>
+          </div>
           <p id="catalog-description" class="catalog-description"></p>
           <div class="catalog-tutor-box">
             <h3 data-i18n="catalog.tutorTitle">Explicación del tutor</h3>
+            <span id="catalog-step-move" class="lesson-move-badge" hidden></span>
             <p id="catalog-tutor-text"></p>
             <button class="btn btn-ghost btn-sm" type="button" id="catalog-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="catalog.listen">Escuchar</span></button>
           </div>
           <div id="catalog-solution-row" class="catalog-solution-row" hidden>
             <button class="btn btn-secondary btn-sm" type="button" id="catalog-solution"><span data-i18n="catalog.showSolution">Mostrar solución</span></button>
             <p id="catalog-solution-text" class="lessons-why" hidden></p>
+          </div>
+          <div class="catalog-continuation-box">
+            <h3 data-i18n="catalog.continuationTitle">Cómo continuar según el rival</h3>
+            <p id="catalog-continuation-text"></p>
+          </div>
+          <div class="catalog-review-box" id="catalog-review-section">
+            <h3 data-i18n="catalog.reviewTitle">Reseña histórica y curiosidades</h3>
+            <p id="catalog-review-text"></p>
           </div>
           <div class="lessons-actions catalog-actions">
             <button class="btn btn-primary btn-sm" type="button" id="catalog-analyze"><svg class="ic"><use href="#i-chart"></use></svg><span data-i18n="catalog.analyze">Analizar con Stockfish</span></button>
@@ -985,7 +1004,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.19</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.20</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

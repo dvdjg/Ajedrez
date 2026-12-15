@@ -1,31 +1,38 @@
 /**
  * @file src/ui/catalogView.js
- * @summary Catálogo guiado con menús y submenús: aperturas, gambitos, finales, historia y desafíos.
- * @requires catalog, Chess, coach, openings, ChessBoard, App y componentes.
+ * @summary Catálogo guiado: menús, recorrido explicado jugada a jugada, reseñas, continuación y acciones.
+ * @requires catalog, catalogNotes, Chess, coach, openings, ChessBoard, App y componentes.
  * @usedBy App.
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { Game } from '../core/game.js';
 import { CATALOG_CATEGORIES, CATALOG_ITEMS } from '../core/catalog.js';
+import { CATALOG_NOTES } from '../core/catalogNotes.js';
 import { describeMove } from '../core/coach.js';
 import { detectOpening } from '../core/openings.js';
 import { getSettings } from '../core/settings.js';
-import { t } from '../core/i18n/index.js';
+import { piece, t } from '../core/i18n/index.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 
-/** Vista de catálogo con categorías, fichas y acciones de análisis, tutor y juego. */
+const AUTOPLAY_MS = 3200;
+
+/** Vista de catálogo con submenús, recorrido explicado, reseñas y acciones de análisis/juego. */
 export class CatalogView {
   constructor(app) {
     this.app = app;
     this.categoriesEl = document.getElementById('catalog-categories');
     this.itemsEl = document.getElementById('catalog-items');
-    this.detailEl = document.getElementById('catalog-detail');
     this.boardEl = document.getElementById('catalog-board');
     this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
     this.solutionShown = false;
+    this.steps = [];
+    this.stepIndex = 0;
+    this.playing = false;
+    this.timer = null;
+    this.currentTutorText = '';
     this.board = new ChessBoard(this.boardEl, {
       interactive: false,
       orientation: 'w',
@@ -42,32 +49,38 @@ export class CatalogView {
     this.categoriesEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-catalog-category]');
       if (!button) return;
+      this.pause();
       this.categoryId = button.dataset.catalogCategory;
       this.itemId = null;
-      this.renderItems();
       this.renderCategories();
       this.selectFirstItem();
     });
     this.itemsEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-catalog-item]');
       if (!button) return;
-      this.itemId = button.dataset.catalogItem;
-      this.solutionShown = false;
-      this.renderItems();
-      this.renderDetail();
+      this.selectItem(button.dataset.catalogItem);
     });
     document.getElementById('catalog-analyze').addEventListener('click', () => this.analyze());
     document.getElementById('catalog-play').addEventListener('click', () => this.playFromHere('engine'));
     document.getElementById('catalog-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
     document.getElementById('catalog-listen').addEventListener('click', () => this.app.speak(this.currentTutorText, { silent: true }));
     document.getElementById('catalog-solution').addEventListener('click', () => this.showSolution());
+    document.getElementById('catalog-step-prev').addEventListener('click', () => this.goToStep(this.stepIndex - 1, true));
+    document.getElementById('catalog-step-next').addEventListener('click', () => this.goToStep(this.stepIndex + 1, true));
+    document.getElementById('catalog-step-start').addEventListener('click', () => this.goToStep(0, true));
+    document.getElementById('catalog-step-end').addEventListener('click', () => this.goToStep(this.steps.length, true));
+    document.getElementById('catalog-step-play').addEventListener('click', () => this.togglePlay());
   }
 
   activate() {
     this.applyAppearance();
     this.renderCategories();
-    this.renderItems();
     this.selectFirstItem();
+  }
+
+  deactivate() {
+    this.pause();
+    this.app.speech?.cancel?.();
   }
 
   refresh() {
@@ -100,8 +113,17 @@ export class CatalogView {
 
   selectFirstItem() {
     const first = this.currentItems[0];
-    this.itemId = first?.id ?? null;
+    if (first) this.selectItem(first.id);
+  }
+
+  selectItem(id) {
+    this.pause();
+    this.app.speech?.cancel?.();
+    this.itemId = getItem(id).id;
     this.solutionShown = false;
+    const item = this.currentItem;
+    this.steps = this.buildSteps(item);
+    this.stepIndex = item.fen ? 0 : this.steps.length;
     this.renderItems();
     this.renderDetail();
   }
@@ -157,76 +179,203 @@ export class CatalogView {
     }
   }
 
-  buildPosition(item) {
+  buildSteps(item) {
+    const steps = [];
+    if (!item?.moves || item.fen) return steps;
     const chess = new Chess();
-    let lastMove = null;
-    if (item.fen) {
-      chess.load(item.fen);
-    } else {
-      for (const san of String(item.moves ?? '').split(/\s+/).filter(Boolean)) {
-        const before = chess.fen();
-        const move = chess.move(san);
-        lastMove = { ...move, before, after: chess.fen() };
+    const sans = String(item.moves).split(/\s+/).filter(Boolean);
+    sans.forEach((san, ply) => {
+      const before = chess.fen();
+      const historyBefore = chess.history();
+      let move;
+      try {
+        move = chess.move(san);
+      } catch {
+        return;
       }
+      const after = chess.fen();
+      const opening = detectOpening(chess.history());
+      const previousOpening = historyBefore.length ? detectOpening(historyBefore) : null;
+      const text = describeMove({
+        move: { ...move, before, after },
+        fenBefore: before,
+        fenAfter: after,
+        ply,
+        quality: null,
+        beforeAnalysis: null,
+        opening,
+        previousOpening,
+        playerColor: null,
+        commentaryLevel: 'extended',
+      });
+      steps.push({
+        san: move.san,
+        color: move.color,
+        from: move.from,
+        to: move.to,
+        ply,
+        before,
+        after,
+        text,
+        history: chess.history(),
+      });
+    });
+    return steps;
+  }
+
+  chessAtStep(item) {
+    if (item.fen) {
+      const chess = new Chess();
+      chess.load(item.fen);
+      return chess;
     }
-    return { chess, lastMove };
+    const chess = new Chess();
+    for (const step of this.steps.slice(0, this.stepIndex)) chess.move(step.san);
+    return chess;
+  }
+
+  friendlyMoveName(san) {
+    const clean = String(san ?? '').replace(/[+#]/g, '');
+    if (clean.startsWith('O-O-O')) return t('explorer.castleLong');
+    if (clean.startsWith('O-O')) return t('explorer.castleShort');
+    const letter = /^[NBRQK]/.test(clean) ? clean[0] : 'p';
+    const rest = letter === 'p' ? clean : clean.slice(1);
+    const capture = rest.includes('x');
+    const target = rest.replace('x', '').match(/[a-h][1-8]/)?.[0] ?? '';
+    const raw = piece(letter.toLowerCase(), 'nom');
+    const stripped = String(raw).replace(/^(el|la|los|las|le|les|the|der|die|das|il|lo)\s+/i, '');
+    const name = stripped.charAt(0).toUpperCase() + stripped.slice(1);
+    return capture ? t('explorer.moveCapture', { piece: name, square: target }) : t('explorer.moveTo', { piece: name, square: target });
   }
 
   renderDetail() {
     const item = this.currentItem;
     if (!item) return;
-    const { chess, lastMove } = this.buildPosition(item);
+    const chess = this.chessAtStep(item);
+    const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] : null;
     this.board.setPosition(chess.fen(), { animate: false });
-    this.board.setLastMove(lastMove ? { from: lastMove.from, to: lastMove.to } : null);
+    this.board.setLastMove(step ? { from: step.from, to: step.to } : null);
     this.board.setCheck(chess.inCheck() ? findKingSquare(chess, chess.turn()) : null);
     this.currentPosition = chess;
     this.currentItemData = item;
-    this.currentTutorText = this.buildTutorText(item, chess, lastMove);
+
+    if (item.fen) {
+      this.currentTutorText = item.description;
+    } else if (!step) {
+      this.currentTutorText = t('catalog.startText');
+    } else if (this.stepIndex === this.steps.length) {
+      this.currentTutorText = `${step.text} ${item.description}`;
+    } else {
+      this.currentTutorText = step.text;
+    }
+
     document.getElementById('catalog-title').textContent = item.title;
     document.getElementById('catalog-subtitle').textContent = item.subtitle;
     document.getElementById('catalog-level').textContent = item.level;
     document.getElementById('catalog-description').textContent = item.description;
     document.getElementById('catalog-tutor-text').textContent = this.currentTutorText;
+
+    const stepMove = document.getElementById('catalog-step-move');
+    stepMove.hidden = !step;
+    if (step) {
+      const number = Math.floor(step.ply / 2) + 1;
+      const side = step.color === 'w' ? t('catalog.whiteShort') : t('catalog.blackShort');
+      stepMove.textContent = `${number}${step.color === 'w' ? '.' : '...'} ${side}: ${this.friendlyMoveName(step.san)}`;
+    }
+    this.renderStepBar();
+
+    const note = CATALOG_NOTES[item.id];
+    const reviewSection = document.getElementById('catalog-review-section');
+    reviewSection.hidden = !note?.review;
+    document.getElementById('catalog-review-text').textContent = note?.review ?? '';
+    document.getElementById('catalog-continuation-text').textContent = note?.continuation
+      ?? this.defaultContinuation(item, chess, step);
+
     const solutionRow = document.getElementById('catalog-solution-row');
     const solutionText = document.getElementById('catalog-solution-text');
     solutionRow.hidden = !item.solution;
     document.getElementById('catalog-solution').textContent = this.solutionShown ? t('catalog.hideSolution') : t('catalog.showSolution');
     solutionText.hidden = !this.solutionShown || !item.solution;
-    solutionText.textContent = item.solution ? `${item.solution} · ${item.solutionText}` : '';
+    solutionText.textContent = item.solution ? `${this.friendlyMoveName(item.solution)} (${item.solution}) · ${item.solutionText}` : '';
     document.getElementById('catalog-analyze').disabled = item.category === 'desafios';
   }
 
-  buildTutorText(item, chess, lastMove) {
-    if (item.solution) {
-      return item.description;
-    }
-    if (!lastMove) return item.description;
-    const history = chess.history();
-    const opening = detectOpening(history);
-    const previousOpening = history.length > 1 ? detectOpening(history.slice(0, -1)) : null;
-    const text = describeMove({
-      move: lastMove,
-      fenBefore: lastMove.before,
-      fenAfter: lastMove.after,
-      ply: history.length - 1,
-      quality: null,
-      beforeAnalysis: null,
-      opening,
-      previousOpening,
-      playerColor: null,
-      commentaryLevel: 'extended',
+  renderStepBar() {
+    const bar = document.getElementById('catalog-step-bar');
+    bar.hidden = this.steps.length === 0;
+    if (!this.steps.length) return;
+    document.getElementById('catalog-step-counter').textContent = t('catalog.stepCounter', {
+      current: this.stepIndex,
+      total: this.steps.length,
     });
-    return `${item.description} ${text}`;
+    document.getElementById('catalog-step-start').disabled = this.stepIndex === 0;
+    document.getElementById('catalog-step-prev').disabled = this.stepIndex === 0;
+    document.getElementById('catalog-step-next').disabled = this.stepIndex >= this.steps.length;
+    document.getElementById('catalog-step-end').disabled = this.stepIndex >= this.steps.length;
+    const play = document.getElementById('catalog-step-play');
+    play.innerHTML = `<svg class="ic"><use href="#${this.playing ? 'i-pause' : 'i-play'}"></use></svg><span>${t(this.playing ? 'catalog.pause' : 'catalog.playSteps')}</span>`;
+    play.setAttribute('aria-pressed', String(this.playing));
+  }
+
+  defaultContinuation(item, chess, step) {
+    if (item.solution) return item.solutionText;
+    const side = chess.turn() === 'w' ? 'las blancas' : 'las negras';
+    const opening = detectOpening(this.steps.slice(0, this.stepIndex).map((entry) => entry.san));
+    const name = opening?.name ? ` de ${opening.name}` : '';
+    return `A partir de aquí, ${side} deben seguir los principios${name}: desarrollar las piezas menores, poner el rey a salvo y luchar por el centro. Si el rival ataca una pieza o un peón, responde defendiendo o cambiando con ventaja; si retrasa el desarrollo, abre líneas y gana tiempo.`;
+  }
+
+  goToStep(index, narrate) {
+    if (!this.steps.length) return;
+    const target = Math.min(this.steps.length, Math.max(0, index));
+    if (target === this.stepIndex) return;
+    this.stepIndex = target;
+    this.renderDetail();
+    if (narrate && getSettings().speechEnabled && this.currentTutorText) {
+      this.app.speak(this.currentTutorText, { silent: true });
+    }
+  }
+
+  togglePlay() {
+    if (this.playing) {
+      this.pause();
+      return;
+    }
+    if (this.steps.length === 0) return;
+    if (this.stepIndex >= this.steps.length) this.goToStep(0, false);
+    this.playing = true;
+    this.renderStepBar();
+    this.timer = window.setInterval(() => {
+      if (this.stepIndex >= this.steps.length) {
+        this.pause();
+        return;
+      }
+      this.stepIndex += 1;
+      this.renderDetail();
+      if (getSettings().speechEnabled && this.currentTutorText) {
+        this.app.speak(this.currentTutorText, { silent: true });
+      }
+      if (this.stepIndex >= this.steps.length) this.pause();
+    }, AUTOPLAY_MS);
+  }
+
+  pause() {
+    if (this.timer) window.clearInterval(this.timer);
+    this.timer = null;
+    if (this.playing) {
+      this.playing = false;
+      this.renderStepBar();
+    }
   }
 
   analyze() {
     const item = this.currentItemData;
     if (!item) return;
+    this.pause();
     if (item.moves) {
       const probe = new Chess();
       for (const san of item.moves.split(/\s+/).filter(Boolean)) probe.move(san);
-      const pgn = probe.pgn();
-      this.app.openAnalysisPgn(pgn, item.title);
+      this.app.openAnalysisPgn(probe.pgn(), item.title);
       return;
     }
     const game = new Game({ startFen: item.fen, title: item.title });
@@ -237,6 +386,7 @@ export class CatalogView {
     const position = this.currentPosition;
     const item = this.currentItemData;
     if (!position || !item) return;
+    this.pause();
     if (item.category === 'desafios') {
       this.showSolution();
       return;
@@ -253,10 +403,15 @@ export class CatalogView {
   showSolution() {
     if (!this.currentItemData?.solution) return;
     this.solutionShown = true;
+    this.pause();
     this.renderDetail();
-    const text = `${this.currentItemData.solution}. ${this.currentItemData.solutionText}`;
+    const text = `${this.friendlyMoveName(this.currentItemData.solution)}. ${this.currentItemData.solutionText}`;
     if (getSettings().speechEnabled) this.app.speak(text, { silent: true });
   }
+}
+
+function getItem(id) {
+  return CATALOG_ITEMS.find((item) => item.id === id) ?? CATALOG_ITEMS[0];
 }
 
 function findKingSquare(chess, color) {
