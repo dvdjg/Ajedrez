@@ -83,6 +83,7 @@ export class GameView {
     this.analysisToken = 0;
     this.analysisRequestId = 0;
     this.annotated = new Set();
+    this.adviceSeen = new Set();
     this.searchToken = 0;
     this.timer = null;
     this.clockEls = {};
@@ -161,6 +162,7 @@ export class GameView {
     this.resultHandled = false;
     this.currentAnalysis = null;
     this.annotated = new Set();
+    this.adviceSeen = new Set();
     this.arrows = [];
     this.analysisErrorShown = false;
     const color = options.color === 'b' ? 'b' : 'w';
@@ -214,6 +216,7 @@ export class GameView {
     this.resultHandled = Boolean(record.termination) || (record.result && record.result !== '*');
     this.currentAnalysis = null;
     this.annotated = new Set();
+    this.adviceSeen = new Set();
     this.arrows = [];
     this.analysisErrorShown = false;
     const game = Game.fromPgn(record.pgn, {
@@ -433,15 +436,38 @@ export class GameView {
       playerColor: this.game.playerColor,
       tutorId: this.game.tutorProfile,
     });
-    if (this.game.mode === 'tutorial' && ply === this.game.ply - 1) {
-      this.game.annotateLast(text, { quality });
-    } else {
-      this.game.setCoachEntry(ply, { san: move.san, color: move.color, text, quality });
-    }
     const willAnnotate = this.analysisEnabled && this.shouldAnnotate() && !this.game.isOver;
-    if (this.viewActive && getSettings().speechEnabled && !willAnnotate && this.shouldNarrateMove(move)) {
-      this.app.speak(text, { silent: true });
+    const finalText = willAnnotate ? text : this.dedupeAdvice(text);
+    if (this.game.mode === 'tutorial' && ply === this.game.ply - 1) {
+      this.game.annotateLast(finalText, { quality });
+    } else {
+      this.game.setCoachEntry(ply, { san: move.san, color: move.color, text: finalText, quality });
     }
+    if (this.viewActive && getSettings().speechEnabled && !willAnnotate && this.shouldNarrateMove(move)) {
+      this.app.speak(finalText, { silent: true });
+    }
+  }
+
+  dedupeAdvice(text) {
+    if (!text) return text;
+    const keys = [
+      'coach.tutorOpeningOut',
+      'coach.tutorOpeningDevelop',
+      'coach.tutorTacticalDefault',
+      'coach.tutorTacticalOpponent',
+      'coach.tutorTacticalOwn',
+      'coach.tutorPositionalKing',
+      'coach.tutorPositionalDevelop',
+      'coach.tutorPositionalCenter',
+    ];
+    let result = text;
+    for (const key of keys) {
+      const phrase = t(key);
+      if (!phrase || !result.includes(phrase)) continue;
+      if (this.adviceSeen.has(phrase)) result = result.replace(phrase, ' ');
+      else this.adviceSeen.add(phrase);
+    }
+    return result.replace(/\s+/g, ' ').trim();
   }
 
   shouldNarrateMove(move) {
@@ -610,10 +636,11 @@ export class GameView {
         playerColor: gameRef.playerColor,
         tutorId: gameRef.tutorProfile,
       });
+      const finalText = this.dedupeAdvice(text);
       gameRef.setCoachEntry(ply, {
         san: move.san,
         color: move.color,
-        text,
+        text: finalText,
         quality,
         bestSan: quality.bestSan,
       });
@@ -626,7 +653,7 @@ export class GameView {
         && getSettings().speechEnabled
         && this.shouldNarrateMove(move)
       ) {
-        this.app.speak(text, { silent: true });
+        this.app.speak(finalText, { silent: true });
       }
     } catch {
       this.annotated.delete(ply);
@@ -637,7 +664,8 @@ export class GameView {
 
   speakCoachFallback(gameRef, ply, move) {
     if (!this.viewActive || !getSettings().speechEnabled || !this.shouldNarrateMove(move)) return;
-    const text = gameRef.getCoachEntry(ply)?.text;
+    const raw = gameRef.getCoachEntry(ply)?.text;
+    const text = this.dedupeAdvice(raw);
     if (text) this.app.speak(text, { silent: true });
   }
 
