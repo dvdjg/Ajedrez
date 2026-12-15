@@ -125,18 +125,35 @@ export class CatalogView {
 
   renderItems() {
     this.itemsEl.innerHTML = '';
+    const groups = new Map();
     for (const item of this.currentItems) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `catalog-item${item.id === this.itemId ? ' is-active' : ''}`;
-      button.dataset.catalogItem = item.id;
-      button.setAttribute('aria-pressed', String(item.id === this.itemId));
-      const title = document.createElement('strong');
-      title.textContent = item.title;
-      const subtitle = document.createElement('small');
-      subtitle.textContent = `${item.level} · ${item.subtitle}`;
-      button.append(title, subtitle);
-      this.itemsEl.append(button);
+      const group = item.group ?? 'Selección esencial';
+      if (!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(item);
+    }
+    for (const [group, items] of groups) {
+      const section = document.createElement('div');
+      section.className = 'catalog-group';
+      const heading = document.createElement('h3');
+      heading.className = 'catalog-group-title';
+      heading.textContent = group;
+      const list = document.createElement('div');
+      list.className = 'catalog-group-items';
+      for (const item of items) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `catalog-item${item.id === this.itemId ? ' is-active' : ''}`;
+        button.dataset.catalogItem = item.id;
+        button.setAttribute('aria-pressed', String(item.id === this.itemId));
+        const title = document.createElement('strong');
+        title.textContent = item.title;
+        const subtitle = document.createElement('small');
+        subtitle.textContent = `${item.level} · ${item.subtitle}`;
+        button.append(title, subtitle);
+        list.append(button);
+      }
+      section.append(heading, list);
+      this.itemsEl.append(section);
     }
   }
 

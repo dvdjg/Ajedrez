@@ -5,16 +5,19 @@
  * @usedBy CatalogView.
  */
 
+import { EXTRA_CATALOG_ITEMS } from './catalogExtra.js';
+
 export const CATALOG_CATEGORIES = [
   { id: 'clasicas', icon: 'book', title: 'Aperturas clásicas', subtitle: 'Ideas fundamentales de las aperturas de siempre' },
   { id: 'modernas', icon: 'sparkles', title: 'Aperturas modernas', subtitle: 'Líneas que se juegan hoy en la élite' },
+  { id: 'defensas', icon: 'users', title: 'Defensas y sistemas', subtitle: 'Respuestas contra 1.e4 y 1.d4, y sistemas posicionales' },
   { id: 'gambitos', icon: 'swords', title: 'Gambitos y celadas', subtitle: 'Sacrificios, trampas y ataques afilados' },
   { id: 'finales', icon: 'flag-check', title: 'Finales y cierres', subtitle: 'Posiciones para dominar la técnica' },
   { id: 'historicas', icon: 'trophy', title: 'Jugadas históricas', subtitle: 'Partidas inmortales para repasar y analizar' },
   { id: 'desafios', icon: 'target', title: 'Desafíos de ajedrez', subtitle: 'Posiciones con una solución concreta' },
 ];
 
-export const CATALOG_ITEMS = [
+const CORE_CATALOG_ITEMS = [
   { id: 'italiana', category: 'clasicas', title: 'Apertura Italiana', subtitle: 'Desarrollo rápido y presión sobre f7', level: 'Principiante', moves: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+ Nc3 Nxe4 O-O Bxc3 d5', description: 'Las blancas desarrollan caballo y alfil, preparan el centro con c3 y d4 y presionan f7. Es la apertura ideal para aprender desarrollo, centro y seguridad del rey.' },
   { id: 'espanola', category: 'clasicas', title: 'Apertura Española o Ruy López', subtitle: 'Presión sobre el caballo de c6', level: 'Intermedio', moves: 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O', description: 'El alfil de b5 discute el control de c6 y prepara una lucha estratégica por el centro. La línea cerrada enseña desarrollo armonioso y planes a largo plazo.' },
   { id: 'siciliana', category: 'clasicas', title: 'Defensa Siciliana', subtitle: 'Desequilibrio y contrajuego desde la primera jugada', level: 'Intermedio', moves: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7', description: 'Las negras cambian un peón de flanco por el peón central blanco y buscan contrajuego en la columna c. Es la defensa más popular contra 1.e4.' },
@@ -43,3 +46,5 @@ export const CATALOG_ITEMS = [
   { id: 'mate-2', category: 'desafios', title: 'Mate en una: pasillo abierto', subtitle: 'Juegan las blancas', level: 'Principiante', fen: '7k/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1', solution: 'Re8#', solutionText: 'La torre ocupa e8 y controla toda la octava fila. El rey negro de h8 queda sin casillas: g8 está controlada y g7 está ocupada por su propio peón.' },
   { id: 'mate-3', category: 'desafios', title: 'Mate en una: dos torres', subtitle: 'Juegan las blancas', level: 'Intermedio', fen: '7k/7p/8/8/8/8/6R1/1R4K1 w - - 0 1', solution: 'Rb8#', solutionText: 'La torre de b1 sube a b8 y da jaque en la octava fila. La torre de g2 cubre g8 y g7, de modo que el rey de h8 no tiene escapatoria.' },
 ];
+
+export const CATALOG_ITEMS = [...CORE_CATALOG_ITEMS, ...EXTRA_CATALOG_ITEMS];
