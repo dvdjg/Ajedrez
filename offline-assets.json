@@ -1,5 +1,5 @@
 {
-  "version": "e2fa3744da9a",
+  "version": "e6a8257df914",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -133,6 +133,7 @@
     "src/core/i18n/ru.js",
     "src/core/lessons.js",
     "src/core/levels.js",
+    "src/core/lichess.js",
     "src/core/openings.js",
     "src/core/quality.js",
     "src/core/report.js",
@@ -150,6 +151,7 @@
     "src/ui/board.js",
     "src/ui/chess960View.js",
     "src/ui/components.js",
+    "src/ui/explorerView.js",
     "src/ui/gameView.js",
     "src/ui/historyView.js",
     "src/ui/homeView.js",

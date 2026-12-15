@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.15">
+  <meta name="ajedrez-version" content="1.0.16">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -214,6 +214,15 @@
         </section>
 
         <div class="home-side">
+          <button class="card feature-card feature-explorer" type="button" id="card-explorer">
+            <span class="feature-icon"><svg class="ic"><use href="#i-globe"></use></svg></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="explorer.eyebrow">Datos online</span>
+              <strong data-i18n="explorer.homeTitle">Explora aperturas con Lichess</strong>
+              <span class="feature-text" data-i18n="explorer.homeText">Navega jugadas con estadísticas de maestros, comenta con el tutor, analiza la línea o juega desde esa posición. Importa partidas PGN de Lichess por su ID.</span>
+            </span>
+            <span class="feature-link"><span data-i18n="explorer.homeCta">Abrir explorador</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+          </button>
           <button class="card feature-card feature-c960" type="button" id="card-c960">
             <span class="feature-icon"><svg class="ic"><use href="#i-sparkles"></use></svg></span>
             <span class="feature-body">
@@ -715,6 +724,51 @@
       </div>
     </section>
 
+    <section id="screen-explorer" class="screen">
+      <div class="screen-head">
+        <button class="icon-btn" type="button" id="explorer-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
+        <div class="screen-head-title">
+          <h1 data-i18n="explorer.title">Explorador online</h1>
+          <p data-i18n="explorer.subtitle">Aperturas y partidas de Lichess para aprender, analizar y jugar</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-ghost btn-sm" type="button" id="explorer-back-move"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="explorer.backMove">Atrás</span></button>
+          <button class="btn btn-ghost btn-sm" type="button" id="explorer-reset"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="explorer.reset">Reiniciar</span></button>
+        </div>
+      </div>
+      <div class="explorer-layout">
+        <section class="card explorer-board-card">
+          <div class="explorer-board-wrap"><div id="explorer-board"></div></div>
+          <p class="explorer-status" id="explorer-status"></p>
+          <code class="explorer-fen" id="explorer-fen"></code>
+        </section>
+        <div class="explorer-side">
+          <section class="card explorer-panel">
+            <span class="lesson-kind" data-i18n="explorer.onlineEyebrow">Base de maestros · Lichess</span>
+            <h2 id="explorer-opening"></h2>
+            <p class="field-help" id="explorer-stats"></p>
+            <div class="explorer-moves" id="explorer-moves"></div>
+          </section>
+          <section class="card explorer-panel">
+            <h3 data-i18n="explorer.tutorTitle">Tutor</h3>
+            <p id="explorer-tutor" class="explorer-tutor"></p>
+            <div class="lessons-actions">
+              <button class="btn btn-secondary btn-sm" type="button" id="explorer-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="explorer.listen">Escuchar</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="explorer-analyze"><svg class="ic"><use href="#i-chart"></use></svg><span data-i18n="explorer.analyze">Analizar línea</span></button>
+              <button class="btn btn-primary btn-sm" type="button" id="explorer-play"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="explorer.play">Jugar desde aquí</span></button>
+              <button class="btn btn-secondary btn-sm" type="button" id="explorer-play-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="explorer.playTutor">Jugar con tutor</span></button>
+            </div>
+          </section>
+          <section class="card explorer-panel">
+            <h3 data-i18n="explorer.importTitle">Importar partida de Lichess</h3>
+            <p class="field-help" data-i18n="explorer.importHelp">Pega el ID o la URL de una partida pública de Lichess para abrirla en el análisis.</p>
+            <div class="field-row"><input class="text-input" id="explorer-pgn-input" type="text" placeholder="2R0nbIaL o https://lichess.org/2R0nbIaL" data-i18n-placeholder="explorer.importPlaceholder"><button class="btn btn-secondary btn-sm" type="button" id="explorer-import"><svg class="ic"><use href="#i-download"></use></svg><span data-i18n="explorer.import">Importar y analizar</span></button></div>
+            <p class="field-help" id="explorer-import-status"></p>
+          </section>
+        </div>
+      </div>
+    </section>
+
     <section id="screen-library" class="screen">
       <div class="screen-head">
         <button class="icon-btn" type="button" id="library-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
@@ -878,7 +932,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.15</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.16</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

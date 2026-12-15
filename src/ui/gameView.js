@@ -171,7 +171,7 @@ export class GameView {
       playerColor: color,
       tutorProfile: options.tutorId ?? getSettings().preferredTutor,
       timeControl,
-      startFen: activeStartFen(getSettings()),
+      startFen: options.startFen ?? activeStartFen(getSettings()),
     });
     this.game = game;
     this.app.activeGame = game;
@@ -182,6 +182,7 @@ export class GameView {
       levelId: game.levelId,
       timeControlId: timeControl.id,
       tutorId: game.tutorProfile,
+      startFen: options.startFen,
     };
     this.analysisEnabled = game.mode === 'tutorial' || getSettings().showEval;
     this.coachDot.hidden = true;
@@ -198,7 +199,7 @@ export class GameView {
       this.game.startClock();
       this.startTimer();
     }
-    if (this.game.playerColor === 'b') {
+    if (this.game.isEngineTurn) {
       await this.maybeEngineMove();
     } else {
       this.startAnalysisPipeline();

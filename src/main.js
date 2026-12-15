@@ -47,6 +47,7 @@ import { OnlineView } from './ui/onlineView.js';
 import { LessonsView } from './ui/lessonsView.js';
 import { HistoryView } from './ui/historyView.js';
 import { Chess960View } from './ui/chess960View.js';
+import { ExplorerView } from './ui/explorerView.js';
 
 /**
  * Compositor de la aplicación. Mantiene el estado global de vistas, motores y navegación.
@@ -211,6 +212,7 @@ class App {
     this.views.lessons = new LessonsView(this);
     this.views.history = new HistoryView(this);
     this.views.chess960 = new Chess960View(this);
+    this.views.explorer = new ExplorerView(this);
   }
 
   bindNavigation() {
@@ -277,6 +279,7 @@ class App {
     this.views.online?.refreshAppearance?.();
     this.views.lessons?.refreshAppearance?.();
     this.views.chess960?.refreshAppearance?.();
+    this.views.explorer?.refreshAppearance?.();
     const view = this.views[this.currentScreen];
     view?.refresh?.();
   }
@@ -284,7 +287,7 @@ class App {
   refreshLanguage() {
     applyStaticTranslations(document);
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'lessons', 'history', 'chess960']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'lessons', 'history', 'chess960', 'explorer']) {
       this.views[name]?.refreshLanguage?.();
     }
   }
@@ -329,6 +332,7 @@ class App {
       if (name === 'lessons') this.views.lessons.refresh();
       if (name === 'history') this.views.history.refresh();
       if (name === 'chess960') this.views.chess960.refresh();
+      if (name === 'explorer') this.views.explorer.refresh();
       return;
     }
     // La pila guarda solo pantallas distintas de Inicio. Al volver atrás se elimina
@@ -359,6 +363,9 @@ class App {
     if (this.currentScreen === 'chess960' && name !== 'chess960') {
       this.views.chess960.deactivate();
     }
+    if (this.currentScreen === 'explorer' && name !== 'explorer') {
+      this.views.explorer.deactivate();
+    }
     this.showScreen(name);
     this.views[name].activate?.();
     this.updateBackButtons();
@@ -373,7 +380,7 @@ class App {
 
   updateBackButtons() {
     const canGoBack = this.navStack.length > 0;
-    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'lessons-back', 'history-back', 'c960-back']) {
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'lessons-back', 'history-back', 'c960-back', 'explorer-back']) {
       const button = document.getElementById(id);
       if (button) button.hidden = !canGoBack;
     }
