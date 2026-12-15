@@ -10,7 +10,7 @@ import { fetchLichessPgn, fetchOpeningExplorer } from '../core/lichess.js';
 import { describeMove } from '../core/coach.js';
 import { detectOpening } from '../core/openings.js';
 import { getSettings } from '../core/settings.js';
-import { t } from '../core/i18n/index.js';
+import { piece, t } from '../core/i18n/index.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -176,16 +176,30 @@ export class ExplorerView {
       button.type = 'button';
       button.className = 'explorer-move';
       button.dataset.explorerSan = move.san;
+      const friendly = friendlyMoveName(move.san);
       const name = document.createElement('strong');
-      name.textContent = move.san;
+      name.textContent = friendly;
+      const notation = document.createElement('span');
+      notation.className = 'explorer-move-san';
+      notation.textContent = t('explorer.moveChip', { san: move.san });
       const meta = document.createElement('span');
-      meta.textContent = `${moveTotal.toLocaleString(locale)} · ${pct(move.white, moveTotal)}/${pct(move.draws, moveTotal)}/${pct(move.black, moveTotal)}`;
-      button.append(name, meta);
+      meta.textContent = t('explorer.moveStats', {
+        total: moveTotal.toLocaleString(locale),
+        white: pct(move.white, moveTotal),
+        draw: pct(move.draws, moveTotal),
+        black: pct(move.black, moveTotal),
+      });
+      const cta = document.createElement('span');
+      cta.className = 'explorer-move-cta';
+      cta.textContent = t('explorer.viewMove');
+      button.setAttribute('aria-label', `${friendly}. ${t('explorer.viewMove')}`);
+      button.append(name, notation, meta);
       if (move.opening?.name) {
         const opening = document.createElement('small');
         opening.textContent = `${move.opening.eco ? `${move.opening.eco} ` : ''}${move.opening.name}`;
         button.append(opening);
       }
+      button.append(cta);
       this.movesEl.append(button);
     }
   }
@@ -304,6 +318,22 @@ export class ExplorerView {
       this.importStatus.textContent = t('explorer.importError');
     }
   }
+}
+
+function friendlyMoveName(san) {
+  const clean = String(san ?? '').replace(/[+#]/g, '');
+  if (clean.startsWith('O-O-O')) return t('explorer.castleLong');
+  if (clean.startsWith('O-O')) return t('explorer.castleShort');
+  const letter = /^[NBRQK]/.test(clean) ? clean[0] : 'p';
+  const rest = letter === 'p' ? clean : clean.slice(1);
+  const capture = rest.includes('x');
+  const target = rest.replace('x', '').match(/[a-h][1-8]/)?.[0] ?? '';
+  const rawName = piece(letter.toLowerCase(), 'nom');
+  const stripped = String(rawName).replace(/^(el|la|los|las|le|les|the|der|die|das|il|lo)\s+/i, '');
+  const name = stripped.charAt(0).toUpperCase() + stripped.slice(1);
+  return capture
+    ? t('explorer.moveCapture', { piece: name, square: target })
+    : t('explorer.moveTo', { piece: name, square: target });
 }
 
 function pct(value, total) {

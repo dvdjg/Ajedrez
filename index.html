@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.17">
+  <meta name="ajedrez-version" content="1.0.18">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -755,16 +755,19 @@
             <span class="lesson-kind" data-i18n="explorer.onlineEyebrow">Base de maestros · Lichess</span>
             <h2 id="explorer-opening"></h2>
             <p class="field-help" id="explorer-stats"></p>
+            <h3 data-i18n="explorer.movesTitle">Jugadas más frecuentes</h3>
+            <p class="field-help" data-i18n="explorer.movesHelp">Pulsa una jugada para avanzar en el tablero. El tutor explicará el movimiento y verás las estadísticas de la nueva posición.</p>
             <div class="explorer-moves" id="explorer-moves"></div>
           </section>
           <section class="card explorer-panel">
             <h3 data-i18n="explorer.tutorTitle">Tutor</h3>
             <p id="explorer-tutor" class="explorer-tutor"></p>
+            <p class="field-help" data-i18n="explorer.actionsHelp">Desde esta posición puedes analizarla con Stockfish, jugar contra el motor o jugar con el tutor. Elige una acción:</p>
             <div class="lessons-actions">
               <button class="btn btn-secondary btn-sm" type="button" id="explorer-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="explorer.listen">Escuchar</span></button>
-              <button class="btn btn-ghost btn-sm" type="button" id="explorer-analyze"><svg class="ic"><use href="#i-chart"></use></svg><span data-i18n="explorer.analyze">Analizar línea</span></button>
-              <button class="btn btn-primary btn-sm" type="button" id="explorer-play"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="explorer.play">Jugar desde aquí</span></button>
-              <button class="btn btn-secondary btn-sm" type="button" id="explorer-play-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="explorer.playTutor">Jugar con tutor</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="explorer-analyze"><svg class="ic"><use href="#i-chart"></use></svg><span data-i18n="explorer.analyzeLong">Analizar esta línea con Stockfish</span></button>
+              <button class="btn btn-primary btn-sm" type="button" id="explorer-play"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="explorer.playLong">Jugar contra Stockfish desde aquí</span></button>
+              <button class="btn btn-secondary btn-sm" type="button" id="explorer-play-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="explorer.playTutorLong">Jugar con el tutor desde aquí</span></button>
             </div>
           </section>
           <section class="card explorer-panel">
@@ -982,7 +985,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.17</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.18</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

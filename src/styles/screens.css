@@ -4414,3 +4414,10 @@
 .catalog-actions { margin-top: 8px; }
 [hidden] { display: none !important; }
 @media (max-width: 800px) { .catalog-layout { grid-template-columns: minmax(0, 1fr); } .catalog-items { flex-direction: row; overflow-x: auto; padding-bottom: 4px; } .catalog-item { flex: 0 0 170px; width: auto; } }
+
+.explorer-move-cta {
+  margin-top: 3px;
+  color: var(--accent-deep, #355a45) !important;
+  font-weight: 700;
+}
+.explorer-move-san { font-size: 0.7rem !important; }
