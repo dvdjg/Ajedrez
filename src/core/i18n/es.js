@@ -453,6 +453,8 @@ export default {
     saveFailed: 'No se pudo guardar la partida.',
   },
   c960: {
+    narratorLabel: "Narrador activado",
+    listenLast: "Escuchar última jugada",
     layoutLabel: "Disposición de la primera fila",
     pieceAt: "{piece} en {square}",
     eyebrow: "Chess960",

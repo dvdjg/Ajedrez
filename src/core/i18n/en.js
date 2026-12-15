@@ -457,6 +457,8 @@ export default {
     saveFailed: 'The game could not be saved.',
   },
   c960: {
+    narratorLabel: "Narrator on",
+    listenLast: "Replay last move",
     layoutLabel: "Back-rank layout",
     pieceAt: "{piece} on {square}",
     eyebrow: "Chess960",

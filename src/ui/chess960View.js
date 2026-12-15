@@ -8,7 +8,8 @@
 
 import { generate960Position, makeFen } from '../core/chess960.js';
 import { makeSanAndPlay } from '../../vendor/chessops/chess960.js';
-import { getSettings } from '../core/settings.js';
+import { getSettings, updateSettings } from '../core/settings.js';
+import { describeMove } from '../core/coach.js';
 import { piece, t } from '../core/i18n/index.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
@@ -23,6 +24,9 @@ export class Chess960View {
     this.layoutEl = document.getElementById('c960-layout-text');
     this.movesEl = document.getElementById('c960-moves');
     this.newButton = document.getElementById('c960-new');
+    this.narratorToggle = document.getElementById('c960-narrator');
+    this.listenButton = document.getElementById('c960-listen');
+    this.lastComment = '';
     this.engineBusy = false;
     this.gameToken = 0;
     this.engine = null;
@@ -46,6 +50,11 @@ export class Chess960View {
   bind() {
     document.getElementById('c960-back').addEventListener('click', () => this.app.navigateBack());
     this.newButton.addEventListener('click', () => this.newGame());
+    this.narratorToggle.addEventListener('change', () => {
+      updateSettings({ speechEnabled: this.narratorToggle.checked });
+      if (!this.narratorToggle.checked) this.app.speech?.cancel?.();
+    });
+    this.listenButton.addEventListener('click', () => this.repeatComment());
     document.getElementById('c960-color').addEventListener('click', (event) => {
       const button = event.target.closest('[data-c960-color]');
       if (!button) return;
@@ -62,6 +71,7 @@ export class Chess960View {
 
   deactivate() {
     this.gameToken += 1;
+    this.app.speech?.cancel?.();
   }
 
   refresh() {
@@ -98,6 +108,8 @@ export class Chess960View {
     this.pos = generated.position;
     this.startFen = generated.fen;
     this.moves = [];
+    this.lastComment = '';
+    this.app.speech?.cancel?.();
     this.playerColor = this.colorChoice === 'random'
       ? (Math.random() < 0.5 ? 'w' : 'b')
       : this.colorChoice;
@@ -119,6 +131,8 @@ export class Chess960View {
     this.board.setLegalMoves([]);
     this.board.setSelectableColor(this.turnColor());
     this.layoutEl.textContent = this.describeLayout(fen);
+    this.narratorToggle.checked = Boolean(getSettings().speechEnabled);
+    this.listenButton.disabled = !this.lastComment;
     this.movesEl.innerHTML = '';
     this.moves.forEach((move, index) => {
       const item = document.createElement('span');
@@ -216,12 +230,56 @@ export class Chess960View {
   }
 
   playMove(move, color) {
+    const fenBefore = makeFen(this.pos.toSetup());
+    const piece = this.pos.board.get(move.from);
+    const target = this.pos.board.get(move.to);
+    const castling = piece?.role === 'king' && target?.role === 'rook' && target.color === piece.color;
+    const capture = target && !castling ? target.role : (piece?.role === 'pawn' && (move.from % 8 !== move.to % 8) && !target ? 'pawn' : undefined);
     const san = makeSanAndPlay(this.pos, move);
+    const fenAfter = makeFen(this.pos.toSetup());
     this.moves.push(san);
     this.lastMove = move;
     this.board.setLastMove({ from: squareName(move.from), to: squareName(move.to) });
+    const flags = [];
+    if (castling) flags.push((move.to % 8) > (move.from % 8) ? 'k' : 'q');
+    if (capture) flags.push('c');
+    if (move.promotion) flags.push('p');
+    const descriptor = {
+      san,
+      from: squareName(move.from),
+      to: squareName(move.to),
+      color: color === 'w' ? 'w' : 'b',
+      piece: roleLetter(piece?.role ?? 'pawn'),
+      captured: capture ? roleLetter(capture) : undefined,
+      promotion: move.promotion ? roleLetter(move.promotion) : undefined,
+      flags,
+      before: fenBefore,
+      after: fenAfter,
+    };
+    const text = describeMove({
+      move: descriptor,
+      fenBefore,
+      fenAfter,
+      ply: this.moves.length - 1,
+      quality: null,
+      beforeAnalysis: null,
+      opening: null,
+      previousOpening: null,
+      playerColor: null,
+      commentaryLevel: getSettings().commentaryLevel,
+    });
+    this.lastComment = text || '';
     this.render();
+    if (this.lastComment && getSettings().speechEnabled) {
+      this.app.speak(this.lastComment, { silent: true });
+    }
     if (color === 'w') this.engineBusy = false;
+  }
+
+  repeatComment() {
+    if (this.lastComment && getSettings().speechEnabled) {
+      this.app.speak(this.lastComment, { silent: true });
+    }
   }
 
   findMove(from, to, promotion) {
@@ -275,6 +333,10 @@ export class Chess960View {
     await this.engine.newGame();
     return this.engine;
   }
+}
+
+function roleLetter(role) {
+  return { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' }[role] ?? 'p';
 }
 
 function squareIndex(name) {

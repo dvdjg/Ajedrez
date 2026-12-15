@@ -4448,3 +4448,9 @@
 .about-stockfish { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .about-stockfish summary { cursor: pointer; font-weight: 700; font-size: 0.86rem; }
 .about-stockfish p { margin: 8px 0 0; font-size: 0.82rem; line-height: 1.55; color: var(--ink-soft); }
+
+.c960-narrator-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 4px; }
+.c960-narrator-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--ink-soft); cursor: pointer; }
+
+.c960-narrator-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 4px; }
+.c960-narrator-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--ink-soft); cursor: pointer; }
