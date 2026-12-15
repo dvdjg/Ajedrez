@@ -4454,3 +4454,13 @@
 
 .c960-narrator-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 4px; }
 .c960-narrator-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--ink-soft); cursor: pointer; }
+
+/* Rivales humanos simulados */
+.rival-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rival-option { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer; }
+.rival-option:hover { border-color: var(--line-strong); }
+.rival-option.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.rival-avatar { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--surface-3); }
+.rival-avatar svg, .player-avatar.is-rival svg { display: block; width: 100%; height: 100%; }
+.rival-option-name { font-size: 0.76rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .rival-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

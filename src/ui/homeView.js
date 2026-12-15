@@ -14,6 +14,8 @@ import { getSettings, updateSettings } from '../core/settings.js';
 import { CURIOSITIES } from '../core/curiosities.js';
 import { listGames } from '../core/storage.js';
 import { DEFAULT_TUTOR, TUTORS, getTutor } from '../core/tutors.js';
+import { DEFAULT_RIVAL, RIVALS, getRival } from '../core/rivals.js';
+import { rivalAvatarSvg } from './rivalAvatar.js';
 import { formatDate } from '../core/util.js';
 import { icon } from './components.js';
 import { ChessBoard } from './board.js';
@@ -30,6 +32,7 @@ export class HomeView {
     this.levelIndex = Math.max(1, LEVELS.findIndex((level) => level.id === getSettings().preferredLevel) + 1);
     this.timeControlId = getSettings().preferredTime ?? 'none';
     this.tutorId = getSettings().preferredTutor ?? DEFAULT_TUTOR;
+    this.rivalId = getSettings().preferredRival ?? DEFAULT_RIVAL;
     this.currentViewSettings = getSettings();
     this.curiosityIndex = -1;
     this.cacheElements();
@@ -45,6 +48,9 @@ export class HomeView {
     this.levelDescription = document.getElementById('home-level-description');
     this.levelElo = document.getElementById('home-level-elo');
     this.timeChips = document.getElementById('home-time');
+    this.rivalGrid = document.getElementById('home-rival');
+    this.rivalName = document.getElementById('home-rival-name');
+    this.rivalDescription = document.getElementById('home-rival-description');
     this.tutorGrid = document.getElementById('home-tutor');
     this.tutorName = document.getElementById('home-tutor-name');
     this.tutorDescription = document.getElementById('home-tutor-description');
@@ -97,6 +103,13 @@ export class HomeView {
       this.levelIndex = Number(this.levelRange.value);
       this.syncLevel();
       updateSettings({ preferredLevel: this.currentLevel.id }, { silent: true });
+    });
+    this.rivalGrid.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-rival]');
+      if (!button) return;
+      this.rivalId = getRival(button.dataset.rival).id;
+      updateSettings({ preferredRival: this.rivalId }, { silent: true });
+      this.syncRival();
     });
     this.tutorGrid.addEventListener('click', (event) => {
       const button = event.target.closest('[data-tutor]');
@@ -180,6 +193,8 @@ export class HomeView {
     });
     this.syncColor();
     this.syncLevel();
+    this.renderRivals();
+    this.syncRival();
     this.renderTutors();
     this.syncTutor();
     this.renderTimeControls();
@@ -207,6 +222,37 @@ export class HomeView {
     this.levelName.textContent = t(`level.${level.id}.name`);
     this.levelDescription.textContent = t(`level.${level.id}.description`);
     this.levelElo.textContent = t('home.levelStrength', { elo: level.elo });
+  }
+
+  renderRivals() {
+    this.rivalGrid.innerHTML = '';
+    for (const rival of RIVALS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rival-option';
+      button.dataset.rival = rival.id;
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(rival.id === this.rivalId));
+      const avatar = document.createElement('span');
+      avatar.className = 'rival-avatar';
+      avatar.innerHTML = rivalAvatarSvg(rival.avatar);
+      const name = document.createElement('span');
+      name.className = 'rival-option-name';
+      name.textContent = t(`rivals.${rival.id}.name`);
+      button.append(avatar, name);
+      this.rivalGrid.append(button);
+    }
+  }
+
+  syncRival() {
+    const rival = getRival(this.rivalId);
+    this.rivalGrid.querySelectorAll('[data-rival]').forEach((button) => {
+      const active = button.dataset.rival === rival.id;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-checked', String(active));
+    });
+    this.rivalName.textContent = `${t(`rivals.${rival.id}.name`)}${rival.elo ? ` · ${rival.elo} Elo` : ''}`;
+    this.rivalDescription.textContent = t(`rivals.${rival.id}.description`);
   }
 
   renderTutors() {
@@ -325,6 +371,7 @@ export class HomeView {
       levelId: this.currentLevel.id,
       timeControlId: this.timeControlId,
       tutorId: this.tutorId,
+      rivalId: this.rivalId,
     });
   }
 

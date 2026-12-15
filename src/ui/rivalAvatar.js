@@ -1,0 +1,21 @@
+/**
+ * @file src/ui/rivalAvatar.js
+ * @summary Avatares SVG de los rivales humanos simulados; los niveles bajos tienen aspecto de bruto y garrulo.
+ * @requires DOM solo para insertar el markup.
+ * @usedBy HomeView, render.js y Chess960/online si se requiere.
+ */
+
+const BASE = (bg, extra = '') => `<svg class="rival-avatar-svg" viewBox="0 0 64 64" role="img" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="${bg}"/>${extra}</svg>`;
+
+const AVATARS = {
+  cpu: BASE('#2e5b40', `<path d="M17 45c2-12 8-18 15-18s13 6 15 18z" fill="#8fbea0"/><rect x="22" y="23" width="20" height="16" rx="5" fill="#f4f1e9"/><circle cx="27" cy="31" r="2" fill="#214530"/><circle cx="37" cy="31" r="2" fill="#214530"/><path d="M27 36h10M32 18v5M22 17l3 4M42 17l-3 4" stroke="#214530" stroke-width="2" stroke-linecap="round" fill="none"/>`),
+  bruto: BASE('#b98a45', `<path d="M12 57c3-12 11-18 20-18s17 6 20 18z" fill="#6b4b35"/><path d="M22 42l4 6-5 4M42 42l-4 6 5 4" stroke="#3a2a1c" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="29" rx="17" ry="18" fill="#d99a72"/><path d="M15 25c2-10 9-16 17-16s15 6 17 16c-5-4-10-6-17-6s-12 2-17 6z" fill="#3b2a1d"/><path d="M19 26c5-3 9-3 12-1M45 26c-5-3-9-3-12-1" stroke="#3b2a1d" stroke-width="3" stroke-linecap="round" fill="none"/><circle cx="24" cy="30" r="2.2" fill="#241a13"/><circle cx="40" cy="30" r="2.2" fill="#241a13"/><path d="M26 40c4-2 8-2 12 0" stroke="#5a3124" stroke-width="2.5" stroke-linecap="round" fill="none"/><path d="M27 42l2 3M37 42l-2 3" stroke="#f5e8cd" stroke-width="1.4"/>`),
+  garrulo: BASE('#7c8f73', `<path d="M11 58c4-12 12-18 21-18s17 6 21 18z" fill="#8a6b4f"/><path d="M18 49c5 2 9 2 14 0M33 52c4 1 8 1 12-1" stroke="#5c4735" stroke-width="2" stroke-linecap="round"/><ellipse cx="32" cy="29" rx="16" ry="18" fill="#c9926b"/><path d="M16 26c0-10 7-17 16-17 7 0 13 4 16 11-4-1-7 0-10 3-3-3-7-4-12-2-3-3-7-2-10 5z" fill="#5b4432"/><path d="M19 35c4 5 9 8 13 8 5 0 9-3 13-8-2 8-6 12-13 12s-11-4-13-12z" fill="#6a5542" opacity=".55"/><circle cx="24" cy="29" r="2" fill="#241a13"/><circle cx="40" cy="29" r="2" fill="#241a13"/><path d="M27 41c3-1 7-1 10 0" stroke="#4a2f24" stroke-width="2" stroke-linecap="round"/><circle cx="19" cy="38" r="2.5" fill="#9c6f4d" opacity=".55"/><path d="M40 18l4-6 2 2-3 6z" fill="#d8c7a8"/>`),
+  aficionado: BASE('#5c7f8f', `<path d="M14 57c3-11 10-17 18-17s15 6 18 17z" fill="#3d6f8e"/><ellipse cx="32" cy="29" rx="15" ry="17" fill="#edb894"/><path d="M17 24c3-9 8-14 15-14s12 5 15 14c-4-3-9-5-15-5s-11 2-15 5z" fill="#4b3527"/><path d="M20 19c4-6 10-9 16-8 4 1 7 3 9 6-8-4-17-3-25 2z" fill="#3d6f8e"/><circle cx="25" cy="30" r="2" fill="#241a13"/><circle cx="39" cy="30" r="2" fill="#241a13"/><path d="M26 39c4 3 8 3 12 0" stroke="#8b4f3d" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M22 23c4-4 16-4 20 0" stroke="#2e5b40" stroke-width="2" fill="none"/>`),
+  club: BASE('#4e5b7c', `<path d="M13 57c3-11 10-17 19-17s16 6 19 17z" fill="#f4f1e9"/><path d="M27 42l5 7 5-7" fill="none" stroke="#2e5b40" stroke-width="2"/><ellipse cx="32" cy="29" rx="15" ry="17" fill="#edb894"/><path d="M18 24c2-9 7-14 14-14s12 5 14 14c-4-3-8-5-14-5s-10 2-14 5z" fill="#4a3528"/><rect x="20" y="27" width="11" height="7" rx="2" fill="none" stroke="#2a211b" stroke-width="1.8"/><rect x="33" y="27" width="11" height="7" rx="2" fill="none" stroke="#2a211b" stroke-width="1.8"/><path d="M31 30h2" stroke="#2a211b" stroke-width="1.8"/><circle cx="25.5" cy="30.5" r="1.6" fill="#241a13"/><circle cx="38.5" cy="30.5" r="1.6" fill="#241a13"/><path d="M27 40c3 1 7 1 10 0" stroke="#8b4f3d" stroke-width="2" stroke-linecap="round"/>`),
+  veterano: BASE('#6b5b4b', `<path d="M12 58c3-12 11-18 20-18s17 6 20 18z" fill="#3b3b3b"/><path d="M25 41l7 9 7-9" fill="none" stroke="#e7efe8" stroke-width="2"/><ellipse cx="32" cy="29" rx="15" ry="17" fill="#d9a983"/><path d="M17 25c1-10 7-16 15-16s14 6 15 16c-4-5-9-7-15-7s-11 2-15 7z" fill="#b8b8b8"/><path d="M20 40c4 6 9 9 12 9 4 0 8-3 12-9-2 9-6 13-12 13s-10-4-12-13z" fill="#cfcfcf"/><circle cx="25" cy="29" r="2" fill="#241a13"/><circle cx="39" cy="29" r="2" fill="#241a13"/><path d="M20 24c3-2 7-2 10 0M34 24c3-2 7-2 10 0" stroke="#e7e7e7" stroke-width="2" stroke-linecap="round"/>`),
+};
+
+export function rivalAvatarSvg(id) {
+  return AVATARS[id] ?? AVATARS.cpu;
+}

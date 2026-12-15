@@ -9,6 +9,7 @@
 import { t, piece } from '../core/i18n/index.js';
 import { getBoardTheme } from '../core/settings.js';
 import { formatClock, oppositeColor } from '../core/util.js';
+import { rivalAvatarSvg } from './rivalAvatar.js';
 
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
 
@@ -43,6 +44,7 @@ export function renderPlayerBar(container, data) {
     low = false,
     pieceSet = 'merida',
     isEngine = false,
+    rivalId = null,
   } = data;
   container.innerHTML = '';
   container.classList.toggle('is-active', active);
@@ -51,10 +53,15 @@ export function renderPlayerBar(container, data) {
   identity.className = 'player-id';
   const avatar = document.createElement('span');
   avatar.className = 'player-avatar';
-  const avatarImg = document.createElement('img');
-  avatarImg.src = `assets/pieces/${pieceSet}/${color}K.svg`;
-  avatarImg.alt = '';
-  avatar.append(avatarImg);
+  if (rivalId) {
+    avatar.classList.add('is-rival');
+    avatar.innerHTML = rivalAvatarSvg(rivalId);
+  } else {
+    const avatarImg = document.createElement('img');
+    avatarImg.src = `assets/pieces/${pieceSet}/${color}K.svg`;
+    avatarImg.alt = '';
+    avatar.append(avatarImg);
+  }
   const text = document.createElement('div');
   const strong = document.createElement('strong');
   strong.textContent = name;

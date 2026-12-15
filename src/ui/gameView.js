@@ -11,6 +11,7 @@ import { moveCountLabel, t } from '../core/i18n/index.js';
 import { Game } from '../core/game.js';
 import { getLevel, getTimeControl } from '../core/levels.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
+import { getRival, chooseRivalMove } from '../core/rivals.js';
 import {
   bookMoveForPosition,
   detectOpening,
@@ -172,6 +173,7 @@ export class GameView {
       levelId: options.levelId ?? getSettings().preferredLevel,
       playerColor: color,
       tutorProfile: options.tutorId ?? getSettings().preferredTutor,
+      rivalId: options.rivalId ?? getSettings().preferredRival ?? 'standard',
       timeControl,
       startFen: options.startFen ?? activeStartFen(getSettings()),
     });
@@ -184,6 +186,7 @@ export class GameView {
       levelId: game.levelId,
       timeControlId: timeControl.id,
       tutorId: game.tutorProfile,
+      rivalId: game.rivalId,
       startFen: options.startFen,
     };
     this.analysisEnabled = game.mode === 'tutorial' || getSettings().showEval;
@@ -225,6 +228,7 @@ export class GameView {
       levelId: record.levelId ?? getSettings().preferredLevel,
       playerColor: record.playerColor ?? 'w',
       tutorProfile: record.tutorProfile ?? getSettings().preferredTutor,
+      rivalId: record.rivalId ?? 'standard',
       timeControl: record.timeControl,
       clocks: record.clocks,
       coachEntries: record.coachEntries,
@@ -683,8 +687,13 @@ export class GameView {
       this.playEngine = engine;
       if (token !== this.searchToken || !this.game?.isEngineTurn) return;
       const tutor = getTutor(this.game.tutorProfile);
-      const book = this.game.ply < 14 ? bookMoveForPosition(this.game.fen) : null;
-      if (book && Math.random() < tutor.bookChance) {
+      const rival = getRival(this.game.rivalId);
+      const humanRival = rival.id !== 'standard';
+      const bookDepth = humanRival ? rival.bookDepth : 14;
+      const bookChance = humanRival ? rival.bookChance : tutor.bookChance;
+      const schemaConfusion = humanRival && this.game.ply < 10 && Math.random() < rival.schemaConfusion;
+      const book = this.game.ply < bookDepth && !schemaConfusion ? bookMoveForPosition(this.game.fen) : null;
+      if (book && Math.random() < bookChance) {
         await new Promise((resolve) => setTimeout(resolve, 260));
         if (token !== this.searchToken || !this.game?.isEngineTurn) return;
         const probe = new Chess(this.game.fen);
@@ -702,12 +711,12 @@ export class GameView {
           }
         }
       }
+      const searchConfig = humanRival
+        ? { depth: rival.depth, movetime: rival.movetime, multipv: rival.multipv, skill: 20 }
+        : { depth: null, movetime: level.movetime, multipv: 1, skill: level.skill };
       const result = await engine.search({
         fen: this.game.fen,
-        depth: null,
-        movetime: level.movetime,
-        multipv: 1,
-        skill: level.skill,
+        ...searchConfig,
         timeout: 60000,
         onInfo: (info) => {
           if (token !== this.searchToken) return;
@@ -716,8 +725,13 @@ export class GameView {
         },
       });
       if (token !== this.searchToken || !this.game || this.game.isOver || !this.game.isEngineTurn) return;
-      if (!result.move) throw new Error('El motor no devolvió una jugada');
-      const applied = this.game.move(result.move);
+      let chosenMove = result.move;
+      if (humanRival) {
+        const chosen = chooseRivalMove({ lines: result.lines, fen: this.game.fen, profile: rival });
+        if (chosen) chosenMove = { from: chosen.from, to: chosen.to, promotion: chosen.promotion };
+      }
+      if (!chosenMove) throw new Error('El motor no devolvió una jugada');
+      const applied = this.game.move(chosenMove);
       if (applied) {
         this.setEngineStatus('ready');
         this.afterMove(applied, { byEngine: true });
@@ -943,16 +957,21 @@ export class GameView {
     const captured = game.getCaptured();
     const showClock = game.timeControl.initial != null;
 
+    const rival = getRival(game.rivalId);
+    const humanRival = rival.id !== 'standard';
     const fill = (container, color) => {
       const isPlayer = color === game.playerColor;
       const low = showClock && game.turn === color && (game.clocks[color] ?? 0) < 20000;
-      const name = isPlayer ? t('game.you') : t('game.engineName');
+      const name = isPlayer ? t('game.you') : humanRival ? t(`rivals.${rival.id}.name`) : t('game.engineName');
       const subtitle = isPlayer
         ? t(color === 'w' ? 'common.white' : 'common.black')
-        : `${t(`level.${level.id}.name`)} · ${t('game.stockfishBadge')}`;
+        : humanRival
+          ? `${rival.elo} Elo · ${t('game.humanSimulated')}`
+          : `${t(`level.${level.id}.name`)} · ${t('game.stockfishBadge')}`;
       renderPlayerBar(container, {
         name,
         subtitle,
+        rivalId: !isPlayer && humanRival ? rival.avatar : null,
         color,
         active: !game.isOver && game.turn === color,
         captured: captured[color],

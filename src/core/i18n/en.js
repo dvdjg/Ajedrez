@@ -91,6 +91,7 @@ export default {
     live: 'Live',
   },
   home: {
+    rivalLabel: "Opponent",
     curiosityTitle: "Did you know?",
     curiosityNext: "Another fact",
     eyebrow: 'Club chess, in your browser',
@@ -151,6 +152,7 @@ export default {
     long: 'Long',
   },
   game: {
+    humanSimulated: "Simulated human rival",
     you: 'You',
     engineName: 'Stockfish',
     engineWithLevel: 'Stockfish · {level}',
@@ -567,6 +569,14 @@ export default {
     analyze: "Analyse with Stockfish",
     play: "Play from here",
     tutorPlay: "Play with tutor",
+  },
+  rivals: {
+    standard: { name: "Classic Stockfish", description: "The usual engine at the strength level you choose." },
+    bruto: { name: "The Brute", description: "Low level. Plays rough: loves checks and captures, but gets distracted a lot. Brute face, short temper." },
+    garrulo: { name: "The Scruff", description: "Low-medium level. Careless development, opening mix-ups and the occasional gift. Scruffy but proud." },
+    aficionado: { name: "The Casual", description: "Medium level. Mixes decent ideas with typical inaccuracies from someone who plays now and then." },
+    club: { name: "Club player", description: "Medium-high level. Solid, with the occasional slip and good tactical resources." },
+    veterano: { name: "The Veteran", description: "High simulated level. Rock-solid, patient and hard to surprise; rarely errs and punishes mistakes." },
   },
   history: {
       "eyebrow": "History",

@@ -28,6 +28,7 @@ export class Game {
     this.levelId = options.levelId ?? 'intermedio';
     this.playerColor = options.playerColor ?? 'w';
     this.tutorProfile = getTutor(options.tutorProfile ?? DEFAULT_TUTOR).id;
+    this.rivalId = options.rivalId ?? 'standard';
     this.timeControl = normalizeTimeControl(options.timeControl);
     this.chess = new Chess();
     if (options.startFen) {
@@ -95,6 +96,7 @@ export class Game {
     if (options.mode) this.mode = options.mode;
     if (options.playerColor) this.playerColor = options.playerColor;
     if (options.tutorProfile) this.tutorProfile = getTutor(options.tutorProfile).id;
+    if (options.rivalId) this.rivalId = options.rivalId;
     if (options.timeControl != null) this.timeControl = normalizeTimeControl(options.timeControl);
     const base = this.timeControl.initial ?? null;
     this.clocks = {
@@ -326,6 +328,7 @@ export class Game {
       levelId: this.levelId,
       playerColor: this.playerColor,
       tutorProfile: this.tutorProfile,
+      rivalId: this.rivalId,
       timeControl: this.timeControl,
       clocks: this.clocks.w == null ? null : { ...this.clocks },
       coachEntries: this.coachEntries,

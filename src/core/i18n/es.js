@@ -91,6 +91,7 @@ export default {
     live: 'En vivo',
   },
   home: {
+    rivalLabel: "Rival",
     curiosityTitle: "Dato curioso",
     curiosityNext: "Otro dato",
     eyebrow: 'Ajedrez de club, en tu navegador',
@@ -151,6 +152,7 @@ export default {
     long: 'Larga',
   },
   game: {
+    humanSimulated: "Rival humano simulado",
     you: 'Tú',
     engineName: 'Stockfish',
     engineWithLevel: 'Stockfish · {level}',
@@ -563,6 +565,14 @@ export default {
     analyze: "Analizar con Stockfish",
     play: "Jugar desde aquí",
     tutorPlay: "Jugar con tutor",
+  },
+  rivals: {
+    standard: { name: "Stockfish clásico", description: "El motor habitual con el nivel y la fuerza que elijas." },
+    bruto: { name: "El Bruto", description: "Nivel bajo. Juega a lo bruto: le encantan los jaques y las capturas, pero se despista muchísimo. Cara de bruto y pocas pulgas." },
+    garrulo: { name: "El Garrulo", description: "Nivel bajo-medio. Desarrollo descuidado, confusiones de esquema y algún regalo inesperado. Garrulo pero con orgullo." },
+    aficionado: { name: "El Aficionado", description: "Nivel medio. Alterna ideas decentes con imprecisiones típicas de quien juega de vez en cuando." },
+    club: { name: "Jugador de club", description: "Nivel medio-alto. Sólido, con algún despiste puntual y buenos recursos tácticos." },
+    veterano: { name: "El Veterano", description: "Nivel alto simulado. Rocoso, paciente y difícil de sorprender; falla poco y castiga los descuidos." },
   },
   history: {
       "eyebrow": "Historia",
