@@ -4506,3 +4506,13 @@
 .profile-recovery-box code { font-weight: 700; letter-spacing: 0.06em; }
 .profile-recover-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .profile-recover-row .text-input { flex: 1 1 130px; min-width: 0; }
+
+.profile-friends-card { padding: 16px; }
+.profile-friends-card h2 { margin: 0 0 6px; }
+.profile-friends-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.profile-friends-add .text-input { flex: 1 1 180px; }
+.profile-friends-group { margin: 10px 0 4px; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.profile-friend-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); margin-bottom: 6px; }
+.profile-friend-row > div:first-child { display: flex; flex-direction: column; min-width: 0; }
+.profile-friend-row small { color: var(--muted); font-size: 0.7rem; overflow-wrap: anywhere; }
+.profile-friend-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }

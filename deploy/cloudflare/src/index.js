@@ -133,6 +133,9 @@ export default {
     if (url.pathname.startsWith('/api/profile')) {
       return profileApi(request, env, url);
     }
+    if (url.pathname.startsWith('/api/friends')) {
+      return friendsApi(request, env, url);
+    }
     if (url.pathname === '/api/server-info') {
       return json({
         online: true,
@@ -301,6 +304,87 @@ async function profileApi(request, env, url) {
       if (statements.length) await env.DB.batch(statements);
       const finalRow = await profileWithStats(env, 'p.id = ?', row.id);
       return json({ profile: publicProfile(finalRow, true), synced: true });
+    }
+    return json({ error: 'not-found' }, 404);
+  } catch (error) {
+    console.error(error);
+    return json({ error: 'server-error', detail: String(error?.message ?? error) }, 500);
+  }
+}
+
+
+async function authProfile(request, env) {
+  const token = bearerToken(request);
+  if (!token) return null;
+  const hash = await hashToken(token);
+  return env.DB.prepare('SELECT * FROM profiles WHERE token_hash = ?').bind(hash).first();
+}
+
+async function friendsApi(request, env, url) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (!env.DB) return json({ error: 'db-unavailable' }, 503);
+  try {
+    const me = await authProfile(request, env);
+    if (!me) return json({ error: 'unauthorized' }, 401);
+    if (request.method === 'GET' && url.pathname === '/api/friends') {
+      const rows = await env.DB.prepare(
+        `SELECT f.requester_id, f.addressee_id, f.status, f.created_at AS since, p.*
+         FROM friendships f JOIN profiles p ON p.id = CASE WHEN f.requester_id = ? THEN f.addressee_id ELSE f.requester_id END
+         WHERE (f.requester_id = ? OR f.addressee_id = ?) AND f.status IN ('pending','accepted')`,
+      ).bind(me.id, me.id, me.id).all();
+      const friends = [];
+      const incoming = [];
+      const outgoing = [];
+      for (const row of rows.results ?? []) {
+        const profile = publicProfile(row, true);
+        const entry = { profile, since: row.since };
+        if (row.status === 'accepted') friends.push(entry);
+        else if (row.addressee_id === me.id) incoming.push(entry);
+        else outgoing.push(entry);
+      }
+      return json({ friends, incoming, outgoing });
+    }
+    const body = await request.json().catch(() => null);
+    const targetName = cleanUsername(body?.username);
+    if (!targetName) return json({ error: 'invalid-username' }, 400);
+    const target = await env.DB.prepare('SELECT * FROM profiles WHERE username = ? COLLATE NOCASE').bind(targetName).first();
+    if (!target) return json({ error: 'not-found' }, 404);
+    if (target.id === me.id) return json({ error: 'self' }, 400);
+    const existing = await env.DB.prepare(
+      'SELECT * FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)',
+    ).bind(me.id, target.id, target.id, me.id).first();
+    if (request.method === 'POST' && url.pathname === '/api/friends/request') {
+      if (existing?.status === 'blocked') return json({ error: 'blocked' }, 403);
+      if (existing?.status === 'accepted') return json({ ok: true, status: 'accepted' });
+      if (existing?.status === 'pending') {
+        if (existing.addressee_id === me.id) {
+          await env.DB.prepare("UPDATE friendships SET status = 'accepted', updated_at = ? WHERE requester_id = ? AND addressee_id = ?").bind(Date.now(), target.id, me.id).run();
+          return json({ ok: true, status: 'accepted' });
+        }
+        return json({ ok: true, status: 'pending' });
+      }
+      const now = Date.now();
+      await env.DB.prepare("INSERT INTO friendships (requester_id, addressee_id, status, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?)").bind(me.id, target.id, now, now).run();
+      return json({ ok: true, status: 'pending' });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/friends/respond') {
+      if (!existing || existing.status !== 'pending' || existing.addressee_id !== me.id) return json({ error: 'no-request' }, 404);
+      if (body?.accept) {
+        await env.DB.prepare("UPDATE friendships SET status = 'accepted', updated_at = ? WHERE requester_id = ? AND addressee_id = ?").bind(Date.now(), target.id, me.id).run();
+        return json({ ok: true, status: 'accepted' });
+      }
+      await env.DB.prepare('DELETE FROM friendships WHERE requester_id = ? AND addressee_id = ?').bind(target.id, me.id).run();
+      return json({ ok: true, status: 'removed' });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/friends/remove') {
+      await env.DB.prepare('DELETE FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)').bind(me.id, target.id, target.id, me.id).run();
+      return json({ ok: true });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/friends/block') {
+      await env.DB.prepare('DELETE FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)').bind(me.id, target.id, target.id, me.id).run();
+      const now = Date.now();
+      await env.DB.prepare("INSERT INTO friendships (requester_id, addressee_id, status, created_at, updated_at) VALUES (?, ?, 'blocked', ?, ?)").bind(me.id, target.id, now, now).run();
+      return json({ ok: true });
     }
     return json({ error: 'not-found' }, 404);
   } catch (error) {

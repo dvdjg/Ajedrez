@@ -5,7 +5,7 @@
  * @usedBy App y HomeView.
  */
 
-import { AVATAR_OPTIONS, ensureRecoveryCode, getAchievements, getProgressStats, loadProfile, loadProgress, recoverCloudProfile, saveProfile, syncProfileToCloud, usernameError } from '../core/profile.js';
+import { AVATAR_OPTIONS, ensureRecoveryCode, fetchFriends, getAchievements, getProgressStats, loadProfile, loadProgress, recoverCloudProfile, removeFriend, requestFriend, respondFriend, saveProfile, syncProfileToCloud, usernameError } from '../core/profile.js';
 import { renderProfileAvatar } from './avatar.js';
 import { showToast } from './components.js';
 import { t } from '../core/i18n/index.js';
@@ -39,6 +39,9 @@ export class ProfileView {
     this.recoveryCodeEl = document.getElementById('profile-recovery-code');
     this.recoverUser = document.getElementById('profile-recover-username');
     this.recoverCode = document.getElementById('profile-recover-code');
+    this.friendInput = document.getElementById('profile-friend-username');
+    this.friendsStatus = document.getElementById('profile-friends-status');
+    this.friendsList = document.getElementById('profile-friends-list');
     this.draft = loadProfile();
     this.bind();
   }
@@ -50,6 +53,12 @@ export class ProfileView {
     document.getElementById('profile-recovery-copy').addEventListener('click', () => this.copyRecovery());
     document.getElementById('profile-cloud-unlink').addEventListener('click', () => this.unlinkCloud());
     document.getElementById('profile-recover-button').addEventListener('click', () => this.recoverCloud());
+    document.getElementById('profile-friend-add').addEventListener('click', () => this.addFriend());
+    this.friendsList.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-friend-action]');
+      if (!button) return;
+      this.handleFriendAction(button.dataset.friendAction, button.dataset.friendUsername);
+    });
     this.editorEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-avatar-key]');
       if (!button) return;
@@ -71,6 +80,7 @@ export class ProfileView {
     this.renderEditor();
     this.renderProgress();
     this.renderCloudStatus();
+    this.loadFriends();
   }
 
   refresh() { this.activate(); }
@@ -109,6 +119,63 @@ export class ProfileView {
       group.append(title, options);
       this.editorEl.append(group);
     }
+  }
+
+  async addFriend() {
+    const username = this.friendInput.value.trim().toLowerCase();
+    if (!username) return;
+    this.friendsStatus.textContent = t('profile.friendSending');
+    try {
+      const data = await requestFriend(username);
+      this.friendsStatus.textContent = data.status === 'accepted' ? t('profile.friendAccepted') : t('profile.friendSent');
+      this.friendInput.value = '';
+      await this.loadFriends();
+    } catch (error) {
+      const message = error?.code === 'not-found' ? t('profile.friendNotFound') : error?.code === 'self' ? t('profile.friendSelf') : t('profile.cloudError');
+      this.friendsStatus.textContent = message;
+    }
+  }
+
+  async handleFriendAction(action, username) {
+    try {
+      if (action === 'accept') await respondFriend(username, true);
+      else if (action === 'decline') await respondFriend(username, false);
+      else if (action === 'remove') await removeFriend(username);
+      await this.loadFriends();
+    } catch { this.friendsStatus.textContent = t('profile.cloudError'); }
+  }
+
+  async loadFriends() {
+    if (!this.draft.cloudSyncedAt || !this.draft.syncToken) {
+      this.friendsStatus.textContent = t('profile.friendsNeedCloud');
+      this.friendsList.innerHTML = '';
+      return;
+    }
+    try {
+      const data = await fetchFriends();
+      this.friendsStatus.textContent = '';
+      this.renderFriends(data);
+    } catch {
+      this.friendsStatus.textContent = t('profile.friendsError');
+    }
+  }
+
+  renderFriends(data) {
+    const rows = [];
+    const addGroup = (title, list, actions) => {
+      if (!list?.length) return;
+      rows.push(`<h3 class="profile-friends-group">${title}</h3>`);
+      for (const entry of list) {
+        const p = entry.profile;
+        const stats = p.stats ? ` · ${t('profile.statClean')}: ${p.stats.clean} · ${t('profile.statTotal')}: ${p.stats.total}` : '';
+        const buttons = actions.map(([action, label]) => `<button class="btn btn-ghost btn-sm" type="button" data-friend-action="${action}" data-friend-username="${p.username}">${label}</button>`).join('');
+        rows.push(`<div class="profile-friend-row"><div><strong>${p.displayName || '@' + p.username}</strong><small>@${p.username}${stats}</small></div><div class="profile-friend-actions">${buttons}</div></div>`);
+      }
+    };
+    addGroup(t('profile.friendIncoming'), data.incoming, [['accept', t('profile.friendAccept')], ['decline', t('profile.friendDecline')]]);
+    addGroup(t('profile.friendFriends'), data.friends, [['remove', t('profile.friendRemove')]]);
+    addGroup(t('profile.friendOutgoing'), data.outgoing, []);
+    this.friendsList.innerHTML = rows.join('') || `<p class="field-help">${t('profile.friendNone')}</p>`;
   }
 
   renderProgress() {
@@ -206,6 +273,7 @@ export class ProfileView {
       this.cloudStatus.textContent = t('profile.cloudSynced', { username: this.draft.username });
       showToast(t('profile.cloudSyncedToast'), 'success');
       this.app.views.home?.refreshProfileCard?.();
+      this.loadFriends();
     } catch (syncError) {
       const code = syncError?.code;
       const message = code === 'username-taken'

@@ -236,3 +236,22 @@ export async function fetchCloudProfile(username) {
   const data = await response.json();
   return data.profile ?? null;
 }
+
+
+async function friendsFetch(path, options = {}) {
+  const profile = loadProfile();
+  if (!profile.syncToken) { const error = new Error('not-connected'); error.code = 'not-connected'; throw error; }
+  const response = await fetch(`${profileApiBase()}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${profile.syncToken}`, ...(options.headers ?? {}) },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) { const error = new Error(data.error || `HTTP ${response.status}`); error.code = data.error || 'http-error'; throw error; }
+  return data;
+}
+
+export function fetchFriends() { return friendsFetch('/api/friends'); }
+export function requestFriend(username) { return friendsFetch('/api/friends/request', { method: 'POST', body: JSON.stringify({ username }) }); }
+export function respondFriend(username, accept) { return friendsFetch('/api/friends/respond', { method: 'POST', body: JSON.stringify({ username, accept }) }); }
+export function removeFriend(username) { return friendsFetch('/api/friends/remove', { method: 'POST', body: JSON.stringify({ username }) }); }
+export function blockFriend(username) { return friendsFetch('/api/friends/block', { method: 'POST', body: JSON.stringify({ username }) }); }
