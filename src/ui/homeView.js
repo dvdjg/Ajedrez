@@ -16,6 +16,8 @@ import { listGames } from '../core/storage.js';
 import { DEFAULT_TUTOR, TUTORS, getTutor } from '../core/tutors.js';
 import { DEFAULT_RIVAL, RIVALS, getRival } from '../core/rivals.js';
 import { rivalAvatarSvg } from './rivalAvatar.js';
+import { loadProfile, loadProgress, getProgressStats } from '../core/profile.js';
+import { renderProfileAvatar } from './avatar.js';
 import { formatDate } from '../core/util.js';
 import { icon } from './components.js';
 import { ChessBoard } from './board.js';
@@ -86,6 +88,7 @@ export class HomeView {
     document.getElementById('hero-tutor').addEventListener('click', () => this.quickStart(true));
     document.getElementById('btn-start-engine').addEventListener('click', () => this.quickStart(false));
     document.getElementById('btn-start-tutor').addEventListener('click', () => this.quickStart(true));
+    document.getElementById('card-profile').addEventListener('click', () => this.app.navigate('profile'));
     document.getElementById('card-catalog').addEventListener('click', () => this.app.navigate('catalog'));
     document.getElementById('card-explorer').addEventListener('click', () => this.app.navigate('explorer'));
     document.getElementById('card-c960').addEventListener('click', () => this.app.navigate('chess960'));
@@ -201,6 +204,7 @@ export class HomeView {
     this.syncTutor();
     this.renderTimeControls();
     this.refreshContinue();
+    this.refreshProfileCard();
     this.renderLibrary();
     this.applyHeroAppearance();
   }
@@ -224,6 +228,17 @@ export class HomeView {
     this.levelName.textContent = t(`level.${level.id}.name`);
     this.levelDescription.textContent = t(`level.${level.id}.description`);
     this.levelElo.textContent = t('home.levelStrength', { elo: level.elo });
+  }
+
+  refreshProfileCard() {
+    const profile = loadProfile();
+    const stats = getProgressStats(loadProgress());
+    const avatar = document.getElementById('home-profile-avatar');
+    if (avatar) avatar.innerHTML = renderProfileAvatar(profile.avatar);
+    const name = document.getElementById('home-profile-name');
+    if (name) name.textContent = profile.displayName || `@${profile.username}`;
+    const bio = document.getElementById('home-profile-bio');
+    if (bio) bio.textContent = profile.bio || `Logros limpios: ${stats.clean} · Actividades: ${stats.total}`;
   }
 
   renderRivals() {

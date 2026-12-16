@@ -9,6 +9,7 @@ import { Chess } from '../../vendor/chessjs/chess.js';
 import { Game } from '../core/game.js';
 import { CATALOG_CATEGORIES, CATALOG_ITEMS } from '../core/catalog.js';
 import { CATALOG_NOTES } from '../core/catalogNotes.js';
+import { recordActivity } from '../core/profile.js';
 import { describeMove } from '../core/coach.js';
 import { detectOpening } from '../core/openings.js';
 import { getSettings } from '../core/settings.js';
@@ -28,6 +29,9 @@ export class CatalogView {
     this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
     this.solutionShown = false;
+    this.challengeResult = null;
+    this.challengeFinal = null;
+    this.challengeRecorded = false;
     this.steps = [];
     this.stepIndex = 0;
     this.playing = false;
@@ -41,6 +45,8 @@ export class CatalogView {
       pieceSet: getSettings().pieceSet,
       showCoordinates: true,
       animate: false,
+      onSelect: (square) => this.handleChallengeSelect(square),
+      onMove: (move) => this.handleChallengeMove(move),
     });
     this.applyAppearance();
     this.bind();
@@ -123,6 +129,9 @@ export class CatalogView {
     this.app.speech?.cancel?.();
     this.itemId = getItem(id).id;
     this.solutionShown = false;
+    this.challengeResult = null;
+    this.challengeFinal = null;
+    this.challengeRecorded = false;
     const item = this.currentItem;
     this.steps = this.buildSteps(item);
     this.stepIndex = item.fen ? 0 : this.steps.length;
@@ -254,6 +263,7 @@ export class CatalogView {
     const item = this.currentItem;
     if (!item) return;
     const chess = this.chessAtStep(item);
+    if (item.category === 'desafios' && this.challengeFinal) chess.load(this.challengeFinal);
     const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] : null;
     this.board.setPosition(chess.fen(), { animate: false });
     this.board.setLastMove(step ? { from: step.from, to: step.to } : null);
@@ -302,6 +312,54 @@ export class CatalogView {
     solutionText.hidden = !this.solutionShown || !item.solution;
     solutionText.textContent = item.solution ? `${this.friendlyMoveName(item.solution)} (${item.solution}) · ${item.solutionText}` : '';
     document.getElementById('catalog-analyze').disabled = item.category === 'desafios';
+    const isChallenge = item.category === 'desafios';
+    const solved = Boolean(this.challengeFinal);
+    this.board.setInteractive(isChallenge && !this.solutionShown && !solved);
+    if (isChallenge && !this.solutionShown && !solved) this.board.setSelectableColor(chess.turn());
+    const challengeStatus = document.getElementById('catalog-challenge-status');
+    challengeStatus.hidden = !isChallenge || !this.challengeResult;
+    challengeStatus.textContent = this.challengeResult === 'clean'
+      ? t('catalog.correctClean')
+      : this.challengeResult === 'assisted'
+        ? t('catalog.correctAssisted')
+        : this.challengeResult === 'wrong'
+          ? t('catalog.wrongMove')
+          : '';
+  }
+
+  handleChallengeSelect(square) {
+    const item = this.currentItem;
+    if (!item || item.category !== 'desafios' || this.solutionShown || this.challengeFinal) return;
+    const chess = this.chessAtStep(item);
+    this.board.setLegalMoves(chess.moves({ square, verbose: true }));
+  }
+
+  handleChallengeMove(payload) {
+    const item = this.currentItem;
+    if (!item || item.category !== 'desafios' || this.solutionShown || this.challengeFinal) return;
+    const probe = new Chess(this.chessAtStep(item).fen());
+    let move;
+    try {
+      move = probe.move({ from: payload.from, to: payload.to, promotion: payload.promotion });
+    } catch {
+      move = null;
+    }
+    if (!move) return;
+    const normalize = (san) => String(san ?? '').replace(/[+#]+$/, '');
+    if (normalize(move.san) !== normalize(item.solution)) {
+      this.challengeResult = 'wrong';
+      if (getSettings().speechEnabled) this.app.speak(t('catalog.wrongMove'), { silent: true });
+      this.renderDetail();
+      return;
+    }
+    this.challengeFinal = probe.fen();
+    this.challengeResult = 'clean';
+    if (!this.challengeRecorded) {
+      this.challengeRecorded = true;
+      recordActivity({ type: 'challenge', id: item.id, title: item.title, level: item.level, clean: true });
+    }
+    if (getSettings().speechEnabled) this.app.speak(t('catalog.correctClean'), { silent: true });
+    this.renderDetail();
   }
 
   renderStepBar() {
@@ -449,11 +507,17 @@ export class CatalogView {
   }
 
   showSolution() {
-    if (!this.currentItemData?.solution) return;
+    const item = this.currentItemData;
+    if (!item?.solution) return;
     this.solutionShown = true;
     this.pause();
+    if (!this.challengeRecorded && this.challengeResult !== 'clean') {
+      this.challengeResult = 'assisted';
+      this.challengeRecorded = true;
+      recordActivity({ type: 'challenge', id: item.id, title: item.title, level: item.level, clean: false });
+    }
     this.renderDetail();
-    const text = `${this.friendlyMoveName(this.currentItemData.solution)}. ${this.currentItemData.solutionText}`;
+    const text = `${this.friendlyMoveName(item.solution)}. ${item.solutionText}`;
     if (getSettings().speechEnabled) this.app.speak(text, { silent: true });
   }
 }

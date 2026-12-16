@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.29">
+  <meta name="ajedrez-version" content="1.0.30">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -224,6 +224,15 @@
         </section>
 
         <div class="home-side">
+          <button class="card feature-card feature-profile" type="button" id="card-profile">
+            <span class="feature-icon profile-home-avatar" id="home-profile-avatar"></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="profile.eyebrow">Mi perfil</span>
+              <strong id="home-profile-name">Invitado</strong>
+              <span class="feature-text" id="home-profile-bio"></span>
+            </span>
+            <span class="feature-link"><span data-i18n="profile.editCta">Editar perfil</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+          </button>
           <button class="card feature-card feature-catalog" type="button" id="card-catalog">
             <span class="feature-icon"><svg class="ic"><use href="#i-library"></use></svg></span>
             <span class="feature-body">
@@ -838,6 +847,7 @@
             </div>
           </div>
           <p id="catalog-description" class="catalog-description"></p>
+          <p id="catalog-challenge-status" class="field-help" hidden></p>
           <div class="catalog-tutor-box">
             <h3 data-i18n="catalog.tutorTitle">Explicación del tutor</h3>
             <span id="catalog-step-move" class="lesson-move-badge" hidden></span>
@@ -862,6 +872,47 @@
             <button class="btn btn-secondary btn-sm" type="button" id="catalog-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="catalog.tutorPlay">Jugar con tutor</span></button>
           </div>
         </section>
+      </div>
+    </section>
+
+    <section id="screen-profile" class="screen">
+      <div class="screen-head">
+        <button class="icon-btn" type="button" id="profile-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
+        <div class="screen-head-title">
+          <h1 data-i18n="profile.title">Mi perfil</h1>
+          <p data-i18n="profile.subtitle">Identidad, avatar, privacidad y logros</p>
+        </div>
+        <div class="head-actions"><button class="btn btn-primary btn-sm" type="button" id="profile-save"><svg class="ic"><use href="#i-save"></use></svg><span data-i18n="profile.save">Guardar perfil</span></button></div>
+      </div>
+      <div class="profile-layout">
+        <section class="card profile-avatar-card">
+          <div class="profile-avatar-large" id="profile-avatar"></div>
+          <h2 data-i18n="profile.avatarTitle">Editor de avatar</h2>
+          <div id="profile-editor" class="profile-editor"></div>
+        </section>
+        <div class="profile-main">
+          <section class="card profile-form-card">
+            <h2 data-i18n="profile.identityTitle">Identidad</h2>
+            <label class="field-label" for="profile-username" data-i18n="profile.username">Nombre de usuario</label>
+            <input class="text-input" id="profile-username" type="text" maxlength="20" placeholder="usuario_123">
+            <label class="field-label" for="profile-display" data-i18n="profile.displayName">Nombre visible</label>
+            <input class="text-input" id="profile-display" type="text" maxlength="40" placeholder="Cómo quieres que te llamen">
+            <label class="field-label" for="profile-bio" data-i18n="profile.bio">Descripción</label>
+            <textarea class="text-input" id="profile-bio" rows="3" maxlength="160"></textarea>
+            <p class="field-meta" data-i18n="profile.localNote">El perfil se guarda en este dispositivo. La reserva global del nombre de usuario se activará cuando conectemos la base de datos en la nube.</p>
+            <p id="profile-message" class="field-help"></p>
+            <h3 data-i18n="profile.visibilityTitle">Privacidad</h3>
+            <label class="toggle-row"><span><strong data-i18n="profile.showStats">Mostrar mis estadísticas</strong></span><input type="checkbox" id="profile-show-stats"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="profile.showAchievements">Mostrar mis logros e insignias</strong></span><input type="checkbox" id="profile-show-achievements"><span class="switch"></span></label>
+          </section>
+          <section class="card profile-progress-card">
+            <h2 data-i18n="profile.progressTitle">Mi marcador</h2>
+            <div id="profile-stats" class="profile-stats"></div>
+            <p class="field-help" data-i18n="profile.cleanHelp">Los logros limpios solo cuentan si resuelves sin mostrar la solución, sin pedir sugerencias, sin deshacer y sin cambiar la posición. Las actividades con ayuda se guardan como práctica asistida.</p>
+            <h3 data-i18n="profile.achievementsTitle">Copas, medallas e insignias</h3>
+            <div id="profile-achievements" class="profile-achievements"></div>
+          </section>
+        </div>
       </div>
     </section>
 
@@ -1028,7 +1079,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.29</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.30</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>
