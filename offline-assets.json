@@ -1,5 +1,5 @@
 {
-  "version": "5a12c085d687",
+  "version": "1cc71452a8e1",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -178,6 +178,7 @@
     "src/ui/settingsView.js",
     "src/ui/sounds.js",
     "src/ui/speech.js",
+    "src/ui/tournamentsView.js",
     "src/ui/tutorAvatar.js",
     "src/ui/voiceChat.js",
     "vendor/chessjs/chess.js",

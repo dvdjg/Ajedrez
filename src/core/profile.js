@@ -255,3 +255,11 @@ export function requestFriend(username) { return friendsFetch('/api/friends/requ
 export function respondFriend(username, accept) { return friendsFetch('/api/friends/respond', { method: 'POST', body: JSON.stringify({ username, accept }) }); }
 export function removeFriend(username) { return friendsFetch('/api/friends/remove', { method: 'POST', body: JSON.stringify({ username }) }); }
 export function blockFriend(username) { return friendsFetch('/api/friends/block', { method: 'POST', body: JSON.stringify({ username }) }); }
+
+
+export function fetchTournaments() { return friendsFetch('/api/tournaments'); }
+export function fetchTournament(id) { return friendsFetch(`/api/tournaments/${encodeURIComponent(id)}`); }
+export function createTournament(data) { return friendsFetch('/api/tournaments', { method: 'POST', body: JSON.stringify(data) }); }
+export function joinTournament(id) { return friendsFetch(`/api/tournaments/${encodeURIComponent(id)}/join`, { method: 'POST', body: '{}' }); }
+export function startTournament(id) { return friendsFetch(`/api/tournaments/${encodeURIComponent(id)}/start`, { method: 'POST', body: '{}' }); }
+export function reportTournamentMatch(id, matchId, result) { return friendsFetch(`/api/tournaments/${encodeURIComponent(id)}/match`, { method: 'POST', body: JSON.stringify({ matchId, result }) }); }

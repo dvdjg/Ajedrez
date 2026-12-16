@@ -58,3 +58,15 @@ CREATE INDEX IF NOT EXISTS idx_profiles_username ON profiles(username);
 CREATE INDEX IF NOT EXISTS idx_progress_profile ON progress(profile_id);
 CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships(addressee_id);
 CREATE INDEX IF NOT EXISTS idx_tournaments_status ON tournaments(status, starts_at);
+
+CREATE TABLE IF NOT EXISTS tournament_matches (
+  id TEXT PRIMARY KEY,
+  tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  round INTEGER NOT NULL,
+  white_id TEXT REFERENCES profiles(id) ON DELETE SET NULL,
+  black_id TEXT REFERENCES profiles(id) ON DELETE SET NULL,
+  result TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_matches_tournament ON tournament_matches(tournament_id, round);

@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.33">
+  <meta name="ajedrez-version" content="1.0.34">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -224,6 +224,15 @@
         </section>
 
         <div class="home-side">
+          <button class="card feature-card feature-tournaments" type="button" id="card-tournaments">
+            <span class="feature-icon"><svg class="ic"><use href="#i-trophy"></use></svg></span>
+            <span class="feature-body">
+              <span class="feature-eyebrow" data-i18n="tournaments.eyebrow">Torneos</span>
+              <strong data-i18n="tournaments.homeTitle">Organiza y juega torneos</strong>
+              <span class="feature-text" data-i18n="tournaments.homeText">Crea una liga, invita a otros jugadores, genera emparejamientos y sigue la clasificación.</span>
+            </span>
+            <span class="feature-link"><span data-i18n="tournaments.homeCta">Abrir torneos</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+          </button>
           <button class="card feature-card feature-profile" type="button" id="card-profile">
             <span class="feature-icon profile-home-avatar" id="home-profile-avatar"></span>
             <span class="feature-body">
@@ -947,6 +956,30 @@
       </div>
     </section>
 
+    <section id="screen-tournaments" class="screen">
+      <div class="screen-head">
+        <button class="icon-btn" type="button" id="tournaments-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
+        <div class="screen-head-title">
+          <h1 data-i18n="tournaments.title">Torneos</h1>
+          <p data-i18n="tournaments.subtitle">Ligas, emparejamientos y clasificación</p>
+        </div>
+      </div>
+      <div class="tournaments-layout">
+        <aside class="card tournaments-list-card">
+          <h2 data-i18n="tournaments.listTitle">Torneos disponibles</h2>
+          <div id="tournaments-list"></div>
+          <div class="tournaments-create">
+            <h3 data-i18n="tournaments.createTitle">Crear torneo</h3>
+            <p class="field-help" data-i18n="tournaments.createHelp">Necesitas tu perfil sincronizado con la nube. Tú serás el administrador.</p>
+            <input class="text-input" id="tournament-name" type="text" maxlength="60" placeholder="Nombre del torneo">
+            <textarea class="text-input" id="tournament-desc" rows="2" maxlength="300" placeholder="Descripción"></textarea>
+            <button class="btn btn-primary btn-sm" type="button" id="tournament-create"><span data-i18n="tournaments.create">Crear torneo</span></button>
+          </div>
+        </aside>
+        <section class="card tournaments-detail-card" id="tournaments-detail"></section>
+      </div>
+    </section>
+
     <section id="screen-library" class="screen">
       <div class="screen-head">
         <button class="icon-btn" type="button" id="library-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
@@ -1110,7 +1143,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.33</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.34</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

@@ -7,6 +7,7 @@
  */
 
 import { LobbyHub } from '../../../server/lobbyHub.js';
+import { tournamentsApi } from './tournaments.js';
 
 const HUB_NAME = 'global';
 
@@ -135,6 +136,9 @@ export default {
     }
     if (url.pathname.startsWith('/api/friends')) {
       return friendsApi(request, env, url);
+    }
+    if (url.pathname.startsWith('/api/tournaments')) {
+      return tournamentsApi(request, env, url);
     }
     if (url.pathname === '/api/server-info') {
       return json({

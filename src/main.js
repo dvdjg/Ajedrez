@@ -50,6 +50,7 @@ import { Chess960View } from './ui/chess960View.js';
 import { ExplorerView } from './ui/explorerView.js';
 import { CatalogView } from './ui/catalogView.js';
 import { ProfileView } from './ui/profileView.js';
+import { TournamentsView } from './ui/tournamentsView.js';
 
 /**
  * Compositor de la aplicación. Mantiene el estado global de vistas, motores y navegación.
@@ -217,6 +218,7 @@ class App {
     this.views.explorer = new ExplorerView(this);
     this.views.catalog = new CatalogView(this);
     this.views.profile = new ProfileView(this);
+    this.views.tournaments = new TournamentsView(this);
   }
 
   bindNavigation() {
@@ -292,7 +294,7 @@ class App {
   refreshLanguage() {
     applyStaticTranslations(document);
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'lessons', 'history', 'chess960', 'explorer', 'catalog', 'profile']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'lessons', 'history', 'chess960', 'explorer', 'catalog', 'profile', 'tournaments']) {
       this.views[name]?.refreshLanguage?.();
     }
   }
@@ -340,6 +342,7 @@ class App {
       if (name === 'explorer') this.views.explorer.refresh();
       if (name === 'catalog') this.views.catalog.refresh();
       if (name === 'profile') this.views.profile.refresh();
+      if (name === 'tournaments') this.views.tournaments.refresh();
       return;
     }
     // La pila guarda solo pantallas distintas de Inicio. Al volver atrás se elimina
@@ -387,7 +390,7 @@ class App {
 
   updateBackButtons() {
     const canGoBack = this.navStack.length > 0;
-    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'lessons-back', 'history-back', 'c960-back', 'explorer-back', 'catalog-back', 'profile-back']) {
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'lessons-back', 'history-back', 'c960-back', 'explorer-back', 'catalog-back', 'profile-back', 'tournaments-back']) {
       const button = document.getElementById(id);
       if (button) button.hidden = !canGoBack;
     }
