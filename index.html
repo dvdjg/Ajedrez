@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.30">
+  <meta name="ajedrez-version" content="1.0.31">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -901,6 +901,14 @@
             <textarea class="text-input" id="profile-bio" rows="3" maxlength="160"></textarea>
             <p class="field-meta" data-i18n="profile.localNote">El perfil se guarda en este dispositivo. La reserva global del nombre de usuario se activará cuando conectemos la base de datos en la nube.</p>
             <p id="profile-message" class="field-help"></p>
+            <div class="profile-cloud-box">
+              <h3 data-i18n="profile.cloudTitle">Sincronización con la nube</h3>
+              <p class="field-help" data-i18n="profile.cloudHelp">Reserva tu nombre de usuario único en Cloudflare y guarda tu perfil y tu marcador para recuperarlos en otros dispositivos.</p>
+              <div class="lessons-actions">
+                <button class="btn btn-secondary btn-sm" type="button" id="profile-cloud-sync"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="profile.cloudSync">Reservar nombre y sincronizar</span></button>
+              </div>
+              <p id="profile-cloud-status" class="field-help"></p>
+            </div>
             <h3 data-i18n="profile.visibilityTitle">Privacidad</h3>
             <label class="toggle-row"><span><strong data-i18n="profile.showStats">Mostrar mis estadísticas</strong></span><input type="checkbox" id="profile-show-stats"><span class="switch"></span></label>
             <label class="toggle-row"><span><strong data-i18n="profile.showAchievements">Mostrar mis logros e insignias</strong></span><input type="checkbox" id="profile-show-achievements"><span class="switch"></span></label>
@@ -1079,7 +1087,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.30</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.31</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

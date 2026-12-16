@@ -5,7 +5,7 @@
  * @usedBy App y HomeView.
  */
 
-import { AVATAR_OPTIONS, getAchievements, getProgressStats, loadProfile, loadProgress, saveProfile, usernameError } from '../core/profile.js';
+import { AVATAR_OPTIONS, getAchievements, getProgressStats, loadProfile, loadProgress, saveProfile, syncProfileToCloud, usernameError } from '../core/profile.js';
 import { renderProfileAvatar } from './avatar.js';
 import { showToast } from './components.js';
 import { t } from '../core/i18n/index.js';
@@ -33,6 +33,8 @@ export class ProfileView {
     this.messageEl = document.getElementById('profile-message');
     this.statsEl = document.getElementById('profile-stats');
     this.achievementsEl = document.getElementById('profile-achievements');
+    this.cloudButton = document.getElementById('profile-cloud-sync');
+    this.cloudStatus = document.getElementById('profile-cloud-status');
     this.draft = loadProfile();
     this.bind();
   }
@@ -40,6 +42,7 @@ export class ProfileView {
   bind() {
     document.getElementById('profile-back').addEventListener('click', () => this.app.navigateBack());
     document.getElementById('profile-save').addEventListener('click', () => this.save());
+    this.cloudButton.addEventListener('click', () => this.syncCloud());
     this.editorEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-avatar-key]');
       if (!button) return;
@@ -60,6 +63,7 @@ export class ProfileView {
     this.renderAvatar();
     this.renderEditor();
     this.renderProgress();
+    this.renderCloudStatus();
   }
 
   refresh() { this.activate(); }
@@ -119,6 +123,50 @@ export class ProfileView {
         <span class="profile-achievement-progress">${achievement.value}/${achievement.goal}</span>
       `;
       this.achievementsEl.append(card);
+    }
+  }
+
+  renderCloudStatus() {
+    if (this.draft.cloudSyncedAt) {
+      this.cloudStatus.textContent = t('profile.cloudSynced', { username: this.draft.username });
+      this.cloudButton.disabled = false;
+    } else {
+      this.cloudStatus.textContent = t('profile.cloudPending');
+    }
+  }
+
+  async syncCloud() {
+    const username = this.usernameInput.value.trim().toLowerCase();
+    const error = usernameError(username);
+    if (error) {
+      this.messageEl.textContent = error;
+      showToast(error, 'error');
+      return;
+    }
+    this.draft.username = username;
+    this.draft.displayName = this.displayInput.value.trim().slice(0, 40);
+    this.draft.bio = this.bioInput.value.trim().slice(0, 160);
+    this.cloudButton.disabled = true;
+    this.cloudStatus.textContent = t('profile.cloudSyncing');
+    try {
+      const data = await syncProfileToCloud(this.draft, loadProgress());
+      this.draft.cloudSyncedAt = Date.now();
+      this.draft.id = data.profile?.id || this.draft.id;
+      this.draft = saveProfile(this.draft);
+      this.cloudStatus.textContent = t('profile.cloudSynced', { username: this.draft.username });
+      showToast(t('profile.cloudSyncedToast'), 'success');
+      this.app.views.home?.refreshProfileCard?.();
+    } catch (syncError) {
+      const code = syncError?.code;
+      const message = code === 'username-taken'
+        ? t('profile.cloudTaken')
+        : code === 'invalid-username'
+          ? t('profile.usernameInvalid')
+          : t('profile.cloudError');
+      this.cloudStatus.textContent = message;
+      showToast(message, 'error', 4000);
+    } finally {
+      this.cloudButton.disabled = false;
     }
   }
 

@@ -35,6 +35,8 @@ export function loadProfile() {
     visibility: { stats: true, achievements: true, ...(stored.visibility ?? {}) },
     createdAt: stored.createdAt || Date.now(),
     updatedAt: stored.updatedAt || Date.now(),
+    syncToken: stored.syncToken || '',
+    cloudSyncedAt: stored.cloudSyncedAt || null,
   };
 }
 
@@ -106,4 +108,58 @@ export function getAchievements(progress = loadProgress()) {
     const value = Math.min(item.goal, item.countable(progress));
     return { ...item, value, unlocked: value >= item.goal };
   });
+}
+
+
+function profileApiBase() {
+  const configured = window.AJEDREZ_HUB_URL || document.querySelector('meta[name="ajedrez-hub-url"]')?.content;
+  let base = configured || window.location.origin;
+  try {
+    const url = new URL(base, window.location.href);
+    if (url.protocol === 'ws:') url.protocol = 'http:';
+    if (url.protocol === 'wss:') url.protocol = 'https:';
+    base = url.origin;
+  } catch {}
+  return base.replace(/\/$/, '');
+}
+
+export function ensureSyncToken(profile) {
+  if (profile.syncToken) return profile.syncToken;
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  profile.syncToken = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return profile.syncToken;
+}
+
+export async function syncProfileToCloud(profile, progress = loadProgress()) {
+  const token = ensureSyncToken(profile);
+  const response = await fetch(`${profileApiBase()}/api/profile/sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      token,
+      profile: {
+        username: profile.username,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        avatar: profile.avatar,
+        visibility: profile.visibility,
+      },
+      progress: { records: progress.records },
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || `HTTP ${response.status}`);
+    error.code = data.error || 'http-error';
+    throw error;
+  }
+  return data;
+}
+
+export async function fetchCloudProfile(username) {
+  const response = await fetch(`${profileApiBase()}/api/profile/${encodeURIComponent(username)}`, { cache: 'no-store' });
+  if (!response.ok) return null;
+  const data = await response.json();
+  return data.profile ?? null;
 }

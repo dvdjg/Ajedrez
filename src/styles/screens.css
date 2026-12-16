@@ -4496,3 +4496,7 @@
 .profile-achievement small { color: var(--muted); font-size: 0.68rem; line-height: 1.35; }
 .profile-achievement-progress { font-size: 0.68rem; color: var(--ink-soft); font-weight: 700; }
 @media (max-width: 820px) { .profile-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.profile-cloud-box { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.profile-cloud-box h3 { margin: 0 0 4px; font-size: 0.86rem; }
+.profile-cloud-box .field-help { margin: 4px 0; }

@@ -17,3 +17,8 @@ class_name = "LobbyHubDurableObject"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["LobbyHubDurableObject"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ajedrez-db"
+database_id = "a6a5de88-77b1-466c-95bd-d91172a2dc89"
