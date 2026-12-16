@@ -949,6 +949,8 @@ export default {
     close: 'Entendido',
   },
   install: {
+    iosTitle: "Lleva Ajedrez a tu iPhone o iPad",
+    iosHint: "En Safari pulsa Compartir y elige «Añadir a pantalla de inicio».",
     eyebrow: "Instalar",
     title: "Lleva Ajedrez a tu Android o PC",
     text: "Puedes usarla desde el navegador o instalarla. Elige la opción que mejor encaje contigo:",

@@ -1620,3 +1620,18 @@ textarea {
     app-region: no-drag;
   }
 }
+
+/* PWA iOS: respeto de safe areas laterales en pantallas con notch/Dynamic Island */
+@supports (padding: max(0px)) {
+  @media (max-width: 900px) {
+    .app-header {
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+
+    .bottom-nav {
+      padding-left: calc(8px + env(safe-area-inset-left));
+      padding-right: calc(8px + env(safe-area-inset-right));
+    }
+  }
+}

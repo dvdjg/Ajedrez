@@ -167,8 +167,27 @@ export class HomeView {
     if (!this.installCard) return;
     const standalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
     this.installCard.hidden = Boolean(standalone);
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const apkLink = document.getElementById('install-apk');
+    if (ios && !standalone) {
+      const title = this.installCard.querySelector('[data-i18n="install.title"]');
+      if (title) title.textContent = t('install.iosTitle');
+      this.installButton.hidden = true;
+      if (apkLink) apkLink.hidden = true;
+      if (this.installHint) {
+        this.installHint.textContent = t('install.iosHint');
+        this.installHint.hidden = false;
+      }
+      return;
+    }
+    const title = this.installCard.querySelector('[data-i18n="install.title"]');
+    if (title) title.textContent = t('install.title');
+    if (apkLink) apkLink.hidden = false;
     this.installButton.hidden = !this.deferredInstall;
-    if (this.installHint) this.installHint.hidden = Boolean(this.deferredInstall);
+    if (this.installHint) {
+      this.installHint.textContent = t('install.pwaHint');
+      this.installHint.hidden = Boolean(this.deferredInstall);
+    }
   }
 
   activate() {

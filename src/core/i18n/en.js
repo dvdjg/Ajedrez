@@ -953,6 +953,8 @@ export default {
     close: 'Got it',
   },
   install: {
+    iosTitle: "Add Ajedrez to your iPhone or iPad",
+    iosHint: "In Safari tap Share and choose “Add to Home Screen”.",
     eyebrow: "Install",
     title: "Bring Chess to your Android or PC",
     text: "Use it in the browser or install it. Choose the option that suits you best:",

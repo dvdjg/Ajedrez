@@ -13,7 +13,7 @@ El modo local no necesita internet ni instalar dependencias: el motor, las pieza
 - **Android desde el navegador**: descarga `/downloads/ajedrez.apk` desde el despliegue web del proyecto o usa los artefactos de GitHub Actions.
 - **PWA para Android y PC**: abre https://dvdjg.github.io/Ajedrez/ en Chrome o Edge y elige **Instalar aplicación**. La app queda disponible sin red; el online solo se usa si hay un hub configurado.
 - **PC con servidor local**: `git clone https://github.com/dvdjg/Ajedrez.git`, entra en la carpeta y ejecuta `node server.mjs` o `iniciar.cmd`.
-- **Código y documentación**: el repositorio incluye la guía de [APK/PWA/voz](docs/APK.md), el tutorial de [Cloudflare](docs/CLOUDFLARE.md) y la [referencia del código](docs/REFERENCIA_CODIGO.md).
+- **Código y documentación**: el repositorio incluye la guía de [APK/PWA/voz](docs/APK.md), el tutorial de [Cloudflare](docs/CLOUDFLARE.md), la guía [iPhone/iPad PWA](docs/IOS.md) y la [referencia del código](docs/REFERENCIA_CODIGO.md).
 
 ## Arranque rápido
 
