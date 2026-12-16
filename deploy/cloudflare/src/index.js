@@ -181,6 +181,10 @@ function cleanUsername(value) {
   return /^[a-z0-9_]{3,20}$/.test(username) ? username : '';
 }
 
+function normalizeRecovery(value) {
+  return String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 function publicProfile(row, includeStats = true) {
   let avatar = {};
   let visibility = { stats: true, achievements: true };
@@ -233,7 +237,23 @@ async function profileApi(request, env, url) {
       if (!row) return json({ error: 'not-found' }, 404);
       return json({ profile: publicProfile(row, true) });
     }
+    if (request.method === 'POST' && url.pathname === '/api/profile/recover') {
+      const body = await request.json().catch(() => null);
+      const username = cleanUsername(body?.username);
+      const code = normalizeRecovery(body?.recoveryCode);
+      const newToken = String(body?.newToken ?? '');
+      if (!username || code.length < 8 || newToken.length < 16) return json({ error: 'invalid-recovery' }, 400);
+      const row = await env.DB.prepare('SELECT * FROM profiles WHERE username = ? COLLATE NOCASE').bind(username).first();
+      if (!row?.recovery_hash || row.recovery_hash !== await hashToken(code)) return json({ error: 'invalid-recovery' }, 401);
+      const newHash = await hashToken(newToken);
+      await env.DB.prepare('UPDATE profiles SET token_hash = ?, updated_at = ? WHERE id = ?').bind(newHash, Date.now(), row.id).run();
+      const updated = await profileWithStats(env, 'p.id = ?', row.id);
+      const progress = await env.DB.prepare('SELECT * FROM progress WHERE profile_id = ?').bind(row.id).all();
+      return json({ profile: publicProfile(updated, true), progress: progress.results ?? [] });
+    }
     if (request.method === 'POST' && url.pathname === '/api/profile/sync') {
+      const length = Number(request.headers.get('content-length') ?? 0);
+      if (length > 65536) return json({ error: 'payload-too-large' }, 413);
       const body = await request.json().catch(() => null);
       const token = String(body?.token ?? '');
       if (token.length < 16) return json({ error: 'invalid-token' }, 400);
@@ -245,6 +265,8 @@ async function profileApi(request, env, url) {
       const avatarJson = JSON.stringify(data.avatar ?? {});
       const visibilityJson = JSON.stringify({ stats: Boolean(data.visibility?.stats ?? true), achievements: Boolean(data.visibility?.achievements ?? true) });
       const hash = await hashToken(token);
+      const recovery = normalizeRecovery(body?.recoveryCode);
+      const recoveryHash = recovery.length >= 8 ? await hashToken(recovery) : null;
       const now = Date.now();
       let existing = await env.DB.prepare('SELECT * FROM profiles WHERE token_hash = ?').bind(hash).first();
       if (!existing) {
@@ -252,15 +274,15 @@ async function profileApi(request, env, url) {
         if (taken) return json({ error: 'username-taken' }, 409);
         const id = crypto.randomUUID();
         await env.DB.prepare(
-          `INSERT INTO profiles (id, username, token_hash, display_name, bio, avatar_json, visibility_json, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).bind(id, username, hash, displayName, bio, avatarJson, visibilityJson, now, now).run();
+          `INSERT INTO profiles (id, username, token_hash, recovery_hash, display_name, bio, avatar_json, visibility_json, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).bind(id, username, hash, recoveryHash, displayName, bio, avatarJson, visibilityJson, now, now).run();
       } else {
         const taken = await env.DB.prepare('SELECT id FROM profiles WHERE username = ? COLLATE NOCASE AND id != ?').bind(username, existing.id).first();
         if (taken) return json({ error: 'username-taken' }, 409);
         await env.DB.prepare(
-          'UPDATE profiles SET username = ?, display_name = ?, bio = ?, avatar_json = ?, visibility_json = ?, updated_at = ? WHERE id = ?',
-        ).bind(username, displayName, bio, avatarJson, visibilityJson, now, existing.id).run();
+          'UPDATE profiles SET username = ?, display_name = ?, bio = ?, avatar_json = ?, visibility_json = ?, recovery_hash = COALESCE(?, recovery_hash), updated_at = ? WHERE id = ?',
+        ).bind(username, displayName, bio, avatarJson, visibilityJson, recoveryHash, now, existing.id).run();
       }
       const row = await profileWithStats(env, 'p.token_hash = ?', hash);
       const records = body?.progress?.records ?? {};

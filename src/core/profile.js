@@ -36,6 +36,7 @@ export function loadProfile() {
     createdAt: stored.createdAt || Date.now(),
     updatedAt: stored.updatedAt || Date.now(),
     syncToken: stored.syncToken || '',
+    recoveryCode: stored.recoveryCode || '',
     cloudSyncedAt: stored.cloudSyncedAt || null,
   };
 }
@@ -82,6 +83,7 @@ export function recordActivity({ type, id, title, level, clean }) {
   progress.activities.unshift({ type, id, title, level, clean: Boolean(clean), at: Date.now() });
   progress.activities = progress.activities.slice(0, 50);
   saveProgress(progress);
+  queueCloudSync();
   return record;
 }
 
@@ -138,6 +140,7 @@ export async function syncProfileToCloud(profile, progress = loadProgress()) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       token,
+      recoveryCode: profile.recoveryCode || '',
       profile: {
         username: profile.username,
         displayName: profile.displayName,
@@ -155,6 +158,76 @@ export async function syncProfileToCloud(profile, progress = loadProgress()) {
     throw error;
   }
   return data;
+}
+
+let syncTimer = null;
+function queueCloudSync() {
+  if (typeof window === 'undefined') return;
+  window.clearTimeout(syncTimer);
+  syncTimer = window.setTimeout(async () => {
+    const profile = loadProfile();
+    if (!profile.syncToken || !profile.cloudSyncedAt) return;
+    try {
+      const data = await syncProfileToCloud(profile, loadProgress());
+      profile.cloudSyncedAt = Date.now();
+      if (data.profile?.id) profile.id = data.profile.id;
+      saveProfile(profile);
+    } catch { /* Sin red: se reintentará al guardar o en la próxima actividad. */ }
+  }, 1500);
+}
+
+export function ensureRecoveryCode(profile) {
+  if (profile.recoveryCode) return profile.recoveryCode;
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  profile.recoveryCode = `${hex.slice(0,4)}-${hex.slice(4,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}`;
+  return profile.recoveryCode;
+}
+
+export async function recoverCloudProfile({ username, recoveryCode }) {
+  const profile = loadProfile();
+  const newToken = ensureSyncToken({ syncToken: '' });
+  const response = await fetch(`${profileApiBase()}/api/profile/recover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, recoveryCode, newToken }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || `HTTP ${response.status}`);
+    error.code = data.error || 'http-error';
+    throw error;
+  }
+  const cloud = data.profile;
+  const restored = {
+    ...profile,
+    id: cloud.id || profile.id,
+    username: cloud.username,
+    displayName: cloud.displayName || '',
+    bio: cloud.bio || '',
+    avatar: { ...profile.avatar, ...(cloud.avatar ?? {}) },
+    visibility: { ...profile.visibility, ...(cloud.visibility ?? {}) },
+    syncToken: newToken,
+    recoveryCode: String(recoveryCode ?? '').trim().toUpperCase(),
+    cloudSyncedAt: Date.now(),
+  };
+  const saved = saveProfile(restored);
+  const localProgress = loadProgress();
+  for (const row of data.progress ?? []) {
+    const key = row.activity_key;
+    if (!key) continue;
+    const previous = localProgress.records[key];
+    localProgress.records[key] = {
+      type: row.type, id: row.ref_id, title: row.title, level: row.level,
+      cleanBest: Boolean(previous?.cleanBest || row.clean_best),
+      assistedBest: Boolean(previous?.assistedBest || row.assisted_best),
+      attempts: Math.max(previous?.attempts ?? 0, row.attempts ?? 0),
+      lastAt: row.updated_at ?? previous?.lastAt ?? Date.now(),
+    };
+  }
+  saveProgress(localProgress);
+  return saved;
 }
 
 export async function fetchCloudProfile(username) {

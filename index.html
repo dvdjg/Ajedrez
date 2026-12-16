@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.31">
+  <meta name="ajedrez-version" content="1.0.32">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -908,6 +908,19 @@
                 <button class="btn btn-secondary btn-sm" type="button" id="profile-cloud-sync"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="profile.cloudSync">Reservar nombre y sincronizar</span></button>
               </div>
               <p id="profile-cloud-status" class="field-help"></p>
+              <div id="profile-cloud-connected" class="profile-recovery-box" hidden>
+                <p><strong data-i18n="profile.recoveryLabel">Código de recuperación</strong>: <code id="profile-recovery-code"></code></p>
+                <p class="field-help" data-i18n="profile.recoveryHelp">Guárdalo en un lugar seguro. Permite recuperar tu perfil en otro dispositivo si pierdes este.</p>
+                <div class="lessons-actions">
+                  <button class="btn btn-ghost btn-sm" type="button" id="profile-recovery-copy"><svg class="ic"><use href="#i-copy"></use></svg><span data-i18n="profile.copyRecovery">Copiar código</span></button>
+                  <button class="btn btn-ghost btn-sm" type="button" id="profile-cloud-unlink"><span data-i18n="profile.unlink">Desvincular este dispositivo</span></button>
+                </div>
+              </div>
+              <div class="profile-recover-row">
+                <input class="text-input" id="profile-recover-username" type="text" placeholder="Usuario de la cuenta" data-i18n-placeholder="profile.recoverUserPlaceholder">
+                <input class="text-input" id="profile-recover-code" type="text" placeholder="XXXX-XXXX-XXXX-XXXX" data-i18n-placeholder="profile.recoverCodePlaceholder">
+                <button class="btn btn-secondary btn-sm" type="button" id="profile-recover-button"><span data-i18n="profile.recover">Recuperar perfil</span></button>
+              </div>
             </div>
             <h3 data-i18n="profile.visibilityTitle">Privacidad</h3>
             <label class="toggle-row"><span><strong data-i18n="profile.showStats">Mostrar mis estadísticas</strong></span><input type="checkbox" id="profile-show-stats"><span class="switch"></span></label>
@@ -1087,7 +1100,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.31</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.32</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

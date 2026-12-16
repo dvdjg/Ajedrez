@@ -4500,3 +4500,9 @@
 .profile-cloud-box { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .profile-cloud-box h3 { margin: 0 0 4px; font-size: 0.86rem; }
 .profile-cloud-box .field-help { margin: 4px 0; }
+
+.profile-recovery-box { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); }
+.profile-recovery-box p { margin: 0 0 6px; font-size: 0.8rem; }
+.profile-recovery-box code { font-weight: 700; letter-spacing: 0.06em; }
+.profile-recover-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.profile-recover-row .text-input { flex: 1 1 130px; min-width: 0; }

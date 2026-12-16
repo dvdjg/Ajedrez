@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   token_hash TEXT NOT NULL UNIQUE,
+  recovery_hash TEXT,
   display_name TEXT NOT NULL DEFAULT '',
   bio TEXT NOT NULL DEFAULT '',
   avatar_json TEXT NOT NULL DEFAULT '{}',

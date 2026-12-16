@@ -126,7 +126,7 @@ Alternativas:
 
 ## Detección de actualizaciones
 
-`version.json` contiene la versión publicada (actualmente `1.0.31`) y el HTML lleva la misma versión en `<meta name="ajedrez-version">`. Al arrancar, cada 30 minutos y al volver a la pestaña, la app consulta `version.json` con `cache: no-store`; si difiere, muestra un diálogo con **Más tarde** y **Actualizar ahora**. Al aceptar, pide al service worker una actualización y recarga. La comprobación se puede desactivar en Ajustes → Acerca de → **Buscar actualizaciones** (ajuste `checkUpdates`). Para publicar una versión nueva hay que actualizar `version.json`, la meta del HTML y la versión del paquete; el workflow de Android usa el tag `v*` para publicar los APK.
+`version.json` contiene la versión publicada (actualmente `1.0.32`) y el HTML lleva la misma versión en `<meta name="ajedrez-version">`. Al arrancar, cada 30 minutos y al volver a la pestaña, la app consulta `version.json` con `cache: no-store`; si difiere, muestra un diálogo con **Más tarde** y **Actualizar ahora**. Al aceptar, pide al service worker una actualización y recarga. La comprobación se puede desactivar en Ajustes → Acerca de → **Buscar actualizaciones** (ajuste `checkUpdates`). Para publicar una versión nueva hay que actualizar `version.json`, la meta del HTML y la versión del paquete; el workflow de Android usa el tag `v*` para publicar los APK.
 
 Esta detección es para la PWA/web. Un APK instalado no se actualiza solo: hay que descargar el APK de la nueva Release e instalarlo.
 

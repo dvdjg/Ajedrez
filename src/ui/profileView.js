@@ -5,7 +5,7 @@
  * @usedBy App y HomeView.
  */
 
-import { AVATAR_OPTIONS, getAchievements, getProgressStats, loadProfile, loadProgress, saveProfile, syncProfileToCloud, usernameError } from '../core/profile.js';
+import { AVATAR_OPTIONS, ensureRecoveryCode, getAchievements, getProgressStats, loadProfile, loadProgress, recoverCloudProfile, saveProfile, syncProfileToCloud, usernameError } from '../core/profile.js';
 import { renderProfileAvatar } from './avatar.js';
 import { showToast } from './components.js';
 import { t } from '../core/i18n/index.js';
@@ -35,6 +35,10 @@ export class ProfileView {
     this.achievementsEl = document.getElementById('profile-achievements');
     this.cloudButton = document.getElementById('profile-cloud-sync');
     this.cloudStatus = document.getElementById('profile-cloud-status');
+    this.cloudConnected = document.getElementById('profile-cloud-connected');
+    this.recoveryCodeEl = document.getElementById('profile-recovery-code');
+    this.recoverUser = document.getElementById('profile-recover-username');
+    this.recoverCode = document.getElementById('profile-recover-code');
     this.draft = loadProfile();
     this.bind();
   }
@@ -43,6 +47,9 @@ export class ProfileView {
     document.getElementById('profile-back').addEventListener('click', () => this.app.navigateBack());
     document.getElementById('profile-save').addEventListener('click', () => this.save());
     this.cloudButton.addEventListener('click', () => this.syncCloud());
+    document.getElementById('profile-recovery-copy').addEventListener('click', () => this.copyRecovery());
+    document.getElementById('profile-cloud-unlink').addEventListener('click', () => this.unlinkCloud());
+    document.getElementById('profile-recover-button').addEventListener('click', () => this.recoverCloud());
     this.editorEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-avatar-key]');
       if (!button) return;
@@ -127,11 +134,53 @@ export class ProfileView {
   }
 
   renderCloudStatus() {
-    if (this.draft.cloudSyncedAt) {
+    const connected = Boolean(this.draft.cloudSyncedAt);
+    this.cloudConnected.hidden = !connected;
+    if (connected) {
       this.cloudStatus.textContent = t('profile.cloudSynced', { username: this.draft.username });
+      this.recoveryCodeEl.textContent = this.draft.recoveryCode || '—';
       this.cloudButton.disabled = false;
     } else {
       this.cloudStatus.textContent = t('profile.cloudPending');
+    }
+  }
+
+  async copyRecovery() {
+    const code = this.draft.recoveryCode || '';
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(t('profile.recoveryCopied'), 'success');
+    } catch {
+      showToast(code, 'info', 5000);
+    }
+  }
+
+  unlinkCloud() {
+    this.draft.syncToken = '';
+    this.draft.cloudSyncedAt = null;
+    this.draft = saveProfile(this.draft);
+    this.renderCloudStatus();
+    showToast(t('profile.unlinked'), 'info');
+  }
+
+  async recoverCloud() {
+    const username = this.recoverUser.value.trim().toLowerCase();
+    const code = this.recoverCode.value.trim();
+    if (!username || !code) {
+      showToast(t('profile.recoveryNeeded'), 'info');
+      return;
+    }
+    this.cloudStatus.textContent = t('profile.cloudRecovering');
+    try {
+      this.draft = await recoverCloudProfile({ username, recoveryCode: code });
+      this.activate();
+      showToast(t('profile.recovered'), 'success');
+      this.app.views.home?.refreshProfileCard?.();
+    } catch (error) {
+      const message = error?.code === 'invalid-recovery' ? t('profile.recoveryInvalid') : t('profile.cloudError');
+      this.cloudStatus.textContent = message;
+      showToast(message, 'error', 4000);
     }
   }
 
@@ -146,6 +195,7 @@ export class ProfileView {
     this.draft.username = username;
     this.draft.displayName = this.displayInput.value.trim().slice(0, 40);
     this.draft.bio = this.bioInput.value.trim().slice(0, 160);
+    ensureRecoveryCode(this.draft);
     this.cloudButton.disabled = true;
     this.cloudStatus.textContent = t('profile.cloudSyncing');
     try {
@@ -192,5 +242,13 @@ export class ProfileView {
     this.messageEl.textContent = '';
     showToast(t('profile.saved'), 'success');
     this.app.views.home?.refreshProfileCard?.();
+    if (this.draft.syncToken && this.draft.cloudSyncedAt) {
+      syncProfileToCloud(this.draft, loadProgress()).then((data) => {
+        this.draft.cloudSyncedAt = Date.now();
+        if (data.profile?.id) this.draft.id = data.profile.id;
+        this.draft = saveProfile(this.draft);
+        this.renderCloudStatus();
+      }).catch(() => {});
+    }
   }
 }
