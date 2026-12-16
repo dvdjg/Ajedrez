@@ -32,6 +32,7 @@ export class LessonsView {
     this.titleEl = document.getElementById('lessons-lesson-title');
     this.kindEl = document.getElementById('lessons-lesson-kind');
     this.counterEl = document.getElementById('lessons-counter');
+    this.cleanStateEl = document.getElementById('lessons-clean-state');
     this.stepEl = document.getElementById('lessons-step-text');
     this.branchesEl = document.getElementById('lessons-branches');
     this.whyEl = document.getElementById('lessons-why-text');
@@ -130,6 +131,7 @@ export class LessonsView {
     this.whyOpen = false;
     this.evaluating = false;
     this.lessonRecorded = false;
+    this.lessonAssisted = false;
     this.renderLessonList();
     this.renderStep({ animate: false });
   }
@@ -275,7 +277,7 @@ export class LessonsView {
     this.tree = branch ? branch.children : null;
     if (!this.tree?.length && !this.lessonRecorded) {
       this.lessonRecorded = true;
-      recordActivity({ type: 'lesson', id: this.lessonId, title: lessonTitle(this.lesson), level: 'Lección', clean: true });
+      recordActivity({ type: 'lesson', id: this.lessonId, title: lessonTitle(this.lesson), level: 'Lección', clean: !this.lessonAssisted });
     }
     this.whyOpen = false;
     this.renderStep({ animate: true, narrate: narrate && Boolean(branch) });
@@ -283,6 +285,8 @@ export class LessonsView {
   }
 
   async evaluateFreeMove(item) {
+    this.lessonAssisted = true;
+    this.renderCleanState();
     const targetLength = this.history.length;
     this.evaluating = true;
     this.board.setInteractive(false);
@@ -342,6 +346,7 @@ export class LessonsView {
     this.titleEl.textContent = lessonTitle(lesson);
     this.kindEl.textContent = t(this.kindKey(lesson));
     this.counterEl.textContent = t('lessons.historyCount', { count: this.history.length });
+    this.renderCleanState();
 
     this.stepEl.innerHTML = '';
     if (!step) {
@@ -386,6 +391,13 @@ export class LessonsView {
     this.renderSources();
     this.renderFreeResult(step);
     if (narrate && step) this.speakCurrent();
+  }
+
+  renderCleanState() {
+    if (!this.cleanStateEl) return;
+    this.cleanStateEl.textContent = this.history.length
+      ? (this.lessonAssisted ? t('lessons.assistedState') : t('lessons.cleanState'))
+      : '';
   }
 
   renderBranches(chess) {
@@ -577,8 +589,10 @@ export class LessonsView {
       return;
     }
     this.pause();
+    this.lessonAssisted = true;
     this.whyOpen = true;
     this.whyEl.textContent = this.currentWhyText;
+    this.renderCleanState();
     this.whyEl.hidden = false;
     this.whyButton.setAttribute('aria-expanded', 'true');
     this.whyButton.classList.add('is-active');

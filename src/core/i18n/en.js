@@ -746,6 +746,8 @@ export default {
       }
   },
   lessons: {
+    cleanState: "Clean achievement",
+    assistedState: "Assisted practice",
     intro: "You are in {name}. Pick a variation or move any piece on the board to explore.",
     introWhy: "Openings are trees: every opponent move opens different replies. Start with the main line and try board alternatives to understand why some work and others do not.",
     branchesCount: "{count} branches",

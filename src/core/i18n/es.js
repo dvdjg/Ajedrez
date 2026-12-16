@@ -742,6 +742,8 @@ export default {
       }
   },
   lessons: {
+    cleanState: "Logro limpio",
+    assistedState: "Práctica con ayuda",
     intro: "Estás en {name}. Elige una variante o mueve cualquier pieza en el tablero para explorar.",
     introWhy: "Las aperturas son árboles: cada jugada del rival abre respuestas distintas. Empieza por la línea principal y prueba las alternativas del tablero para entender por qué unas funcionan y otras no.",
     branchesCount: "{count} ramas",
