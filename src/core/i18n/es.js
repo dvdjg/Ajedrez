@@ -579,6 +579,9 @@ export default {
     veterano: { name: "El Veterano", description: "Nivel alto simulado. Rocoso, paciente y difícil de sorprender; falla poco y castiga los descuidos." },
   },
   profile: {
+    notificationsTitle: "Avisos",
+    markRead: "Marcar leídas",
+    noNotifications: "No tienes avisos.",
     friendsTitle: "Amigos y retos",
     friendsHelp: "Sincroniza tu perfil con la nube para añadir amigos por su nombre de usuario y ver sus estadísticas visibles.",
     friendPlaceholder: "usuario_amigo",

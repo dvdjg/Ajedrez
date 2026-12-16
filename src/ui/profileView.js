@@ -5,7 +5,7 @@
  * @usedBy App y HomeView.
  */
 
-import { AVATAR_OPTIONS, ensureRecoveryCode, fetchFriends, getAchievements, getProgressStats, loadProfile, loadProgress, recoverCloudProfile, removeFriend, requestFriend, respondFriend, saveProfile, syncProfileToCloud, usernameError } from '../core/profile.js';
+import { AVATAR_OPTIONS, ensureRecoveryCode, fetchFriends, fetchNotifications, getAchievements, getProgressStats, loadProfile, loadProgress, markNotificationsRead, recoverCloudProfile, removeFriend, requestFriend, respondFriend, saveProfile, syncProfileToCloud, usernameError } from '../core/profile.js';
 import { renderProfileAvatar } from './avatar.js';
 import { showToast } from './components.js';
 import { t } from '../core/i18n/index.js';
@@ -42,6 +42,7 @@ export class ProfileView {
     this.friendInput = document.getElementById('profile-friend-username');
     this.friendsStatus = document.getElementById('profile-friends-status');
     this.friendsList = document.getElementById('profile-friends-list');
+    this.notificationsEl = document.getElementById('profile-notifications');
     this.draft = loadProfile();
     this.bind();
   }
@@ -54,6 +55,9 @@ export class ProfileView {
     document.getElementById('profile-cloud-unlink').addEventListener('click', () => this.unlinkCloud());
     document.getElementById('profile-recover-button').addEventListener('click', () => this.recoverCloud());
     document.getElementById('profile-friend-add').addEventListener('click', () => this.addFriend());
+    document.getElementById('profile-notifications-read').addEventListener('click', async () => {
+      try { await markNotificationsRead(); await this.loadNotifications(); } catch {}
+    });
     this.friendsList.addEventListener('click', (event) => {
       const button = event.target.closest('[data-friend-action]');
       if (!button) return;
@@ -155,9 +159,21 @@ export class ProfileView {
       const data = await fetchFriends();
       this.friendsStatus.textContent = '';
       this.renderFriends(data);
+      await this.loadNotifications();
     } catch {
       this.friendsStatus.textContent = t('profile.friendsError');
     }
+  }
+
+  async loadNotifications() {
+    if (!this.draft.cloudSyncedAt || !this.draft.syncToken) { this.notificationsEl.innerHTML = ''; return; }
+    try {
+      const data = await fetchNotifications();
+      const rows = data.notifications ?? [];
+      this.notificationsEl.innerHTML = rows.length
+        ? rows.slice(0, 8).map((n) => `<div class="profile-notification${n.is_read ? '' : ' is-unread'}">${String(n.text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</div>`).join('')
+        : `<p class="field-help">${t('profile.noNotifications')}</p>`;
+    } catch { /* Sin red o sin sesión: se reintenta al recargar. */ }
   }
 
   renderFriends(data) {

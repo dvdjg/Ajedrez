@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.36">
+  <meta name="ajedrez-version" content="1.0.37">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -953,6 +953,8 @@
               <button class="btn btn-secondary btn-sm" type="button" id="profile-friend-add"><span data-i18n="profile.friendAdd">Enviar solicitud</span></button>
             </div>
             <p id="profile-friends-status" class="field-help"></p>
+            <div class="profile-notifications-head"><h3 data-i18n="profile.notificationsTitle">Avisos</h3><button class="btn btn-ghost btn-sm" type="button" id="profile-notifications-read"><span data-i18n="profile.markRead">Marcar leídas</span></button></div>
+            <div id="profile-notifications" class="profile-notifications"></div>
             <div id="profile-friends-list" class="profile-friends-list"></div>
           </section>
         </div>
@@ -1146,7 +1148,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.36</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.37</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

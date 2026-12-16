@@ -70,3 +70,14 @@ CREATE TABLE IF NOT EXISTS tournament_matches (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_matches_tournament ON tournament_matches(tournament_id, round);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  text TEXT NOT NULL,
+  link TEXT,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_profile ON notifications(profile_id, created_at);

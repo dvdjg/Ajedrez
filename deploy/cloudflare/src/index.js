@@ -140,6 +140,9 @@ export default {
     if (url.pathname.startsWith('/api/tournaments')) {
       return tournamentsApi(request, env, url);
     }
+    if (url.pathname.startsWith('/api/notifications')) {
+      return notificationsApi(request, env, url);
+    }
     if (url.pathname === '/api/server-info') {
       return json({
         online: true,
@@ -369,12 +372,14 @@ async function friendsApi(request, env, url) {
       }
       const now = Date.now();
       await env.DB.prepare("INSERT INTO friendships (requester_id, addressee_id, status, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?)").bind(me.id, target.id, now, now).run();
+      await addNotification(env, target.id, 'friend-request', `Nueva solicitud de amistad de @${me.username}`, 'profile');
       return json({ ok: true, status: 'pending' });
     }
     if (request.method === 'POST' && url.pathname === '/api/friends/respond') {
       if (!existing || existing.status !== 'pending' || existing.addressee_id !== me.id) return json({ error: 'no-request' }, 404);
       if (body?.accept) {
         await env.DB.prepare("UPDATE friendships SET status = 'accepted', updated_at = ? WHERE requester_id = ? AND addressee_id = ?").bind(Date.now(), target.id, me.id).run();
+        await addNotification(env, target.id, 'friend-accepted', `@${me.username} ha aceptado tu solicitud de amistad`, 'profile');
         return json({ ok: true, status: 'accepted' });
       }
       await env.DB.prepare('DELETE FROM friendships WHERE requester_id = ? AND addressee_id = ?').bind(target.id, me.id).run();
@@ -394,5 +399,32 @@ async function friendsApi(request, env, url) {
   } catch (error) {
     console.error(error);
     return json({ error: 'server-error', detail: String(error?.message ?? error) }, 500);
+  }
+}
+
+
+async function addNotification(env, profileId, type, text, link = null) {
+  await env.DB.prepare('INSERT INTO notifications (id, profile_id, type, text, link, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(crypto.randomUUID(), profileId, type, String(text).slice(0, 240), link, Date.now()).run();
+}
+
+async function notificationsApi(request, env, url) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (!env.DB) return json({ error: 'db-unavailable' }, 503);
+  try {
+    const me = await authProfile(request, env);
+    if (!me) return json({ error: 'unauthorized' }, 401);
+    if (request.method === 'GET') {
+      const rows = await env.DB.prepare('SELECT * FROM notifications WHERE profile_id = ? ORDER BY created_at DESC LIMIT 30').bind(me.id).all();
+      return json({ notifications: rows.results ?? [] });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/notifications/read') {
+      await env.DB.prepare('UPDATE notifications SET is_read = 1 WHERE profile_id = ?').bind(me.id).run();
+      return json({ ok: true });
+    }
+    return json({ error: 'not-found' }, 404);
+  } catch (error) {
+    console.error(error);
+    return json({ error: 'server-error' }, 500);
   }
 }

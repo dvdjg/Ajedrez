@@ -265,3 +265,7 @@ export function createTournament(data) { return friendsFetch('/api/tournaments',
 export function joinTournament(id) { return friendsFetch(`/api/tournaments/${encodeURIComponent(id)}/join`, { method: 'POST', body: '{}' }); }
 export function startTournament(id) { return friendsFetch(`/api/tournaments/${encodeURIComponent(id)}/start`, { method: 'POST', body: '{}' }); }
 export function reportTournamentMatch(id, matchId, result) { return friendsFetch(`/api/tournaments/${encodeURIComponent(id)}/match`, { method: 'POST', body: JSON.stringify({ matchId, result }) }); }
+
+
+export function fetchNotifications() { return friendsFetch('/api/notifications'); }
+export function markNotificationsRead() { return friendsFetch('/api/notifications/read', { method: 'POST', body: '{}' }); }

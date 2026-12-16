@@ -583,6 +583,9 @@ export default {
     veterano: { name: "The Veteran", description: "High simulated level. Rock-solid, patient and hard to surprise; rarely errs and punishes mistakes." },
   },
   profile: {
+    notificationsTitle: "Notifications",
+    markRead: "Mark as read",
+    noNotifications: "You have no notifications.",
     friendsTitle: "Friends and challenges",
     friendsHelp: "Sync your profile with the cloud to add friends by username and see their visible stats.",
     friendPlaceholder: "friend_username",
