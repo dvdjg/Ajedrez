@@ -32,6 +32,8 @@ export class CatalogView {
     this.challengeResult = null;
     this.challengeFinal = null;
     this.challengeRecorded = false;
+    this.itemRecorded = false;
+    this.itemRecorded = false;
     this.steps = [];
     this.stepIndex = 0;
     this.playing = false;
@@ -362,6 +364,14 @@ export class CatalogView {
     this.renderDetail();
   }
 
+  maybeRecordCompletion() {
+    const item = this.currentItemData ?? this.currentItem;
+    if (!item || item.category === 'desafios' || !this.steps.length) return;
+    if (this.stepIndex < this.steps.length || this.itemRecorded) return;
+    this.itemRecorded = true;
+    recordActivity({ type: item.category === 'historicas' ? 'lesson' : 'catalog', id: item.id, title: item.title, level: item.level, clean: true });
+  }
+
   renderStepBar() {
     const bar = document.getElementById('catalog-step-bar');
     bar.hidden = this.steps.length === 0;
@@ -392,6 +402,7 @@ export class CatalogView {
     const target = Math.min(this.steps.length, Math.max(0, index));
     if (target === this.stepIndex) return;
     this.stepIndex = target;
+    this.maybeRecordCompletion();
     this.renderDetail();
     if (narrate && getSettings().speechEnabled && this.currentTutorText) {
       this.app.speak(this.currentTutorText, { silent: true });
@@ -421,6 +432,7 @@ export class CatalogView {
         return;
       }
       this.stepIndex += 1;
+      this.maybeRecordCompletion();
       this.renderDetail();
       if (this.stepIndex >= this.steps.length) {
         await this.narrateAndWait(token);

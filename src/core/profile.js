@@ -103,6 +103,8 @@ export const ACHIEVEMENTS = [
   { id: 'tenClean', icon: 'trophy', goal: 10, title: 'Diez limpias', description: 'Supera diez posiciones distintas sin ayuda.', countable: (p) => Object.values(p.records).filter((r) => r.cleanBest).length },
   { id: 'challengeClean', icon: 'flag-check', goal: 3, title: 'Cazador de desafíos', description: 'Resuelve tres desafíos limpios.', countable: (p) => Object.values(p.records).filter((r) => r.type === 'challenge' && r.cleanBest).length },
   { id: 'assisted', icon: 'book', goal: 1, title: 'Aprender también cuenta', description: 'Completa una actividad con ayuda.', countable: (p) => Object.values(p.records).filter((r) => r.assistedBest).length },
+  { id: 'catalog3', icon: 'book', goal: 3, title: 'Explorador de teoría', description: 'Completa tres fichas del catálogo o lecciones.', countable: (p) => Object.values(p.records).filter((r) => ['catalog', 'lesson'].includes(r.type) && r.cleanBest).length },
+  { id: 'catalog10', icon: 'trophy', goal: 10, title: 'Maestro del catálogo', description: 'Completa diez fichas del catálogo o lecciones.', countable: (p) => Object.values(p.records).filter((r) => ['catalog', 'lesson'].includes(r.type) && r.cleanBest).length },
 ];
 
 export function getAchievements(progress = loadProgress()) {

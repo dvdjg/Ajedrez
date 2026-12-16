@@ -12,6 +12,7 @@ import { findBranch, getLesson, getMainLine, LESSONS, lessonTitle, moveLabel, ST
 import { detectOpening } from '../core/openings.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
+import { recordActivity } from '../core/profile.js';
 import { t } from '../core/i18n/index.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
@@ -128,6 +129,7 @@ export class LessonsView {
     this.tree = getLesson(this.lessonId).tree;
     this.whyOpen = false;
     this.evaluating = false;
+    this.lessonRecorded = false;
     this.renderLessonList();
     this.renderStep({ animate: false });
   }
@@ -271,6 +273,10 @@ export class LessonsView {
     };
     this.history.push(item);
     this.tree = branch ? branch.children : null;
+    if (!this.tree?.length && !this.lessonRecorded) {
+      this.lessonRecorded = true;
+      recordActivity({ type: 'lesson', id: this.lessonId, title: lessonTitle(this.lesson), level: 'Lección', clean: true });
+    }
     this.whyOpen = false;
     this.renderStep({ animate: true, narrate: narrate && Boolean(branch) });
     if (!branch) this.evaluateFreeMove(item);
