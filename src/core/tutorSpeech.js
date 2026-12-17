@@ -47,10 +47,26 @@ export function spokenMoveName(san, lang = getLanguage()) {
 
 const ROBOTIC = /stockfish|motor|engine|moteur|motore|движок|двигател|ordenador|computadora|computer|machine|maschine|máquina|macchina|mașină|makina|primera línea|first line|première ligne|erste linie|prima linea|первая линия/i;
 
-function cleanSpokenCoachText(text) {
+function cleanSpokenCoachText(text, { san, move } = {}) {
   if (!text) return '';
   const sentences = String(text).split(/(?<=[.!?…])\s+/);
-  return sentences.filter((sentence) => !ROBOTIC.test(sentence)).join(' ').replace(/\s+/g, ' ').trim();
+  const cleanSan = String(san ?? '').replace(/[+#]/g, '');
+  const target = moveTarget(san);
+  const targetPattern = target ? new RegExp(`(^|[^a-zA-Z0-9])${target}([^a-zA-Z0-9]|$)`, 'i') : null;
+  const sanPattern = cleanSan && /^[A-Z]/.test(cleanSan) ? new RegExp(`(^|[^a-zA-Z0-9])${cleanSan}([^a-zA-Z0-9]|$)`, 'i') : null;
+  const castle = cleanSan.startsWith('O-O');
+  const castleShort = t('coach.castleShort').toLowerCase();
+  const castleLong = t('coach.castleLong').toLowerCase();
+  return sentences
+    .filter((sentence) => {
+      if (ROBOTIC.test(sentence)) return false;
+      if (targetPattern?.test(sentence)) return false;
+      if (sanPattern?.test(sentence)) return false;
+      const lower = sentence.trim().toLowerCase();
+      if (castle && (lower === castleShort || lower === castleLong)) return false;
+      return true;
+    })
+    .join(' ').replace(/\s+/g, ' ').trim();
 }
 
 function highlightFor({ move, quality, opening, previousOpening, lang, isPlayer, neutral }) {
@@ -120,6 +136,6 @@ export function buildSpokenMove({
   const extras = [];
   if (highlight) extras.push(highlight);
   if (commentaryLevel !== 'normal') extras.push(pick(lang, 'extended', phrases.extended));
-  const spokenCoachText = cleanSpokenCoachText(coachText);
+  const spokenCoachText = cleanSpokenCoachText(coachText, { san, move });
   return [opener, ...extras, spokenCoachText].filter(Boolean).join(' ');
 }
