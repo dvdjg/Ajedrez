@@ -7,6 +7,8 @@
 
 import { getLanguage, piece, t } from './i18n/index.js';
 import { TUTOR_SPEECH_PHRASES } from './tutorSpeechPhrases.js';
+import { humanizeSentence } from './tutorSpeechHumanize.js';
+import { SPEECH_PROFILES } from './tutorSpeechProfiles.js';
 
 const lastPick = new Map();
 
@@ -66,6 +68,7 @@ function cleanSpokenCoachText(text, { san, move } = {}) {
       if (castle && (lower === castleShort || lower === castleLong)) return false;
       return true;
     })
+    .map((sentence) => humanizeSentence(sentence.trim(), getLanguage()))
     .join(' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -170,13 +173,14 @@ export function buildSpokenMove({
 /** Presentación hablada del rival y del tutor elegidos al iniciar una partida con tutor. */
 export function buildRivalIntro({ tutorId = 'balanced', rivalId = 'standard', levelId = 'intermedio' }) {
   const rival = rivalId && rivalId !== 'standard' ? t(`rivals.${rivalId}.name`) : t('rivals.standard.name');
+  const lang = getLanguage();
   const rivalDescription = t(`rivals.${rivalId || 'standard'}.description`);
   const tutor = t(`tutors.${tutorId}.name`);
-  const tutorDescription = t(`tutors.${tutorId}.description`);
+  const tutorDescription = SPEECH_PROFILES[lang]?.tutor?.[tutorId] ?? t(`tutors.${tutorId}.description`);
   if (rivalId && rivalId !== 'standard') {
     return t('game.rivalIntroHuman', { tutor, tutorDescription, rival, rivalDescription });
   }
   const level = t(`level.${levelId}.name`);
-  const levelDescription = t(`level.${levelId}.description`);
+  const levelDescription = SPEECH_PROFILES[lang]?.level?.[levelId] ?? t(`level.${levelId}.description`);
   return t('game.rivalIntroStandard', { tutor, tutorDescription, rival, rivalDescription, level, levelDescription });
 }

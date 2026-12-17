@@ -251,7 +251,7 @@ export class ExplorerView {
     this.chess = probe;
     this.stack.push({ from: move.from, to: move.to, san: move.san, color: move.color, ply: beforeSan.length, text });
     this.render({ fetchStats: true });
-    if (getSettings().speechEnabled) this.app.speak(text, { silent: true });
+    if (getSettings().speechEnabled) this.app.speak(humanizeTutorText(text, getLanguage()), { silent: true });
   }
 
   playSan(san) {
@@ -298,7 +298,7 @@ export class ExplorerView {
   }
 
   listen() {
-    this.app.speak(this.tutorText, { silent: true });
+    this.app.speak(humanizeTutorText(this.tutorText, getLanguage()), { silent: true });
   }
 
   async importPgn() {

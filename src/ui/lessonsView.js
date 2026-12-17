@@ -13,7 +13,8 @@ import { detectOpening } from '../core/openings.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { recordActivity } from '../core/profile.js';
-import { t } from '../core/i18n/index.js';
+import { getLanguage, t } from '../core/i18n/index.js';
+import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -312,7 +313,7 @@ export class LessonsView {
       this.evaluating = false;
       this.freeResultEl.hidden = false;
       this.freeResultEl.textContent = item.freeText;
-      if (this.app.speech) this.app.speak(item.freeText, { silent: true });
+      if (this.app.speech) this.app.speak(humanizeTutorText(item.freeText, getLanguage()), { silent: true });
       this.renderStep({ animate: false });
     } catch (error) {
       console.error(error);
@@ -574,7 +575,7 @@ export class LessonsView {
 
   speakCurrent() {
     if (!getSettings().speechEnabled || !this.currentStepText) return;
-    this.app.speak(this.currentStepText, { silent: true });
+    this.app.speak(humanizeTutorText(this.currentStepText, getLanguage()), { silent: true });
   }
 
   showWhy() {
@@ -585,7 +586,7 @@ export class LessonsView {
       this.whyEl.hidden = false;
       this.whyButton.setAttribute('aria-expanded', 'true');
       this.whyButton.classList.add('is-active');
-      this.app.speak(t('lessons.introWhy'), { silent: true });
+      this.app.speak(humanizeTutorText(t('lessons.introWhy'), getLanguage()), { silent: true });
       return;
     }
     this.pause();
@@ -596,13 +597,13 @@ export class LessonsView {
     this.whyEl.hidden = false;
     this.whyButton.setAttribute('aria-expanded', 'true');
     this.whyButton.classList.add('is-active');
-    this.app.speak(this.currentWhyText, { silent: true });
+    this.app.speak(humanizeTutorText(this.currentWhyText, getLanguage()), { silent: true });
   }
 
   listen() {
     this.pause();
     const text = `${this.currentStepText} ${this.currentWhyText}`.trim();
-    this.app.speak(text, { silent: true });
+    this.app.speak(humanizeTutorText(text, getLanguage()), { silent: true });
   }
 }
 

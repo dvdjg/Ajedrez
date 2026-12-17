@@ -153,8 +153,8 @@ export default {
     long: 'Long',
   },
   game: {
-    rivalIntroStandard: "Let us play with the tutor {tutor}. {tutorDescription} Your opponent will be {rival} at {level} level: {levelDescription} I will comment on the moves so you can learn.",
-    rivalIntroHuman: "Let us play with the tutor {tutor}. {tutorDescription} Your opponent will be {rival}: {rivalDescription} I will comment on the moves so you can learn.",
+    rivalIntroStandard: "I will be your tutor: {tutor}. {tutorDescription} Your opponent will be {rival} at {level} level. {levelDescription} I will comment on the moves so you can keep learning.",
+    rivalIntroHuman: "I will be your tutor: {tutor}. {tutorDescription} You will face {rival}: {rivalDescription} I will comment on the moves so you can keep learning.",
     humanSimulated: "Simulated human rival",
     you: 'You',
     engineName: 'Stockfish',

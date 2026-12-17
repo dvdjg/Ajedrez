@@ -472,6 +472,10 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 - Ajuste `onlineNarrator` (`off`/`normal`/`extended`/`threats`) y selector `#online-narrator` en la barra de la sala. `OnlineView.applyGame` detecta una jugada nueva (ignorando snapshots iniciales/reconexiones) y llama a `narrateOnlineMove`: reconstruye el FEN anterior desde `gameData.history`, analiza antes/después con `App.ensureAnalyst()`, clasifica con `classifyMove`, comenta con `describeMove` y construye la locución neutral con `buildSpokenMove({ neutral: true, ... })`, hablándola con `force: true`. El token `narrateToken` invalida análisis pendientes al salir o cambiar de sala. Cada cliente narra localmente; no se envía audio por la sala.
 
+### Humanización de la voz
+
+- `src/core/tutorSpeechHumanize.js`: `humanizeSentence` reescribe imperativos/impersonales en español e inglés (teoría, desarrollo, centro, captura, amenazas, debilidades, gambito, ideas…); la teoría pasa a «Vamos a seguir la teoría de esta línea: …» para no repetir «apertura» cuando el nombre empieza por «Apertura» y `humanizeTutorText` lo aplica a los textos hablados de lecciones, catálogo, explorador y Chess960. `src/core/tutorSpeechProfiles.js` contiene descripciones habladas en primera persona de tutores y niveles para los diez idiomas (es/en revisados a mano; resto automático). `buildRivalIntro` las usa.
+
 ### Presentación del rival y alternativas tentadoras
 
 - `buildRivalIntro({tutorId,rivalId,levelId})` en `tutorSpeech.js` presenta al iniciar una partida de tutor al tutor y al rival (Stockfish con nivel o perfil humano); `GameView.startNew` la locuta si la voz está activa. `settings.js` sube a versión 3 y restablece `preferredRival` a `standard` si faltaba o era `garrulo` en migraciones antiguas.

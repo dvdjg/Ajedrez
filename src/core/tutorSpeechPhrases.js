@@ -2,38 +2,43 @@
 export const TUTOR_SPEECH_PHRASES = {
   "es": {
     "player": [
-      "Has jugado {move}.",
-      "Tu jugada es {move}.",
-      "Muy bien, juegas {move}."
+      "Muy bien, has jugado {move}.",
+      "Has elegido {move}; vamos a ver qué tal.",
+      "A ver, has movido {move}."
     ],
     "reply": [
-      "Has jugado {prev}; yo respondo con {move}.",
-      "Después de tu {prev}, juego {move}.",
-      "Tú has movido {prev} y yo contesto {move}."
+      "Has jugado {prev}; yo te respondo con {move}.",
+      "Después de tu {prev}, he decidido jugar {move}.",
+      "Tú has movido {prev} y yo contesto {move}; fíjate bien."
     ],
     "tutor": [
-      "Juego {move}.",
-      "Mi respuesta es {move}."
+      "He decidido jugar {move}.",
+      "Voy a responder con {move}.",
+      "Me toca: juego {move}."
     ],
     "book": [
-      "Esto es teoría conocida.",
+      "Esto es teoría conocida; vamos por buen camino.",
       "Seguimos dentro del libro."
     ],
     "great": [
       "¡Muy buena jugada!",
+      "¡Buena idea!",
       "¡Excelente recurso!"
     ],
     "mistake": [
       "Cuidado con esta jugada.",
-      "Aquí hay que estar atento."
+      "Aquí conviene estar atento.",
+      "Ojo, que esta jugada tiene un pero."
     ],
     "special": [
-      "¡Ojo, situación interesante!",
-      "Fíjate bien en lo que pasa ahora."
+      "¡Ojo, que esto se pone interesante!",
+      "Fíjate bien en lo que pasa ahora.",
+      "Atención, porque aquí hay tema."
     ],
     "extended": [
       "Vamos a mirar un poco más allá.",
-      "Atento a los detalles de la posición."
+      "Fijémonos en los detalles de la posición.",
+      "Vamos a profundizar un poco."
     ],
     "moveTo": "{piece} a {square}",
     "moveCapture": "{piece} captura en {square}",
@@ -55,38 +60,43 @@ export const TUTOR_SPEECH_PHRASES = {
   },
   "en": {
     "player": [
-      "You played {move}.",
-      "Your move is {move}.",
-      "Nice, you play {move}."
+      "Nice, you played {move}.",
+      "You chose {move}; let us see how it goes.",
+      "You moved {move}."
     ],
     "reply": [
       "You played {prev}; I reply with {move}.",
-      "After your {prev}, I play {move}.",
-      "You moved {prev} and I answer with {move}."
+      "After your {prev}, I have decided to play {move}.",
+      "You moved {prev} and I answer {move}; watch closely."
     ],
     "tutor": [
-      "I play {move}.",
-      "My reply is {move}."
+      "I have decided to play {move}.",
+      "I will answer with {move}.",
+      "My turn: {move}."
     ],
     "book": [
-      "This is known theory.",
-      "We are still in the book."
+      "This is known theory; we are on the right track.",
+      "We are still following the book."
     ],
     "great": [
       "Very good move!",
+      "Good idea!",
       "Excellent resource!"
     ],
     "mistake": [
       "Careful with this move.",
-      "Stay alert here."
+      "Stay alert here.",
+      "Watch out, there is a catch here."
     ],
     "special": [
-      "Watch out, interesting position!",
-      "Look closely at what happens now."
+      "Watch out, this is getting interesting!",
+      "Look closely at what happens now.",
+      "Pay attention, there is something here."
     ],
     "extended": [
       "Let us look a little deeper.",
-      "Keep an eye on the details of the position."
+      "Let us inspect the details of the position.",
+      "Let us dig a bit further."
     ],
     "moveTo": "{piece} to {square}",
     "moveCapture": "{piece} captures on {square}",

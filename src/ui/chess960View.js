@@ -10,7 +10,8 @@ import { generate960Position, makeFen } from '../core/chess960.js';
 import { makeSanAndPlay } from '../../vendor/chessops/chess960.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { describeMove } from '../core/coach.js';
-import { piece, t } from '../core/i18n/index.js';
+import { getLanguage, piece, t } from '../core/i18n/index.js';
+import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -271,14 +272,14 @@ export class Chess960View {
     this.lastComment = text || '';
     this.render();
     if (this.lastComment && getSettings().speechEnabled) {
-      this.app.speak(this.lastComment, { silent: true });
+      this.app.speak(humanizeTutorText(this.lastComment, getLanguage()), { silent: true });
     }
     if (color === 'w') this.engineBusy = false;
   }
 
   repeatComment() {
     if (this.lastComment && getSettings().speechEnabled) {
-      this.app.speak(this.lastComment, { silent: true });
+      this.app.speak(humanizeTutorText(this.lastComment, getLanguage()), { silent: true });
     }
   }
 

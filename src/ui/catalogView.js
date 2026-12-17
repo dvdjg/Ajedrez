@@ -73,7 +73,7 @@ export class CatalogView {
     document.getElementById('catalog-analyze').addEventListener('click', () => this.analyze());
     document.getElementById('catalog-play').addEventListener('click', () => this.playFromHere('engine'));
     document.getElementById('catalog-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
-    document.getElementById('catalog-listen').addEventListener('click', () => this.app.speak(this.currentTutorText, { silent: true }));
+    document.getElementById('catalog-listen').addEventListener('click', () => this.app.speak(humanizeTutorText(this.currentTutorText, getLanguage()), { silent: true }));
     document.getElementById('catalog-solution').addEventListener('click', () => this.showSolution());
     document.getElementById('catalog-step-prev').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex - 1, true); });
     document.getElementById('catalog-step-next').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex + 1, true); });
@@ -405,7 +405,7 @@ export class CatalogView {
     this.maybeRecordCompletion();
     this.renderDetail();
     if (narrate && getSettings().speechEnabled && this.currentTutorText) {
-      this.app.speak(this.currentTutorText, { silent: true });
+      this.app.speak(humanizeTutorText(this.currentTutorText, getLanguage()), { silent: true });
     }
   }
 
@@ -530,7 +530,7 @@ export class CatalogView {
     }
     this.renderDetail();
     const text = `${this.friendlyMoveName(item.solution)}. ${item.solutionText}`;
-    if (getSettings().speechEnabled) this.app.speak(text, { silent: true });
+    if (getSettings().speechEnabled) this.app.speak(humanizeTutorText(text, getLanguage()), { silent: true });
   }
 }
 
