@@ -481,6 +481,10 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 - `buildRivalIntro({tutorId,rivalId,levelId})` en `tutorSpeech.js` presenta al iniciar una partida de tutor al tutor y al rival (Stockfish con nivel o perfil humano); `GameView.startNew` la locuta si la voz está activa. `settings.js` sube a versión 3 y restablece `preferredRival` a `standard` si faltaba o era `garrulo` en migraciones antiguas.
 - `temptingAlternative` en nivel ampliado usa `beforeAnalysis.lines` (MultiPV) para elegir una alternativa no jugada con pérdida de 45-650 cp y comenta que parece buena idea pero permite la continuación rival de su PV (`pvSan[1..2]`) y empeora la posición. Recibe `beforeAnalysis` desde `GameView.spokenComment` y el narrador online.
 
+### Relojes y cuenta ascendente
+
+- `Game.elapsed` (`w`/`b`) acumula tiempo por jugador mediante `tick` aunque `timeControl.initial` sea `null`; `startClock`/`resumeClock` funcionan también sin reloj competitivo y `undo`/`loadPgn`/`toRecord` conservan `elapsed`. No afecta a la finalización de la partida. `GameView.renderClocks` y `renderPlayerBar` muestran el tiempo restante (timed) o transcurrido (`countUp`/`.is-countup`), controlados por `settings.showClocks` y `settings.clockDesign` (`data-clock-design` en html: classic, tournament, digital, minimal). Ajustes en `SettingsView` (`settings-show-clocks`, `settings-clock-design`).
+
 ### `src/core/startPositions.js`
 
 - `START_POSITIONS`: biblioteca de posiciones iniciales estándar (estándar, Ruy López, QGD, Gambito de Rey, Giuoco Piano). `isValidStartFen(fen)` valida con chess.js y `activeStartFen(settings)` resuelve el preset o la FEN personalizada del perfil. `Game` acepta `startFen`; `GameView.startNew` lo pasa al crear la partida; el servidor online acepta `startFen` validado con chess.js al crear la sala y lo reutiliza en `startGame`.

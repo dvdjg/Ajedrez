@@ -47,6 +47,7 @@ export class Game {
       w: options.clocks?.w ?? (base != null ? base * 1000 : null),
       b: options.clocks?.b ?? (base != null ? base * 1000 : null),
     };
+    this.elapsed = { w: options.elapsed?.w ?? 0, b: options.elapsed?.b ?? 0 };
 
     this.moveLog = [];
     this.applyHeaders(options.headers);
@@ -103,6 +104,7 @@ export class Game {
       w: options.clocks?.w ?? (base != null ? base * 1000 : null),
       b: options.clocks?.b ?? (base != null ? base * 1000 : null),
     };
+    this.elapsed = { w: options.elapsed?.w ?? 0, b: options.elapsed?.b ?? 0 };
     if (options.coachEntries) this.coachEntries = cloneEntries(options.coachEntries);
     this.termination = options.termination ?? inferTermination(this.chess, this.chess.getHeaders().Result);
     this.updatedAt = options.updatedAt ?? Date.now();
@@ -164,11 +166,17 @@ export class Game {
   }
 
   tick(now = performance.now()) {
-    if (!this.timeControl.initial || !this.clockRunning || this.isOver) return 'stopped';
-    const elapsed = now - this.lastTick;
-    this.lastTick = now;
-    if (elapsed <= 0) return 'ok';
+    if (!this.clockRunning || this.isOver) return 'stopped';
+    const delta = now - this.lastTick;
+    if (delta <= 0) return 'ok';
     const side = this.turn;
+    if (!this.timeControl.initial) {
+      this.elapsed[side] += delta;
+      this.lastTick = now;
+      return 'ok';
+    }
+    const elapsed = delta;
+    this.lastTick = now;
     this.clocks[side] = Math.max(0, this.clocks[side] - elapsed);
     if (this.clocks[side] <= 0) {
       this.clockRunning = false;
@@ -179,7 +187,7 @@ export class Game {
   }
 
   startClock() {
-    if (!this.timeControl.initial || this.isOver) return;
+    if (this.isOver) return;
     this.started = true;
     this.clockRunning = true;
     this.lastTick = performance.now();
@@ -192,7 +200,7 @@ export class Game {
   }
 
   resumeClock() {
-    if (!this.timeControl.initial || this.isOver || this.clockRunning) return;
+    if (this.isOver || this.clockRunning || !this.started) return;
     this.started = true;
     this.clockRunning = true;
     this.lastTick = performance.now();
@@ -203,6 +211,7 @@ export class Game {
     const now = options.now ?? performance.now();
     if (this.tick(now) === 'flag') return null;
     const clockBefore = this.clocks.w == null ? null : { ...this.clocks };
+    const elapsedBefore = { ...this.elapsed };
     let move;
     try {
       move = this.chess.move({ from, to, promotion });
@@ -217,8 +226,8 @@ export class Game {
       this.lastTick = now;
     }
     // La instantánea de relojes permite que undo restaure el tiempo exacto anterior.
-    this.moveLog.push({ ...move, clocksBefore: clockBefore, annotation: null });
-    this.clockRunning = this.timeControl.initial != null && !this.isOver;
+    this.moveLog.push({ ...move, clocksBefore, elapsedBefore, annotation: null });
+    this.clockRunning = !this.isOver;
     return move;
   }
 
@@ -227,6 +236,7 @@ export class Game {
     if (!undone) return null;
     const entry = this.moveLog.pop();
     if (entry?.clocksBefore) this.clocks = { ...entry.clocksBefore };
+    if (entry?.elapsedBefore) this.elapsed = { ...entry.elapsedBefore };
     this.termination = null;
     this.updatedAt = Date.now();
     if (this.timeControl.initial) {
@@ -331,6 +341,7 @@ export class Game {
       rivalId: this.rivalId,
       timeControl: this.timeControl,
       clocks: this.clocks.w == null ? null : { ...this.clocks },
+      elapsed: { ...this.elapsed },
       coachEntries: this.coachEntries,
       termination: this.termination,
       result: this.result.pgn,

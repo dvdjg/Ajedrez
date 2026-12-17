@@ -4540,3 +4540,69 @@
 
 .online-narrator-select { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink-soft); font-size: 0.76rem; }
 .online-narrator-select select { border: 0; background: transparent; color: inherit; font: inherit; max-width: 170px; }
+
+/* Diseños del reloj de partida */
+.clock-pill.is-countup { font-weight: 600; }
+.clock-pill.is-countup.is-active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+html[data-clock-design='tournament'] .clock-pill {
+  min-width: 92px;
+  padding: 5px 12px;
+  border: 2px solid #b98a45;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #252d26, #161b17);
+  color: #f1e5c9;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+html[data-clock-design='tournament'] .clock-pill.is-active {
+  border-color: #e3c56b;
+  background: linear-gradient(180deg, #2f4a37, #1d3024);
+  color: #fff4d8;
+}
+
+html[data-clock-design='tournament'] .clock-pill.is-low {
+  border-color: #e28d7c;
+  background: #3a201d;
+  color: #ffb4a8;
+}
+
+html[data-clock-design='digital'] .clock-pill {
+  min-width: 86px;
+  padding: 6px 12px;
+  border: 1px solid #2f4638;
+  border-radius: 10px;
+  background: #0c1310;
+  color: #7dffb2;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 8px rgba(125, 255, 178, 0.4);
+}
+
+html[data-clock-design='digital'] .clock-pill.is-active {
+  border-color: #58c586;
+  background: #0d1b14;
+  color: #b4ffd1;
+}
+
+html[data-clock-design='digital'] .clock-pill.is-low {
+  color: #ff8d83;
+  text-shadow: 0 0 8px rgba(255, 120, 110, 0.45);
+}
+
+html[data-clock-design='minimal'] .clock-pill {
+  min-width: 0;
+  padding: 3px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+html[data-clock-design='minimal'] .clock-pill.is-active { color: var(--accent-ink); }
+html[data-clock-design='minimal'] .clock-pill.is-low { color: var(--danger); }

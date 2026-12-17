@@ -37,6 +37,8 @@ export class SettingsView {
     this.narratePlayer = document.getElementById('settings-narrate-player');
     this.commentaryLevel = document.getElementById('settings-commentary-level');
     this.updateChecks = document.getElementById('settings-update-checks');
+    this.showClocksToggle = document.getElementById('settings-show-clocks');
+    this.clockDesignSelect = document.getElementById('settings-clock-design');
     this.startPositionSelect = document.getElementById('settings-start-position');
     this.customFenInput = document.getElementById('settings-custom-fen');
     this.applyFenButton = document.getElementById('settings-apply-fen');
@@ -119,6 +121,12 @@ export class SettingsView {
       const mode = getSettings().speechEngine;
       if (mode === 'piper') updateSettings({ speechPiperVoice: this.speechVoice.value });
       else if (mode === 'system') updateSettings({ speechVoice: this.speechVoice.value });
+    });
+    this.showClocksToggle.addEventListener('change', () => {
+      updateSettings({ showClocks: this.showClocksToggle.checked });
+    });
+    this.clockDesignSelect.addEventListener('change', () => {
+      updateSettings({ clockDesign: this.clockDesignSelect.value });
     });
     this.updateChecks.addEventListener('change', () => {
       const enabled = this.updateChecks.checked;
@@ -412,6 +420,8 @@ export class SettingsView {
     document.getElementById('settings-auto-tutor').checked = settings.autoTutor;
     document.getElementById('settings-arrows').checked = settings.showArrows;
     this.updateChecks.checked = settings.checkUpdates;
+    this.showClocksToggle.checked = settings.showClocks !== false;
+    this.clockDesignSelect.value = settings.clockDesign || 'classic';
   }
 
   setCustomColor(kind, value) {

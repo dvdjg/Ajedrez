@@ -43,6 +43,8 @@ export const DEFAULT_SETTINGS = {
   animations: true,
   highlightLastMove: true,
   sound: true,
+  showClocks: true,
+  clockDesign: 'classic',
   showEval: true,
   autoTutor: true,
   analysisDepth: 'balanced',
@@ -134,6 +136,7 @@ export function applySettings(settings = loadSettings()) {
   document.documentElement.dataset.appearance = resolveAppearance(settings.appearance);
   document.documentElement.dataset.boardTheme = settings.boardTheme;
   document.documentElement.dataset.pieceSet = settings.pieceSet;
+  document.documentElement.dataset.clockDesign = settings.clockDesign || 'classic';
   setLanguage(settings.language, { silent: true });
   const media = window.matchMedia?.('(prefers-color-scheme: dark)');
   if (media && !applySettings.listening) {

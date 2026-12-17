@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.45">
+  <meta name="ajedrez-version" content="1.0.46">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -1151,6 +1151,19 @@
             <label class="toggle-row"><span><strong data-i18n="settings.animations">Animar movimientos</strong></span><input type="checkbox" id="settings-animations"><span class="switch"></span></label>
             <label class="toggle-row"><span><strong data-i18n="settings.sound">Sonidos</strong></span><input type="checkbox" id="settings-sound"><span class="switch"></span></label>
           </div>
+          <div class="setting-row compact-row">
+            <div class="setting-label"><strong data-i18n="settings.showClocks">Mostrar relojes</strong><small data-i18n="settings.showClocksHelp">Muestra el tiempo de ambos jugadores también en partidas sin límite de tiempo.</small></div>
+            <label class="toggle-row"><span></span><input type="checkbox" id="settings-show-clocks"><span class="switch"></span></label>
+          </div>
+          <div class="setting-row compact-row">
+            <div class="setting-label"><strong data-i18n="settings.clockDesign">Diseño del reloj</strong><small data-i18n="settings.clockDesignHelp">Estilo visual del temporizador de la partida.</small></div>
+            <label class="select-field"><select id="settings-clock-design">
+              <option value="classic" data-i18n="settings.clockDesignClassic">Clásico</option>
+              <option value="tournament" data-i18n="settings.clockDesignTournament">Torneo</option>
+              <option value="digital" data-i18n="settings.clockDesignDigital">Digital</option>
+              <option value="minimal" data-i18n="settings.clockDesignMinimal">Minimalista</option>
+            </select></label>
+          </div>
         </section>
 
         <section class="card settings-card">
@@ -1165,7 +1178,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.45</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.46</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

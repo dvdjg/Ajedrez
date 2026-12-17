@@ -41,6 +41,7 @@ export function renderPlayerBar(container, data) {
     material = 0,
     clockMs = null,
     showClock = false,
+    countUp = false,
     low = false,
     pieceSet = 'merida',
     isEngine = false,
@@ -89,10 +90,11 @@ export function renderPlayerBar(container, data) {
 
   const clock = document.createElement('div');
   clock.className = 'clock-pill';
+  clock.classList.toggle('is-countup', Boolean(countUp));
   if (!showClock) {
     clock.classList.add('is-hidden');
   } else {
-    clock.textContent = formatClock(clockMs ?? 0, (clockMs ?? 0) < 20000);
+    clock.textContent = formatClock(clockMs ?? 0, !countUp && (clockMs ?? 0) < 20000);
     clock.classList.toggle('is-active', active);
     clock.classList.toggle('is-low', Boolean(low));
     clock.setAttribute('aria-label', `${name}: ${clock.textContent}`);

@@ -240,6 +240,7 @@ export class GameView {
       rivalId: record.rivalId ?? 'standard',
       timeControl: record.timeControl,
       clocks: record.clocks,
+      elapsed: record.elapsed,
       coachEntries: record.coachEntries,
       termination: record.termination,
     });
@@ -916,7 +917,7 @@ export class GameView {
 
   startTimer() {
     this.stopTimer();
-    if (!this.game?.timeControl.initial || this.game.isOver || !this.viewActive) return;
+    if (!this.game || this.game.isOver || !this.viewActive) return;
     this.timer = window.setInterval(() => {
       if (!this.game) return;
       const status = this.game.tick();
@@ -936,10 +937,13 @@ export class GameView {
       const element = this.clockEls[color];
       if (!element) continue;
       const active = !this.game.isOver && this.game.turn === color;
-      const low = this.game.clocks[color] != null && this.game.clocks[color] < 20000;
-      element.textContent = formatClock(this.game.clocks[color] ?? 0, (this.game.clocks[color] ?? 0) < 20000);
+      const timed = this.game.timeControl.initial != null;
+      const value = timed ? (this.game.clocks[color] ?? 0) : (this.game.elapsed?.[color] ?? 0);
+      const low = timed && value < 20000;
+      element.textContent = formatClock(value, low);
       element.classList.toggle('is-active', active);
       element.classList.toggle('is-low', low && active);
+      element.classList.toggle('is-countup', !timed);
     }
   }
 
@@ -1003,13 +1007,14 @@ export class GameView {
     const topColor = oppositeColor(bottomColor);
     const material = game.getMaterial().diff;
     const captured = game.getCaptured();
-    const showClock = game.timeControl.initial != null;
+    const showClock = getSettings().showClocks !== false;
 
     const rival = getRival(game.rivalId);
     const humanRival = rival.id !== 'standard';
     const fill = (container, color) => {
       const isPlayer = color === game.playerColor;
-      const low = showClock && game.turn === color && (game.clocks[color] ?? 0) < 20000;
+      const timed = game.timeControl.initial != null;
+      const low = showClock && timed && game.turn === color && (game.clocks[color] ?? 0) < 20000;
       const name = isPlayer ? t('game.you') : humanRival ? t(`rivals.${rival.id}.name`) : t('game.engineName');
       const subtitle = isPlayer
         ? t(color === 'w' ? 'common.white' : 'common.black')
@@ -1024,7 +1029,8 @@ export class GameView {
         active: !game.isOver && game.turn === color,
         captured: captured[color],
         material: Math.max(0, material * (color === 'w' ? 1 : -1)),
-        clockMs: game.clocks[color],
+        clockMs: timed ? game.clocks[color] : (game.elapsed?.[color] ?? 0),
+        countUp: !timed,
         showClock,
         low,
         pieceSet: settings.pieceSet,
