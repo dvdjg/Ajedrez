@@ -47,6 +47,10 @@ export const TUTOR_SPEECH_PHRASES = {
       "Esta vez no he elegido bien.",
       "Me he equivocado con este movimiento.",
       "Quizá podía haber jugado algo mejor."
+    ],
+    "tempting": [
+      "Parece buena idea {alt}, pero permite {reply} y la posición queda peor.",
+      "A primera vista {alt} resulta atractiva; sin embargo, después de {reply} las cosas se complican."
     ]
   },
   "en": {
@@ -96,6 +100,10 @@ export const TUTOR_SPEECH_PHRASES = {
       "I did not choose well this time.",
       "I made a mistake with this move.",
       "Maybe I could have played something better."
+    ],
+    "tempting": [
+      "{alt} looks like a good idea, but it allows {reply} and the position gets worse.",
+      "{alt} seems attractive at first, yet after {reply} things become difficult."
     ]
   },
   "fr": {

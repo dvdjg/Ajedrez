@@ -32,7 +32,7 @@ export const PIECE_SETS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  version: 2,
+  version: 3,
   language: 'es',
   appearance: 'auto',
   boardTheme: 'bosque',
@@ -85,6 +85,12 @@ export function loadSettings() {
   if ((stored.version ?? 1) < 2) {
     cache.speechEnabled = true;
     cache.version = 2;
+    persist();
+  }
+  if ((stored.version ?? 1) < 3) {
+    // v3: el rival por defecto del tutor vuelve a Stockfish clásico si había quedado un perfil humano.
+    if (!stored.preferredRival || stored.preferredRival === 'garrulo') cache.preferredRival = 'standard';
+    cache.version = 3;
     persist();
   }
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;

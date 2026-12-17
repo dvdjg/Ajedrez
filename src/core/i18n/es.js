@@ -153,6 +153,8 @@ export default {
     long: 'Larga',
   },
   game: {
+    rivalIntroStandard: "Vamos a jugar con el tutor {tutor}. {tutorDescription} Tu rival será {rival} en nivel {level}: {levelDescription} Yo te iré comentando las jugadas para que aprendas.",
+    rivalIntroHuman: "Vamos a jugar con el tutor {tutor}. {tutorDescription} Tu rival será {rival}: {rivalDescription} Yo te iré comentando las jugadas para que aprendas.",
     humanSimulated: "Rival humano simulado",
     you: 'Tú',
     engineName: 'Stockfish',

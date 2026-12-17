@@ -472,6 +472,11 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 - Ajuste `onlineNarrator` (`off`/`normal`/`extended`/`threats`) y selector `#online-narrator` en la barra de la sala. `OnlineView.applyGame` detecta una jugada nueva (ignorando snapshots iniciales/reconexiones) y llama a `narrateOnlineMove`: reconstruye el FEN anterior desde `gameData.history`, analiza antes/después con `App.ensureAnalyst()`, clasifica con `classifyMove`, comenta con `describeMove` y construye la locución neutral con `buildSpokenMove({ neutral: true, ... })`, hablándola con `force: true`. El token `narrateToken` invalida análisis pendientes al salir o cambiar de sala. Cada cliente narra localmente; no se envía audio por la sala.
 
+### Presentación del rival y alternativas tentadoras
+
+- `buildRivalIntro({tutorId,rivalId,levelId})` en `tutorSpeech.js` presenta al iniciar una partida de tutor al tutor y al rival (Stockfish con nivel o perfil humano); `GameView.startNew` la locuta si la voz está activa. `settings.js` sube a versión 3 y restablece `preferredRival` a `standard` si faltaba o era `garrulo` en migraciones antiguas.
+- `temptingAlternative` en nivel ampliado usa `beforeAnalysis.lines` (MultiPV) para elegir una alternativa no jugada con pérdida de 45-650 cp y comenta que parece buena idea pero permite la continuación rival de su PV (`pvSan[1..2]`) y empeora la posición. Recibe `beforeAnalysis` desde `GameView.spokenComment` y el narrador online.
+
 ### `src/core/startPositions.js`
 
 - `START_POSITIONS`: biblioteca de posiciones iniciales estándar (estándar, Ruy López, QGD, Gambito de Rey, Giuoco Piano). `isValidStartFen(fen)` valida con chess.js y `activeStartFen(settings)` resuelve el preset o la FEN personalizada del perfil. `Game` acepta `startFen`; `GameView.startNew` lo pasa al crear la partida; el servidor online acepta `startFen` validado con chess.js al crear la sala y lo reutiliza en `startGame`.

@@ -69,6 +69,30 @@ function cleanSpokenCoachText(text, { san, move } = {}) {
     .join(' ').replace(/\s+/g, ' ').trim();
 }
 
+function temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang }) {
+  if (!beforeAnalysis?.lines?.length || commentaryLevel === 'normal') return '';
+  const normalize = (value) => String(value ?? '').replace(/[+#]$/, '');
+  const played = normalize(san);
+  const bestSan = beforeAnalysis.bestSan ?? beforeAnalysis.lines[0]?.pvSan?.[0];
+  if (!bestSan || !played) return '';
+  const moverColor = move?.color ?? (beforeAnalysis.turn === 'w' ? 'w' : 'b');
+  const toMover = (scoreWhite) => (moverColor === 'w' ? 1 : -1) * (Number.isFinite(scoreWhite) ? scoreWhite : 0);
+  const bestScore = toMover(beforeAnalysis.lines[0]?.scoreWhiteCp);
+  const candidates = beforeAnalysis.lines
+    .slice(1, 3)
+    .filter((line) => line?.pvSan?.length >= 2 && normalize(line.pvSan[0]) !== played)
+    .map((line) => ({ line, loss: bestScore - toMover(line.scoreWhiteCp) }))
+    .filter((item) => item.loss > 45 && item.loss <= 650)
+    .sort((a, b) => a.loss - b.loss);
+  if (!candidates.length) return '';
+  const choice = candidates[0];
+  const phrases = TUTOR_SPEECH_PHRASES[lang] ?? TUTOR_SPEECH_PHRASES.en;
+  const templates = phrases.tempting ?? TUTOR_SPEECH_PHRASES.en.tempting;
+  const alt = spokenMoveName(choice.line.pvSan[0], lang);
+  const reply = choice.line.pvSan.slice(1, 3).map((item) => spokenMoveName(item, lang)).join(', ');
+  return pick(lang, 'tempting', templates).replace('{alt}', alt).replace('{reply}', reply);
+}
+
 function highlightFor({ move, quality, opening, previousOpening, lang, isPlayer, neutral }) {
   const phrases = TUTOR_SPEECH_PHRASES[lang] ?? TUTOR_SPEECH_PHRASES.en;
   const openName = `${opening?.name ?? ''} ${previousOpening?.name ?? ''}`;
@@ -108,6 +132,7 @@ export function buildSpokenMove({
   coachText = '',
   move = null,
   neutral = false,
+  beforeAnalysis = null,
 }) {
   const lang = getLanguage();
   const phrases = TUTOR_SPEECH_PHRASES[lang] ?? TUTOR_SPEECH_PHRASES.en;
@@ -135,7 +160,23 @@ export function buildSpokenMove({
   });
   const extras = [];
   if (highlight) extras.push(highlight);
-  if (commentaryLevel !== 'normal') extras.push(pick(lang, 'extended', phrases.extended));
   const spokenCoachText = cleanSpokenCoachText(coachText, { san, move });
-  return [opener, ...extras, spokenCoachText].filter(Boolean).join(' ');
+  const tempting = temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang });
+  const extended = commentaryLevel !== 'normal' ? pick(lang, 'extended', phrases.extended) : '';
+  return [opener, ...extras, spokenCoachText, tempting, extended].filter(Boolean).join(' ');
+}
+
+
+/** Presentación hablada del rival y del tutor elegidos al iniciar una partida con tutor. */
+export function buildRivalIntro({ tutorId = 'balanced', rivalId = 'standard', levelId = 'intermedio' }) {
+  const rival = rivalId && rivalId !== 'standard' ? t(`rivals.${rivalId}.name`) : t('rivals.standard.name');
+  const rivalDescription = t(`rivals.${rivalId || 'standard'}.description`);
+  const tutor = t(`tutors.${tutorId}.name`);
+  const tutorDescription = t(`tutors.${tutorId}.description`);
+  if (rivalId && rivalId !== 'standard') {
+    return t('game.rivalIntroHuman', { tutor, tutorDescription, rival, rivalDescription });
+  }
+  const level = t(`level.${levelId}.name`);
+  const levelDescription = t(`level.${levelId}.description`);
+  return t('game.rivalIntroStandard', { tutor, tutorDescription, rival, rivalDescription, level, levelDescription });
 }

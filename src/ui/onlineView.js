@@ -591,7 +591,7 @@ export class OnlineView {
       });
       const spoken = buildSpokenMove({
         san: lastSan, neutral: true, quality, opening, previousOpening,
-        commentaryLevel: level === 'normal' ? 'normal' : 'extended', coachText, move: moveObj,
+        commentaryLevel: level === 'normal' ? 'normal' : 'extended', coachText, move: moveObj, beforeAnalysis,
       });
       this.app.speak(spoken, { silent: true, force: true });
     } catch (error) {

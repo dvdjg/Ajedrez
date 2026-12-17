@@ -20,7 +20,7 @@ import {
 } from '../core/openings.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
-import { buildSpokenMove } from '../core/tutorSpeech.js';
+import { buildSpokenMove, buildRivalIntro } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { activeStartFen } from '../core/startPositions.js';
@@ -200,6 +200,14 @@ export class GameView {
     this.renderAll({ animate: false });
     this.app.saveSessionFor(game);
     this.app.playSound('start');
+    if (this.game.mode === 'tutorial' && getSettings().speechEnabled) {
+      const intro = buildRivalIntro({
+        tutorId: this.game.tutorProfile,
+        rivalId: this.game.rivalId,
+        levelId: this.game.levelId,
+      });
+      if (intro) this.app.speak(intro, { silent: true });
+    }
     await this.initializeEngine();
     if (this.viewActive) {
       this.game.startClock();
@@ -450,11 +458,11 @@ export class GameView {
       this.game.setCoachEntry(ply, { san: move.san, color: move.color, text: finalText, quality });
     }
     if (this.viewActive && getSettings().speechEnabled && !willAnnotate && this.shouldNarrateMove(move)) {
-      this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText), { silent: true });
+      this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText, beforeAnalysis), { silent: true });
     }
   }
 
-  spokenComment(move, ply, quality, opening, previousOpening, coachText) {
+  spokenComment(move, ply, quality, opening, previousOpening, coachText, beforeAnalysis = null) {
     if (!this.game) return coachText;
     const previous = this.game.moveLog[ply - 1] ?? null;
     const playerColor = this.game.playerColor;
@@ -469,6 +477,7 @@ export class GameView {
       commentaryLevel: getSettings().commentaryLevel,
       coachText,
       move,
+      beforeAnalysis,
     });
   }
 
@@ -681,7 +690,7 @@ export class GameView {
         && getSettings().speechEnabled
         && this.shouldNarrateMove(move)
       ) {
-        this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText), { silent: true });
+        this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText, before), { silent: true });
       }
     } catch {
       this.annotated.delete(ply);
