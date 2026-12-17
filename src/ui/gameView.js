@@ -20,6 +20,7 @@ import {
 } from '../core/openings.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
+import { buildSpokenMove } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { activeStartFen } from '../core/startPositions.js';
@@ -427,6 +428,7 @@ export class GameView {
     const existing = this.game.getCoachEntry(ply);
     const quality = existing?.quality ?? null;
     const beforeAnalysis = this.app.getAnalystCached(move.before);
+    const previousOpening = ply > 0 ? detectOpening(this.game.chess.history().slice(0, ply)) : null;
     const text = describeMove({
       move,
       fenBefore: move.before,
@@ -435,7 +437,7 @@ export class GameView {
       quality,
       beforeAnalysis,
       opening,
-      previousOpening: ply > 0 ? detectOpening(this.game.chess.history().slice(0, ply)) : null,
+      previousOpening,
       commentaryLevel: getSettings().commentaryLevel,
       playerColor: this.game.playerColor,
       tutorId: this.game.tutorProfile,
@@ -448,8 +450,26 @@ export class GameView {
       this.game.setCoachEntry(ply, { san: move.san, color: move.color, text: finalText, quality });
     }
     if (this.viewActive && getSettings().speechEnabled && !willAnnotate && this.shouldNarrateMove(move)) {
-      this.app.speak(finalText, { silent: true });
+      this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText), { silent: true });
     }
+  }
+
+  spokenComment(move, ply, quality, opening, previousOpening, coachText) {
+    if (!this.game) return coachText;
+    const previous = this.game.moveLog[ply - 1] ?? null;
+    const playerColor = this.game.playerColor;
+    return buildSpokenMove({
+      san: move.san,
+      previousSan: previous?.san ?? null,
+      previousIsPlayer: previous ? previous.color === playerColor : false,
+      isPlayer: playerColor == null || move.color === playerColor,
+      quality,
+      opening,
+      previousOpening,
+      commentaryLevel: getSettings().commentaryLevel,
+      coachText,
+      move,
+    });
   }
 
   dedupeAdvice(text) {
@@ -627,6 +647,7 @@ export class GameView {
       }
       const historySan = gameRef.chess.history();
       const opening = detectOpening(historySan.slice(0, ply + 1));
+      const previousOpening = ply > 0 ? detectOpening(historySan.slice(0, ply)) : null;
       const text = describeMove({
         move,
         fenBefore: move.before,
@@ -635,7 +656,7 @@ export class GameView {
         quality,
         beforeAnalysis: before,
         opening,
-        previousOpening: ply > 0 ? detectOpening(historySan.slice(0, ply)) : null,
+        previousOpening,
         commentaryLevel: getSettings().commentaryLevel,
         playerColor: gameRef.playerColor,
         tutorId: gameRef.tutorProfile,
@@ -652,12 +673,15 @@ export class GameView {
       this.renderCoachPanel();
       if (this.activeTab !== 'coach') this.coachDot.hidden = false;
       this.app.saveSessionFor(gameRef);
+      if (gameRef === this.game && ply === gameRef.ply - 1) {
+        this.board.showQualityBadge(move.to, quality);
+      }
       if (
         this.viewActive
         && getSettings().speechEnabled
         && this.shouldNarrateMove(move)
       ) {
-        this.app.speak(finalText, { silent: true });
+        this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText), { silent: true });
       }
     } catch {
       this.annotated.delete(ply);
@@ -670,7 +694,22 @@ export class GameView {
     if (!this.viewActive || !getSettings().speechEnabled || !this.shouldNarrateMove(move)) return;
     const raw = gameRef.getCoachEntry(ply)?.text;
     const text = this.dedupeAdvice(raw);
-    if (text) this.app.speak(text, { silent: true });
+    if (!text) return;
+    if (!this.game || gameRef !== this.game) { this.app.speak(text, { silent: true }); return; }
+    const previous = this.game.moveLog[ply - 1] ?? null;
+    const playerColor = this.game.playerColor;
+    const spoken = buildSpokenMove({
+      san: move.san,
+      previousSan: previous?.san ?? null,
+      previousIsPlayer: previous ? previous.color === playerColor : false,
+      isPlayer: playerColor == null || move.color === playerColor,
+      quality: gameRef.getCoachEntry(ply)?.quality ?? null,
+      opening: detectOpening(this.game.chess.history().slice(0, ply + 1)),
+      commentaryLevel: getSettings().commentaryLevel,
+      coachText: text,
+      move,
+    });
+    this.app.speak(spoken, { silent: true });
   }
 
   async maybeEngineMove() {

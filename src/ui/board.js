@@ -47,6 +47,29 @@ export class ChessBoard {
     this.setPosition(options.fen ?? DEFAULT_FEN, { animate: false });
   }
 
+  clearQualityBadges() {
+    if (this.qualityTimer) clearTimeout(this.qualityTimer);
+    this.qualityTimer = null;
+    this.root.querySelectorAll('.cb-quality-badge').forEach((badge) => badge.remove());
+  }
+
+  /** Muestra temporalmente el símbolo de calidad (!, ?, etc.) en la esquina de la casilla. */
+  showQualityBadge(square, quality, duration = 2600) {
+    if (!square || !quality?.symbol) return;
+    this.clearQualityBadges();
+    const cell = this.squares.get(square);
+    if (!cell) return;
+    const badge = document.createElement('span');
+    badge.className = `quality quality-${quality.key} cb-quality-badge`;
+    badge.textContent = quality.symbol;
+    badge.setAttribute('aria-hidden', 'true');
+    cell.append(badge);
+    this.qualityTimer = setTimeout(() => {
+      badge.remove();
+      this.qualityTimer = null;
+    }, duration);
+  }
+
   build() {
     this.root.innerHTML = '';
     this.squaresLayer = document.createElement('div');
@@ -526,6 +549,7 @@ export class ChessBoard {
   }
 
   destroy() {
+    if (this.qualityTimer) clearTimeout(this.qualityTimer);
     this.root.innerHTML = '';
     this.root.classList.remove('cb');
     this.root.replaceWith(this.root.cloneNode(false));

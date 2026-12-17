@@ -1,0 +1,403 @@
+// Frases conversacionales por idioma para la narración del tutor.
+export const TUTOR_SPEECH_PHRASES = {
+  "es": {
+    "player": [
+      "Has jugado {move}.",
+      "Tu jugada es {move}.",
+      "Muy bien, juegas {move}."
+    ],
+    "reply": [
+      "Has jugado {prev}; yo respondo con {move}.",
+      "Después de tu {prev}, juego {move}.",
+      "Tú has movido {prev} y yo contesto {move}."
+    ],
+    "tutor": [
+      "Juego {move}.",
+      "Mi respuesta es {move}."
+    ],
+    "book": [
+      "Esto es teoría conocida.",
+      "Seguimos dentro del libro."
+    ],
+    "great": [
+      "¡Muy buena jugada!",
+      "¡Excelente recurso!"
+    ],
+    "mistake": [
+      "Cuidado con esta jugada.",
+      "Aquí hay que estar atento."
+    ],
+    "special": [
+      "¡Ojo, situación interesante!",
+      "Fíjate bien en lo que pasa ahora."
+    ],
+    "extended": [
+      "Vamos a mirar un poco más allá.",
+      "Atento a los detalles de la posición."
+    ],
+    "moveTo": "{piece} a {square}",
+    "moveCapture": "{piece} captura en {square}",
+    "castleShort": "Enrocar corto",
+    "castleLong": "Enrocar largo"
+  },
+  "en": {
+    "player": [
+      "You played {move}.",
+      "Your move is {move}.",
+      "Nice, you play {move}."
+    ],
+    "reply": [
+      "You played {prev}; I reply with {move}.",
+      "After your {prev}, I play {move}.",
+      "You moved {prev} and I answer with {move}."
+    ],
+    "tutor": [
+      "I play {move}.",
+      "My reply is {move}."
+    ],
+    "book": [
+      "This is known theory.",
+      "We are still in the book."
+    ],
+    "great": [
+      "Very good move!",
+      "Excellent resource!"
+    ],
+    "mistake": [
+      "Careful with this move.",
+      "Stay alert here."
+    ],
+    "special": [
+      "Watch out, interesting position!",
+      "Look closely at what happens now."
+    ],
+    "extended": [
+      "Let us look a little deeper.",
+      "Keep an eye on the details of the position."
+    ],
+    "moveTo": "{piece} to {square}",
+    "moveCapture": "{piece} captures on {square}",
+    "castleShort": "Castle kingside",
+    "castleLong": "Castle queenside"
+  },
+  "fr": {
+    "player": [
+      "Vous avez joué à {move}.",
+      "Votre coup est {move}.",
+      "Très bien, vous jouez à {move}."
+    ],
+    "reply": [
+      "Vous avez joué à {prev} ; Je réponds avec {move}.",
+      "Après votre {prev}, je joue à {move}.",
+      "Vous avez déménagé {prev} et je réponds {move}."
+    ],
+    "tutor": [
+      "Jeu {move}.",
+      "Ma réponse est {move}."
+    ],
+    "book": [
+      "C'est une théorie connue.",
+      "Nous continuons à l'intérieur du livre."
+    ],
+    "great": [
+      "Très bon jeu !",
+      "Excellente ressource !"
+    ],
+    "mistake": [
+      "Soyez prudent avec ce jeu.",
+      "Ici, il faut être prudent."
+    ],
+    "special": [
+      "Waouh, situation intéressante !",
+      "Regardez attentivement ce qui se passe maintenant."
+    ],
+    "extended": [
+      "Regardons un peu plus loin.",
+      "Faites attention aux détails du poste."
+    ],
+    "moveTo": "{piece} → {square}",
+    "moveCapture": "{piece} × {square}",
+    "castleShort": "Roque court",
+    "castleLong": "Roque long"
+  },
+  "de": {
+    "player": [
+      "Du hast {move} gespielt.",
+      "Dein Zug ist {move}.",
+      "Okay, du spielst {move}."
+    ],
+    "reply": [
+      "Sie haben {prev} gespielt; Ich antworte mit {move}.",
+      "Nach deinem {prev} spiele ich {move}.",
+      "Sie sind {prev} umgezogen und ich antworte mit {move}."
+    ],
+    "tutor": [
+      "Spiel {move}.",
+      "Meine Antwort ist {move}."
+    ],
+    "book": [
+      "Das ist bekannte Theorie.",
+      "Weiter geht es im Buch."
+    ],
+    "great": [
+      "Sehr gutes Spiel!",
+      "Ausgezeichnete Ressource!"
+    ],
+    "mistake": [
+      "Seien Sie vorsichtig mit diesem Spiel.",
+      "Hier ist Vorsicht geboten."
+    ],
+    "special": [
+      "Wow, interessante Situation!",
+      "Schauen Sie sich genau an, was jetzt passiert."
+    ],
+    "extended": [
+      "Schauen wir etwas weiter.",
+      "Achten Sie auf die Details der Position."
+    ],
+    "moveTo": "{piece} → {square}",
+    "moveCapture": "{piece} × {square}",
+    "castleShort": "Rochade kurz",
+    "castleLong": "Rochade lang"
+  },
+  "it": {
+    "player": [
+      "Hai giocato a {move}.",
+      "La tua mossa è {move}.",
+      "Va bene, tu giochi a {move}."
+    ],
+    "reply": [
+      "Hai giocato a {prev}; Rispondo con {move}.",
+      "Dopo il tuo {prev}, gioco a {move}.",
+      "Ti sei spostato {prev} e io rispondo {move}."
+    ],
+    "tutor": [
+      "Gioco {move}.",
+      "La mia risposta è {move}."
+    ],
+    "book": [
+      "Questa è una teoria nota.",
+      "Continuiamo all'interno del libro."
+    ],
+    "great": [
+      "Gioco molto bello!",
+      "Ottima risorsa!"
+    ],
+    "mistake": [
+      "Stai attento con questo gioco.",
+      "Qui devi stare attento."
+    ],
+    "special": [
+      "Wow, situazione interessante!",
+      "Guarda attentamente cosa succede ora."
+    ],
+    "extended": [
+      "Guardiamo un po' oltre.",
+      "Presta attenzione ai dettagli della posizione."
+    ],
+    "moveTo": "{piece} → {square}",
+    "moveCapture": "{piece} × {square}",
+    "castleShort": "Arrocco breve",
+    "castleLong": "Arrocco lungo"
+  },
+  "ru": {
+    "player": [
+      "Вы сыграли {move}.",
+      "Ваш ход — {move}.",
+      "Хорошо, вы играете {move}."
+    ],
+    "reply": [
+      "Вы играли в {prev}; Я отвечаю {move}.",
+      "После вашего {prev} я играю {move}.",
+      "Вы переехали {prev}, и я отвечаю {move}."
+    ],
+    "tutor": [
+      "Игра {move}.",
+      "Мой ответ: {move}."
+    ],
+    "book": [
+      "Это известная теория.",
+      "Продолжаем внутри книги."
+    ],
+    "great": [
+      "Очень хорошая игра!",
+      "Отличный ресурс!"
+    ],
+    "mistake": [
+      "Будьте осторожны с этой пьесой.",
+      "Здесь нужно быть осторожным."
+    ],
+    "special": [
+      "Ого, интересная ситуация!",
+      "Посмотрите внимательно, что происходит сейчас."
+    ],
+    "extended": [
+      "Давайте посмотрим немного дальше.",
+      "Обратите внимание на детали позиции."
+    ],
+    "moveTo": "{piece} → {square}",
+    "moveCapture": "{piece} × {square}",
+    "castleShort": "Короткая рокировка",
+    "castleLong": "Рокировка длинная"
+  },
+  "ro": {
+    "player": [
+      "Ai jucat {move}.",
+      "Mișcarea ta este {move}.",
+      "Bine, joci {move}."
+    ],
+    "reply": [
+      "Ai jucat {prev}; Răspund cu {move}.",
+      "După {prev}, joc {move}.",
+      "Te-ai mutat {prev} și eu răspund {move}."
+    ],
+    "tutor": [
+      "Joc {move}.",
+      "Răspunsul meu este {move}."
+    ],
+    "book": [
+      "Aceasta este o teorie cunoscută.",
+      "Continuăm în interiorul cărții."
+    ],
+    "great": [
+      "Foarte buna joaca!",
+      "Excelenta resursa!"
+    ],
+    "mistake": [
+      "Fii atent la această piesă.",
+      "Aici trebuie să fii atent."
+    ],
+    "special": [
+      "Wow, interesanta situatie!",
+      "Privește cu atenție ce se întâmplă acum."
+    ],
+    "extended": [
+      "Să privim puțin mai departe.",
+      "Acordați atenție detaliilor postului."
+    ],
+    "moveTo": "{piece} → {square}",
+    "moveCapture": "{piece} × {square}",
+    "castleShort": "Rocarea scurtă",
+    "castleLong": "Roca lungă"
+  },
+  "ca": {
+    "player": [
+      "Has jugat {move}.",
+      "La teva jugada és {move}.",
+      "Molt bé, jugues {move}."
+    ],
+    "reply": [
+      "Has jugat {prev}; jo responc amb {move}.",
+      "Després del teu {prev}, joc {move}.",
+      "Tu has mogut {prev} i jo contesto {move}."
+    ],
+    "tutor": [
+      "Joc {move}.",
+      "La meva resposta és {move}."
+    ],
+    "book": [
+      "Això és teoria coneguda.",
+      "Seguim dins del llibre."
+    ],
+    "great": [
+      "Molt bona jugada!",
+      "Excel·lent recurs!"
+    ],
+    "mistake": [
+      "Compte amb aquesta jugada.",
+      "Aquí cal estar atent."
+    ],
+    "special": [
+      "Compte, situació interessant!",
+      "Fixa't bé en què passa ara."
+    ],
+    "extended": [
+      "Mirarem una mica més enllà.",
+      "Atent els detalls de la posició."
+    ],
+    "moveTo": "{piece} → {square}",
+    "moveCapture": "{piece} × {square}",
+    "castleShort": "Enrocar curt",
+    "castleLong": "Enrocar llarg"
+  },
+  "gl": {
+    "player": [
+      "Xogaches a {move}.",
+      "O teu movemento é {move}.",
+      "Está ben, xogas {move}."
+    ],
+    "reply": [
+      "Xogaches {prev}; Respondo con {move}.",
+      "Despois do teu {prev}, xogo {move}.",
+      "Moveches {prev} e eu contesto {move}."
+    ],
+    "tutor": [
+      "Xogo {move}.",
+      "A miña resposta é {move}."
+    ],
+    "book": [
+      "Esta é a teoría coñecida.",
+      "Seguimos dentro do libro."
+    ],
+    "great": [
+      "Moi boa xogada!",
+      "Excelente recurso!"
+    ],
+    "mistake": [
+      "Teña coidado con esta obra.",
+      "Aquí hai que ter coidado."
+    ],
+    "special": [
+      "Wow, interesante situación!",
+      "Mire detidamente o que pasa agora."
+    ],
+    "extended": [
+      "Vexamos un pouco máis alá.",
+      "Preste atención aos detalles da posición."
+    ],
+    "moveTo": "{piece} → {square}",
+    "moveCapture": "{piece} × {square}",
+    "castleShort": "Enroque curto",
+    "castleLong": "Enroque longo"
+  },
+  "eu": {
+    "player": [
+      "{move} jokatu duzu.",
+      "Zure mugimendua {move} da.",
+      "Ongi da, {move} jolasten duzu."
+    ],
+    "reply": [
+      "{prev} jokatu duzu; {move} erantzuten dut.",
+      "Zure {prev} ondoren, {move} jolasten dut.",
+      "{prev} mugitu zara eta {move} erantzuten diot."
+    ],
+    "tutor": [
+      "Jokoa {move}.",
+      "Nire erantzuna {move} da."
+    ],
+    "book": [
+      "Hau teoria ezaguna da.",
+      "Liburuaren barruan jarraitzen dugu."
+    ],
+    "great": [
+      "Oso jolas ona!",
+      "Baliabide bikaina!"
+    ],
+    "mistake": [
+      "Kontuz ibili antzezlan honekin.",
+      "Hemen kontuz ibili behar duzu."
+    ],
+    "special": [
+      "Aupa, egoera interesgarria!",
+      "Begiratu ondo zer gertatzen den orain."
+    ],
+    "extended": [
+      "Ikus dezagun pixka bat gehiago.",
+      "Erreparatu postuaren xehetasunei."
+    ],
+    "moveTo": "{piece} → {square}",
+    "moveCapture": "{piece} × {square}",
+    "castleShort": "Roku motza",
+    "castleLong": "Roko luzea"
+  }
+};

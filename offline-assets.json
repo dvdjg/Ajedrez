@@ -1,5 +1,5 @@
 {
-  "version": "35f33c8d1c23",
+  "version": "c06f60e9d898",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -150,6 +150,8 @@
     "src/core/settings.js",
     "src/core/startPositions.js",
     "src/core/storage.js",
+    "src/core/tutorSpeech.js",
+    "src/core/tutorSpeechPhrases.js",
     "src/core/tutors.js",
     "src/core/util.js",
     "src/core/variantChess.js",
