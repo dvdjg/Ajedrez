@@ -226,7 +226,7 @@ export class Game {
       this.lastTick = now;
     }
     // La instantánea de relojes permite que undo restaure el tiempo exacto anterior.
-    this.moveLog.push({ ...move, clocksBefore, elapsedBefore, annotation: null });
+    this.moveLog.push({ ...move, clocksBefore: clockBefore, elapsedBefore, annotation: null });
     this.clockRunning = !this.isOver;
     return move;
   }
