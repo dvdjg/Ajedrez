@@ -57,6 +57,7 @@ export const DEFAULT_SETTINGS = {
   speechEnabled: true,
   narratePlayerMoves: true,
   commentaryLevel: 'normal',
+  onlineNarrator: 'off',
   checkUpdates: true,
   speechEngine: 'auto',
   speechVoice: '',

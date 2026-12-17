@@ -966,6 +966,10 @@ export default {
   },
 
   online: {
+    narratorOff: "Narrador: apagado",
+    narratorNormal: "Narrador: normal",
+    narratorExtended: "Narrador: ampliado",
+    narratorThreats: "Narrador: amenazas",
     c960Label: "Modo Chess960",
     c960Help: "La sala usará una posición inicial aleatoria de Chess960 y enroque 960.",
     title: "Sala online",

@@ -38,7 +38,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} a {square}",
     "moveCapture": "{piece} captura en {square}",
     "castleShort": "Enrocar corto",
-    "castleLong": "Enrocar largo"
+    "castleLong": "Enrocar largo",
+    "neutral": [
+      "Ahora juega {move}.",
+      "Se juega {move}."
+    ]
   },
   "en": {
     "player": [
@@ -78,7 +82,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} to {square}",
     "moveCapture": "{piece} captures on {square}",
     "castleShort": "Castle kingside",
-    "castleLong": "Castle queenside"
+    "castleLong": "Castle queenside",
+    "neutral": [
+      "Now {move}.",
+      "{move} is played."
+    ]
   },
   "fr": {
     "player": [
@@ -118,7 +126,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Roque court",
-    "castleLong": "Roque long"
+    "castleLong": "Roque long",
+    "neutral": [
+      "Jouez maintenant à {move}.",
+      "{coup} est joué."
+    ]
   },
   "de": {
     "player": [
@@ -158,7 +170,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Rochade kurz",
-    "castleLong": "Rochade lang"
+    "castleLong": "Rochade lang",
+    "neutral": [
+      "Spielen Sie nun {move}.",
+      "{move} wird gespielt."
+    ]
   },
   "it": {
     "player": [
@@ -198,7 +214,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Arrocco breve",
-    "castleLong": "Arrocco lungo"
+    "castleLong": "Arrocco lungo",
+    "neutral": [
+      "Ora gioca a {mossa}.",
+      "viene riprodotto {mossa}."
+    ]
   },
   "ru": {
     "player": [
@@ -238,7 +258,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Короткая рокировка",
-    "castleLong": "Рокировка длинная"
+    "castleLong": "Рокировка длинная",
+    "neutral": [
+      "Теперь сыграйте {ход}.",
+      "{ход} сыгран."
+    ]
   },
   "ro": {
     "player": [
@@ -278,7 +302,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Rocarea scurtă",
-    "castleLong": "Roca lungă"
+    "castleLong": "Roca lungă",
+    "neutral": [
+      "Acum joacă {move}.",
+      "Se joacă {move}."
+    ]
   },
   "ca": {
     "player": [
@@ -318,7 +346,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Enrocar curt",
-    "castleLong": "Enrocar llarg"
+    "castleLong": "Enrocar llarg",
+    "neutral": [
+      "Ara juga {move}.",
+      "Es juga {move}."
+    ]
   },
   "gl": {
     "player": [
@@ -358,7 +390,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Enroque curto",
-    "castleLong": "Enroque longo"
+    "castleLong": "Enroque longo",
+    "neutral": [
+      "Agora xoga {move}.",
+      "Xógase {move}."
+    ]
   },
   "eu": {
     "player": [
@@ -398,6 +434,10 @@ export const TUTOR_SPEECH_PHRASES = {
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Roku motza",
-    "castleLong": "Roko luzea"
+    "castleLong": "Roko luzea",
+    "neutral": [
+      "Orain erreproduzitu {mugitu}.",
+      "{move} erreproduzitzen da."
+    ]
   }
 };

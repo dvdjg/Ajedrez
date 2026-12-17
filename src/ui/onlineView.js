@@ -11,7 +11,11 @@ import { activeStartFen } from '../core/startPositions.js';
 import { VariantChess } from '../core/variantChess.js';
 import { generate960Position } from '../core/chess960.js';
 import { t } from '../core/i18n/index.js';
-import { getSettings } from '../core/settings.js';
+import { getSettings, updateSettings } from '../core/settings.js';
+import { describeMove } from '../core/coach.js';
+import { classifyMove } from '../core/quality.js';
+import { detectOpening } from '../core/openings.js';
+import { buildSpokenMove } from '../core/tutorSpeech.js';
 import { oppositeColor } from '../core/util.js';
 import { ChessBoard } from './board.js';
 import { confirmDialog, icon, promotionDialog, showToast } from './components.js';
@@ -137,6 +141,7 @@ export class OnlineView {
     this.statusChip = document.getElementById('online-status-chip');
     this.statusText = document.getElementById('online-game-status');
     this.flipButton = document.getElementById('online-flip');
+    this.narratorSelect = document.getElementById('online-narrator');
     this.resignButton = document.getElementById('online-resign');
     this.offerDrawButton = document.getElementById('online-offer-draw');
     this.acceptDrawButton = document.getElementById('online-accept-draw');
@@ -243,6 +248,10 @@ export class OnlineView {
     this.linkCopyButton.addEventListener('click', () => this.copyShareLink());
     this.resyncButton.addEventListener('click', () => this.client?.sync());
     this.flipButton.addEventListener('click', () => this.flipBoard());
+    this.narratorSelect?.addEventListener('change', () => {
+      updateSettings({ onlineNarrator: this.narratorSelect.value });
+      if (this.narratorSelect.value === 'off') this.app.speech?.cancel?.();
+    });
     this.resignButton.addEventListener('click', () => this.resign());
     this.offerDrawButton.addEventListener('click', () => this.sendCommand({ type: 'offer-draw' }));
     this.acceptDrawButton.addEventListener('click', () => this.sendCommand({ type: 'accept-draw' }));
@@ -551,6 +560,45 @@ export class OnlineView {
     this.renderPosition(true);
   }
 
+  async narrateOnlineMove(gameData, isVariant) {
+    const level = getSettings().onlineNarrator ?? 'off';
+    if (level === 'off') return;
+    const lastSan = this.lastVerbose?.san ?? gameData.lastMove?.san;
+    if (!lastSan) return;
+    const token = (this.narrateToken = (this.narrateToken ?? 0) + 1);
+    try {
+      const sans = Array.isArray(gameData.history) ? gameData.history : [];
+      const before = isVariant ? new VariantChess(gameData.startFen) : new Chess();
+      for (const san of sans.slice(0, -1)) {
+        try { before.move(san); } catch { break; }
+      }
+      const fenBefore = before.fen();
+      const fenAfter = gameData.fen;
+      const moveObj = { ...this.lastVerbose, before: fenBefore, after: fenAfter };
+      const opening = isVariant ? null : detectOpening(sans);
+      const previousOpening = !isVariant && sans.length > 1 ? detectOpening(sans.slice(0, -1)) : null;
+      const analyst = await this.app.ensureAnalyst();
+      const [beforeAnalysis, afterAnalysis] = await Promise.all([
+        analyst.analyze(fenBefore, { profile: 'game', priority: 7 }),
+        analyst.analyze(fenAfter, { profile: 'game', priority: 7 }),
+      ]);
+      if (token !== this.narrateToken || !this.inRoom) return;
+      const quality = classifyMove({ before: beforeAnalysis, after: afterAnalysis, move: moveObj, fenBefore, fenAfter });
+      const coachLevel = level === 'normal' ? 'normal' : level;
+      const coachText = describeMove({
+        move: moveObj, fenBefore, fenAfter, ply: Math.max(0, sans.length - 1), quality,
+        beforeAnalysis, opening, previousOpening, playerColor: null, commentaryLevel: coachLevel,
+      });
+      const spoken = buildSpokenMove({
+        san: lastSan, neutral: true, quality, opening, previousOpening,
+        commentaryLevel: level === 'normal' ? 'normal' : 'extended', coachText, move: moveObj,
+      });
+      this.app.speak(spoken, { silent: true, force: true });
+    } catch (error) {
+      console.warn('Narrador online no disponible', error);
+    }
+  }
+
   handleLog(entry) {
     if (!entry) return;
     const key = entry.type === 'chat' ? entry.id : `${entry.event}|${entry.at}|${entry.params?.name ?? ''}`;
@@ -689,6 +737,7 @@ export class OnlineView {
     const previousSan = previous?.lastMove?.san ?? null;
     const previousFen = this.game?.fen() ?? null;
     const initial = Boolean(options.initial);
+    const isNewMove = !initial && Boolean(previous) && Boolean(gameData.lastMove) && Boolean(gameData.started) && gameData.lastMove.san !== previousSan;
     this.gameData = gameData;
     this.gameVersion = Number(gameData.version) || 0;
     this.drawOffer = gameData.drawOffer ?? null;
@@ -750,6 +799,7 @@ export class OnlineView {
     }
     this.materialDiff = white - black;
     if (initial) this.lastRenderedFen = null;
+    if (isNewMove) this.narrateOnlineMove(gameData, isVariant);
   }
 
   renderRoom(options = {}) {
@@ -927,6 +977,7 @@ export class OnlineView {
   }
 
   renderToolbar() {
+    if (this.narratorSelect) this.narratorSelect.value = getSettings().onlineNarrator ?? 'off';
     const selfSeat = this.selfSeat();
     const isOwner = this.selfId === this.ownerId;
     const started = Boolean(this.gameData?.started);
@@ -1438,6 +1489,7 @@ export class OnlineView {
   }
 
   resetRoom({ code = null } = {}) {
+    this.narrateToken = (this.narrateToken ?? 0) + 1;
     this.roomVariant = 'standard';
     this.roomStartFen = null;
     this.inRoom = false;

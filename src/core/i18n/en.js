@@ -970,6 +970,10 @@ export default {
   },
 
   online: {
+    narratorOff: "Narrator: off",
+    narratorNormal: "Narrator: normal",
+    narratorExtended: "Narrator: extended",
+    narratorThreats: "Narrator: threats",
     c960Label: "Chess960 mode",
     c960Help: "The room will use a random Chess960 starting position and 960 castling.",
     title: "Online room",

@@ -468,6 +468,10 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 - `src/core/tutorSpeech.js`: `buildSpokenMove` construye solo el texto hablado; distingue jugador, respuesta del tutor y jugada del tutor, usa `TUTOR_SPEECH_PHRASES` (10 idiomas) con selección aleatoria sin repetición inmediata, destaca libro/gambito/jugada brillante/error/jaque/enroque/captura/coronación y añade frase extra en nivel ampliado. `GameView.spokenComment` la usa en `generateCoachEntry`, `annotateMove` y `speakCoachFallback`; el texto escrito no cambia.
 - `ChessBoard.showQualityBadge(square, quality, duration)`: añade un badge temporal `.cb-quality-badge` en la esquina superior derecha de la casilla afectada; `setPosition` y `destroy` limpian badges y timers. `annotateMove` lo muestra al clasificar la última jugada.
 
+### Narrador online voz en off
+
+- Ajuste `onlineNarrator` (`off`/`normal`/`extended`/`threats`) y selector `#online-narrator` en la barra de la sala. `OnlineView.applyGame` detecta una jugada nueva (ignorando snapshots iniciales/reconexiones) y llama a `narrateOnlineMove`: reconstruye el FEN anterior desde `gameData.history`, analiza antes/después con `App.ensureAnalyst()`, clasifica con `classifyMove`, comenta con `describeMove` y construye la locución neutral con `buildSpokenMove({ neutral: true, ... })`, hablándola con `force: true`. El token `narrateToken` invalida análisis pendientes al salir o cambiar de sala. Cada cliente narra localmente; no se envía audio por la sala.
+
 ### `src/core/startPositions.js`
 
 - `START_POSITIONS`: biblioteca de posiciones iniciales estándar (estándar, Ruy López, QGD, Gambito de Rey, Giuoco Piano). `isValidStartFen(fen)` valida con chess.js y `activeStartFen(settings)` resuelve el preset o la FEN personalizada del perfil. `Game` acepta `startFen`; `GameView.startNew` lo pasa al crear la partida; el servidor online acepta `startFen` validado con chess.js al crear la sala y lo reutiliza en `startGame`.

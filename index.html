@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.39">
+  <meta name="ajedrez-version" content="1.0.40">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -617,6 +617,12 @@
             <div class="board-toolbar online-toolbar">
               <div class="toolbar-group">
                 <button class="tool-btn" type="button" id="online-flip"><svg class="ic"><use href="#i-flip"></use></svg><span data-i18n="common.flip">Girar</span></button>
+                <label class="online-narrator-select"><svg class="ic"><use href="#i-volume"></use></svg><select id="online-narrator" aria-label="Narrador">
+                  <option value="off" data-i18n="online.narratorOff">Narrador: apagado</option>
+                  <option value="normal" data-i18n="online.narratorNormal">Narrador: normal</option>
+                  <option value="extended" data-i18n="online.narratorExtended">Narrador: ampliado</option>
+                  <option value="threats" data-i18n="online.narratorThreats">Narrador: amenazas</option>
+                </select></label>
                 <button class="tool-btn" type="button" id="online-resign" hidden><svg class="ic"><use href="#i-flag"></use></svg><span data-i18n="online.resign">Rendirse</span></button>
                 <button class="tool-btn" type="button" id="online-offer-draw" hidden><svg class="ic"><use href="#i-flag-check"></use></svg><span data-i18n="online.offerDraw">Ofrecer tablas</span></button>
                 <button class="tool-btn" type="button" id="online-accept-draw" hidden><svg class="ic"><use href="#i-check"></use></svg><span data-i18n="online.acceptDraw">Aceptar tablas</span></button>
@@ -1159,7 +1165,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.39</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.40</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

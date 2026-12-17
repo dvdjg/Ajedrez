@@ -4537,3 +4537,6 @@
 .profile-notifications { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .profile-notification { padding: 7px 9px; border-radius: 8px; background: var(--surface-2); font-size: 0.78rem; border: 1px solid var(--line); }
 .profile-notification.is-unread { border-color: var(--accent); background: var(--accent-soft); }
+
+.online-narrator-select { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink-soft); font-size: 0.76rem; }
+.online-narrator-select select { border: 0; background: transparent; color: inherit; font: inherit; max-width: 170px; }

@@ -76,12 +76,15 @@ export function buildSpokenMove({
   commentaryLevel = 'normal',
   coachText = '',
   move = null,
+  neutral = false,
 }) {
   const lang = getLanguage();
   const phrases = TUTOR_SPEECH_PHRASES[lang] ?? TUTOR_SPEECH_PHRASES.en;
   const friendly = spokenMoveName(san, lang);
   let opener;
-  if (isPlayer) {
+  if (neutral) {
+    opener = pick(lang, 'neutral', phrases.neutral ?? phrases.tutor).replace('{move}', friendly);
+  } else if (isPlayer) {
     opener = pick(lang, 'player', phrases.player).replace('{move}', friendly);
   } else if (previousSan && previousIsPlayer) {
     opener = pick(lang, 'reply', phrases.reply)
