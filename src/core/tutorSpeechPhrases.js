@@ -42,6 +42,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Ahora juega {move}.",
       "Se juega {move}."
+    ],
+    "ownMistake": [
+      "Esta vez no he elegido bien.",
+      "Me he equivocado con este movimiento.",
+      "Quizá podía haber jugado algo mejor."
     ]
   },
   "en": {
@@ -86,6 +91,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Now {move}.",
       "{move} is played."
+    ],
+    "ownMistake": [
+      "I did not choose well this time.",
+      "I made a mistake with this move.",
+      "Maybe I could have played something better."
     ]
   },
   "fr": {
@@ -130,6 +140,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Jouez maintenant à {move}.",
       "{coup} est joué."
+    ],
+    "ownMistake": [
+      "Cette fois, je n'ai pas bien choisi.",
+      "Je me suis trompé avec ce mouvement.",
+      "J'aurais peut-être pu jouer un peu mieux."
     ]
   },
   "de": {
@@ -174,6 +189,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Spielen Sie nun {move}.",
       "{move} wird gespielt."
+    ],
+    "ownMistake": [
+      "Diesmal habe ich keine gute Wahl getroffen.",
+      "Ich habe mich mit dieser Bewegung geirrt.",
+      "Vielleicht hätte ich etwas besser spielen können."
     ]
   },
   "it": {
@@ -218,6 +238,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Ora gioca a {mossa}.",
       "viene riprodotto {mossa}."
+    ],
+    "ownMistake": [
+      "Questa volta non ho scelto bene.",
+      "Ho sbagliato con questo movimento.",
+      "Forse avrei potuto giocare un po' meglio."
     ]
   },
   "ru": {
@@ -262,6 +287,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Теперь сыграйте {ход}.",
       "{ход} сыгран."
+    ],
+    "ownMistake": [
+      "На этот раз я выбрал неудачно.",
+      "Я ошибался в этом движении.",
+      "Возможно, я мог бы сыграть немного лучше."
     ]
   },
   "ro": {
@@ -306,6 +336,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Acum joacă {move}.",
       "Se joacă {move}."
+    ],
+    "ownMistake": [
+      "De data asta nu am ales bine.",
+      "Am greșit cu această mișcare.",
+      "Poate aș fi putut juca puțin mai bine."
     ]
   },
   "ca": {
@@ -350,6 +385,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Ara juga {move}.",
       "Es juga {move}."
+    ],
+    "ownMistake": [
+      "Aquest cop no he triat bé.",
+      "M'he equivocat amb aquest moviment.",
+      "Potser podia haver jugat una mica millor."
     ]
   },
   "gl": {
@@ -394,6 +434,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Agora xoga {move}.",
       "Xógase {move}."
+    ],
+    "ownMistake": [
+      "Esta vez non escollín ben.",
+      "Equivoqueime con este movemento.",
+      "Quizais podería xogar un pouco mellor."
     ]
   },
   "eu": {
@@ -438,6 +483,11 @@ export const TUTOR_SPEECH_PHRASES = {
     "neutral": [
       "Orain erreproduzitu {mugitu}.",
       "{move} erreproduzitzen da."
+    ],
+    "ownMistake": [
+      "Oraingoan ez dut ondo aukeratu.",
+      "Oker ibili naiz mugimendu honekin.",
+      "Agian apur bat hobeto jokatu nezakeen."
     ]
   }
 };

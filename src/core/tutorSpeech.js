@@ -45,14 +45,29 @@ export function spokenMoveName(san, lang = getLanguage()) {
     : phrases.moveTo.replace('{piece}', name).replace('{square}', square);
 }
 
-function highlightFor({ move, quality, opening, previousOpening, lang }) {
+const ROBOTIC = /stockfish|motor|engine|moteur|motore|движок|двигател|ordenador|computadora|computer|machine|maschine|máquina|macchina|mașină|makina|primera línea|first line|première ligne|erste linie|prima linea|первая линия/i;
+
+function cleanSpokenCoachText(text) {
+  if (!text) return '';
+  const sentences = String(text).split(/(?<=[.!?…])\s+/);
+  return sentences.filter((sentence) => !ROBOTIC.test(sentence)).join(' ').replace(/\s+/g, ' ').trim();
+}
+
+function highlightFor({ move, quality, opening, previousOpening, lang, isPlayer, neutral }) {
   const phrases = TUTOR_SPEECH_PHRASES[lang] ?? TUTOR_SPEECH_PHRASES.en;
   const openName = `${opening?.name ?? ''} ${previousOpening?.name ?? ''}`;
   const isGambit = /gambit|gambito|celada|trap/i.test(openName);
   if (isGambit) return pick(lang, 'special', phrases.special);
+  const tutorOwned = !isPlayer && !neutral;
+  const badMove = quality?.key && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key);
+  if (badMove) {
+    return tutorOwned
+      ? pick(lang, 'ownMistake', phrases.ownMistake ?? phrases.mistake)
+      : pick(lang, 'mistake', phrases.mistake);
+  }
+  if (tutorOwned) return '';
   if (quality?.key === 'brilliant') return pick(lang, 'great', phrases.great);
   if (quality?.key === 'book') return pick(lang, 'book', phrases.book);
-  if (quality?.key && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) return pick(lang, 'mistake', phrases.mistake);
   if (quality?.key && ['best', 'good'].includes(quality.key)) return pick(lang, 'great', phrases.great);
   if (move.flags?.some((flag) => flag === 'k' || flag === 'q')) return t('coach.castleShort');
   if (move.san?.includes('+')) return t('coach.check', { piece: piece(move.piece, 'nom'), pieceAcc: piece(move.piece, 'acc'), pieceDat: piece(move.piece, 'dat'), square: move.to });
@@ -99,9 +114,12 @@ export function buildSpokenMove({
     opening,
     previousOpening,
     lang,
+    isPlayer: Boolean(isPlayer),
+    neutral: Boolean(neutral),
   });
   const extras = [];
   if (highlight) extras.push(highlight);
   if (commentaryLevel !== 'normal') extras.push(pick(lang, 'extended', phrases.extended));
-  return [opener, ...extras, coachText].filter(Boolean).join(' ');
+  const spokenCoachText = cleanSpokenCoachText(coachText);
+  return [opener, ...extras, spokenCoachText].filter(Boolean).join(' ');
 }

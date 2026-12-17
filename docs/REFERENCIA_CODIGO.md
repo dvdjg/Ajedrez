@@ -465,7 +465,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Narración conversacional y calidad en el tablero
 
-- `src/core/tutorSpeech.js`: `buildSpokenMove` construye solo el texto hablado; distingue jugador, respuesta del tutor y jugada del tutor, usa `TUTOR_SPEECH_PHRASES` (10 idiomas) con selección aleatoria sin repetición inmediata, destaca libro/gambito/jugada brillante/error/jaque/enroque/captura/coronación y añade frase extra en nivel ampliado. `GameView.spokenComment` la usa en `generateCoachEntry`, `annotateMove` y `speakCoachFallback`; el texto escrito no cambia.
+- `src/core/tutorSpeech.js`: `buildSpokenMove` construye solo el texto hablado; distingue jugador, respuesta del tutor y jugada del tutor, usa `TUTOR_SPEECH_PHRASES` (10 idiomas) con selección aleatoria sin repetición inmediata, destaca libro/gambito/jugada brillante/error/jaque/enroque/captura/coronación y añade frase extra en nivel ampliado. `cleanSpokenCoachText` elimina de la locución las frases que mencionan al motor/Stockfish (el texto escrito no cambia). En jugadas propias del tutor no presume de las mejores y, si comete un error, usa las variantes `ownMistake` («me he equivocado…»). `GameView.spokenComment` la usa en `generateCoachEntry`, `annotateMove` y `speakCoachFallback`; el texto escrito no cambia.
 - `ChessBoard.showQualityBadge(square, quality, duration)`: añade un badge temporal `.cb-quality-badge` en la esquina superior derecha de la casilla afectada; `setPosition` y `destroy` limpian badges y timers. `annotateMove` lo muestra al clasificar la última jugada.
 
 ### Narrador online voz en off
