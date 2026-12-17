@@ -427,6 +427,8 @@ export class ChessBoard {
         this.selectSquare(square);
         this.options.onSelect?.(square);
       }
+      // Un clic simple sobre una pieza propia debe mantener la selección y sus destinos;
+      // solo el segundo clic (deselectOnTap) la cancela.
       return;
     }
     if (this.selected && !pointer.target) this.clearSelection();
