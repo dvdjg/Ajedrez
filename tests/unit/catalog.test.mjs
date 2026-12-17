@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Chess } from '../../vendor/chessjs/chess.js';
+import { CATALOG_CATEGORIES, CATALOG_ITEMS } from '../../src/core/catalog.js';
+
+test('catálogo: categorías y todas las posiciones/soluciones son legales', () => {
+  assert.equal(CATALOG_CATEGORIES.length, 7);
+  assert.ok(CATALOG_ITEMS.length >= 60);
+  const ids = new Set();
+  for (const item of CATALOG_ITEMS) {
+    assert.ok(!ids.has(item.id), `id duplicado ${item.id}`);
+    ids.add(item.id);
+    assert.ok(CATALOG_CATEGORIES.some((cat) => cat.id === item.category), `categoría inválida ${item.id}`);
+    const chess = new Chess();
+    if (item.fen) chess.load(item.fen);
+    else for (const san of item.moves.split(/\s+/)) chess.move(san);
+    if (item.solution) {
+      const move = chess.move(item.solution);
+      assert.ok(move, `solución ilegal ${item.id}`);
+    }
+  }
+});

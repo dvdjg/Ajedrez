@@ -209,9 +209,9 @@ export class Game {
   move({ from, to, promotion }, options = {}) {
     if (this.isOver) return null;
     const now = options.now ?? performance.now();
-    if (this.tick(now) === 'flag') return null;
     const clockBefore = this.clocks.w == null ? null : { ...this.clocks };
     const elapsedBefore = { ...this.elapsed };
+    if (this.tick(now) === 'flag') return null;
     let move;
     try {
       move = this.chess.move({ from, to, promotion });

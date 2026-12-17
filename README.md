@@ -156,6 +156,7 @@ La entrada de la aplicación es `src/main.js`. Cada pantalla tiene su propia vis
 
 - Abre `http://localhost:4173/?debug=1` para registrar en la consola todo el protocolo UCI entre la interfaz y Stockfish.
 - `node tools/validate-openings.mjs` comprueba las líneas SAN de la biblioteca de aperturas.
+- **Quality gates**: `npm run lint` (ESLint con `no-undef`), `npm run test:unit` (Node test: partidas, relojes, catálogo, reseñas, rivales), `npm run test:e2e` (Playwright con clic y arrastre reales) y `npm test` (lanza todo en asíncrono con `tools/test-runner.mjs`). GitHub Actions los exige antes de Pages y antes de construir/publicar APK.
 - `npm run build:offline` regenera la lista de la PWA; `npm run build:android` y `npm run build:android:full` generan los APK.
 - Los niveles se editan en `src/core/levels.js`; las ideas de apertura en `src/core/openings.js`; los consejos de finales en `src/core/endgames.js`; las plantillas del tutor en `src/core/coach.js` y los textos en `src/core/i18n/`.
 - Los temas y juegos de piezas se declaran en `src/core/settings.js` y se aplican con `src/ui/render.js`.

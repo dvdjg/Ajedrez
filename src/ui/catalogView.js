@@ -13,7 +13,8 @@ import { recordActivity } from '../core/profile.js';
 import { describeMove } from '../core/coach.js';
 import { detectOpening } from '../core/openings.js';
 import { getSettings } from '../core/settings.js';
-import { piece, t } from '../core/i18n/index.js';
+import { getLanguage, piece, t } from '../core/i18n/index.js';
+import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 

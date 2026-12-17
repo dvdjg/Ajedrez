@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../../src/core/game.js';
+
+test('partida sin tiempo: mover, contar tiempo transcurrido y deshacer', () => {
+  const game = new Game({ timeControl: { id: 'none', initial: null, increment: 0 }, playerColor: 'w' });
+  game.started = true;
+  game.clockRunning = true;
+  game.lastTick = 1000;
+  const move = game.move({ from: 'e2', to: 'e4' }, { now: 1500 });
+  assert.equal(move.san, 'e4');
+  assert.equal(game.moveLog.length, 1);
+  assert.equal(game.moveLog[0].san, 'e4');
+  assert.equal(game.elapsed.w, 500);
+  assert.equal(game.clocks.w, null);
+  assert.equal(game.clockRunning, true);
+  game.undo();
+  assert.equal(game.ply, 0);
+  assert.equal(game.elapsed.w, 0);
+  assert.equal(game.moveLog.length, 0);
+});
+
+test('partida con tiempo: descuenta reloj, incremento y bandera', () => {
+  const game = new Game({ timeControl: { id: 'test', initial: 60, increment: 2 }, playerColor: 'w' });
+  game.started = true;
+  game.clockRunning = true;
+  game.lastTick = 1000;
+  game.move({ from: 'e2', to: 'e4' }, { now: 1500 });
+  assert.equal(game.clocks.w, 61500);
+  game.move({ from: 'e7', to: 'e5' }, { now: 2000 });
+  assert.equal(game.clocks.b, 61500);
+  game.clocks.w = 50;
+  game.lastTick = 3000;
+  assert.equal(game.tick(3100), 'flag');
+  assert.equal(game.isOver, true);
+  assert.equal(game.result.winner, 'b');
+  assert.equal(game.result.reason, 'timeout');
+});
+
+test('loadPgn conserva relojes y elapsed; toRecord los serializa', () => {
+  const game = new Game({ timeControl: { id: 'none', initial: null, increment: 0 }, playerColor: 'w' });
+  game.started = true;
+  game.clockRunning = true;
+  game.lastTick = 1000;
+  game.move({ from: 'e2', to: 'e4' }, { now: 2000 });
+  const record = game.toRecord();
+  assert.equal(record.elapsed.w, 1000);
+  const restored = Game.fromPgn(record.pgn, { timeControl: record.timeControl, elapsed: record.elapsed });
+  assert.equal(restored.elapsed.w, 1000);
+  assert.equal(restored.moveLog.length, 1);
+});

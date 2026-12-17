@@ -446,6 +446,11 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 - `index.html` incluye meta `apple-mobile-web-app-*`, `apple-touch-icon`, `apple-touch-startup-image` para tamaños de iPhone y `assets/splash/splash-*.png`. `src/styles/base.css` respeta `safe-area-inset-left/right` en cabecera y navegación inferior. `HomeView.refreshInstall` detecta iOS (`iPhone|iPad|iPod`) y no instalado para mostrar instrucciones de Compartir → Añadir a pantalla de inicio en lugar del botón de instalación/APK. Guía completa en `docs/IOS.md`.
 
+### Quality gates y tests
+
+- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `Game` sin tiempo/con tiempo, undo, bandera, elapsed y loadPgn/toRecord; catálogo legal, reseñas y `chooseRivalMove`. `tests/e2e/smoke.spec.js` (Playwright): clic simple con destinos y respuesta del motor, doble clic que deselecciona y arrastre real de ratón. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
+- `tools/test-runner.mjs`: librería asíncrona `runQualityGates({lint, unit, e2e, parallelE2e})` y `runCommand`, ejecutable con `npm test`. `.github/workflows/quality.yml` es reusable y se invoca desde `pages.yml` y `android.yml` como dependencia obligatoria antes de publicar.
+
 ### Ventana de Windows (PWA)
 
 - `manifest.webmanifest` usa `display_override: ["window-controls-overlay", "standalone"]`. En `src/styles/base.css` la media query `@media (display-mode: window-controls-overlay)` reserva `env(titlebar-area-height)` con relleno del `body`, una franja fija arrastrable y desplaza la cabecera; `.app-header` es zona de arrastre (`app-region: drag`) y sus botones/nav vuelven a `no-drag`. La tarjeta «Acerca de» de Ajustes incluye un desplegable `about-stockfish` que explica qué es Stockfish, por qué se usa y que la compilación WebAssembly incluida es reducida (single-thread) y no la más potente; el nivel se ajusta al Elo indicado. Esto evita que los botones nativos tapen la cabecera y permite mover la ventana desde la barra de la app.
