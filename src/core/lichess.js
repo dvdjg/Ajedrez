@@ -8,9 +8,13 @@
 const EXPLORER_BASE = 'https://explorer.lichess.ovh/masters';
 const API_BASE = 'https://lichess.org';
 
-export async function fetchOpeningExplorer(fen, { signal } = {}) {
-  const url = `${EXPLORER_BASE}?fen=${encodeURIComponent(fen)}&topGames=0&recentGames=0`;
-  const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+export async function fetchOpeningExplorer(fen, { signal, topGames = 0, recentGames = 0 } = {}) {
+  const params = new URLSearchParams({
+    fen,
+    topGames: String(topGames),
+    recentGames: String(recentGames),
+  });
+  const response = await fetch(`${EXPLORER_BASE}?${params.toString()}`, { signal, headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`Explorador Lichess: ${response.status}`);
   return response.json();
 }

@@ -35,6 +35,7 @@ import {
   showToast,
 } from './components.js';
 import { ChessBoard } from './board.js';
+import { GameBookPanel } from './gameBookPanel.js';
 import { TutorAvatar } from './tutorAvatar.js';
 import {
   applyBoardAppearance,
@@ -112,6 +113,7 @@ export class GameView {
     this.gameConfig = null;
     this.promotionOpen = false;
     this.activeTab = 'moves';
+    this.bookPanel = new GameBookPanel(this);
     this.bind();
   }
 
@@ -177,6 +179,7 @@ export class GameView {
   async startNew(options = {}) {
     this.stopTimer();
     this.searchToken += 1;
+    this.bookPanel.clear();
     this.analysisToken += 1;
     this.engineBusy = false;
     this.resultHandled = false;
@@ -241,6 +244,7 @@ export class GameView {
   async resume(record) {
     this.stopTimer();
     this.searchToken += 1;
+    this.bookPanel.clear();
     this.analysisToken += 1;
     this.engineBusy = false;
     this.resultHandled = Boolean(record.termination) || (record.result && record.result !== '*');
@@ -303,6 +307,7 @@ export class GameView {
     this.startTimer();
     this.renderAll({ animate: false });
     this.renderClocks();
+    if (this.activeTab === 'book') this.bookPanel.load();
     if (this.game.isEngineTurn && this.engineBusy === false) this.maybeEngineMove();
     else if (!this.game.isOver) this.startAnalysisPipeline({ annotateLast: false });
   }
@@ -310,6 +315,7 @@ export class GameView {
   deactivate() {
     this.viewActive = false;
     this.stopTimer();
+    this.bookPanel.cancel();
     if (this.game) {
       this.game.pauseClock();
       this.app.flushSession();
@@ -387,6 +393,8 @@ export class GameView {
       panel.classList.toggle('is-active', active);
     });
     if (tab === 'coach') this.coachDot.hidden = true;
+    if (tab === 'book') this.bookPanel.load();
+    else this.bookPanel.cancel();
   }
 
   handleSelect(square) {
@@ -436,6 +444,7 @@ export class GameView {
     this.renderAll({ animate: true, lastMove: move });
     this.app.saveSessionFor(this.game);
     if (this.activeTab !== 'coach') this.coachDot.hidden = false;
+    if (this.activeTab === 'book' && !over) this.bookPanel.load();
 
     if (over) {
       this.handleGameOver();
@@ -1436,6 +1445,7 @@ export class GameView {
 
   closeCurrent() {
     this.stopTimer();
+    this.bookPanel.clear();
     this.searchToken += 1;
     this.analysisToken += 1;
     this.engineBusy = false;
@@ -1460,6 +1470,7 @@ export class GameView {
     this.renderAll({ animate: false });
     this.updateCoachToggle();
     this.updateEvalDisplay();
+    if (this.activeTab === 'book') this.bookPanel.load();
   }
 
   refreshAppearance() {
@@ -1471,6 +1482,7 @@ export class GameView {
     if (!this.game) return;
     this.regenerateCoachEntries();
     this.renderAll({ animate: false });
+    if (this.activeTab === 'book') this.bookPanel.load();
   }
 
   regenerateCoachEntries() {

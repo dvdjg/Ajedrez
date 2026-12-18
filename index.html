@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.55">
+  <meta name="ajedrez-version" content="1.0.56">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -401,6 +401,7 @@
           <div class="tabs" role="tablist">
             <button class="tab is-active" type="button" data-game-tab="moves" role="tab" aria-selected="true"><span data-i18n="game.tabMoves">Jugadas</span><span class="tab-count" id="game-move-count"></span></button>
             <button class="tab" type="button" data-game-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="game.tabCoach">Entrenador</span><span class="tab-dot" id="game-coach-dot" hidden></span></button>
+            <button class="tab" type="button" data-game-tab="book" role="tab" aria-selected="false"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="game.tabBook">Base</span></button>
           </div>
 
           <div class="tab-panels">
@@ -428,6 +429,13 @@
                 <button class="btn btn-secondary btn-sm" type="button" id="btn-coach-hint"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="game.coachAskHint">Pedir una pista</span></button>
                 <button class="btn btn-ghost btn-sm" type="button" id="btn-coach-toggle"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="game.coachDisable">Ocultar evaluación</span></button>
               </div>
+            </div>
+            <div class="tab-panel" data-game-panel="book" hidden>
+              <div class="game-book-head">
+                <span class="engine-chip"><span class="status-dot"></span><span data-i18n="game.bookEyebrow">Base de maestros · Lichess</span></span>
+              </div>
+              <p class="field-help" data-i18n="game.bookHelp">Consulta las respuestas más habituales para esta posición. Solo se envía la posición a Lichess.</p>
+              <div id="game-book-content" class="game-book-content"></div>
             </div>
           </div>
         </aside>
@@ -752,8 +760,8 @@
       <div class="screen-head">
         <button class="icon-btn" type="button" id="explorer-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
         <div class="screen-head-title">
-          <h1 data-i18n="explorer.title">Explorador online</h1>
-          <p data-i18n="explorer.subtitle">Aperturas y partidas de Lichess para aprender, analizar y jugar</p>
+          <h1 data-i18n="explorer.title">Explorador de aperturas</h1>
+          <p data-i18n="explorer.subtitle">Árbol de variantes con la base de Lichess y evaluación profunda de Stockfish</p>
         </div>
         <div class="head-actions">
           <button class="btn btn-ghost btn-sm" type="button" id="explorer-back-move"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="explorer.backMove">Atrás</span></button>
@@ -762,17 +770,34 @@
       </div>
       <div class="explorer-layout">
         <section class="card explorer-board-card">
-          <div class="explorer-board-wrap"><div id="explorer-board"></div></div>
+          <div class="explorer-board-wrap">
+            <div class="board-stage">
+              <div class="evalbar-slot" id="explorer-evalbar-slot"></div>
+              <div id="explorer-board"></div>
+            </div>
+          </div>
           <p class="explorer-status" id="explorer-status"></p>
+          <p class="explorer-eval-summary" id="explorer-eval-summary" hidden></p>
         </section>
         <div class="explorer-side">
-          <section class="card explorer-panel">
-            <span class="lesson-kind" data-i18n="explorer.onlineEyebrow">Base de maestros · Lichess</span>
-            <h2 id="explorer-opening"></h2>
+          <section class="card explorer-panel explorer-tree-panel">
+            <div class="explorer-panel-head">
+              <div>
+                <span class="lesson-kind" data-i18n="explorer.onlineEyebrow">Base de maestros · Lichess</span>
+                <h2 id="explorer-opening"></h2>
+              </div>
+            </div>
             <p class="field-help" id="explorer-stats"></p>
-            <h3 data-i18n="explorer.movesTitle">Jugadas más frecuentes</h3>
-            <p class="field-help" data-i18n="explorer.movesHelp">Pulsa una jugada para avanzar en el tablero. El tutor explicará el movimiento y verás las estadísticas de la nueva posición.</p>
-            <div class="explorer-moves" id="explorer-moves"></div>
+            <nav id="explorer-path" class="explorer-path" aria-label="Línea explorada"></nav>
+            <div class="explorer-branch-head">
+              <h3 data-i18n="explorer.movesTitle">Respuestas más habituales</h3>
+              <button class="btn btn-secondary btn-sm" type="button" id="explorer-evaluate"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="explorer.evaluate">Evaluar posición</span></button>
+            </div>
+            <p class="field-help" data-i18n="explorer.movesHelp">Elige una rama para avanzar en el tablero. Las barras muestran la frecuencia, el resultado de las partidas y, tras evaluar, el veredicto de Stockfish.</p>
+            <p class="explorer-engine-status" id="explorer-engine-status" role="status" hidden></p>
+            <div class="explorer-moves explorer-tree" id="explorer-moves"></div>
+            <div class="explorer-engine-lines" id="explorer-engine-lines" hidden></div>
+            <div id="explorer-games" class="explorer-games" hidden></div>
           </section>
           <section class="card explorer-panel">
             <h3 data-i18n="explorer.tutorTitle">Tutor</h3>
@@ -790,7 +815,6 @@
             <p class="field-help" data-i18n="explorer.catalogHelp">Abre Aprender para elegir entre lecciones interactivas, aperturas, gambitos, finales, partidas históricas y desafíos, sin escribir códigos ni posiciones.</p>
             <button class="btn btn-secondary btn-sm" type="button" data-nav="catalog"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="explorer.catalogCta">Ir a Aprender</span></button>
           </section>
-
         </div>
       </div>
     </section>
@@ -1170,7 +1194,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.55</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.56</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>
