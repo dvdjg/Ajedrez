@@ -49,3 +49,31 @@ test('loadPgn conserva relojes y elapsed; toRecord los serializa', () => {
   assert.equal(restored.elapsed.w, 1000);
   assert.equal(restored.moveLog.length, 1);
 });
+
+
+test('toRecord solo guarda el título si el jugador lo escribe', () => {
+  const game = new Game({ playerColor: 'w' });
+  const unnamed = game.toRecord();
+  assert.equal(unnamed.title, '');
+  assert.equal(unnamed.customTitle, false);
+  game.title = 'Mi partida memorable';
+  const named = game.toRecord();
+  assert.equal(named.title, 'Mi partida memorable');
+  assert.equal(named.customTitle, true);
+});
+
+test('hasCustomGameTitle distingue títulos propios de los automáticos antiguos', async () => {
+  const { hasCustomGameTitle } = await import('../../src/core/titles.js');
+  const createdAt = new Date(2026, 11, 18, 14, 5, 0).getTime();
+  const legacy = {
+    white: 'Tú',
+    black: 'Stockfish · Intermedio',
+    createdAt,
+    title: 'Tú vs Stockfish · Intermedio · 14:05',
+  };
+  assert.equal(hasCustomGameTitle(legacy), false);
+  assert.equal(hasCustomGameTitle({ ...legacy, title: 'Tú vs Stockfish · Intermedio · 14:05', customTitle: false }), false);
+  assert.equal(hasCustomGameTitle({ ...legacy, title: 'Mi apertura', customTitle: true }), true);
+  assert.equal(hasCustomGameTitle({ white: 'Tú', black: 'Stockfish', title: 'Título propio', createdAt }), true);
+  assert.equal(hasCustomGameTitle({ title: '', white: 'Tú', black: 'Stockfish', createdAt }), false);
+});

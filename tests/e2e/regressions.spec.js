@@ -88,7 +88,7 @@ test('una partida guardada con título destaca en la biblioteca', async ({ page 
   await page.locator('[data-nav="library"]').first().click();
   await expect(page.locator('.game-card.is-titled')).toHaveCount(1);
   await expect(page.locator('.game-card.is-titled .game-title-main')).toHaveText('Mi partida memorable');
-  await expect(page.locator('.game-card.is-titled .game-title-eyebrow')).toBeVisible();
+  await expect(page.locator('.game-card.is-titled')).not.toContainText('Partida con título');
 });
 
 test('widget de sonido: volumen seleccionable y persistente por dispositivo', async ({ page }) => {
@@ -221,5 +221,21 @@ test('actualización automática al arrancar cuando version.json publica una ver
   await expect(modal).toBeVisible();
   await expect(modal).toContainText('Nueva versión disponible');
   await expect(modal).toContainText('9.9.9');
-  await expect(modal).toContainText('1.0.53');
+  await expect(modal).toContainText('1.0.54');
+});
+
+test('una partida sin título propio no muestra insignia ni título inventado', async ({ page }) => {
+  await startEngine(page);
+  await square(page, 'e2').click();
+  await square(page, 'e4').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]').length)).toBeGreaterThan(0);
+  await page.locator('[data-nav="library"]').first().click();
+  const card = page.locator('.game-card').first();
+  await expect(card).toBeVisible();
+  await expect(card).not.toHaveClass(/is-titled/);
+  await expect(card).not.toContainText('Partida con título');
+  await expect(card).not.toContainText(' vs ');
+  const record = await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]')[0]);
+  expect(record.title).toBe('');
+  expect(record.customTitle).toBe(false);
 });
