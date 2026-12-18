@@ -138,7 +138,7 @@ export default {
     errorPawn: "Pawns cannot be on the first or eighth rank.",
     errorKingsAdjacent: "Kings cannot be on adjacent squares.",
     errorIllegalCheck: "Illegal position: the side not to move is in check.",
-    errorInvalid: "The position is not valid. Check the pieces and side to move.",
+    errorInvalid: "Cannot load it for play or analysis: there must be one king per side and no pawns on the first or eighth rank.",
   },
   nav: {
     home: 'Home',

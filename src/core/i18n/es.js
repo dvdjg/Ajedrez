@@ -138,7 +138,7 @@ export default {
     errorPawn: "Los peones no pueden estar en la primera ni en la octava fila.",
     errorKingsAdjacent: "Los reyes no pueden estar en casillas adyacentes.",
     errorIllegalCheck: "La posición es ilegal: el rey que no mueve está en jaque.",
-    errorInvalid: "La posición no es válida. Revisa las piezas y el turno.",
+    errorInvalid: "No se puede cargar para jugar o analizar: debe haber un rey por bando y ningún peón en la primera u octava fila.",
   },
   nav: {
     home: 'Inicio',

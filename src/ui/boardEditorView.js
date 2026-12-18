@@ -68,6 +68,8 @@ export function openBoardEditorDialog({
   const castling = new Set();
   let turn = loadFenIntoState(fen, squares, castling);
   let selectedPiece = null;
+  let dragCandidate = null;
+  let suppressClick = false;
 
   const body = document.createElement('div');
   body.className = 'board-editor-dialog';
@@ -151,20 +153,10 @@ export function openBoardEditorDialog({
     paletteEl.append(eraser);
   };
 
-  const syncCastling = () => {
-    const requirements = {
-      K: ['e1', 'wK', 'h1', 'wR'],
-      Q: ['e1', 'wK', 'a1', 'wR'],
-      k: ['e8', 'bK', 'h8', 'bR'],
-      q: ['e8', 'bK', 'a8', 'bR'],
-    };
+  const syncCastlingInputs = () => {
     for (const input of castlingInputs) {
-      const key = input.dataset.castle;
-      const [kingSquare, kingCode, rookSquare, rookCode] = requirements[key];
-      const allowed = squares.get(kingSquare) === kingCode && squares.get(rookSquare) === rookCode;
-      input.disabled = !allowed;
-      if (!allowed) castling.delete(key);
-      input.checked = allowed && castling.has(key);
+      input.disabled = false;
+      input.checked = castling.has(input.dataset.castle);
     }
   };
 
@@ -193,7 +185,7 @@ export function openBoardEditorDialog({
   };
 
   const renderBoard = () => {
-    syncCastling();
+    syncCastlingInputs();
     boardEl.replaceChildren();
     for (let rank = 8; rank >= 1; rank -= 1) {
       for (let fileIndex = 0; fileIndex < 8; fileIndex += 1) {
@@ -211,6 +203,7 @@ export function openBoardEditorDialog({
           button.setAttribute('aria-label', square);
         }
         button.addEventListener('click', () => {
+          if (suppressClick) return;
           if (!selectedPiece) {
             if (code) {
               selectedPiece = code;
@@ -233,36 +226,16 @@ export function openBoardEditorDialog({
   };
 
   const validationError = (fen) => {
-    const values = [...squares.values()];
-    const whiteKings = values.filter((code) => code === 'wK').length;
-    const blackKings = values.filter((code) => code === 'bK').length;
-    if (whiteKings !== 1 || blackKings !== 1) return t('boardEditor.errorKings');
-    for (const [square, code] of squares) {
-      if (code[1] === 'P' && (square[1] === '1' || square[1] === '8')) return t('boardEditor.errorPawn');
-    }
-    const whiteKing = [...squares].find(([, code]) => code === 'wK')?.[0];
-    const blackKing = [...squares].find(([, code]) => code === 'bK')?.[0];
-    if (whiteKing && blackKing) {
-      const distanceX = Math.abs(FILES.indexOf(whiteKing[0]) - FILES.indexOf(blackKing[0]));
-      const distanceY = Math.abs(Number(whiteKing[1]) - Number(blackKing[1]));
-      if (distanceX <= 1 && distanceY <= 1) return t('boardEditor.errorKingsAdjacent');
-    }
     try {
       const chess = new Chess();
       chess.load(fen);
-      const parts = fen.split(' ');
-      const otherTurn = parts[1] === 'w' ? 'b' : 'w';
-      const probe = new Chess();
-      probe.load([parts[0], otherTurn, parts[2], '-', '0', '1'].join(' '));
-      if (probe.inCheck()) return t('boardEditor.errorIllegalCheck');
+      return '';
     } catch {
       return t('boardEditor.errorInvalid');
     }
-    return '';
   };
 
   const validatedFen = () => {
-    syncCastling();
     const fenValue = buildFen();
     fenPreview.textContent = fenValue;
     const error = validationError(fenValue);
@@ -275,6 +248,7 @@ export function openBoardEditorDialog({
   };
 
   paletteEl.addEventListener('click', (event) => {
+    if (suppressClick) return;
     const button = event.target.closest('[data-editor-piece]');
     if (!button) return;
     selectedPiece = button.dataset.editorPiece;
@@ -312,6 +286,135 @@ export function openBoardEditorDialog({
     renderBoard();
     setStatus('');
   });
+
+  const createGhost = (code) => {
+    const ghost = document.createElement('div');
+    ghost.className = 'editor-drag-ghost';
+    if (code === 'erase') ghost.innerHTML = icon('trash');
+    else ghost.append(pieceImage(code));
+    ghost.style.left = '0px';
+    ghost.style.top = '0px';
+    document.body.append(ghost);
+    return ghost;
+  };
+
+  const dropSquareAt = (clientX, clientY) => {
+    const element = document.elementFromPoint(clientX, clientY);
+    const squareEl = element?.closest?.('[data-editor-square]');
+    if (!squareEl || !boardEl.contains(squareEl)) return null;
+    return squareEl.dataset.editorSquare;
+  };
+
+  const startDrag = (event, mode, code, fromSquare = null, sourceEl = null) => {
+    if (suppressClick) return;
+    if (event.button != null && event.button !== 0) return;
+    dragCandidate = {
+      pointerId: event.pointerId,
+      mode,
+      code,
+      fromSquare,
+      sourceEl,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+      ghost: null,
+    };
+    try {
+      event.target.setPointerCapture?.(event.pointerId);
+    } catch {}
+  };
+
+  const clearDropTargets = () => {
+    boardEl.querySelectorAll('.editor-square.is-drop-target').forEach((element) => element.classList.remove('is-drop-target'));
+  };
+
+  const cleanupDrag = () => {
+    if (dragCandidate?.ghost) dragCandidate.ghost.remove();
+    dragCandidate?.sourceEl?.classList.remove('is-dragging');
+    clearDropTargets();
+    document.body.classList.remove('editor-dragging');
+    dragCandidate = null;
+  };
+
+  const onPointerMove = (event) => {
+    if (!dragCandidate || event.pointerId !== dragCandidate.pointerId) return;
+    if (!dragCandidate.dragging) {
+      if (Math.hypot(event.clientX - dragCandidate.startX, event.clientY - dragCandidate.startY) < 6) return;
+      dragCandidate.dragging = true;
+      dragCandidate.ghost = createGhost(dragCandidate.code);
+      if (dragCandidate.mode === 'board') dragCandidate.sourceEl?.classList.add('is-dragging');
+      document.body.classList.add('editor-dragging');
+    }
+    event.preventDefault();
+    if (dragCandidate.ghost) {
+      dragCandidate.ghost.style.left = `${event.clientX}px`;
+      dragCandidate.ghost.style.top = `${event.clientY}px`;
+    }
+    clearDropTargets();
+    const hovered = dropSquareAt(event.clientX, event.clientY);
+    if (hovered) boardEl.querySelector(`[data-editor-square="${hovered}"]`)?.classList.add('is-drop-target');
+  };
+
+  const onPointerUp = (event) => {
+    if (!dragCandidate || event.pointerId !== dragCandidate.pointerId) return;
+    const drag = dragCandidate;
+    if (!drag.dragging) {
+      dragCandidate = null;
+      return;
+    }
+    const square = dropSquareAt(event.clientX, event.clientY);
+    if (drag.mode === 'board') {
+      if (square && square !== drag.fromSquare) {
+        squares.delete(drag.fromSquare);
+        squares.set(square, drag.code);
+      } else if (!square) {
+        squares.delete(drag.fromSquare);
+      }
+      renderBoard();
+      setStatus('');
+    } else if (drag.mode === 'palette' && square) {
+      squares.set(square, drag.code);
+      selectedPiece = drag.code;
+      renderPalette();
+      renderBoard();
+      setStatus('');
+    }
+    suppressClick = true;
+    window.setTimeout(() => { suppressClick = false; }, 0);
+    cleanupDrag();
+  };
+
+  const onPointerCancel = (event) => {
+    if (!dragCandidate || event.pointerId !== dragCandidate.pointerId) return;
+    if (dragCandidate.dragging) {
+      suppressClick = true;
+      window.setTimeout(() => { suppressClick = false; }, 0);
+    }
+    cleanupDrag();
+  };
+
+  boardEl.addEventListener('pointerdown', (event) => {
+    if (suppressClick) return;
+    const squareEl = event.target.closest('[data-editor-square]');
+    if (!squareEl) return;
+    const square = squareEl.dataset.editorSquare;
+    const code = squares.get(square);
+    if (!code) return;
+    startDrag(event, 'board', code, square, squareEl);
+  });
+
+  paletteEl.addEventListener('pointerdown', (event) => {
+    if (suppressClick) return;
+    const item = event.target.closest('[data-editor-piece]');
+    if (!item) return;
+    const code = item.dataset.editorPiece;
+    if (!code || code === 'erase') return;
+    startDrag(event, 'palette', code, null, item);
+  });
+
+  document.addEventListener('pointermove', onPointerMove, { passive: false });
+  document.addEventListener('pointerup', onPointerUp);
+  document.addEventListener('pointercancel', onPointerCancel);
 
   renderPalette();
   renderBoard();
@@ -364,6 +467,12 @@ export function openBoardEditorDialog({
     body,
     className: 'modal-board-editor',
     actions,
+    onClose: () => {
+      cleanupDrag();
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('pointercancel', onPointerCancel);
+    },
   });
   return modal;
 }
