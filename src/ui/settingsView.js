@@ -15,6 +15,7 @@ import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 import { voiceMatchesLanguage } from './speech.js';
 import { isValidStartFen, START_POSITIONS } from '../core/startPositions.js';
+import { openBoardEditorDialog } from './boardEditorView.js';
 
 const PREVIEW_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O';
 
@@ -111,6 +112,7 @@ export class SettingsView {
       this.startPositionSelect.value = 'custom';
       showToast(t('settings.startPositionSaved'), 'success');
     });
+    document.getElementById('settings-open-editor').addEventListener('click', () => this.openBoardEditor());
     this.speechToggle.addEventListener('change', () => {
       updateSettings({ speechEnabled: this.speechToggle.checked });
     });
@@ -423,6 +425,37 @@ export class SettingsView {
     this.updateChecks.checked = settings.checkUpdates;
     this.showClocksToggle.checked = settings.showClocks !== false;
     this.clockDesignSelect.value = settings.clockDesign || 'classic';
+  }
+
+  openBoardEditor() {
+    const selected = this.startPositionSelect.value;
+    const preset = START_POSITIONS.find((item) => item.id === selected);
+    const current = selected === 'custom' ? this.customFenInput.value.trim() : preset?.fen;
+    const fen = isValidStartFen(current) ? current : START_POSITIONS[0].fen;
+    openBoardEditorDialog({
+      fen,
+      applyLabel: t('settings.editorApply'),
+      onApply: (value) => {
+        this.customFenInput.value = value;
+        updateSettings({ startPositionId: 'custom', customStartFen: value });
+        this.startPositionSelect.value = 'custom';
+        showToast(t('settings.startPositionSaved'), 'success');
+      },
+      onPlay: (value) => {
+        const chess = new Chess(value);
+        this.app.startGame({
+          mode: 'engine',
+          color: chess.turn(),
+          startFen: value,
+          levelId: getSettings().preferredLevel,
+          tutorId: getSettings().preferredTutor,
+        });
+      },
+      onAnalyze: (value) => {
+        const chess = new Chess(value);
+        this.app.openAnalysisPgn(chess.pgn(), t('boardEditor.title'));
+      },
+    });
   }
 
   setCustomColor(kind, value) {

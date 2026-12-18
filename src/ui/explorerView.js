@@ -15,6 +15,7 @@ import { getLanguage, piece, t } from '../core/i18n/index.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { getDueRepertoire } from '../core/repertoire.js';
 import { openRepertoireDialog, openSaveRepertoireDialog } from './repertoireView.js';
+import { openBoardEditorDialog } from './boardEditorView.js';
 import { EvalBar, promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance, evalTextFromAnalysis } from './render.js';
@@ -73,6 +74,7 @@ export class ExplorerView {
     document.getElementById('explorer-play').addEventListener('click', () => this.playFromHere());
     document.getElementById('explorer-play-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
     document.getElementById('explorer-listen').addEventListener('click', () => this.listen());
+    document.getElementById('explorer-editor').addEventListener('click', () => this.openEditor());
     this.evaluateButton.addEventListener('click', () => this.evaluatePosition());
     this.saveLineButton.addEventListener('click', () => this.saveLine());
     this.repertoireButton.addEventListener('click', () => {
@@ -184,6 +186,38 @@ export class ExplorerView {
       this.repertoireDue.hidden = !due;
       this.repertoireDue.textContent = String(due);
     }
+  }
+
+  loadFen(fen) {
+    this.evalToken += 1;
+    this.requestToken += 1;
+    this.chess = new Chess(fen);
+    this.stack = [];
+    this.explorer = null;
+    this.currentAnalysis = this.evaluationCache.get(this.chess.fen()) ?? null;
+    this.render({ fetchStats: true });
+  }
+
+  openEditor() {
+    openBoardEditorDialog({
+      fen: this.chess.fen(),
+      applyLabel: t('explorer.editorApply'),
+      onApply: (fen) => this.loadFen(fen),
+      onPlay: (fen) => {
+        const chess = new Chess(fen);
+        this.app.startGame({
+          mode: 'engine',
+          color: chess.turn(),
+          startFen: fen,
+          levelId: getSettings().preferredLevel,
+          tutorId: getSettings().preferredTutor,
+        });
+      },
+      onAnalyze: (fen) => {
+        const chess = new Chess(fen);
+        this.app.openAnalysisPgn(chess.pgn(), t('explorer.position'));
+      },
+    });
   }
 
   saveLine() {

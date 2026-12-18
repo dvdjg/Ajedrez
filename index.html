@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.57">
+  <meta name="ajedrez-version" content="1.0.58">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -272,9 +272,9 @@
           <button class="card feature-card feature-explorer" type="button" id="card-explorer">
             <span class="feature-icon"><svg class="ic"><use href="#i-globe"></use></svg></span>
             <span class="feature-body">
-              <span class="feature-eyebrow" data-i18n="explorer.eyebrow">Datos online</span>
-              <strong data-i18n="explorer.homeTitle">Explora aperturas con Lichess</strong>
-              <span class="feature-text" data-i18n="explorer.homeText">Navega jugadas con estadísticas de maestros, comenta con el tutor, analiza la línea o juega desde esa posición. Importa partidas PGN de Lichess por su ID.</span>
+              <span class="feature-eyebrow" data-i18n="explorer.eyebrow">Explorador de jugadas</span>
+              <strong data-i18n="explorer.homeTitle">Mueve piezas y consulta la base y Stockfish</strong>
+              <span class="feature-text" data-i18n="explorer.homeText">Juega libremente en el tablero, descubre las respuestas más habituales de la base de maestros, evalúa con Stockfish, analiza la línea o empieza una partida desde esa posición.</span>
             </span>
             <span class="feature-link"><span data-i18n="explorer.homeCta">Abrir explorador</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
           </button>
@@ -760,10 +760,11 @@
       <div class="screen-head">
         <button class="icon-btn" type="button" id="explorer-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
         <div class="screen-head-title">
-          <h1 data-i18n="explorer.title">Explorador de aperturas</h1>
-          <p data-i18n="explorer.subtitle">Árbol de variantes con la base de Lichess y evaluación profunda de Stockfish</p>
+          <h1 data-i18n="explorer.title">Explorador de jugadas</h1>
+          <p data-i18n="explorer.subtitle">Mueve piezas libremente, consulta la base de maestros y evalúa con Stockfish</p>
         </div>
         <div class="head-actions">
+          <button class="btn btn-secondary btn-sm" type="button" id="explorer-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="explorer.editor">Configurar posición</span></button>
           <button class="btn btn-ghost btn-sm" type="button" id="explorer-back-move"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="explorer.backMove">Atrás</span></button>
           <button class="btn btn-ghost btn-sm" type="button" id="explorer-reset"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="explorer.reset">Reiniciar</span></button>
         </div>
@@ -1134,7 +1135,7 @@
               <option value="custom" data-i18n="settings.startPositionCustom">FEN personalizada</option>
             </select></label>
           </div>
-          <div class="field-row"><input class="text-input" id="settings-custom-fen" type="text" placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" data-i18n-placeholder="settings.startPositionPlaceholder"><button class="btn btn-secondary btn-sm" type="button" id="settings-apply-fen"><span data-i18n="settings.startPositionApply">Usar FEN</span></button></div>
+          <div class="field-row"><input class="text-input" id="settings-custom-fen" type="text" placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" data-i18n-placeholder="settings.startPositionPlaceholder"><button class="btn btn-secondary btn-sm" type="button" id="settings-open-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="settings.openEditor">Editor visual</span></button><button class="btn btn-secondary btn-sm" type="button" id="settings-apply-fen"><span data-i18n="settings.startPositionApply">Usar FEN</span></button></div>
           <p class="field-help" data-i18n="settings.startPositionHelp">La posición se usará al iniciar partidas locales contra el motor o con tutor y al crear una sala online estándar.</p>
         </section>
 
@@ -1198,7 +1199,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.57</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.58</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

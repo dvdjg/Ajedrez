@@ -1,0 +1,369 @@
+/**
+ * @file src/ui/boardEditorView.js
+ * @summary Editor visual de posiciones: paleta de piezas, turno, enroques y FEN validado.
+ * @requires Chess, settings, i18n, componentes y util.
+ * @usedBy ExplorerView y SettingsView.
+ */
+
+import { Chess } from '../../vendor/chessjs/chess.js';
+import { getBoardTheme, getSettings } from '../core/settings.js';
+import { piece, t } from '../core/i18n/index.js';
+import { escapeHtml } from '../core/util.js';
+import { icon, showModal } from './components.js';
+
+const FILES = 'abcdefgh';
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+function parsePlacement(fen) {
+  const map = new Map();
+  const rows = String(fen).split(' ')[0].split('/');
+  if (rows.length !== 8) throw new Error('invalid-fen');
+  rows.forEach((rowText, rowIndex) => {
+    let file = 0;
+    for (const char of rowText) {
+      if (/\d/.test(char)) {
+        file += Number(char);
+        continue;
+      }
+      const type = char.toUpperCase();
+      if (!'KQRBNP'.includes(type) || file >= 8) throw new Error('invalid-fen');
+      const color = char === type ? 'w' : 'b';
+      map.set(`${FILES[file]}${8 - rowIndex}`, `${color}${type}`);
+      file += 1;
+    }
+    if (file !== 8) throw new Error('invalid-fen');
+  });
+  return map;
+}
+
+function loadFenIntoState(fen, squares, castling) {
+  let chess;
+  try {
+    chess = new Chess();
+    chess.load(String(fen || START_FEN).trim());
+  } catch {
+    chess = new Chess();
+  }
+  const parts = chess.fen().split(' ');
+  const nextSquares = parsePlacement(parts[0]);
+  squares.clear();
+  for (const [square, code] of nextSquares) squares.set(square, code);
+  castling.clear();
+  const rights = parts[2] && parts[2] !== '-' ? parts[2] : '';
+  for (const right of rights) castling.add(right);
+  return parts[1] === 'b' ? 'b' : 'w';
+}
+
+export function openBoardEditorDialog({
+  fen = START_FEN,
+  applyLabel = null,
+  onApply = null,
+  onPlay = null,
+  onAnalyze = null,
+} = {}) {
+  const settings = getSettings();
+  const pieceSet = settings.pieceSet;
+  const theme = getBoardTheme(settings);
+  const squares = new Map();
+  const castling = new Set();
+  let turn = loadFenIntoState(fen, squares, castling);
+  let selectedPiece = null;
+
+  const body = document.createElement('div');
+  body.className = 'board-editor-dialog';
+  body.innerHTML = `
+    <div class="board-editor-board-wrap">
+      <div class="editor-board" id="editor-board" role="grid" aria-label="${escapeHtml(t('boardEditor.boardAria'))}"></div>
+    </div>
+    <div class="editor-controls">
+      <p class="field-help">${escapeHtml(t('boardEditor.help'))}</p>
+      <div class="editor-palette" id="editor-palette" aria-label="${escapeHtml(t('boardEditor.palette'))}"></div>
+      <div class="editor-row">
+        <label class="editor-field" for="editor-turn">${escapeHtml(t('boardEditor.turn'))}
+          <select id="editor-turn">
+            <option value="w">${escapeHtml(t('common.white'))}</option>
+            <option value="b">${escapeHtml(t('common.black'))}</option>
+          </select>
+        </label>
+        <div class="editor-quick-actions">
+          <button class="btn btn-ghost btn-xs" type="button" id="editor-standard">${escapeHtml(t('boardEditor.standard'))}</button>
+          <button class="btn btn-ghost btn-xs" type="button" id="editor-clear">${escapeHtml(t('boardEditor.clear'))}</button>
+        </div>
+      </div>
+      <fieldset class="editor-castling">
+        <legend>${escapeHtml(t('boardEditor.castling'))}</legend>
+        <label><input type="checkbox" data-castle="K"> ${escapeHtml(t('boardEditor.castleWhiteShort'))}</label>
+        <label><input type="checkbox" data-castle="Q"> ${escapeHtml(t('boardEditor.castleWhiteLong'))}</label>
+        <label><input type="checkbox" data-castle="k"> ${escapeHtml(t('boardEditor.castleBlackShort'))}</label>
+        <label><input type="checkbox" data-castle="q"> ${escapeHtml(t('boardEditor.castleBlackLong'))}</label>
+      </fieldset>
+      <p class="editor-fen-preview"><span>${escapeHtml(t('boardEditor.fen'))}</span><code id="editor-fen-preview"></code></p>
+      <p class="feedback-status editor-status" id="editor-status" role="status" hidden></p>
+    </div>
+  `;
+  const boardEl = body.querySelector('#editor-board');
+  const paletteEl = body.querySelector('#editor-palette');
+  const turnSelect = body.querySelector('#editor-turn');
+  const statusEl = body.querySelector('#editor-status');
+  const fenPreview = body.querySelector('#editor-fen-preview');
+  const castlingInputs = [...body.querySelectorAll('[data-castle]')];
+  boardEl.style.setProperty('--editor-light', theme.light);
+  boardEl.style.setProperty('--editor-dark', theme.dark);
+  turnSelect.value = turn;
+
+  const setStatus = (message, error = false) => {
+    statusEl.hidden = !message;
+    statusEl.textContent = message || '';
+    statusEl.className = `feedback-status editor-status${error ? ' is-error' : ''}`;
+  };
+
+  const pieceImage = (code) => {
+    const image = document.createElement('img');
+    image.src = `assets/pieces/${pieceSet}/${code}.svg`;
+    image.alt = '';
+    image.draggable = false;
+    return image;
+  };
+
+  const renderPalette = () => {
+    paletteEl.replaceChildren();
+    const codes = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
+    for (const code of codes) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `editor-palette-item${selectedPiece === code ? ' is-active' : ''}`;
+      button.dataset.editorPiece = code;
+      const color = code[0] === 'w' ? t('common.white') : t('common.black');
+      button.title = `${color}: ${piece(code[1].toLowerCase(), 'nom')}`;
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-pressed', String(selectedPiece === code));
+      button.append(pieceImage(code));
+      paletteEl.append(button);
+    }
+    const eraser = document.createElement('button');
+    eraser.type = 'button';
+    eraser.className = `editor-palette-item editor-palette-erase${selectedPiece === 'erase' ? ' is-active' : ''}`;
+    eraser.dataset.editorPiece = 'erase';
+    eraser.title = t('boardEditor.erase');
+    eraser.setAttribute('aria-label', t('boardEditor.erase'));
+    eraser.setAttribute('aria-pressed', String(selectedPiece === 'erase'));
+    eraser.innerHTML = icon('trash');
+    paletteEl.append(eraser);
+  };
+
+  const syncCastling = () => {
+    const requirements = {
+      K: ['e1', 'wK', 'h1', 'wR'],
+      Q: ['e1', 'wK', 'a1', 'wR'],
+      k: ['e8', 'bK', 'h8', 'bR'],
+      q: ['e8', 'bK', 'a8', 'bR'],
+    };
+    for (const input of castlingInputs) {
+      const key = input.dataset.castle;
+      const [kingSquare, kingCode, rookSquare, rookCode] = requirements[key];
+      const allowed = squares.get(kingSquare) === kingCode && squares.get(rookSquare) === rookCode;
+      input.disabled = !allowed;
+      if (!allowed) castling.delete(key);
+      input.checked = allowed && castling.has(key);
+    }
+  };
+
+  const buildFen = () => {
+    const rows = [];
+    for (let rank = 8; rank >= 1; rank -= 1) {
+      let empty = 0;
+      let row = '';
+      for (const file of FILES) {
+        const code = squares.get(`${file}${rank}`);
+        if (!code) {
+          empty += 1;
+          continue;
+        }
+        if (empty) {
+          row += String(empty);
+          empty = 0;
+        }
+        row += code[0] === 'w' ? code[1] : code[1].toLowerCase();
+      }
+      if (empty) row += String(empty);
+      rows.push(row);
+    }
+    const rights = ['K', 'Q', 'k', 'q'].filter((key) => castling.has(key)).join('') || '-';
+    return `${rows.join('/')} ${turn} ${rights} - 0 1`;
+  };
+
+  const renderBoard = () => {
+    syncCastling();
+    boardEl.replaceChildren();
+    for (let rank = 8; rank >= 1; rank -= 1) {
+      for (let fileIndex = 0; fileIndex < 8; fileIndex += 1) {
+        const square = `${FILES[fileIndex]}${rank}`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `editor-square ${(fileIndex + rank) % 2 === 0 ? 'light' : 'dark'}`;
+        button.dataset.editorSquare = square;
+        const code = squares.get(square);
+        if (code) {
+          const color = code[0] === 'w' ? t('common.white') : t('common.black');
+          button.setAttribute('aria-label', `${square}: ${color} ${piece(code[1].toLowerCase(), 'nom')}`);
+          button.append(pieceImage(code));
+        } else {
+          button.setAttribute('aria-label', square);
+        }
+        button.addEventListener('click', () => {
+          if (!selectedPiece) {
+            if (code) {
+              selectedPiece = code;
+              renderPalette();
+              setStatus('');
+            } else {
+              setStatus(t('boardEditor.choosePiece'));
+            }
+            return;
+          }
+          if (selectedPiece === 'erase') squares.delete(square);
+          else squares.set(square, selectedPiece);
+          renderBoard();
+          setStatus('');
+        });
+        boardEl.append(button);
+      }
+    }
+    fenPreview.textContent = buildFen();
+  };
+
+  const validationError = (fen) => {
+    const values = [...squares.values()];
+    const whiteKings = values.filter((code) => code === 'wK').length;
+    const blackKings = values.filter((code) => code === 'bK').length;
+    if (whiteKings !== 1 || blackKings !== 1) return t('boardEditor.errorKings');
+    for (const [square, code] of squares) {
+      if (code[1] === 'P' && (square[1] === '1' || square[1] === '8')) return t('boardEditor.errorPawn');
+    }
+    const whiteKing = [...squares].find(([, code]) => code === 'wK')?.[0];
+    const blackKing = [...squares].find(([, code]) => code === 'bK')?.[0];
+    if (whiteKing && blackKing) {
+      const distanceX = Math.abs(FILES.indexOf(whiteKing[0]) - FILES.indexOf(blackKing[0]));
+      const distanceY = Math.abs(Number(whiteKing[1]) - Number(blackKing[1]));
+      if (distanceX <= 1 && distanceY <= 1) return t('boardEditor.errorKingsAdjacent');
+    }
+    try {
+      const chess = new Chess();
+      chess.load(fen);
+      const parts = fen.split(' ');
+      const otherTurn = parts[1] === 'w' ? 'b' : 'w';
+      const probe = new Chess();
+      probe.load([parts[0], otherTurn, parts[2], '-', '0', '1'].join(' '));
+      if (probe.inCheck()) return t('boardEditor.errorIllegalCheck');
+    } catch {
+      return t('boardEditor.errorInvalid');
+    }
+    return '';
+  };
+
+  const validatedFen = () => {
+    syncCastling();
+    const fenValue = buildFen();
+    fenPreview.textContent = fenValue;
+    const error = validationError(fenValue);
+    if (error) {
+      setStatus(error, true);
+      return null;
+    }
+    setStatus('');
+    return fenValue;
+  };
+
+  paletteEl.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-editor-piece]');
+    if (!button) return;
+    selectedPiece = button.dataset.editorPiece;
+    renderPalette();
+    setStatus('');
+  });
+
+  turnSelect.addEventListener('change', () => {
+    turn = turnSelect.value === 'b' ? 'b' : 'w';
+    fenPreview.textContent = buildFen();
+  });
+
+  for (const input of castlingInputs) {
+    input.addEventListener('change', () => {
+      if (input.checked) castling.add(input.dataset.castle);
+      else castling.delete(input.dataset.castle);
+      fenPreview.textContent = buildFen();
+    });
+  }
+
+  body.querySelector('#editor-standard').addEventListener('click', () => {
+    turn = loadFenIntoState(START_FEN, squares, castling);
+    turnSelect.value = turn;
+    selectedPiece = null;
+    renderPalette();
+    renderBoard();
+    setStatus('');
+  });
+
+  body.querySelector('#editor-clear').addEventListener('click', () => {
+    squares.clear();
+    castling.clear();
+    selectedPiece = null;
+    renderPalette();
+    renderBoard();
+    setStatus('');
+  });
+
+  renderPalette();
+  renderBoard();
+
+  let modal = null;
+  const actions = [
+    { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
+  ];
+  if (onAnalyze) {
+    actions.push({
+      label: `${icon('chart')}${t('boardEditor.analyze')}`,
+      variant: 'btn-secondary',
+      close: false,
+      onClick: () => {
+        const value = validatedFen();
+        if (!value) return;
+        modal?.close();
+        onAnalyze(value);
+      },
+    });
+  }
+  if (onPlay) {
+    actions.push({
+      label: `${icon('swords')}${t('boardEditor.play')}`,
+      variant: 'btn-secondary',
+      close: false,
+      onClick: () => {
+        const value = validatedFen();
+        if (!value) return;
+        modal?.close();
+        onPlay(value);
+      },
+    });
+  }
+  actions.push({
+    label: `${icon('check')}${escapeHtml(applyLabel || t('boardEditor.apply'))}`,
+    variant: 'btn-primary',
+    primary: true,
+    close: false,
+    onClick: () => {
+      const value = validatedFen();
+      if (!value) return;
+      onApply?.(value);
+      modal?.close();
+    },
+  });
+
+  modal = showModal({
+    title: t('boardEditor.title'),
+    body,
+    className: 'modal-board-editor',
+    actions,
+  });
+  return modal;
+}

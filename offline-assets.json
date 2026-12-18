@@ -1,5 +1,5 @@
 {
-  "version": "bc15dd3ba935",
+  "version": "d45020de8c59",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -170,6 +170,7 @@
     "src/ui/analysisView.js",
     "src/ui/avatar.js",
     "src/ui/board.js",
+    "src/ui/boardEditorView.js",
     "src/ui/catalogView.js",
     "src/ui/chess960View.js",
     "src/ui/components.js",
