@@ -21,6 +21,10 @@ function pick(lang, key, values) {
   return values[index];
 }
 
+function hasMoveFlag(flags, flag) {
+  return Array.isArray(flags) ? flags.includes(flag) : String(flags ?? '').includes(flag);
+}
+
 function moveTarget(san) {
   const clean = String(san ?? '').replace(/[+#]/g, '');
   return clean.replace('x', '').match(/[a-h][1-8]/g)?.pop() ?? '';
@@ -120,7 +124,7 @@ function highlightFor({ move, quality, opening, previousOpening, lang, isPlayer,
   if (quality?.key === 'brilliant') return pick(lang, 'great', phrases.great);
   if (quality?.key === 'book') return pick(lang, 'book', phrases.book);
   if (quality?.key && ['best', 'good'].includes(quality.key)) return pick(lang, 'great', phrases.great);
-  if (move.flags?.some((flag) => flag === 'k' || flag === 'q')) return t('coach.castleShort');
+  if (hasMoveFlag(move.flags, 'k') || hasMoveFlag(move.flags, 'q')) return t('coach.castleShort');
   if (move.san?.includes('+')) return t('coach.check', { piece: piece(move.piece, 'nom'), pieceAcc: piece(move.piece, 'acc'), pieceDat: piece(move.piece, 'dat'), square: move.to });
   if (move.promotion) return pick(lang, 'special', phrases.special);
   if (move.captured) return pick(lang, 'special', phrases.special);
