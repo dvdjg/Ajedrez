@@ -35,6 +35,7 @@ import {
   saveSession,
 } from './core/storage.js';
 import { downloadText, escapeHtml, isEditableTarget } from './core/util.js';
+import { isNewerVersion, resolveUpdateUrl } from './core/updateCheck.js';
 import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
 import { SpeechPlayer } from './ui/speech.js';
@@ -128,6 +129,7 @@ class App {
         this.checkForUpdates();
       }
     });
+    window.addEventListener('online', () => this.checkForUpdates());
   }
 
   /**
@@ -154,11 +156,14 @@ class App {
     if (!local) return;
     if (manual) showToast(t('app.checkingUpdates'), 'info', 1500);
     try {
-      const response = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+      const native = Boolean(window.Capacitor?.isNativePlatform?.()) || /^(capacitor|file):$/.test(location.protocol);
+      const publicUrl = window.AJEDREZ_PUBLIC_URL || document.querySelector('meta[name="ajedrez-public-url"]')?.content || '';
+      const endpoint = resolveUpdateUrl({ publicUrl, native, baseUrl: document.baseURI });
+      const response = await fetch(`${endpoint}${endpoint.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
       if (!response.ok) throw new Error(String(response.status));
       const data = await response.json();
       const remote = String(data?.version ?? '').trim();
-      if (!remote || remote === local || remote === this.updateDismissed) {
+      if (!remote || !isNewerVersion(remote, local) || remote === this.updateDismissed) {
         if (manual) showToast(t('app.noUpdates'), 'info', 2200);
         return;
       }
