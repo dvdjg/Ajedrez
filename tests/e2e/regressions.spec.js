@@ -207,3 +207,19 @@ test('cerrar partida perdiéndola registra la derrota por abandono y cierra la s
   expect(state.games[0].termination?.reason).toBe('abandonment');
   expect(state.games[0].termination?.winner).toBe('b');
 });
+
+test('actualización automática al arrancar cuando version.json publica una versión nueva', async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.clear(); } catch {}
+  });
+  await page.route('**/version.json*', async (route) => {
+    await route.fulfill({ json: { version: '9.9.9' } });
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  const modal = page.locator('.modal-backdrop');
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText('Nueva versión disponible');
+  await expect(modal).toContainText('9.9.9');
+  await expect(modal).toContainText('1.0.52');
+});

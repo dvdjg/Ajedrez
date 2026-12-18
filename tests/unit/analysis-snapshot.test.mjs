@@ -33,7 +33,7 @@ test('el análisis completo se serializa y se restaura con jugadas y evaluacione
   assert.equal(restored.analyses[0].top.pvSan[0], 'e4');
   assert.equal(restored.analyses[0].bestMove.to, 'e4');
   assert.equal(restored.analyses[1].scoreWhiteCp, 15);
-  assert.equal(restored.qualities.length, 1);
+  assert.equal(restored.qualities.length, 2);
   assert.equal(restored.qualities[0].key, 'best');
   assert.equal(restored.qualities[1], null);
 });

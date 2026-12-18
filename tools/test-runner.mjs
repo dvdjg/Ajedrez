@@ -27,6 +27,8 @@ const UNIT_FILES = [
   'tests/unit/catalog-notes.test.mjs',
   'tests/unit/rivals.test.mjs',
   'tests/unit/tutor-speech.test.mjs',
+  'tests/unit/analysis-snapshot.test.mjs',
+  'tests/unit/update-check.test.mjs',
 ];
 
 /**
