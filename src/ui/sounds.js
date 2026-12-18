@@ -58,6 +58,25 @@ export class SoundPlayer {
       } else if (type === 'start') {
         this.tone(now, 440, 0.12, 0.03, 'sine');
         this.tone(now + 0.1, 660, 0.18, 0.03, 'sine');
+      } else if (type === 'streamExplosion') {
+        this.noise(now, 0.28, 0.11);
+        this.tone(now, 72, 0.32, 0.12, 'sawtooth');
+        this.tone(now + 0.03, 145, 0.2, 0.055, 'triangle');
+      } else if (type === 'streamSparkle') {
+        [660, 880, 1100, 1320].forEach((frequency, index) => {
+          this.tone(now + index * 0.055, frequency, 0.18, 0.03, 'sine');
+        });
+      } else if (type === 'streamZap') {
+        this.tone(now, 1300, 0.06, 0.045, 'square');
+        this.tone(now + 0.07, 240, 0.16, 0.05, 'sawtooth');
+      } else if (type === 'streamChime') {
+        this.tone(now, 523, 0.22, 0.035, 'sine');
+        this.tone(now + 0.08, 784, 0.24, 0.03, 'sine');
+      } else if (type === 'streamWhoosh') {
+        this.noise(now, 0.3, 0.055);
+      } else if (type === 'streamStamp') {
+        this.tone(now, 120, 0.16, 0.09, 'triangle');
+        this.click(now + 0.02, 180, 0.08, 0.04);
       }
     } catch {
     }

@@ -1,0 +1,59 @@
+# Roadmap · Modo emisión para creadores
+
+Estado: **Fase 1 a Fase 6 implementadas en la versión 1.1.0**.
+
+Objetivo: convertir Ajedrez en una herramienta de directo para creadores de contenido sin alterar la lógica de la partida oficial. Toda anotación, jugada fantasma o efecto vive en una capa de emisión independiente y se sincroniza con OBS, una segunda ventana o un mando remoto.
+
+## Fase 1 · Base del Modo emisión
+
+- [x] Pantalla `Modo emisión` accesible desde la cabecera, con vista previa del tablero y controles separados.
+- [x] Fuente de emisión `?broadcast=1` para OBS Browser Source: sin cabecera, fondo transparente o escénico, formatos tablero, 16:9 y 9:16.
+- [x] Posición base independiente de la partida real, con botón para tomar la posición actual y girar el tablero.
+- [x] Bloqueo conceptual: las acciones de la pizarra nunca mueven la partida oficial ni activan el motor.
+- [x] Ajustes de rótulo, subtítulo, color de acento, logo opcional y coordenadas.
+
+## Fase 2 · Pizarra de anotaciones y jugadas fantasma
+
+- [x] Flechas semitransparentes de varios colores y grosores.
+- [x] Círculos, recuadros, líneas discontinuas y textos cortos sobre casillas.
+- [x] Borrador por casilla, deshacer, rehacer y limpiar anotaciones.
+- [x] Secuencia de jugadas fantasma con reproducción paso a paso (anterior/siguiente/reiniciar) sin tocar la partida real.
+- [x] Flechas encadenadas y capa visual diferenciada para posiciones fantasma.
+- [x] Atajos de teclado para pizarra, pasos fantasma y efectos.
+
+## Fase 3 · Efectos de directo
+
+- [x] Explosión, confeti, rayo, brillo, humo y sellos de jugada brillante, error grave y jaque mate.
+- [x] Duración, intensidad y sonido opcionales; objetivo por casilla seleccionada.
+- [x] Botón de pánico para ocultar todas las marcas y efectos al instante.
+- [x] Efectos compatibles con Stream Deck mediante atajos de teclado.
+
+## Fase 4 · Escenas, sincronización y control remoto
+
+- [x] Guardar, cargar y eliminar escenas locales con posición, flechas, formas, texto y secuencia fantasma.
+- [x] Sincronización en vivo entre Modo emisión, fuente de emisión y OBS mediante Worker/D1 y respaldo local del navegador.
+- [x] Código de sala y enlaces copiables para OBS y para el mando remoto.
+- [x] Página `?remote=1` para controlar efectos, pasos fantasma, limpiar y ocultar desde otra pestaña o dispositivo.
+- [x] Enlace compartible de escena estática mediante URL.
+
+## Fase 5 · Exportación y contenido
+
+- [x] Exportar la posición anotada como PNG.
+- [x] Grabar la secuencia fantasma como vídeo WebM desde el navegador.
+- [x] Compartir escena mediante enlace.
+
+## Fase 6 · Comunidad y marca
+
+- [x] Overlay de chat de Twitch (lectura anónima de canal público).
+- [x] Encuestas rápidas con votos manuales y resultados en pantalla.
+- [x] Rótulo, logo y color de marca.
+- [x] Narración del rótulo o resumen con la voz configurada.
+- [x] Validación y documentación completa de todas las fases.
+
+## Criterios de aceptación
+
+- La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.
+- OBS puede abrir la fuente con `?broadcast=1&room=<código>` y recibir cambios en menos de un segundo.
+- El mando remoto funciona con el Modo emisión abierto y muestra estado de conexión.
+- Los tests unitarios cubren estado, escenas, validación y protocolo; los E2E cubren anotaciones, efectos, escenas, sincronización y exportación PNG.
+- La app sigue funcionando sin red: en ese caso la sincronización cae al respaldo local del navegador.

@@ -116,3 +116,11 @@ CREATE TABLE IF NOT EXISTS feedback (
 CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at);
 CREATE INDEX IF NOT EXISTS idx_feedback_token ON feedback(client_token_hash, created_at);
 CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, created_at);
+
+CREATE TABLE IF NOT EXISTS stream_sessions (
+  room TEXT PRIMARY KEY,
+  state_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  command_json TEXT,
+  command_id TEXT
+);

@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from './vendor/ws/wrapper.mjs';
 import { LobbyHub } from './server/lobbyHub.js';
+import { handleLocalStreamRequest } from './server/streamRelay.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const args = new Set(process.argv.slice(2));
@@ -79,6 +80,10 @@ const requestHandler = async (request, response) => {
     if (pathname === '/api/health') {
       response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       response.end(JSON.stringify({ ok: true, online: true }));
+      return;
+    }
+    if (pathname.startsWith('/api/stream/')) {
+      await handleLocalStreamRequest(request, response, url);
       return;
     }
     if (pathname === '/') pathname = '/index.html';

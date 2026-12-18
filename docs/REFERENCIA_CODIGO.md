@@ -465,7 +465,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Quality gates y tests
 
-- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `catalog`, `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire` y `structure` (textos de jugadas y normalización del hub). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `board-editor`, `repertoire`, `feedback`, `error-report`, `endgame-analysis` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
+- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `catalog`, `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire`, `structure`, `position-support` y `stream-studio` (estado de emisión, escenas, encuestas, enlaces y parser Twitch). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `board-editor`, `repertoire`, `feedback`, `error-report`, `game-time`, `stream` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores, ritmo de juego, Modo emisión con OBS/remoto y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
 - `tools/test-runner.mjs`: librería asíncrona `runQualityGates({lint, unit, e2e, parallelE2e})` y `runCommand`, ejecutable con `npm test`. `.github/workflows/quality.yml` es reusable y se invoca desde `pages.yml` y `android.yml` como dependencia obligatoria antes de publicar.
 
 ### Ventana de Windows (PWA)
@@ -555,6 +555,18 @@ Consumidores: `App`; requiere `OnlineClient`, `VoiceChat`, tablero, servidor `/w
 - `openBoardEditorDialog` mantiene `squares`, `castling` y `turn` como estado local; los clics y el arrastre desde la paleta o entre casillas actualizan el mapa y `renderBoard` dibuja la posición. Al aplicar, `readFen` serializa y `new Chess(fen)` decide si la posición es cargable; para jugar, analizar o guardar como inicio (`engineApply`) exige además `enginePositionIssue(fen) === ''` y explica el límite de Stockfish en `#editor-status`. `EngineClient.search` vuelve a validar la FEN como defensa y `GameView.maybeEngineMove` muestra el aviso específico. También permite analizar o jugar la posición resultante mediante `onAnalyze`/`onPlay`. `HomeView.openBoardEditor`, `GameView.openBoardEditor`, `AnalysisView.openBoardEditor` y `OnlineView.openBoardEditor` abren este diálogo desde sus botones «Configurar posición» (Inicio, Partida, Análisis y Sala online), con `applyLabel` y callbacks adaptados al contexto.
 - `GameBookPanel` usa `fetchOpeningExplorer(fen)` y su propio `token` para evitar que una respuesta tardía pise la posición actual; `GameView` lo instancia y llama a `load` al abrir la pestaña Base.
 
+### Modo emisión (`src/core/streamStudio.js`, `streamSync.js`, `twitchChat.js`, `src/ui/stream*.js`)
+
+- `src/core/streamStudio.js`: estado puro del Modo emisión con `createLiveState`, `normalizeLiveState`, `displayFen`, `appendGhostMove`, `setGhostIndex`, `clearGhost`, `addArrow`, `addShape`, `eraseAnnotationsAt`, `clearAnnotations`, `annotationSnapshot`/`restoreAnnotationSnapshot`, escenas (`loadScenes`, `saveScene`, `deleteScene`, `sceneToState`), preferencias, sala, efectos y enlaces (`encodeSceneParam`, `decodeSceneParam`, `buildStreamUrl`). Las jugadas fantasma se validan con `chess.js` y nunca modifican `Game`.
+- `src/core/streamSync.js`: `StreamPublisher` publica en `localStorage`/`BroadcastChannel` y `POST /api/stream/:room`, y sondea comandos; `StreamSubscriber` lee `GET /api/stream/:room` y eventos locales; `sendStreamCommand` y `publishStreamEvent` completan el mando remoto.
+- `src/core/twitchChat.js`: `parseTwitchLine` interpreta IRC de Twitch y `TwitchChatReader` abre un WebSocket anónimo con reconexión.
+- `src/ui/streamStage.js`: `StreamStage` comparte tablero no interactivo, capas de anotaciones, textos, efectos, marca, lower third, encuesta y chat; métodos `setState`, `playEffect`, `clearEffects`, `setWaiting`, `addChatMessage`, `renderChat`.
+- `src/ui/streamEffects.js`: `playStreamEffect` anima explosión, confeti, rayo, brillo, humo y sellos; `squarePercent` y `clearStreamEffects` completan la capa.
+- `src/ui/streamExport.js`: `drawSceneToCanvas`, `exportScenePng` y `exportSceneWebM` dibujan la escena en canvas y descargan PNG o graban WebM con `MediaRecorder`.
+- `src/ui/streamView.js`: vista directora (`template`, `buildShell`, `onBoardClick`, `handleGhostSquare`, `stepGhost`, `triggerEffect`, `toggleHide`, `captureCurrentFen`, `saveCurrentScene`, `loadScene`, `runExport`, `narrateScene`, `handleRemoteCommand`, `handleKey`). Atajos: 1-8 efectos, A/L/C/B/T/E/G herramientas, U/Y deshacer/rehacer, X limpiar, H ocultar, F girar, `[`/`]` pasos y R reiniciar.
+- `src/ui/streamBroadcastView.js`: `startStreamBroadcast(app, params)` sirve `?broadcast=1&room=<código>` o `&scene=<base64>` a pantalla completa, sin interfaz, con efectos y chat.
+- `src/ui/streamRemoteView.js`: `startStreamRemote(app, params)` sirve `?remote=1&room=<código>` con vista previa y envío de comandos.
+
 ## Globales de módulo
 
 Estas constantes y variables viven en el ámbito del módulo, no en una clase. Se listan las que afectan al comportamiento o a los contratos; las constantes puramente literales de una función se omiten.
@@ -606,6 +618,10 @@ Archivo de arranque del servidor local. Globales: `root`, `args`, `shouldOpen`, 
 - `WebSocketServer`: se importa de `vendor/ws/wrapper.mjs`; el hub se engancha en `server/lobbyHub.js`.
 - Consumidor: `iniciar.cmd` y `npm start`; requiere Node 18+, archivos locales, puerto libre y HTTPS opcional.
 
+### `server/streamRelay.js`
+
+- `handleLocalStreamRequest(request, response, url)`: API en memoria para el Modo emisión local. `POST/GET /api/stream/:room` guardan y leen `{state, updatedAt}`; `POST /api/stream/:room/command` y `GET /api/stream/:room/command` encolan y entregan comandos remotos. Usa las mismas rutas y CORS que el Worker.
+
 ### `server/lobbyHub.js`
 
 `LobbyHub` es la autoridad de salas; no sirve archivos ni toca el DOM. Campos: `lobbies` (Map código→lobby), `sessions` (Map socket→sesión), `webSocketServer`, `heartbeat`.
@@ -645,6 +661,10 @@ Consumidores: `server.mjs` (Node) y `deploy/cloudflare/src/index.js` (Worker). R
 - `json(value)`: respuesta JSON con `no-store`.
 
 Requiere `nodejs_compat`, binding `LOBBY_HUB`, binding `ASSETS` y migración SQLite.
+
+### `deploy/cloudflare/src/stream.js`
+
+- `streamApi(request, env, url)`: rutas D1 del Modo emisión. `POST/GET /api/stream/:room` guardan y devuelven el estado; `POST/GET /api/stream/:room/command` intercambian comandos remotos. Crea la tabla `stream_sessions` si falta y el Worker enruta `/api/stream/*` antes de los assets.
 
 ### `deploy/cloudflare/build.mjs`
 

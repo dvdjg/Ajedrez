@@ -55,6 +55,9 @@ import { ExplorerView } from './ui/explorerView.js';
 import { CatalogView } from './ui/catalogView.js';
 import { ProfileView } from './ui/profileView.js';
 import { TournamentsView } from './ui/tournamentsView.js';
+import { StreamView } from './ui/streamView.js';
+import { startStreamBroadcast } from './ui/streamBroadcastView.js';
+import { startStreamRemote } from './ui/streamRemoteView.js';
 
 /**
  * Compositor de la aplicación. Mantiene el estado global de vistas, motores y navegación.
@@ -85,12 +88,24 @@ class App {
     this.analyst = null;
     this.analystPromise = null;
     this.sessionTimer = null;
+    this.streamController = null;
   }
 
   async boot() {
     applySettings(this.settings);
     setLanguage(this.settings.language, { silent: true });
     applyStaticTranslations(document);
+    const params = new URLSearchParams(location.search);
+    if (params.get('broadcast') === '1') {
+      this.registerOfflineWorker();
+      this.streamController = startStreamBroadcast(this, params);
+      return;
+    }
+    if (params.get('remote') === '1') {
+      this.registerOfflineWorker();
+      this.streamController = startStreamRemote(this, params);
+      return;
+    }
     this.sound.setEnabled(this.settings.sound);
     this.sound.setVolume(this.settings.soundVolume ?? 1);
     this.configureSpeech(this.settings);
@@ -233,6 +248,7 @@ class App {
     this.views.catalog = new CatalogView(this);
     this.views.profile = new ProfileView(this);
     this.views.tournaments = new TournamentsView(this);
+    this.views.stream = new StreamView(this);
   }
 
   bindNavigation() {
@@ -244,6 +260,7 @@ class App {
       });
     });
     document.getElementById('help-button').addEventListener('click', () => this.showHelp());
+    document.getElementById('stream-button')?.addEventListener('click', () => this.navigate('stream'));
   }
 
   bindSoundWidget() {
@@ -360,7 +377,7 @@ class App {
   refreshLanguage() {
     applyStaticTranslations(document);
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'chess960', 'explorer', 'catalog', 'profile', 'tournaments']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'chess960', 'explorer', 'catalog', 'profile', 'tournaments', 'stream']) {
       this.views[name]?.refreshLanguage?.();
     }
   }
@@ -374,6 +391,8 @@ class App {
         if (this.views.game.handleKey(event)) event.preventDefault();
       } else if (this.currentScreen === 'analysis') {
         if (this.views.analysis.handleKey(event)) event.preventDefault();
+      } else if (this.currentScreen === 'stream') {
+        if (this.views.stream.handleKey(event)) event.preventDefault();
       }
     });
   }
@@ -413,6 +432,7 @@ class App {
       if (name === 'catalog') this.views.catalog.refresh();
       if (name === 'profile') this.views.profile.refresh();
       if (name === 'tournaments') this.views.tournaments.refresh();
+      if (name === 'stream') this.views.stream.refresh();
       return;
     }
     // La pila guarda solo pantallas distintas de Inicio. Al volver atrás se elimina
@@ -443,6 +463,9 @@ class App {
     if (this.currentScreen === 'explorer' && name !== 'explorer') {
       this.views.explorer.deactivate();
     }
+    if (this.currentScreen === 'stream' && name !== 'stream') {
+      this.views.stream.deactivate();
+    }
     if (options.category) {
       this.views[name].categoryId = options.category;
     }
@@ -460,7 +483,7 @@ class App {
 
   updateBackButtons() {
     const canGoBack = this.navStack.length > 0;
-    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'history-back', 'c960-back', 'explorer-back', 'catalog-back', 'profile-back', 'tournaments-back']) {
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'history-back', 'c960-back', 'explorer-back', 'catalog-back', 'profile-back', 'tournaments-back', 'stream-back']) {
       const button = document.getElementById(id);
       if (button) button.hidden = !canGoBack;
     }

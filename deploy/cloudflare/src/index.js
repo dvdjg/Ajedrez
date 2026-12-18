@@ -9,6 +9,7 @@
 import { LobbyHub } from '../../../server/lobbyHub.js';
 import { tournamentsApi } from './tournaments.js';
 import { adminFeedbackApi, feedbackApi } from './feedback.js';
+import { streamApi } from './stream.js';
 
 const HUB_NAME = 'global';
 
@@ -131,6 +132,9 @@ export default {
     }
     if (url.pathname === '/api/health') {
       return json({ ok: true, online: true });
+    }
+    if (url.pathname.startsWith('/api/stream/')) {
+      return streamApi(request, env, url);
     }
     if (url.pathname.startsWith('/api/profile')) {
       return profileApi(request, env, url);

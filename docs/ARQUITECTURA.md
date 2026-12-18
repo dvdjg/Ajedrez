@@ -38,6 +38,13 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 
 `base.css` define tokens, tipografía, componentes y modales; `board.css` el tablero y sus capas; `screens.css` las pantallas, el layout de juego/análisis y las media queries. El tema claro/oscuro se resuelve con variables CSS y `data-appearance`.
 
+### Modo emisión (`src/core/streamStudio.js`, `src/core/streamSync.js`, `src/core/twitchChat.js`, `src/ui/stream*.js`, `src/styles/stream.css`)
+
+- `StreamStage` comparte tablero y overlays entre el Modo emisión (`StreamView`) y la fuente OBS (`BroadcastView`); `StreamView` mantiene pizarra, jugadas fantasma, efectos, escenas, encuesta y chat, mientras `BroadcastView` y `RemoteView` son consumidores.
+- `StreamPublisher`/`StreamSubscriber` sincronizan por `POST/GET /api/stream/:room` en el Worker con D1 o en `server/streamRelay.js`, con respaldo `BroadcastChannel` + `localStorage` para ventanas del mismo navegador. `RemoteView` envía comandos y `StreamPublisher` los sondea.
+- `StreamStage` nunca escribe en `Game`: flechas, formas, textos y la secuencia fantasma viven en `streamStudio.js`; `displayFen(state)` reconstruye la posición fantasma. Los efectos son capas DOM/CSS temporales y las exportaciones (`streamExport.js`) dibujan en canvas para PNG y graban WebM.
+- El chat de Twitch se lee de forma anónima en `twitchChat.js` y se muestra en la fuente de emisión.
+
 ## Flujo de una partida
 
 1. `HomeView` construye las opciones y `App.startGame` crea un `Game`.
@@ -84,6 +91,7 @@ Los perfiles de tutor (`balanced`, `tactical`, `positional`, `openings`, `endgam
 - `ajedrez.session.v1`: sesión actual para reanudar.
 - `ajedrez.repertoire.v1`: líneas guardadas y fechas de repaso (`again`, `good`, `easy`).
 - `ajedrez.feedback.token`: token anónimo del dispositivo para consultar sus mensajes.
+- `ajedrez.stream.live.v1`, `ajedrez.stream.scenes.v1`, `ajedrez.stream.prefs.v1`, `ajedrez.stream.room.v1` y `ajedrez.stream.event.v1`: estado, escenas, preferencias, sala y eventos del Modo emisión.
 - `ajedrez.profile.v1` y `ajedrez.progress.v1`: perfil local, logros y sincronización opcional con D1.
 - El registro de una partida en curso se actualiza en la biblioteca; al terminar se marca `autoSaved`.
 - Exportar el JSON de la biblioteca y los PGN es la vía de portabilidad.
@@ -131,7 +139,7 @@ La versión evita condiciones de carrera: si llega un movimiento con una versió
 
 ### Despliegue Cloudflare
 
-`deploy/cloudflare` empaqueta la app y el hub en un Worker con Workers Assets y un Durable Object SQLite. El Worker atiende `/ws` y las APIs, y sirve los archivos estáticos en el mismo origen. El paquete de nube excluye las voces Piper por el límite de 25 MiB por archivo; el servidor local y la APK las conservan. La URL pública depende de la cuenta y del subdominio donde se despliegue; no se guarda en el repositorio. El tutorial completo de configuración, límites y alternativas en otros servidores está en [`CLOUDFLARE.md`](CLOUDFLARE.md); la referencia de símbolos y consumidores está en [`REFERENCIA_CODIGO.md`](REFERENCIA_CODIGO.md).
+`deploy/cloudflare` empaqueta la app y el hub en un Worker con Workers Assets y un Durable Object SQLite. El Worker atiende `/ws` y las APIs, y sirve los archivos estáticos en el mismo origen. El paquete de nube excluye las voces Piper por el límite de 25 MiB por archivo; el servidor local y la APK las conservan. La URL pública depende de la cuenta y del subdominio donde se despliegue; no se guarda en el repositorio. El Worker también expone `/api/stream/:room` y `/api/stream/:room/command` sobre la tabla D1 `stream_sessions` para sincronizar el Modo emisión y el mando remoto. El tutorial completo de configuración, límites y alternativas en otros servidores está en [`CLOUDFLARE.md`](CLOUDFLARE.md); la referencia de símbolos y consumidores está en [`REFERENCIA_CODIGO.md`](REFERENCIA_CODIGO.md).
 
 ## Voz
 
