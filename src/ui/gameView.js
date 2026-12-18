@@ -23,7 +23,7 @@ import { describeMove } from '../core/coach.js';
 import { buildSpokenMove, buildResultSpeech, buildRivalIntro } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
 import { hasCustomGameTitle } from '../core/titles.js';
-import { getSettings } from '../core/settings.js';
+import { getSettings, updateSettings } from '../core/settings.js';
 import { activeStartFen } from '../core/startPositions.js';
 import { formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
@@ -36,6 +36,7 @@ import {
 } from './components.js';
 import { ChessBoard } from './board.js';
 import { GameBookPanel } from './gameBookPanel.js';
+import { openBoardEditorDialog } from './boardEditorView.js';
 import { TutorAvatar } from './tutorAvatar.js';
 import {
   applyBoardAppearance,
@@ -146,6 +147,7 @@ export class GameView {
     this.undoButton = document.getElementById('btn-game-undo');
     this.hintButton = document.getElementById('btn-game-hint');
     this.flipButton = document.getElementById('btn-game-flip');
+    this.editorButton = document.getElementById('btn-game-editor');
     this.tabButtons = [...this.root.querySelectorAll('[data-game-tab]')];
     this.tabPanels = [...this.root.querySelectorAll('[data-game-panel]')];
   }
@@ -156,6 +158,7 @@ export class GameView {
     this.undoButton.addEventListener('click', () => this.undo());
     this.hintButton.addEventListener('click', () => this.showHint());
     this.flipButton.addEventListener('click', () => this.flipBoard());
+    this.editorButton.addEventListener('click', () => this.openBoardEditor());
     this.coachHint.addEventListener('click', () => this.showHint());
     this.coachToggle.addEventListener('click', () => this.toggleAnalysis());
     this.tutorSelect.addEventListener('change', () => {
@@ -1344,6 +1347,11 @@ export class GameView {
       });
     }
     actions.push({
+      label: `${icon('edit')}${t('boardEditor.title')}`,
+      variant: 'btn-ghost',
+      onClick: () => this.openBoardEditor(),
+    });
+    actions.push({
       label: `${icon('plus')}${t('game.menuNew')}`,
       variant: 'btn-ghost',
       onClick: async () => {
@@ -1366,6 +1374,37 @@ export class GameView {
       onClick: () => this.app.navigate('home'),
     });
     showModal({ title: t('game.menu'), body: '<div class="menu-note"></div>', actions, className: 'modal-menu' });
+  }
+
+  /** Abre el editor visual desde la posición actual y permite jugar o analizar la posición resultante. */
+  openBoardEditor() {
+    const settings = getSettings();
+    const config = this.gameConfig ?? {};
+    const fen = this.game?.fen || activeStartFen(settings);
+    openBoardEditorDialog({
+      fen,
+      applyLabel: t('settings.editorApply'),
+      onApply: (value) => {
+        updateSettings({ startPositionId: 'custom', customStartFen: value });
+        showToast(t('settings.startPositionSaved'), 'success');
+      },
+      onPlay: (value) => {
+        const chess = new Chess(value);
+        this.app.startGame({
+          mode: config.mode === 'tutorial' ? 'tutorial' : 'engine',
+          color: chess.turn(),
+          levelId: config.levelId ?? settings.preferredLevel,
+          timeControlId: config.timeControlId ?? settings.preferredTime ?? 'none',
+          tutorId: config.tutorId ?? settings.preferredTutor,
+          rivalId: config.rivalId ?? settings.preferredRival ?? 'standard',
+          startFen: value,
+        });
+      },
+      onAnalyze: (value) => {
+        const chess = new Chess(value);
+        this.app.openAnalysisPgn(chess.pgn(), t('boardEditor.title'));
+      },
+    });
   }
 
   showCloseGameDialog() {

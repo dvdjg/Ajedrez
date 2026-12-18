@@ -20,6 +20,7 @@ import {
   openingIdea,
 } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
+import { activeStartFen } from '../core/startPositions.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
 import { listGames } from '../core/storage.js';
 import { hasCustomGameTitle } from '../core/titles.js';
@@ -37,6 +38,7 @@ import {
   showToast,
 } from './components.js';
 import { ChessBoard } from './board.js';
+import { openBoardEditorDialog } from './boardEditorView.js';
 import {
   applyBoardAppearance,
   endgameCard,
@@ -139,6 +141,7 @@ export class AnalysisView {
     document.getElementById('analysis-import').addEventListener('click', () => this.openImport());
     document.getElementById('analysis-empty-import').addEventListener('click', () => this.openImport());
     document.getElementById('analysis-empty-library').addEventListener('click', () => this.app.navigate('library'));
+    document.getElementById('analysis-empty-editor').addEventListener('click', () => this.openBoardEditor());
     document.getElementById('analysis-empty-current').addEventListener('click', () => {
       const game = this.app.activeGame;
       if (game) this.app.openAnalysisGame(game, game.title);
@@ -1492,8 +1495,34 @@ export class AnalysisView {
     this.recent.append(list);
   }
 
+  /** Abre el editor visual para analizar una posición o jugar desde ella. */
+  openBoardEditor() {
+    const settings = getSettings();
+    const fen = this.preview?.fen ?? this.timeline?.positions?.[this.currentIndex]?.fen ?? activeStartFen(settings);
+    openBoardEditorDialog({
+      fen,
+      applyLabel: t('boardEditor.analyze'),
+      onApply: (value) => {
+        const chess = new Chess(value);
+        this.app.openAnalysisPgn(chess.pgn(), t('boardEditor.title'));
+      },
+      onPlay: (value) => {
+        const chess = new Chess(value);
+        this.app.startGame({
+          mode: 'engine',
+          color: chess.turn(),
+          startFen: value,
+          levelId: settings.preferredLevel,
+          tutorId: settings.preferredTutor,
+          rivalId: settings.preferredRival,
+        });
+      },
+    });
+  }
+
   showMenu() {
     const actions = [
+      { label: `${icon('edit')}${t('boardEditor.title')}`, variant: 'btn-ghost', onClick: () => this.openBoardEditor() },
       { label: `${icon('upload')}${t('analysis.importPgn')}`, variant: 'btn-ghost', onClick: () => this.openImport() },
       { label: `${icon('library')}${t('analysis.openSaved')}`, variant: 'btn-ghost', onClick: () => this.app.navigate('library') },
     ];

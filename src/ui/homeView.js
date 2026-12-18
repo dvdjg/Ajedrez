@@ -11,6 +11,7 @@ import { gamesCountLabel, getLanguage, moveCountLabel, t } from '../core/i18n/in
 import { LEVELS, TIME_CONTROLS } from '../core/levels.js';
 import { openingDisplayName } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
+import { activeStartFen } from '../core/startPositions.js';
 import { CURIOSITIES } from '../core/curiosities.js';
 import { listGames } from '../core/storage.js';
 import { hasCustomGameTitle } from '../core/titles.js';
@@ -20,7 +21,8 @@ import { rivalAvatarSvg } from './rivalAvatar.js';
 import { loadProfile, loadProgress, getProgressStats } from '../core/profile.js';
 import { renderProfileAvatar } from './avatar.js';
 import { formatDate } from '../core/util.js';
-import { icon } from './components.js';
+import { icon, showToast } from './components.js';
+import { openBoardEditorDialog } from './boardEditorView.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance, recordResultInfo } from './render.js';
 
@@ -89,6 +91,7 @@ export class HomeView {
     document.getElementById('hero-tutor').addEventListener('click', () => this.quickStart(true));
     document.getElementById('btn-start-engine').addEventListener('click', () => this.quickStart(false));
     document.getElementById('btn-start-tutor').addEventListener('click', () => this.quickStart(true));
+    document.getElementById('home-open-editor').addEventListener('click', () => this.openBoardEditor());
     document.getElementById('card-tournaments').addEventListener('click', () => this.app.navigate('tournaments'));
     document.getElementById('card-profile').addEventListener('click', () => this.app.navigate('profile'));
     document.getElementById('card-catalog').addEventListener('click', () => this.app.navigate('catalog'));
@@ -403,6 +406,34 @@ export class HomeView {
       `;
       this.libraryList.append(card);
     }
+  }
+
+  /** Abre el editor visual para elegir la posición inicial de las próximas partidas. */
+  openBoardEditor() {
+    openBoardEditorDialog({
+      fen: activeStartFen(getSettings()),
+      applyLabel: t('settings.editorApply'),
+      onApply: (fen) => {
+        updateSettings({ startPositionId: 'custom', customStartFen: fen });
+        showToast(t('settings.startPositionSaved'), 'success');
+      },
+      onPlay: (fen) => {
+        const chess = new Chess(fen);
+        this.app.startGame({
+          mode: 'engine',
+          color: chess.turn(),
+          startFen: fen,
+          levelId: this.currentLevel.id,
+          timeControlId: this.timeControlId,
+          tutorId: this.tutorId,
+          rivalId: this.rivalId,
+        });
+      },
+      onAnalyze: (fen) => {
+        const chess = new Chess(fen);
+        this.app.openAnalysisPgn(chess.pgn(), t('boardEditor.title'));
+      },
+    });
   }
 
   quickStart(tutor) {

@@ -105,3 +105,51 @@ test('editor visual: arrastrar dentro, borrar fuera y crear desde la paleta', as
   await expect(square('c5').locator('img')).toHaveAttribute('src', /bQ\.svg$/);
   await expect(modal.locator('#editor-fen-preview')).toHaveText('rnbqkbnr/pppppppp/8/2q5/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1');
 });
+test('Configurar posición está disponible en Inicio, Partida, Análisis y Sala online', async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.clear(); } catch {}
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+
+  await page.locator('#home-open-editor').click();
+  const homeModal = page.locator('.modal-board-editor');
+  await expect(homeModal).toBeVisible();
+  await homeModal.locator('#editor-clear').click();
+  await homeModal.locator('[data-editor-piece="wK"]').click();
+  await homeModal.locator('[data-editor-square="a1"]').click();
+  await homeModal.locator('[data-editor-piece="bK"]').click();
+  await homeModal.locator('[data-editor-square="h8"]').click();
+  await homeModal.locator('.btn-primary').click();
+  await expect(homeModal).toBeHidden();
+  await expect.poll(() => page.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}');
+    return settings.customStartFen;
+  })).toBe('7k/8/8/8/8/8/8/K7 w - - 0 1');
+
+  await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
+  await page.locator('#btn-start-engine').click();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe('7k/8/8/8/8/8/8/K7 w - - 0 1');
+
+  await page.locator('#btn-game-editor').click();
+  const gameModal = page.locator('.modal-board-editor');
+  await expect(gameModal).toBeVisible();
+  await gameModal.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(gameModal).toBeHidden();
+
+  await page.locator('[data-nav="analysis"]').first().click();
+  await page.locator('#analysis-empty-editor').click();
+  const analysisModal = page.locator('.modal-board-editor');
+  await expect(analysisModal).toBeVisible();
+  await analysisModal.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(analysisModal).toBeHidden();
+
+  await page.locator('[data-nav="home"]').first().click();
+  await page.locator('#card-online').click();
+  await page.locator('#online-open-editor').click();
+  const onlineModal = page.locator('.modal-board-editor');
+  await expect(onlineModal).toBeVisible();
+  await onlineModal.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(onlineModal).toBeHidden();
+});

@@ -18,6 +18,7 @@ import { detectOpening } from '../core/openings.js';
 import { buildSpokenMove } from '../core/tutorSpeech.js';
 import { oppositeColor } from '../core/util.js';
 import { ChessBoard } from './board.js';
+import { openBoardEditorDialog } from './boardEditorView.js';
 import { confirmDialog, icon, promotionDialog, showToast } from './components.js';
 import { applyBoardAppearance, renderMoveList, renderPlayerBar } from './render.js';
 import { OnlineClient } from './onlineClient.js';
@@ -119,6 +120,7 @@ export class OnlineView {
     this.nameInput = document.getElementById('online-name');
     this.codeInput = document.getElementById('online-code');
     this.createButton = document.getElementById('online-create');
+    this.openEditorButton = document.getElementById('online-open-editor');
     this.c960Toggle = document.getElementById('online-c960');
     this.joinButton = document.getElementById('online-join');
     this.entryStatus = document.getElementById('online-entry-status');
@@ -225,6 +227,7 @@ export class OnlineView {
 
   bind() {
     this.createButton.addEventListener('click', () => this.createFromForm());
+    this.openEditorButton.addEventListener('click', () => this.openBoardEditor());
     this.joinButton.addEventListener('click', () => this.joinFromForm());
     this.codeInput.addEventListener('input', () => {
       const normalized = normalizeCode(this.codeInput.value);
@@ -350,6 +353,19 @@ export class OnlineView {
     }
     this.setEntryBusy(this.entryBusy);
     if (this.inRoom) this.updateShareLink();
+  }
+
+  /** Configura la posición inicial que usará la próxima sala estándar creada. */
+  openBoardEditor() {
+    openBoardEditorDialog({
+      fen: activeStartFen(getSettings()),
+      applyLabel: t('settings.editorApply'),
+      onApply: (value) => {
+        updateSettings({ startPositionId: 'custom', customStartFen: value });
+        if (this.c960Toggle) this.c960Toggle.checked = false;
+        showToast(t('settings.startPositionSaved'), 'success');
+      },
+    });
   }
 
   createFromForm() {

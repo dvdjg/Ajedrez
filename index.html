@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.60">
+  <meta name="ajedrez-version" content="1.0.61">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -238,6 +238,7 @@
           <div class="setup-actions">
             <button class="btn btn-primary" type="button" id="btn-start-engine"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="home.startEngine">Jugar contra el motor</span></button>
             <button class="btn btn-secondary" type="button" id="btn-start-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="home.startTutor">Jugar con tutor</span></button>
+            <button class="btn btn-ghost" type="button" id="home-open-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
           </div>
         </section>
 
@@ -381,6 +382,7 @@
               <button class="tool-btn" type="button" id="btn-game-undo" title="Deshacer"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="common.undo">Deshacer</span></button>
               <button class="tool-btn" type="button" id="btn-game-hint" title="Pista"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="common.hint">Pista</span></button>
               <button class="tool-btn" type="button" id="btn-game-flip" title="Girar"><svg class="ic"><use href="#i-flip"></use></svg><span data-i18n="common.flip">Girar</span></button>
+              <button class="tool-btn" type="button" id="btn-game-editor" title="Configurar posición" data-i18n-title="boardEditor.title"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
             </div>
             <span class="turn-chip" id="game-turn-chip"></span>
           </div>
@@ -469,6 +471,7 @@
           <button class="btn btn-primary" type="button" id="analysis-empty-import"><svg class="ic"><use href="#i-upload"></use></svg><span data-i18n="analysis.importPgn">Importar PGN</span></button>
           <button class="btn btn-ghost" type="button" id="analysis-empty-library"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="analysis.savedGames">Partidas guardadas</span></button>
           <button class="btn btn-ghost" type="button" id="analysis-empty-current" hidden><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="analysis.currentGame">Partida actual</span></button>
+          <button class="btn btn-ghost" type="button" id="analysis-empty-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
         </div>
         <div class="empty-recent" id="analysis-recent"></div>
       </div>
@@ -597,6 +600,7 @@
             <label class="field-label" for="online-name" data-i18n="online.nameLabel">Tu nombre</label>
             <input type="text" id="online-name" maxlength="24" autocomplete="nickname" placeholder="Nombre visible" data-i18n-placeholder="online.namePlaceholder">
             <label class="toggle-row" for="online-c960"><span><strong data-i18n="online.c960Label">Modo Chess960</strong><small class="toggle-help" data-i18n="online.c960Help">La sala usará una posición inicial aleatoria de Chess960 y enroque 960.</small></span><input type="checkbox" id="online-c960"><span class="switch"></span></label>
+            <button class="btn btn-secondary" type="button" id="online-open-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
             <button class="btn btn-primary" type="button" id="online-create"><svg class="ic"><use href="#i-plus"></use></svg><span data-i18n="online.create">Crear sala</span></button>
           </section>
           <section class="card online-form-card">
@@ -1199,7 +1203,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.60</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.61</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>
