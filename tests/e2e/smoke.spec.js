@@ -73,3 +73,26 @@ test('arrastre real: llevar e2 a e4 con el ratón', async ({ page }) => {
   await page.mouse.up();
   await expect.poll(async () => (await gameState(page)).moves[0]).toBe('e4');
 });
+test('arrastrar una casilla vacía del tablero desplaza la página sin iniciar jugada', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await startEngine(page);
+  const board = page.locator('#game-board');
+  expect(await board.evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-y');
+  expect(await square(page, 'e2').evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
+  expect(await square(page, 'e4').evaluate((el) => getComputedStyle(el).touchAction)).toBe('auto');
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = await square(page, 'e4').boundingBox();
+  expect(box).not.toBeNull();
+  const startY = await page.evaluate(() => window.scrollY);
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 90, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(startY);
+  const state = await gameState(page);
+  expect(state.ply).toBe(0);
+  expect(state.selected).toBeNull();
+});

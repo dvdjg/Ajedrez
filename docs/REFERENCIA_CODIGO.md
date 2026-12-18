@@ -330,7 +330,7 @@ Consumidor: `AnalysisView.renderReport`, exportaciones y pruebas.
 
 `ChessBoard` es el único componente que dibuja el tablero y gestiona puntero, selección, arrastre, promoción visual, coordenadas, último movimiento, jaque y flechas.
 
-Campos: `root`, `options`, `orientation`, `pieces` (Map), `pieceEls` (Map), `pieceSet`, `selected`, `legalMoves`, `lastMove`, `checkSquare`, `pointer`, `selectableColor`, `squares` (Map), `squaresLayer`, `piecesLayer`, `arrowsLayer`.
+Campos: `root`, `options`, `orientation`, `pieces` (Map), `pieceEls` (Map), `pieceSet`, `selected`, `legalMoves`, `lastMove`, `checkSquare`, `pointer`, `pan`, `suppressClick`, `selectableColor`, `squares` (Map), `squaresLayer`, `piecesLayer`, `arrowsLayer`.
 
 | Símbolo | Descripción | Consumidor | Requisitos |
 | --- | --- | --- | --- |
@@ -342,7 +342,7 @@ Campos: `root`, `options`, `orientation`, `pieces` (Map), `pieceEls` (Map), `pie
 | `animateMove(move)` | Anima pieza y enroque. | `setPosition` | Elementos de pieza. |
 | `setLastMove`, `setCheck` | Resaltados de última jugada/jaque. | Vistas | Casillas. |
 | `selectSquare`, `setLegalMoves`, `clearTargets`, `clearSelection`, `getMoveForTarget` | Selección y destinos legales; el llamador pasa los movimientos de `chess.js`. | `GameView`/`OnlineView` | Lista verbose de chess.js. |
-| `onPointerDown`, `onPointerMove`, `onPointerUp`, `cancelPointer`, `resetDragElement`, `attemptMove` | Arrastre/tap, captura de puntero y emisión `onMove`. | Eventos del tablero | Puntero y piezas. |
+| `onPointerDown`, `onPointerMove`, `onPointerUp`, `cancelPointer`, `resetDragElement`, `attemptMove` | Arrastre/tap, captura de puntero y emisión `onMove`. Con ratón, arrastrar una casilla vacía inicia `pan` y desplaza la página con `window.scrollBy`; en táctil, `.cb` usa `touch-action: pan-y` y solo `.cb-square.has-piece` en tableros interactivos usa `touch-action: none`, de modo que el gesto sobre una pieza mueve y sobre una casilla vacía hace scroll. `cancelPointer` conserva la selección si el gesto partió de una casilla vacía. | Eventos del tablero | Puntero y piezas. |
 | `squareFromPoint`, `visualPosition`, `squareAt` | Conversión coordenada↔casilla con orientación. | Puntero | Geometría DOM. |
 | `setArrows`, `renderArrows` | Flechas de variante. | Análisis/juego | SVG. |
 | `pieceUrl`, `parseFen`, `destroy` | Resolución de SVG, parser FEN y limpieza. | Módulo/vistas | Assets y DOM. |

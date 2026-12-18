@@ -42,6 +42,8 @@ export class ChessBoard {
     this.lastMove = null;
     this.checkSquare = null;
     this.pointer = null;
+    this.pan = null;
+    this.suppressClick = false;
     this.selectableColor = 'w';
     this.build();
     this.setPosition(options.fen ?? DEFAULT_FEN, { animate: false });
@@ -101,6 +103,11 @@ export class ChessBoard {
     this.root.addEventListener('pointerup', (event) => this.onPointerUp(event));
     this.root.addEventListener('pointercancel', () => this.cancelPointer());
     this.root.addEventListener('contextmenu', (event) => event.preventDefault());
+    this.root.addEventListener('click', (event) => {
+      if (!this.suppressClick) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
     this.root.classList.toggle('is-disabled', !this.options.interactive);
   }
 
@@ -230,6 +237,8 @@ export class ChessBoard {
 
     for (const [square, element] of this.squares) {
       const pieceCode = next.get(square);
+      element.classList.toggle('has-piece', Boolean(pieceCode));
+      element.classList.toggle('has-selectable-piece', Boolean(pieceCode && pieceCode[0] === this.selectableColor));
       if (pieceCode) {
         const color = pieceCode[0] === 'w' ? t('common.white') : t('common.black');
         element.setAttribute('aria-label', `${color}: ${piece(pieceCode[1].toLowerCase(), 'nom')} ${square}`);
@@ -337,7 +346,7 @@ export class ChessBoard {
   }
 
   onPointerDown(event) {
-    if (!this.options.interactive || this.pointer) return;
+    if (this.pointer || this.pan) return;
     if (event.button != null && event.button !== 0) return;
     const element = event.target.closest?.('[data-square]');
     if (!element || !this.root.contains(element)) return;
@@ -346,8 +355,27 @@ export class ChessBoard {
     const clickedOwnPiece = piece && piece[0] === this.selectableColor;
     const isTarget = Boolean(element.dataset.target);
 
-    if (!clickedOwnPiece && !isTarget && !this.selected) return;
-    event.preventDefault();
+    if (!this.options.interactive) return;
+    // Arrastrar con el ratón desde una casilla vacía desplaza la página sin iniciar jugada.
+    if (!piece && !isTarget && (event.pointerType === 'mouse' || (!event.pointerType && event.pointerId == null))) {
+      this.pan = {
+        id: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        moved: false,
+      };
+      if (this.selected) this.clearSelection();
+      try { this.root.setPointerCapture?.(event.pointerId); } catch {}
+      return;
+    }
+    // En táctil, una casilla vacía no seleccionable deja el gesto al navegador para hacer scroll.
+    if (!clickedOwnPiece && !isTarget) {
+      if (this.selected) this.clearSelection();
+      return;
+    }
+    if (event.pointerType !== 'touch' || clickedOwnPiece) event.preventDefault();
     this.root.setPointerCapture?.(event.pointerId);
     this.pointer = {
       id: event.pointerId,
@@ -370,6 +398,20 @@ export class ChessBoard {
   }
 
   onPointerMove(event) {
+    if (this.pan && event.pointerId === this.pan.id) {
+      const dx = event.clientX - this.pan.lastX;
+      const dy = event.clientY - this.pan.lastY;
+      this.pan.lastX = event.clientX;
+      this.pan.lastY = event.clientY;
+      if (!this.pan.moved && Math.hypot(event.clientX - this.pan.startX, event.clientY - this.pan.startY) > 5) {
+        this.pan.moved = true;
+      }
+      if (this.pan.moved) {
+        window.scrollBy(-dx, -dy);
+        event.preventDefault();
+      }
+      return;
+    }
     if (!this.pointer || event.pointerId !== this.pointer.id) return;
     const dx = event.clientX - this.pointer.startX;
     const dy = event.clientY - this.pointer.startY;
@@ -396,6 +438,16 @@ export class ChessBoard {
   }
 
   onPointerUp(event) {
+    if (this.pan && event.pointerId === this.pan.id) {
+      const moved = this.pan.moved;
+      this.pan = null;
+      try { this.root.releasePointerCapture?.(event.pointerId); } catch {}
+      if (moved) {
+        this.suppressClick = true;
+        window.setTimeout(() => { this.suppressClick = false; }, 0);
+      }
+      return;
+    }
     if (!this.pointer || event.pointerId !== this.pointer.id) return;
     const pointer = this.pointer;
     this.pointer = null;
@@ -435,9 +487,11 @@ export class ChessBoard {
   }
 
   cancelPointer() {
+    this.pan = null;
     if (this.pointer?.dragging) this.resetDragElement(this.pointer);
+    const hadPiece = Boolean(this.pointer?.from);
     this.pointer = null;
-    this.clearSelection();
+    if (hadPiece) this.clearSelection();
   }
 
   resetDragElement(pointer) {
