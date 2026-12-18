@@ -9,6 +9,7 @@ import { Chess } from '../../vendor/chessjs/chess.js';
 import { getBoardTheme, getSettings } from '../core/settings.js';
 import { piece, t } from '../core/i18n/index.js';
 import { escapeHtml } from '../core/util.js';
+import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { icon, showModal } from './components.js';
 
 const FILES = 'abcdefgh';
@@ -57,9 +58,11 @@ function loadFenIntoState(fen, squares, castling) {
 /**
  * Abre el editor visual de posiciones. Permite colocar o arrastrar piezas, cambiar turno y
  * enroques, borrar fuera del tablero y devolver la FEN solo cuando `chess.js` puede cargarla.
- * Se admiten posiciones no alcanzables legalmente (reyes adyacentes, varias damas, etc.);
- * `chess.js` sigue rechazando las que no puede representar, como reyes ausentes o peones en la fila 1/8.
- * @param {{fen?: string, applyLabel?: string|null, onApply?: Function|null, onPlay?: Function|null, onAnalyze?: Function|null}} options
+ * Se admiten posiciones no alcanzables legalmente para explorarlas; las acciones que usan
+ * Stockfish (jugar, analizar o guardar como inicio si `engineApply` está activo) exigen además
+ * que la FEN cumpla la validación de Stockfish 19. `chess.js` sigue rechazando las que no puede
+ * representar, como reyes ausentes o peones en la fila 1/8.
+ * @param {{fen?: string, applyLabel?: string|null, onApply?: Function|null, onPlay?: Function|null, onAnalyze?: Function|null, engineApply?: boolean}} options
  */
 export function openBoardEditorDialog({
   fen = START_FEN,
@@ -67,6 +70,7 @@ export function openBoardEditorDialog({
   onApply = null,
   onPlay = null,
   onAnalyze = null,
+  engineApply = false,
 } = {}) {
   const settings = getSettings();
   const pieceSet = settings.pieceSet;
@@ -242,10 +246,15 @@ export function openBoardEditorDialog({
     }
   };
 
-  const validatedFen = () => {
+  const engineValidationError = (fenValue) => {
+    const issue = enginePositionIssue(fenValue);
+    return issue ? t(enginePositionErrorMessageKey(issue)) : '';
+  };
+
+  const validatedFen = (requireEngine = false) => {
     const fenValue = buildFen();
     fenPreview.textContent = fenValue;
-    const error = validationError(fenValue);
+    const error = validationError(fenValue) || (requireEngine ? engineValidationError(fenValue) : '');
     if (error) {
       setStatus(error, true);
       return null;
@@ -436,7 +445,7 @@ export function openBoardEditorDialog({
       variant: 'btn-secondary',
       close: false,
       onClick: () => {
-        const value = validatedFen();
+        const value = validatedFen(true);
         if (!value) return;
         modal?.close();
         onAnalyze(value);
@@ -449,7 +458,7 @@ export function openBoardEditorDialog({
       variant: 'btn-secondary',
       close: false,
       onClick: () => {
-        const value = validatedFen();
+        const value = validatedFen(true);
         if (!value) return;
         modal?.close();
         onPlay(value);
@@ -462,7 +471,7 @@ export function openBoardEditorDialog({
     primary: true,
     close: false,
     onClick: () => {
-      const value = validatedFen();
+      const value = validatedFen(engineApply);
       if (!value) return;
       onApply?.(value);
       modal?.close();

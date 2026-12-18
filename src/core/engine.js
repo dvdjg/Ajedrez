@@ -7,6 +7,7 @@
  */
 
 import { uciToMove } from './util.js';
+import { enginePositionIssue } from './positionSupport.js';
 
 const DEFAULT_FILES = {
   wasm: new URL('../../vendor/stockfish/stockfish-19-lite-single.js', import.meta.url),
@@ -48,8 +49,13 @@ export class EngineClient {
     this.worker = new Worker(this.engineUrl);
     this.worker.onmessage = (event) => this.#handleLine(String(event.data));
     this.worker.onerror = (event) => {
+      event.preventDefault?.();
       const error = new Error(event.message || 'No se pudo cargar el motor');
+      error.code = 'engine-worker-error';
       this.#failAll(error);
+      const worker = this.worker;
+      this.worker = null;
+      try { worker?.terminate(); } catch {}
     };
     this.worker.onmessageerror = () => this.#failAll(new Error('Mensaje inválido del motor'));
     const uciok = this.waitFor((line) => line === 'uciok', timeout, 'uciok');
@@ -221,6 +227,13 @@ export class EngineClient {
     timeout = 90000,
     skill = null,
   } = {}) {
+    const issue = enginePositionIssue(fen);
+    if (issue) {
+      const error = new Error(`Posición no admitida por Stockfish (${issue})`);
+      error.code = 'unsupported-position';
+      error.issue = issue;
+      throw error;
+    }
     if (!this.ready) await this.init();
     await this.cancelActive();
     if (skill != null) await this.setSkill(skill);

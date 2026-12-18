@@ -36,6 +36,8 @@ import {
 } from './core/storage.js';
 import { downloadText, escapeHtml, isEditableTarget } from './core/util.js';
 import { isNewerVersion, resolveUpdateUrl } from './core/updateCheck.js';
+import { activeStartFen } from './core/startPositions.js';
+import { enginePositionIssue, enginePositionErrorMessageKey } from './core/positionSupport.js';
 import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
 import { SpeechPlayer } from './ui/speech.js';
@@ -476,6 +478,12 @@ class App {
   }
 
   async startGame(options = {}) {
+    const startFen = options.startFen ?? activeStartFen(getSettings());
+    const startIssue = enginePositionIssue(startFen);
+    if (startIssue) {
+      showToast(t(enginePositionErrorMessageKey(startIssue)), 'error', 6000);
+      return false;
+    }
     if (this.activeGame && !this.activeGame.isOver && this.activeGame.ply > 0) {
       const confirmed = await confirmDialog({
         title: t('game.newGameConfirmTitle'),
@@ -667,22 +675,31 @@ class App {
 
   async ensurePlayEngine() {
     if (this.playEngine?.ready) return this.playEngine;
+    if (this.playEngine && !this.playEngine.ready) this.playEngine = null;
     if (this.playEnginePromise) return this.playEnginePromise;
-    this.playEnginePromise = this.createEngine('play').then((engine) => {
+    const promise = this.createEngine('play').then((engine) => {
       this.playEngine = engine;
       return engine;
     }).catch((error) => {
-      this.playEnginePromise = null;
+      this.playEngine = null;
       throw error;
+    }).finally(() => {
+      if (this.playEnginePromise === promise) this.playEnginePromise = null;
     });
-    return this.playEnginePromise;
+    this.playEnginePromise = promise;
+    return promise;
   }
 
   async ensureAnalyst() {
-    if (this.analyst) return this.analyst;
+    if (this.analyst?.engine?.ready) return this.analyst;
+    if (this.analyst) {
+      this.analyst = null;
+      this.analysisEngine = null;
+    }
+    if (this.analysisEngine && !this.analysisEngine.ready) this.analysisEngine = null;
     if (this.analystPromise) return this.analystPromise;
-    this.analystPromise = (async () => {
-      if (!this.analysisEngine) {
+    const promise = (async () => {
+      if (!this.analysisEngine || !this.analysisEngine.ready) {
         this.analysisEngine = await this.createEngine('analysis');
       }
       const analyst = new Analyst(this.analysisEngine);
@@ -690,10 +707,14 @@ class App {
       this.analyst = analyst;
       return analyst;
     })().catch((error) => {
-      this.analystPromise = null;
+      this.analyst = null;
+      this.analysisEngine = null;
       throw error;
+    }).finally(() => {
+      if (this.analystPromise === promise) this.analystPromise = null;
     });
-    return this.analystPromise;
+    this.analystPromise = promise;
+    return promise;
   }
 
   async createEngine(name) {

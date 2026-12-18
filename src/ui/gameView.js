@@ -25,6 +25,7 @@ import { classifyMove } from '../core/quality.js';
 import { hasCustomGameTitle } from '../core/titles.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { activeStartFen } from '../core/startPositions.js';
+import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
   confirmDialog,
@@ -181,6 +182,12 @@ export class GameView {
   }
 
   async startNew(options = {}) {
+    const startFen = options.startFen ?? activeStartFen(getSettings());
+    const startIssue = enginePositionIssue(startFen);
+    if (startIssue) {
+      showToast(t(enginePositionErrorMessageKey(startIssue)), 'error', 6000);
+      return false;
+    }
     this.stopTimer();
     this.searchToken += 1;
     this.bookPanel.clear();
@@ -201,7 +208,7 @@ export class GameView {
       tutorProfile: options.tutorId ?? getSettings().preferredTutor,
       rivalId: options.rivalId ?? getSettings().preferredRival ?? 'standard',
       timeControl,
-      startFen: options.startFen ?? activeStartFen(getSettings()),
+      startFen,
     });
     this.game = game;
     this.app.activeGame = game;
@@ -759,6 +766,12 @@ export class GameView {
   async maybeEngineMove() {
     if (!this.game || !this.game.isEngineTurn || this.game.isOver || this.engineBusy) return;
     if (!this.viewActive && !this.game) return;
+    const issue = enginePositionIssue(this.game.fen);
+    if (issue) {
+      this.setEngineStatus('error');
+      showToast(t(enginePositionErrorMessageKey(issue)), 'error', 6000);
+      return;
+    }
     const token = ++this.searchToken;
     this.engineBusy = true;
     this.arrows = [];
@@ -766,7 +779,7 @@ export class GameView {
     this.setEngineStatus('thinking');
     const level = getLevel(this.game.levelId);
     try {
-      const engine = this.playEngine ?? (await this.app.ensurePlayEngine());
+      const engine = this.playEngine?.ready ? this.playEngine : await this.app.ensurePlayEngine();
       this.playEngine = engine;
       if (token !== this.searchToken || !this.game?.isEngineTurn) return;
       const tutor = getTutor(this.game.tutorProfile);
@@ -823,7 +836,10 @@ export class GameView {
       console.error(error);
       if (token === this.searchToken) {
         this.setEngineStatus('error');
-        showToast(t('game.engineErrorText'), 'error', 5000);
+        const message = error?.code === 'unsupported-position'
+          ? t(enginePositionErrorMessageKey(error.issue))
+          : t('game.engineErrorText');
+        showToast(message, 'error', 6000);
       }
     } finally {
       if (token === this.searchToken) this.engineBusy = false;
@@ -1389,6 +1405,7 @@ export class GameView {
     openBoardEditorDialog({
       fen,
       applyLabel: t('settings.editorApply'),
+      engineApply: true,
       onApply: (value) => {
         updateSettings({ startPositionId: 'custom', customStartFen: value });
         showToast(t('settings.startPositionSaved'), 'success');

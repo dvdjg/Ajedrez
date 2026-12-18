@@ -139,6 +139,10 @@ export default {
     errorKingsAdjacent: "Los reyes no pueden estar en casillas adyacentes.",
     errorIllegalCheck: "La posición es ilegal: el rey que no mueve está en jaque.",
     errorInvalid: "No se puede cargar para jugar o analizar: debe haber un rey por bando y ningún peón en la primera u octava fila.",
+    errorEngine: "Stockfish no admite esta posición. Debe poder alcanzarse desde la posición inicial.",
+    errorEngineBudget: "Stockfish no admite esta posición: cada pieza extra (dama, torre, alfil o caballo) requiere un peón ausente; con 8 peones solo puede haber una dama por bando.",
+    errorEnginePawns: "Stockfish no admite más de 8 peones por bando.",
+    errorEngineKing: "Stockfish no admite esta posición: el rey del bando que no mueve no puede estar en jaque (tampoco con los reyes adyacentes).",
   },
   nav: {
     home: 'Inicio',

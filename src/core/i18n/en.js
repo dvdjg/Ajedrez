@@ -139,6 +139,10 @@ export default {
     errorKingsAdjacent: "Kings cannot be on adjacent squares.",
     errorIllegalCheck: "Illegal position: the side not to move is in check.",
     errorInvalid: "Cannot load it for play or analysis: there must be one king per side and no pawns on the first or eighth rank.",
+    errorEngine: "Stockfish does not support this position. It must be reachable from the starting position.",
+    errorEngineBudget: "Stockfish does not support this position: each extra piece (queen, rook, bishop or knight) requires a missing pawn; with 8 pawns there can only be one queen per side.",
+    errorEnginePawns: "Stockfish does not support more than 8 pawns per side.",
+    errorEngineKing: "Stockfish does not support this position: the king of the side not to move cannot be in check (nor can the kings be adjacent).",
   },
   nav: {
     home: 'Home',

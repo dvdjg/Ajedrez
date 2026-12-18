@@ -153,3 +153,43 @@ test('Configurar posición está disponible en Inicio, Partida, Análisis y Sala
   await onlineModal.getByRole('button', { name: 'Cancelar' }).click();
   await expect(onlineModal).toBeHidden();
 });
+test('dama extra: Stockfish avisa sin congelar la partida y admite la posición si falta un peón', async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.clear(); } catch {}
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+
+  await page.locator('#home-open-editor').scrollIntoViewIfNeeded();
+  await page.locator('#home-open-editor').click();
+  const modal = page.locator('.modal-board-editor');
+  await expect(modal).toBeVisible();
+  await modal.locator('[data-editor-piece="wQ"]').click();
+  await modal.locator('[data-editor-square="e4"]').click();
+  await expect(modal.locator('#editor-fen-preview')).toHaveText('rnbqkbnr/pppppppp/8/8/4Q3/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+
+  await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('#editor-status')).toContainText('cada pieza extra');
+  expect(await page.evaluate(() => window.ajedrezApp.currentScreen)).toBe('home');
+
+  await modal.locator('[data-editor-piece="erase"]').click();
+  await modal.locator('[data-editor-square="a2"]').click();
+  await expect(modal.locator('#editor-fen-preview')).toHaveText('rnbqkbnr/pppppppp/8/8/4Q3/8/1PPPPPPP/RNBQKBNR w KQkq - 0 1');
+  await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
+  await expect(modal).toBeHidden();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe('rnbqkbnr/pppppppp/8/8/4Q3/8/1PPPPPPP/RNBQKBNR w KQkq - 0 1');
+
+  await page.locator('#game-board .cb-square[data-square="b2"]').click();
+  await page.locator('#game-board .cb-square[data-square="b3"]').click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.ply)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.ply), { timeout: 30000 }).toBeGreaterThanOrEqual(2);
+  const state = await page.evaluate(() => ({
+    over: window.ajedrezApp.views.game.game.isOver,
+    busy: window.ajedrezApp.views.game.engineBusy,
+    toast: document.querySelector('.toast')?.textContent ?? '',
+  }));
+  expect(state.over).toBe(false);
+  expect(state.busy).toBe(false);
+});

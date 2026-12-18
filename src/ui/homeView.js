@@ -413,6 +413,7 @@ export class HomeView {
     openBoardEditorDialog({
       fen: activeStartFen(getSettings()),
       applyLabel: t('settings.editorApply'),
+      engineApply: true,
       onApply: (fen) => {
         updateSettings({ startPositionId: 'custom', customStartFen: fen });
         showToast(t('settings.startPositionSaved'), 'success');

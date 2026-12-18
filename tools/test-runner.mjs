@@ -32,6 +32,7 @@ const UNIT_FILES = [
   'tests/unit/error-report.test.mjs',
   'tests/unit/repertoire.test.mjs',
   'tests/unit/structure.test.mjs',
+  'tests/unit/position-support.test.mjs',
 ];
 
 /**

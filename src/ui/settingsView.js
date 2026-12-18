@@ -15,6 +15,7 @@ import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 import { voiceMatchesLanguage } from './speech.js';
 import { isValidStartFen, START_POSITIONS } from '../core/startPositions.js';
+import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
 
 const PREVIEW_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O';
@@ -96,9 +97,17 @@ export class SettingsView {
       updateSettings({ analysisDepth: this.depthSelect.value });
     });
     this.startPositionSelect.addEventListener('change', () => {
-      if (this.startPositionSelect.value === 'custom' && !isValidStartFen(this.customFenInput.value)) {
-        showToast(t('settings.startPositionInvalid'), 'info');
-        return;
+      if (this.startPositionSelect.value === 'custom') {
+        const fen = this.customFenInput.value.trim();
+        if (!isValidStartFen(fen)) {
+          showToast(t('settings.startPositionInvalid'), 'info');
+          return;
+        }
+        const issue = enginePositionIssue(fen);
+        if (issue) {
+          showToast(t(enginePositionErrorMessageKey(issue)), 'error', 6000);
+          return;
+        }
       }
       updateSettings({ startPositionId: this.startPositionSelect.value });
     });
@@ -106,6 +115,11 @@ export class SettingsView {
       const fen = this.customFenInput.value.trim();
       if (!isValidStartFen(fen)) {
         showToast(t('settings.startPositionInvalid'), 'error');
+        return;
+      }
+      const issue = enginePositionIssue(fen);
+      if (issue) {
+        showToast(t(enginePositionErrorMessageKey(issue)), 'error', 6000);
         return;
       }
       updateSettings({ startPositionId: 'custom', customStartFen: fen });
@@ -435,6 +449,7 @@ export class SettingsView {
     openBoardEditorDialog({
       fen,
       applyLabel: t('settings.editorApply'),
+      engineApply: true,
       onApply: (value) => {
         this.customFenInput.value = value;
         updateSettings({ startPositionId: 'custom', customStartFen: value });

@@ -59,7 +59,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 ## Flujos de Explorador, repertorio y editor
 
 1. `ExplorerView` parte de la FEN inicial o de la posición de una partida, pide evaluación a `Analyst` y consulta solo el endpoint de maestros de Lichess (`/masters`; `/lichess` devuelve 401 sin autenticación). El árbol muestra jugadas legibles y veredictos, y permite analizar o jugar desde cualquier nodo.
-2. El editor visual (`openBoardEditorDialog`) mantiene un mapa de casillas, turno y derechos de enroque. Acepta posiciones no alcanzables legalmente; al aplicar, `new Chess(fen)` de `chess.js` valida la estructura que puede cargar (un rey por bando, peones fuera de la fila 1/8).
+2. El editor visual (`openBoardEditorDialog`) mantiene un mapa de casillas, turno y derechos de enroque. Acepta posiciones no alcanzables legalmente para explorarlas; al aplicar, `new Chess(fen)` de `chess.js` valida la estructura que puede cargar (un rey por bando, peones fuera de la fila 1/8). Para jugar, analizar o guardar como inicio aplica `enginePositionIssue`: Stockfish 19 rechaza más de 32 piezas, más de 8 peones por bando, piezas extra sin peón ausente que las compense o el rey del bando que no mueve en jaque. `EngineClient.search` repite la comprobación antes de enviar la FEN al Worker para no cerrarlo, y `App.ensurePlayEngine`/`ensureAnalyst` recrean motores que hayan dejado de estar listos.
 3. El repertorio guarda `{ name, startFen, moves }` y programa repasos con `getDueRepertoire`/`reviewRepertoireLine`: «otra vez» en 10 minutos, «bien» y «fácil» con intervalos crecientes.
 
 ## Datos, soporte y juego

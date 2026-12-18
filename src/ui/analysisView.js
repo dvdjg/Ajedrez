@@ -1502,6 +1502,7 @@ export class AnalysisView {
     openBoardEditorDialog({
       fen,
       applyLabel: t('boardEditor.analyze'),
+      engineApply: true,
       onApply: (value) => {
         const chess = new Chess(value);
         this.app.openAnalysisPgn(chess.pgn(), t('boardEditor.title'));

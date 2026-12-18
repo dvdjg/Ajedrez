@@ -8,6 +8,7 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { activeStartFen } from '../core/startPositions.js';
+import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { VariantChess } from '../core/variantChess.js';
 import { generate960Position } from '../core/chess960.js';
 import { t } from '../core/i18n/index.js';
@@ -360,6 +361,7 @@ export class OnlineView {
     openBoardEditorDialog({
       fen: activeStartFen(getSettings()),
       applyLabel: t('settings.editorApply'),
+      engineApply: true,
       onApply: (value) => {
         updateSettings({ startPositionId: 'custom', customStartFen: value });
         if (this.c960Toggle) this.c960Toggle.checked = false;
@@ -375,6 +377,13 @@ export class OnlineView {
     localStorage.setItem(NAME_KEY, name);
     const chess960 = Boolean(this.c960Toggle?.checked);
     const startFen = chess960 ? generate960Position().fen : activeStartFen(getSettings());
+    if (!chess960) {
+      const issue = enginePositionIssue(startFen);
+      if (issue) {
+        showToast(t(enginePositionErrorMessageKey(issue)), 'error', 6000);
+        return;
+      }
+    }
     this.startEntry({ mode: 'create', name, variant: chess960 ? '960' : 'standard', startFen });
   }
 

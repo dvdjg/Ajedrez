@@ -17,6 +17,7 @@ import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { getDueRepertoire } from '../core/repertoire.js';
 import { openRepertoireDialog, openSaveRepertoireDialog } from './repertoireView.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
+import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { EvalBar, promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance, evalTextFromAnalysis } from './render.js';
@@ -513,8 +514,17 @@ export class ExplorerView {
     return analysis;
   }
 
+  /** Comprueba que la FEN actual puede enviarse a Stockfish antes de analizar o jugar. */
+  ensureEnginePosition() {
+    const issue = enginePositionIssue(this.chess.fen());
+    if (!issue) return true;
+    showToast(t(enginePositionErrorMessageKey(issue)), 'error', 6000);
+    return false;
+  }
+
   async evaluatePosition() {
     if (!this.explorer?.moves?.length) return;
+    if (!this.ensureEnginePosition()) return;
     const token = ++this.evalToken;
     const fen = this.chess.fen();
     this.evaluateButton.disabled = true;
@@ -630,6 +640,7 @@ export class ExplorerView {
 
   /** Abre la posición actual en la vista de análisis con la línea recorrida. */
   analyze() {
+    if (!this.ensureEnginePosition()) return;
     const pgn = this.chess.pgn();
     const title = this.openingEl.textContent?.trim() || t('explorer.title');
     this.app.openAnalysisPgn(pgn, title);
@@ -637,6 +648,7 @@ export class ExplorerView {
 
   /** Inicia una partida desde la FEN actual; `mode` decide motor o tutor. */
   playFromHere(mode = 'engine') {
+    if (!this.ensureEnginePosition()) return;
     if (this.chess.isGameOver()) {
       showToast(t('explorer.gameOver'), 'info');
       return;
