@@ -1,5 +1,5 @@
 {
-  "version": "9e6e2411f36f",
+  "version": "b874e9441ade",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -117,6 +117,7 @@
     "assets/pieces/spatial/wR.svg",
     "index.html",
     "manifest.webmanifest",
+    "src/core/analysisSnapshot.js",
     "src/core/analyst.js",
     "src/core/catalog.js",
     "src/core/catalogExtra.js",
@@ -126,6 +127,7 @@
     "src/core/curiosities.js",
     "src/core/endgames.js",
     "src/core/engine.js",
+    "src/core/errorReport.js",
     "src/core/game.js",
     "src/core/history.js",
     "src/core/i18n/ca.js",
@@ -155,6 +157,7 @@
     "src/core/tutorSpeechPhrases.js",
     "src/core/tutorSpeechProfiles.js",
     "src/core/tutors.js",
+    "src/core/updateCheck.js",
     "src/core/util.js",
     "src/core/variantChess.js",
     "src/main.js",
@@ -167,6 +170,7 @@
     "src/ui/catalogView.js",
     "src/ui/chess960View.js",
     "src/ui/components.js",
+    "src/ui/errorReportView.js",
     "src/ui/explorerView.js",
     "src/ui/gameView.js",
     "src/ui/historyView.js",
