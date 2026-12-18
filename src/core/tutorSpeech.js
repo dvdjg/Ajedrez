@@ -9,6 +9,7 @@ import { getLanguage, piece, t } from './i18n/index.js';
 import { TUTOR_SPEECH_PHRASES } from './tutorSpeechPhrases.js';
 import { humanizeSentence } from './tutorSpeechHumanize.js';
 import { SPEECH_PROFILES } from './tutorSpeechProfiles.js';
+import { getTimeControl } from './levels.js';
 
 const lastPick = new Map();
 
@@ -182,19 +183,30 @@ export function buildSpokenMove({
 }
 
 
-/** Presentación hablada del rival y del tutor elegidos al iniciar una partida con tutor. */
-export function buildRivalIntro({ tutorId = 'balanced', rivalId = 'standard', levelId = 'intermedio' }) {
+/** Frase hablada que indica el ritmo de juego al iniciar una partida. */
+export function buildTimeControlSpeech(timeControl = null) {
+  if (!timeControl || timeControl.initial == null) return t('game.timeIntroNoLimit');
+  const preset = getTimeControl(timeControl.id);
+  const detail = t(preset.detailKey);
+  return t('game.timeIntroTimed', { time: timeControl.label, detail });
+}
+
+/** Presentación hablada del ritmo, el rival y el tutor elegidos al iniciar una partida con tutor. */
+export function buildRivalIntro({ tutorId = 'balanced', rivalId = 'standard', levelId = 'intermedio', timeControl = null }) {
+  const timeSpeech = timeControl ? buildTimeControlSpeech(timeControl) : '';
   const rival = rivalId && rivalId !== 'standard' ? t(`rivals.${rivalId}.name`) : t('rivals.standard.name');
   const lang = getLanguage();
   const rivalDescription = t(`rivals.${rivalId || 'standard'}.description`);
   const tutor = t(`tutors.${tutorId}.name`);
   const tutorDescription = SPEECH_PROFILES[lang]?.tutor?.[tutorId] ?? t(`tutors.${tutorId}.description`);
-  if (rivalId && rivalId !== 'standard') {
-    return t('game.rivalIntroHuman', { tutor, tutorDescription, rival, rivalDescription });
-  }
-  const level = t(`level.${levelId}.name`);
-  const levelDescription = SPEECH_PROFILES[lang]?.level?.[levelId] ?? t(`level.${levelId}.description`);
-  return t('game.rivalIntroStandard', { tutor, tutorDescription, rival, rivalDescription, level, levelDescription });
+  const intro = rivalId && rivalId !== 'standard'
+    ? t('game.rivalIntroHuman', { tutor, tutorDescription, rival, rivalDescription })
+    : t('game.rivalIntroStandard', {
+      tutor, tutorDescription, rival, rivalDescription,
+      level: t(`level.${levelId}.name`),
+      levelDescription: SPEECH_PROFILES[lang]?.level?.[levelId] ?? t(`level.${levelId}.description`),
+    });
+  return [timeSpeech, intro].filter(Boolean).join(' ');
 }
 
 

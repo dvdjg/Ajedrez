@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSpokenMove, buildResultSpeech } from '../../src/core/tutorSpeech.js';
+import { buildSpokenMove, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../../src/core/tutorSpeech.js';
 import { normalizeSpeechText } from '../../src/ui/speech.js';
 
 test('amenazas y debilidades se orientan según quién mueve', () => {
@@ -56,4 +56,16 @@ test('el narrador comenta el final y felicita al ganador sin felicitarse a sí m
   assert.match(loss, /esta vez gano yo/);
   assert.match(stalemate, /Rey ahogado/);
   assert.match(stalemate, /tablas/);
+});
+test('el narrador anuncia el ritmo de juego al iniciar la partida', () => {
+  assert.match(buildTimeControlSpeech({ id: 'none', label: '∞', initial: null, increment: 0 }), /sin límite/);
+  const blitz = buildTimeControlSpeech({ id: '3-2', label: '3 + 2', initial: 180, increment: 2 });
+  assert.match(blitz, /Blitz/);
+  assert.match(blitz, /3 \+ 2/);
+  const intro = buildRivalIntro({
+    tutorId: 'balanced', rivalId: 'standard', levelId: 'intermedio',
+    timeControl: { id: '10-0', label: '10 + 0', initial: 600, increment: 0 },
+  });
+  assert.match(intro, /^El ritmo de juego es Rápida: 10 \+ 0\./);
+  assert.match(intro, /Voy a ser tu tutor/);
 });

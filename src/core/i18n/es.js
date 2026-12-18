@@ -279,6 +279,8 @@ export default {
   game: {
     rivalIntroStandard: "Voy a ser tu tutor: {tutor}. {tutorDescription} Tu rival será {rival} en nivel {level}. {levelDescription} Yo te iré comentando las jugadas para que vayas aprendiendo.",
     rivalIntroHuman: "Voy a ser tu tutor: {tutor}. {tutorDescription} Te enfrentarás a {rival}: {rivalDescription} Yo te iré comentando las jugadas para que vayas aprendiendo.",
+    timeIntroNoLimit: "El ritmo de juego es sin límite.",
+    timeIntroTimed: "El ritmo de juego es {detail}: {time}.",
     humanSimulated: "Rival humano simulado",
     you: 'Tú',
     engineName: 'Stockfish',

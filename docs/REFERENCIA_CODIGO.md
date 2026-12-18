@@ -499,7 +499,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Presentación del rival y alternativas tentadoras
 
-- `buildRivalIntro({tutorId,rivalId,levelId})` en `tutorSpeech.js` presenta al iniciar una partida de tutor al tutor y al rival (Stockfish con nivel o perfil humano); `GameView.startNew` la locuta si la voz está activa. `settings.js` sube a versión 3 y restablece `preferredRival` a `standard` si faltaba o era `garrulo` en migraciones antiguas.
+- `buildRivalIntro({tutorId,rivalId,levelId,timeControl})` y `buildTimeControlSpeech(timeControl)` en `tutorSpeech.js` presentan al iniciar la partida el ritmo de juego y, en modo tutor, también el tutor y el rival (Stockfish con nivel o perfil humano). `GameView.startNew` locuta la presentación (ritmo solo en partidas contra el motor) si la voz está activa, y `renderHeader` muestra el ritmo en la etiqueta `game-time-pill`. `settings.js` sube a versión 3 y restablece `preferredRival` a `standard` si faltaba o era `garrulo` en migraciones antiguas.
 - `temptingAlternative` en nivel ampliado usa `beforeAnalysis.lines` (MultiPV) para elegir una alternativa no jugada con pérdida de 45-650 cp y comenta que parece buena idea pero permite la continuación rival de su PV (`pvSan[1..2]`) y empeora la posición. Recibe `beforeAnalysis` desde `GameView.spokenComment` y el narrador online.
 
 ### Relojes y cuenta ascendente

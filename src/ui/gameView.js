@@ -20,7 +20,7 @@ import {
 } from '../core/openings.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
-import { buildSpokenMove, buildResultSpeech, buildRivalIntro } from '../core/tutorSpeech.js';
+import { buildSpokenMove, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
 import { hasCustomGameTitle } from '../core/titles.js';
 import { getSettings, updateSettings } from '../core/settings.js';
@@ -121,6 +121,7 @@ export class GameView {
   cacheElements() {
     this.modePill = document.getElementById('game-mode-pill');
     this.levelPill = document.getElementById('game-level-pill');
+    this.timePill = document.getElementById('game-time-pill');
     this.titleEl = document.getElementById('game-title');
     this.subtitleEl = document.getElementById('game-subtitle');
     this.engineStatus = document.getElementById('game-engine-status');
@@ -224,12 +225,15 @@ export class GameView {
     this.renderAll({ animate: false });
     this.app.saveSessionFor(game);
     this.app.playSound('start');
-    if (this.game.mode === 'tutorial' && getSettings().speechEnabled) {
-      const intro = buildRivalIntro({
-        tutorId: this.game.tutorProfile,
-        rivalId: this.game.rivalId,
-        levelId: this.game.levelId,
-      });
+    if (getSettings().speechEnabled) {
+      const intro = this.game.mode === 'tutorial'
+        ? buildRivalIntro({
+          tutorId: this.game.tutorProfile,
+          rivalId: this.game.rivalId,
+          levelId: this.game.levelId,
+          timeControl: this.game.timeControl,
+        })
+        : buildTimeControlSpeech(this.game.timeControl);
       if (intro) this.app.speak(intro, { silent: true });
     }
     await this.initializeEngine();
@@ -1009,6 +1013,7 @@ export class GameView {
       ? t('time.none')
       : `${game.timeControl.label} · ${t(getTimeControl(game.timeControl.id).detailKey)}`;
     const colorLabel = game.playerColor === 'w' ? t('common.white') : t('common.black');
+    if (this.timePill) this.timePill.textContent = timeLabel;
     this.subtitleEl.textContent = `${colorLabel} · ${timeLabel} · ${t('game.coachForceMax')}`;
   }
 
