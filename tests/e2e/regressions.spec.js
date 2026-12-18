@@ -221,5 +221,5 @@ test('actualización automática al arrancar cuando version.json publica una ver
   await expect(modal).toBeVisible();
   await expect(modal).toContainText('Nueva versión disponible');
   await expect(modal).toContainText('9.9.9');
-  await expect(modal).toContainText('1.0.52');
+  await expect(modal).toContainText('1.0.53');
 });
