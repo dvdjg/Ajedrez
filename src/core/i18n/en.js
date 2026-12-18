@@ -477,7 +477,6 @@ export default {
   },
   library: {
     title: 'Saved games',
-    titledBadge: "Titled game",
     subtitle: 'Your game and analysis history',
     search: 'Search by name or player',
     emptyTitle: 'Your library is empty',

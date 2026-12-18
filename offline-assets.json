@@ -1,5 +1,5 @@
 {
-  "version": "b874e9441ade",
+  "version": "df482a65d976",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -152,6 +152,7 @@
     "src/core/settings.js",
     "src/core/startPositions.js",
     "src/core/storage.js",
+    "src/core/titles.js",
     "src/core/tutorSpeech.js",
     "src/core/tutorSpeechHumanize.js",
     "src/core/tutorSpeechPhrases.js",

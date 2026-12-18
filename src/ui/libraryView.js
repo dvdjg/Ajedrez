@@ -12,6 +12,7 @@ import { openingDisplayName } from '../core/openings.js';
 import { listGames } from '../core/storage.js';
 import { copyText, downloadText, formatDate } from '../core/util.js';
 import { confirmDialog, icon, showToast } from './components.js';
+import { hasCustomGameTitle } from '../core/titles.js';
 import { recordResultInfo } from './render.js';
 
 /** Biblioteca: búsqueda, tarjetas de partidas y acciones de reanudar, analizar, exportar, copiar y borrar. */
@@ -130,7 +131,7 @@ export class LibraryView {
 
   buildCard(record) {
     const card = document.createElement('article');
-    const hasTitle = Boolean(String(record.title ?? '').trim());
+    const hasTitle = hasCustomGameTitle(record);
     card.className = `game-card${hasTitle ? ' is-titled' : ''}`;
     card.dataset.gameId = record.id;
     const result = recordResultInfo(record);
@@ -147,7 +148,7 @@ export class LibraryView {
     card.innerHTML = `
       <div class="game-card-top">
         <div class="game-card-title">
-          ${hasTitle ? `<span class="game-title-eyebrow">${icon('book')}${t('library.titledBadge')}</span><strong class="game-title-main">${escape(record.title)}</strong><small>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</small>` : `<strong>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</strong>`}
+          ${hasTitle ? `<strong class="game-title-main">${escape(record.title)}</strong><small>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</small>` : `<strong>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</strong>`}
         </div>
         <span class="result-badge ${result.kind}">${t(result.textKey)}</span>
       </div>

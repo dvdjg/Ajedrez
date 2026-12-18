@@ -475,7 +475,6 @@ export default {
   },
   library: {
     title: 'Partidas guardadas',
-    titledBadge: "Partida con título",
     subtitle: 'Tu historial de partidas y análisis',
     search: 'Buscar por nombre o jugador',
     emptyTitle: 'Tu biblioteca está vacía',

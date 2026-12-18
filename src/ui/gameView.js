@@ -22,6 +22,7 @@ import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
 import { buildSpokenMove, buildResultSpeech, buildRivalIntro } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
+import { hasCustomGameTitle } from '../core/titles.js';
 import { getSettings } from '../core/settings.js';
 import { activeStartFen } from '../core/startPositions.js';
 import { formatClock, formatDate, oppositeColor } from '../core/util.js';
@@ -261,7 +262,7 @@ export class GameView {
       coachEntries: record.coachEntries,
       termination: record.termination,
     });
-    game.title = record.title ?? '';
+    game.title = hasCustomGameTitle(record) ? record.title : '';
     this.game = game;
     this.app.activeGame = game;
     this.orientation = game.playerColor === 'b' ? 'b' : 'w';

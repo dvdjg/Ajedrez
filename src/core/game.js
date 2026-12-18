@@ -327,10 +327,12 @@ export class Game {
   toRecord(options = {}) {
     const headers = this.getHeaders();
     const detected = detectOpening(this.chess.history());
+    const title = String(this.title ?? '').trim();
     return {
       schema: 1,
       id: this.id,
-      title: this.title || defaultTitle(this),
+      title,
+      customTitle: Boolean(title),
       createdAt: this.createdAt,
       updatedAt: Date.now(),
       pgn: this.toPgn(),
@@ -418,11 +420,3 @@ function cloneEntries(entries) {
   return entries.map((entry) => ({ ...entry }));
 }
 
-export function defaultTitle(game) {
-  const headers = game.getHeaders();
-  const date = new Date(game.createdAt);
-  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-  const white = headers.White ?? 'Blancas';
-  const black = headers.Black ?? 'Negras';
-  return `${white} vs ${black} · ${time}`;
-}

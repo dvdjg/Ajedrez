@@ -13,6 +13,7 @@ import { openingDisplayName } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { CURIOSITIES } from '../core/curiosities.js';
 import { listGames } from '../core/storage.js';
+import { hasCustomGameTitle } from '../core/titles.js';
 import { DEFAULT_TUTOR, TUTORS, getTutor } from '../core/tutors.js';
 import { DEFAULT_RIVAL, RIVALS, getRival } from '../core/rivals.js';
 import { rivalAvatarSvg } from './rivalAvatar.js';
@@ -356,7 +357,7 @@ export class HomeView {
     this.continueSlot.innerHTML = `
       <span class="continue-icon">${icon(finished ? 'chart' : 'play')}</span>
       <div class="continue-info">
-        <strong>${this.escape(record.title || t('home.continueTitle'))}</strong>
+        <strong>${this.escape(hasCustomGameTitle(record) ? record.title : t('home.continueTitle'))}</strong>
         <small>${moveCountLabel(moves)} · ${t(result.textKey)}${record.updatedAt ? ` · ${formatDate(record.updatedAt, true)}` : ''}</small>
       </div>
       <div class="continue-actions">
@@ -387,7 +388,7 @@ export class HomeView {
       const result = recordResultInfo(record);
       const card = document.createElement('button');
       card.type = 'button';
-      const hasTitle = Boolean(String(record.title ?? '').trim());
+      const hasTitle = hasCustomGameTitle(record);
       card.className = `mini-game${hasTitle ? ' is-titled' : ''}`;
       card.dataset.gameId = record.id;
       const opening = record.opening ? openingDisplayName(record.opening, getLanguage()) : t('game.openingUnknown');

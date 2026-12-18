@@ -22,6 +22,7 @@ import {
 import { getSettings, updateSettings } from '../core/settings.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
 import { listGames } from '../core/storage.js';
+import { hasCustomGameTitle } from '../core/titles.js';
 import {
   copyText,
   downloadText,
@@ -279,7 +280,7 @@ export class AnalysisView {
   }
 
   loadRecord(record) {
-    this.loadPgn(record.pgn, { title: record.title, record });
+    this.loadPgn(record.pgn, { title: hasCustomGameTitle(record) ? record.title : '', record });
   }
 
   get viewActive() {
