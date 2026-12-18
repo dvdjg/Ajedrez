@@ -37,5 +37,5 @@ test('la versión publicada coincide en HTML, version.json y paquetes', () => {
   assert.equal(pkg, version);
   assert.equal(lock, version);
   assert.equal(meta, version);
-  assert.equal(version, '1.0.58');
+  assert.equal(version, '1.0.59');
 });

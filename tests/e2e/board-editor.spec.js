@@ -2,11 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
 
-test('editor visual valida y aplica una posición libre al explorador y a los ajustes', async ({ page }) => {
-  const requests = [];
+async function openEditor(page) {
   await page.route('**/explorer.lichess.ovh/**', async (route) => {
-    const url = new URL(route.request().url());
-    requests.push(url.searchParams.get('fen') ?? '');
     await route.fulfill({ json: { white: 0, draws: 0, black: 0, moves: [], topGames: [] } });
   });
   await page.addInitScript(() => {
@@ -15,20 +12,32 @@ test('editor visual valida y aplica una posición libre al explorador y a los aj
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
   await page.locator('#card-explorer').click();
-  await expect(page.locator('#screen-explorer')).toHaveClass(/is-active/);
-
   await page.locator('#explorer-editor').click();
   const modal = page.locator('.modal-board-editor');
   await expect(modal).toBeVisible();
+  return modal;
+}
+
+const center = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+
+test('editor visual: casillas cuadradas, posiciones imposibles y aplicación', async ({ page }) => {
+  const modal = await openEditor(page);
   await expect(modal.locator('.editor-square')).toHaveCount(64);
   await expect(modal.locator('.editor-palette-item')).toHaveCount(13);
-  await expect(modal).toContainText('Analizar con Stockfish');
-  await expect(modal).toContainText('Jugar desde aquí');
+
+  let box = await modal.locator('.editor-square').first().boundingBox();
+  expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 480, height: 820 });
+  await expect.poll(async () => {
+    const current = await modal.locator('.editor-square').first().boundingBox();
+    return Math.abs(current.width - current.height);
+  }).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   await modal.locator('#editor-clear').click();
-  await expect(modal.locator('[data-castle="K"]')).toBeDisabled();
+  await expect(modal.locator('[data-castle="K"]')).toBeEnabled();
   await modal.locator('.btn-primary').click();
-  await expect(modal.locator('#editor-status')).toContainText('Coloca exactamente un rey blanco y uno negro');
+  await expect(modal.locator('#editor-status')).toContainText('No se puede cargar para jugar o analizar');
   await expect(modal).toBeVisible();
 
   const place = async (piece, square) => {
@@ -36,14 +45,15 @@ test('editor visual valida y aplica una posición libre al explorador y a los aj
     await modal.locator(`[data-editor-square="${square}"]`).click();
   };
   await place('wK', 'e1');
-  await place('bK', 'e8');
+  await place('bK', 'e2');
   await place('wQ', 'd1');
-  await expect(modal.locator('#editor-fen-preview')).toHaveText('4k3/8/8/8/8/8/8/3QK3 w - - 0 1');
+  await place('wQ', 'd2');
+  await place('wQ', 'c1');
+  const impossible = '8/8/8/8/8/8/3Qk3/2QQK3 w - - 0 1';
+  await expect(modal.locator('#editor-fen-preview')).toHaveText(impossible);
   await modal.locator('.btn-primary').click();
   await expect(modal).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.explorer.chess.fen())).toBe('4k3/8/8/8/8/8/8/3QK3 w - - 0 1');
-  await expect(modal).toBeHidden();
-  await expect.poll(() => requests.includes('4k3/8/8/8/8/8/8/3QK3 w - - 0 1')).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.explorer.chess.fen())).toBe(impossible);
 
   await page.locator('[data-nav="settings"]').first().click();
   await page.locator('#settings-open-editor').scrollIntoViewIfNeeded();
@@ -61,4 +71,37 @@ test('editor visual valida y aplica una posición libre al explorador y a los aj
   expect(settings.startPositionId).toBe('custom');
   expect(settings.customStartFen).toBe('7k/8/8/8/8/8/8/K7 w - - 0 1');
   await expect(page.locator('#settings-start-position')).toHaveValue('custom');
+});
+
+test('editor visual: arrastrar dentro, borrar fuera y crear desde la paleta', async ({ page }) => {
+  const modal = await openEditor(page);
+  const board = modal.locator('#editor-board');
+  const square = (name) => modal.locator(`[data-editor-square="${name}"]`);
+  const drag = async (from, to) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+  };
+
+  await drag(center(await square('d1').boundingBox()), center(await square('e4').boundingBox()));
+  await expect(modal.locator('#editor-fen-preview')).toHaveText('rnbqkbnr/pppppppp/8/8/4Q3/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1');
+  await expect(square('d1').locator('img')).toHaveCount(0);
+  await expect(square('e4').locator('img')).toHaveAttribute('src', /wQ\.svg$/);
+
+  const boardBox = await board.boundingBox();
+  await drag(
+    center(await square('e4').boundingBox()),
+    { x: boardBox.x - 35, y: boardBox.y + boardBox.height / 2 },
+  );
+  await expect(modal.locator('#editor-fen-preview')).toHaveText('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1');
+  await expect(square('e4').locator('img')).toHaveCount(0);
+
+  await drag(
+    center(await modal.locator('[data-editor-piece="bQ"]').boundingBox()),
+    center(await square('c5').boundingBox()),
+  );
+  await expect(square('c5').locator('img')).toHaveAttribute('src', /bQ\.svg$/);
+  await expect(modal.locator('#editor-fen-preview')).toHaveText('rnbqkbnr/pppppppp/8/2q5/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1');
 });
