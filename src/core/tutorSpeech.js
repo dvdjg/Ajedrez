@@ -47,9 +47,10 @@ export function spokenMoveName(san, lang = getLanguage()) {
     : phrases.moveTo.replace('{piece}', name).replace('{square}', square);
 }
 
+const NON_BASE_ADVICE = /arriesgad|riesg|expuest|debilid|amenaz|sin defensa|risky|exposed|weakness|threat|lacks|faible|risqu|debole|minacc|слаб|риск|угроз|risc|slab|ahul|mehatx/i;
 const ROBOTIC = /stockfish|motor|engine|moteur|motore|движок|двигател|ordenador|computadora|computer|machine|maschine|máquina|macchina|mașină|makina|primera línea|first line|première ligne|erste linie|prima linea|первая линия/i;
 
-function cleanSpokenCoachText(text, { san, move } = {}) {
+function cleanSpokenCoachText(text, { san, move, isPlayer = null, neutral = false } = {}) {
   if (!text) return '';
   const sentences = String(text).split(/(?<=[.!?…])\s+/);
   const cleanSan = String(san ?? '').replace(/[+#]/g, '');
@@ -59,16 +60,23 @@ function cleanSpokenCoachText(text, { san, move } = {}) {
   const castle = cleanSan.startsWith('O-O');
   const castleShort = t('coach.castleShort').toLowerCase();
   const castleLong = t('coach.castleLong').toLowerCase();
+  let removedBase = false;
   return sentences
     .filter((sentence) => {
       if (ROBOTIC.test(sentence)) return false;
-      if (targetPattern?.test(sentence)) return false;
-      if (sanPattern?.test(sentence)) return false;
       const lower = sentence.trim().toLowerCase();
-      if (castle && (lower === castleShort || lower === castleLong)) return false;
+      const isBaseMove = !removedBase && !NON_BASE_ADVICE.test(sentence) && (
+        targetPattern?.test(sentence)
+        || sanPattern?.test(sentence)
+        || (castle && (lower === castleShort || lower === castleLong))
+      );
+      if (isBaseMove) {
+        removedBase = true;
+        return false;
+      }
       return true;
     })
-    .map((sentence) => humanizeSentence(sentence.trim(), getLanguage()))
+    .map((sentence) => humanizeSentence(sentence.trim(), getLanguage(), { isPlayer, neutral }))
     .join(' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -163,7 +171,7 @@ export function buildSpokenMove({
   });
   const extras = [];
   if (highlight) extras.push(highlight);
-  const spokenCoachText = cleanSpokenCoachText(coachText, { san, move });
+  const spokenCoachText = cleanSpokenCoachText(coachText, { san, move, isPlayer, neutral });
   const tempting = temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang });
   const extended = commentaryLevel !== 'normal' ? pick(lang, 'extended', phrases.extended) : '';
   return [opener, ...extras, spokenCoachText, tempting, extended].filter(Boolean).join(' ');

@@ -479,7 +479,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Humanización de la voz
 
-- `src/core/tutorSpeechHumanize.js`: `humanizeSentence` reescribe imperativos/impersonales en español e inglés (teoría, desarrollo, centro, captura, amenazas, debilidades, gambito, ideas…); la teoría pasa a «Vamos a seguir la teoría de esta línea: …» para no repetir «apertura» cuando el nombre empieza por «Apertura» y `humanizeTutorText` lo aplica a los textos hablados de lecciones, catálogo, explorador y Chess960. `src/core/tutorSpeechProfiles.js` contiene descripciones habladas en primera persona de tutores y niveles para los diez idiomas (es/en revisados a mano; resto automático). `buildRivalIntro` las usa.
+- `src/core/tutorSpeechHumanize.js`: `humanizeSentence` reescribe imperativos/impersonales con sujeto «Esta jugada…» y `orientTutorSentence` adapta posesivos de amenazas/debilidades/riesgos según `isPlayer`/`neutral` (`tu/su/mi`); `cleanSpokenCoachText` solo elimina la primera frase-base que repite la casilla/SAN (no frases de riesgo o debilidad). `humanizeSentence` reescribe imperativos/impersonales en español e inglés (teoría, desarrollo, centro, captura, amenazas, debilidades, gambito, ideas…); la teoría pasa a «Vamos a seguir la teoría de esta línea: …» para no repetir «apertura» cuando el nombre empieza por «Apertura» y `humanizeTutorText` lo aplica a los textos hablados de lecciones, catálogo, explorador y Chess960. `src/core/tutorSpeechProfiles.js` contiene descripciones habladas en primera persona de tutores y niveles para los diez idiomas (es/en revisados a mano; resto automático). `buildRivalIntro` las usa.
 
 ### Presentación del rival y alternativas tentadoras
 

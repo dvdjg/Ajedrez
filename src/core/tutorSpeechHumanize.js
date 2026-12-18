@@ -50,11 +50,11 @@ const REWRITES = {
     [/^Sigue la teoría de esta apertura: (.+)\.$/, 'Vamos a seguir la teoría de esta línea: $1.'],
     [/^Dentro de la teoría: (.+), una línea con ideas claras\.$/, 'Estamos dentro de la teoría: $1, una línea con ideas claras.'],
     [/^Jugada de libro: (.+)\.$/, 'Esto es jugada de libro: $1.'],
-    [/^Desarrolla (.+)\.$/, 'Con esto desarrollas $1.'],
-    [/^Ocupa el centro con (.+)\.$/, 'Con esto ocupas el centro con $1.'],
-    [/^Avanza el peón a (.+)\.$/, 'Con esto avanzas el peón a $1.'],
-    [/^Captura (.+)\.$/, 'Con esto capturas $1.'],
-    [/^Controla (.+)\.$/, 'Así controlas $1.'],
+    [/^Desarrolla (.+)\.$/, 'Esta jugada desarrolla $1.'],
+    [/^Ocupa el centro con (.+)\.$/, 'Esta jugada ocupa el centro con $1.'],
+    [/^Avanza el peón a (.+)\.$/, 'Esta jugada avanza el peón a $1.'],
+    [/^Captura (.+)\.$/, 'Esta jugada captura $1.'],
+    [/^Controla (.+)\.$/, 'Esta jugada controla $1.'],
     [/^Busca (.+)\.$/, 'Vamos a buscar $1.'],
     [/^Prioriza (.+)\.$/, 'Vamos a priorizar $1.'],
     [/^Revisa (.+)\.$/, 'Conviene revisar $1.'],
@@ -62,7 +62,7 @@ const REWRITES = {
     [/^Disputa (.+)\.$/, 'Vamos a disputar $1.'],
     [/^Considera (.+)\.$/, 'Te conviene considerar $1.'],
     [/^No se acepta el gambito: (.+)\.$/, 'El rival no acepta el gambito: $1.'],
-    [/^Amenaza (.+)\.$/, 'Con esto amenazas $1.'],
+    [/^Amenaza (.+)\.$/, 'Esta jugada amenaza $1.'],
     [/^Debilidad: (.+)\.$/, 'Veo una debilidad: $1.'],
     [/^Idea: (.+)\.$/, 'La idea es sencilla: $1.'],
   ],
@@ -70,11 +70,11 @@ const REWRITES = {
     [/^Follow the theory of this opening: (.+)\.$/, 'We will follow the theory of this line: $1.'],
     [/^Within theory: (.+), a line with clear ideas\.$/, 'We are within theory: $1, a line with clear ideas.'],
     [/^Book move: (.+)\.$/, 'This is a book move: $1.'],
-    [/^Develop (.+)\.$/, 'This develops $1.'],
-    [/^Occupy the centre with (.+)\.$/, 'This occupies the centre with $1.'],
-    [/^Advance the pawn to (.+)\.$/, 'This advances the pawn to $1.'],
-    [/^Capture (.+)\.$/, 'This captures $1.'],
-    [/^Control (.+)\.$/, 'You control $1.'],
+    [/^Develop (.+)\.$/, 'This move develops $1.'],
+    [/^Occupy the centre with (.+)\.$/, 'This move occupies the centre with $1.'],
+    [/^Advance the pawn to (.+)\.$/, 'This move advances the pawn to $1.'],
+    [/^Capture (.+)\.$/, 'This move captures $1.'],
+    [/^Control (.+)\.$/, 'This move controls $1.'],
     [/^Look for (.+)\.$/, 'We will look for $1.'],
     [/^Prioritise (.+)\.$/, 'We will prioritise $1.'],
     [/^Review (.+)\.$/, 'We should review $1.'],
@@ -85,18 +85,79 @@ const REWRITES = {
   ],
 };
 
-export function humanizeSentence(sentence, lang) {
-  const rules = REWRITES[lang];
-  if (!rules) return sentence;
-  for (const [pattern, replacement] of rules) {
-    if (pattern.test(sentence)) return sentence.replace(pattern, replacement);
+function listForOwner(list, lang, owner) {
+  const text = String(list ?? '');
+  if (owner === 'neutral') return text;
+  if (lang === 'es') {
+    const one = owner === 'tutor' ? 'tu' : 'su';
+    const many = owner === 'tutor' ? 'tus' : 'sus';
+    return text.replace(/\b(el|la)\b/gi, one).replace(/\b(los|las)\b/gi, many);
+  }
+  if (lang === 'en') {
+    const possessive = owner === 'tutor' ? 'your' : 'their';
+    return text.replace(/\bthe\b/gi, possessive);
+  }
+  return text;
+}
+
+function orientTutorSentence(sentence, lang, speaker = {}) {
+  if (!speaker || speaker.isPlayer === undefined) return sentence;
+  const neutral = Boolean(speaker.neutral);
+  const isPlayer = Boolean(speaker.isPlayer);
+  const owner = neutral ? 'neutral' : (isPlayer ? 'player' : 'tutor');
+  let match;
+  if (lang === 'es') {
+    match = sentence.match(/^Esta jugada amenaza (.+)\.$/);
+    if (!match) match = sentence.match(/^Amenaza (.+)\.$/);
+    if (match) return `Esta jugada amenaza ${listForOwner(match[1], lang, owner)}.`;
+    match = sentence.match(/^(?:Veo una debilidad|Debilidad): (.+)\.$/);
+    if (match) {
+      const possessive = owner === 'tutor' ? 'mi' : owner === 'player' ? 'tu' : null;
+      let list = match[1];
+      if (possessive) list = list.replace(/\b(el|la)\b/i, possessive).replace(/\b(los|las)\b/i, possessive === 'mi' ? 'mis' : 'tus');
+      return `Debilidad: ${list}.`;
+    }
+    match = sentence.match(/^Es arriesgada: (.+?)( queda expuesta)\.$/);
+    if (match) {
+      const possessive = owner === 'tutor' ? 'mi' : owner === 'player' ? 'tu' : null;
+      let list = match[1];
+      if (possessive) list = list.replace(/\b(el|la)\b/i, possessive);
+      return `Es arriesgada: ${list}${match[2]}.`;
+    }
+  }
+  if (lang === 'en') {
+    match = sentence.match(/^(?:It|This move|This) threatens (.+)\.$/);
+    if (match) return `This move threatens ${listForOwner(match[1], lang, owner)}.`;
+    match = sentence.match(/^Weakness: the (.+)\.$/);
+    if (match) {
+      const possessive = owner === 'tutor' ? 'my' : owner === 'player' ? 'your' : 'the';
+      return `Weakness: ${possessive} ${match[1]}.`;
+    }
+    match = sentence.match(/^It is risky: the (.+?)( is left exposed)\.$/);
+    if (match) {
+      const possessive = owner === 'tutor' ? 'my' : owner === 'player' ? 'your' : 'the';
+      return `It is risky: ${possessive} ${match[1]}${match[2]}.`;
+    }
   }
   return sentence;
 }
 
+export function humanizeSentence(sentence, lang, speaker = null) {
+  let result = sentence;
+  const rules = REWRITES[lang];
+  if (rules) {
+    for (const [pattern, replacement] of rules) {
+      if (pattern.test(result)) {
+        result = result.replace(pattern, replacement);
+        break;
+      }
+    }
+  }
+  return orientTutorSentence(result, lang, speaker);
+}
 
 /** Aplica las reescrituras humanas frase a frase a un texto ya localizado. */
 export function humanizeTutorText(text, lang) {
   if (!text) return '';
-  return String(text).split(/(?<=[.!?…])\s+/).map((sentence) => humanizeSentence(sentence.trim(), lang)).join(' ').replace(/\s+/g, ' ').trim();
+  return String(text).split(/(?<=[.!?…])\s+/).map((sentence) => humanizeSentence(sentence.trim(), lang, null)).join(' ').replace(/\s+/g, ' ').trim();
 }
