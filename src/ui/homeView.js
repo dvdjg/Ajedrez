@@ -388,10 +388,12 @@ export class HomeView {
       const result = recordResultInfo(record);
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'mini-game';
+      const hasTitle = Boolean(String(record.title ?? '').trim());
+      card.className = `mini-game${hasTitle ? ' is-titled' : ''}`;
       card.dataset.gameId = record.id;
       const opening = record.opening ? openingDisplayName(record.opening, getLanguage()) : t('game.openingUnknown');
       card.innerHTML = `
+        ${hasTitle ? `<span class="mini-game-title">${icon('book')}${this.escape(record.title)}</span>` : ''}
         <div class="mini-game-top">
           <span class="mini-game-players">${this.escape(record.white || t('common.white'))} — ${this.escape(record.black || t('common.black'))}</span>
           <span class="result-badge ${result.kind}">${t(result.textKey)}</span>

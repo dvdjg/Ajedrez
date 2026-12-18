@@ -12,7 +12,7 @@ import { t } from './i18n/index.js';
 export const OPENINGS = [
   { eco: 'C20', name: 'Apertura de peón rey', moves: 'e4 e5', idea: 'El peón de rey ocupa el centro y abre líneas para la dama y el alfil.' },
   { eco: 'C23', name: 'Apertura del alfil', moves: 'e4 e5 Bc4', idea: 'El alfil apunta a f7, el punto más débil del campo negro, y prepara un desarrollo rápido.' },
-  { eco: 'C24', name: 'Apertura del alfil, defensa Berlin', moves: 'e4 e5 Bc4 Nf6', idea: 'Las negras atacan e4 y obligan a las blancas a decidir cómo defender el centro.' },
+  { eco: 'C24', name: 'Apertura del alfil, defensa Berlín', moves: 'e4 e5 Bc4 Nf6', idea: 'Las negras atacan e4 y obligan a las blancas a decidir cómo defender el centro.' },
   { eco: 'C25', name: 'Apertura Vienesa', moves: 'e4 e5 Nc3', idea: 'Controla d5 y prepara f4, buscando un ataque rápido en el flanco de rey.' },
   { eco: 'C29', name: 'Gambito Vienés', moves: 'e4 e5 Nc3 Nf6 f4', idea: 'Ofrece un peón para abrir la columna f y lanzar las piezas contra el rey.' },
   { eco: 'C30', name: 'Gambito de Rey', moves: 'e4 e5 f4', idea: 'Entrega un peón para desviar el peón de e5 y abrir la columna f. Juego romántico y agudo.' },
@@ -188,7 +188,7 @@ export function openingSummary(opening) {
 const ENGLISH_NAMES = {
   'Apertura de peón rey': "King's Pawn Opening",
   'Apertura del alfil': "Bishop's Opening",
-  'Apertura del alfil, defensa Berlin': "Bishop's Opening: Berlin Defense",
+  'Apertura del alfil, defensa Berlín': "Bishop's Opening: Berlin Defense",
   'Apertura Vienesa': 'Vienna Game',
   'Gambito Vienés': 'Vienna Gambit',
   'Gambito de Rey': "King's Gambit",

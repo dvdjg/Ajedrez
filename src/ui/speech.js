@@ -199,6 +199,8 @@ export class SpeechPlayer {
   }
 
   speak(text, options = {}) {
+    const cleanText = normalizeSpeechText(text);
+    if (!cleanText) return Promise.resolve(false);
     const language = options.language ?? this.language;
     const engine = this.resolveEngine(language);
     const provider = this.providers.get(engine);
@@ -218,7 +220,7 @@ export class SpeechPlayer {
       const waiter = this.waitForSpeechEnd(120000);
       let started = false;
       try {
-        started = this.web.speak(text, webOptions);
+        started = this.web.speak(cleanText, webOptions);
       } catch (error) {
         waiter.cancel();
         return Promise.reject(error);
@@ -230,7 +232,7 @@ export class SpeechPlayer {
       return waiter.promise.then(() => true);
     };
     if (engine === 'web') return speakWithWeb();
-    return Promise.resolve(provider.speak(text, {
+    return Promise.resolve(provider.speak(cleanText, {
       language,
       voiceId,
       onStatus: options.onStatus,
@@ -295,9 +297,16 @@ export function voiceMatchesLanguage(voice, language) {
 }
 
 function normalizeSpeechText(text) {
-  return String(text ?? '')
+  let value = String(text ?? '');
+  for (let pass = 0; pass < 5 && /\([^()]*\)/.test(value); pass += 1) {
+    value = value.replace(/\([^()]*\)/g, ' ');
+  }
+  return value
+    .replace(/\s+([.,;:!?…])/g, '$1')
     .replace(/[{}]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 900);
 }
+
+export { normalizeSpeechText };

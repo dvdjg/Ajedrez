@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS = {
   animations: true,
   highlightLastMove: true,
   sound: true,
+  soundVolume: 1,
   showClocks: true,
   clockDesign: 'classic',
   showEval: true,
@@ -96,6 +97,10 @@ export function loadSettings() {
     persist();
   }
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
+  const soundVolume = Number(cache.soundVolume);
+  cache.soundVolume = Number.isFinite(soundVolume)
+    ? Math.min(1, Math.max(0, soundVolume))
+    : DEFAULT_SETTINGS.soundVolume;
   return cache;
 }
 

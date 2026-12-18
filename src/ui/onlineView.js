@@ -593,10 +593,32 @@ export class OnlineView {
         san: lastSan, neutral: true, quality, opening, previousOpening,
         commentaryLevel: level === 'normal' ? 'normal' : 'extended', coachText, move: moveObj, beforeAnalysis,
       });
-      this.app.speak(spoken, { silent: true, force: true });
+      const ending = gameData.result ? this.onlineResultSpeech(gameData) : '';
+      this.app.speak([spoken, ending].filter(Boolean).join(' '), { silent: true, force: true });
     } catch (error) {
       console.warn('Narrador online no disponible', error);
     }
+  }
+
+  onlineResultSpeech(gameData) {
+    const result = gameData?.result;
+    if (!result) return '';
+    const reason = reasonLabel(result.reason);
+    if (!result.winner) {
+      return result.reason === 'stalemate'
+        ? t('game.resultSpeechStalemate')
+        : t('game.resultSpeechDraw', { reason });
+    }
+    const member = this.memberById(this.seats[result.winner]);
+    const name = member?.name ?? seatLabel(result.winner);
+    return t('online.resultSpeechWinner', { name, reason });
+  }
+
+  narrateOnlineResult(gameData) {
+    const level = getSettings().onlineNarrator ?? 'off';
+    if (level === 'off') return;
+    const speech = this.onlineResultSpeech(gameData);
+    if (speech) this.app.speak(speech, { silent: true, force: true });
   }
 
   handleLog(entry) {
@@ -800,6 +822,7 @@ export class OnlineView {
     this.materialDiff = white - black;
     if (initial) this.lastRenderedFen = null;
     if (isNewMove) this.narrateOnlineMove(gameData, isVariant);
+    else if (resultChanged) this.narrateOnlineResult(gameData);
   }
 
   renderRoom(options = {}) {
@@ -1027,8 +1050,14 @@ export class OnlineView {
       ? t('online.winner', { name: winner?.name ?? seatLabel(result.winner) })
       : t('game.resultDraw');
     const reason = reasonLabel(result.reason);
+    const selfSeat = this.selfSeat();
+    const tone = !result.winner ? 'draw' : selfSeat ? (result.winner === selfSeat ? 'win' : 'loss') : 'neutral';
+    const iconName = !result.winner
+      ? (result.reason === 'stalemate' ? 'flag' : 'flag')
+      : (result.reason === 'timeout' ? 'clock' : 'trophy');
+    this.resultEl.className = `online-result is-${tone} reason-${result.reason ?? 'unknown'}`;
     this.resultEl.hidden = false;
-    this.resultEl.innerHTML = `<span class="online-result-icon">${icon(result.winner ? 'trophy' : 'flag')}</span><div class="online-result-text"><strong></strong><small></small></div>`;
+    this.resultEl.innerHTML = `<span class="online-result-icon">${icon(iconName)}</span><div class="online-result-text"><strong></strong><small></small></div>`;
     this.resultEl.querySelector('strong').textContent = title;
     this.resultEl.querySelector('small').textContent = reason;
   }

@@ -20,7 +20,7 @@ import {
 } from '../core/openings.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
-import { buildSpokenMove, buildRivalIntro } from '../core/tutorSpeech.js';
+import { buildSpokenMove, buildResultSpeech, buildRivalIntro } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { activeStartFen } from '../core/startPositions.js';
@@ -53,7 +53,23 @@ const REASON_KEYS = {
   repetition: 'reason.repetition',
   fifty: 'reason.fifty',
   draw: 'reason.draw',
+  agreement: 'reason.agreement',
+  abandonment: 'reason.abandonment',
   unknown: 'reason.unknown',
+};
+
+const REASON_ICONS = {
+  checkmate: 'target',
+  resignation: 'flag',
+  timeout: 'clock',
+  stalemate: 'flag',
+  insufficient: 'users',
+  repetition: 'refresh',
+  fifty: 'clock',
+  draw: 'flag',
+  agreement: 'flag',
+  abandonment: 'flag',
+  unknown: 'flag',
 };
 
 /**
@@ -110,6 +126,7 @@ export class GameView {
     this.moveCount = document.getElementById('game-move-count');
     this.statusText = document.getElementById('game-status-text');
     this.statusFooter = this.statusText?.closest('.panel-footer');
+    this.resultBanner = document.getElementById('game-result-banner');
     this.openingName = document.getElementById('game-opening-name');
     this.evalText = document.getElementById('game-eval-text');
     this.evalDepth = document.getElementById('game-eval-depth');
@@ -1122,6 +1139,16 @@ export class GameView {
       const card = endgameCard(endgame);
       if (card) this.coachFeed.append(card);
     }
+    if (this.game.isOver) {
+      const comment = buildResultSpeech({ result: this.game.result, playerColor: this.game.playerColor });
+      if (comment) {
+        const card = document.createElement('article');
+        card.className = 'coach-entry is-engine is-game-result';
+        card.innerHTML = `<div class="coach-entry-head"><span class="coach-move">${t('game.gameOverTitle')}</span><span class="coach-side">${icon('trophy')}</span></div><p></p>`;
+        card.querySelector('p').textContent = comment;
+        this.coachFeed.append(card);
+      }
+    }
   }
 
   renderOpening() {
@@ -1156,6 +1183,43 @@ export class GameView {
     this.turnChip.classList.toggle('is-engine', !game.isOver && !game.isHumanTurn);
     this.turnChip.classList.toggle('is-check', !game.isOver && game.inCheck());
     this.statusFooter?.classList.toggle('is-engine', !game.isOver && !game.isHumanTurn);
+    this.renderResultBanner();
+  }
+
+  resultPresentation(result) {
+    const draw = !result.winner;
+    const won = Boolean(result.winner && result.winner === this.game.playerColor);
+    const tone = draw ? 'draw' : won ? 'win' : 'loss';
+    const reasonKey = result.reason && REASON_KEYS[result.reason] ? result.reason : 'unknown';
+    const reason = t(REASON_KEYS[reasonKey]);
+    const heading = draw ? t('game.resultDraw') : won ? t('game.resultWin') : t('game.resultLoss');
+    const messageKey = `game.endMessage.${reasonKey}`;
+    const message = t(messageKey);
+    const iconName = draw ? 'flag' : won ? 'trophy' : 'flag-check';
+    const reasonIcon = REASON_ICONS[reasonKey] ?? 'flag';
+    return { tone, won, draw, reasonKey, reason, heading, message, iconName, reasonIcon };
+  }
+
+  renderResultBanner() {
+    if (!this.resultBanner) return;
+    if (!this.game?.isOver) {
+      this.resultBanner.hidden = true;
+      this.resultBanner.innerHTML = '';
+      this.resultBanner.className = 'game-result-banner';
+      return;
+    }
+    const info = this.resultPresentation(this.game.result);
+    this.resultBanner.hidden = false;
+    this.resultBanner.className = `game-result-banner is-${info.tone} reason-${info.reasonKey}`;
+    this.resultBanner.innerHTML = `
+      <span class="game-result-banner-icon">${icon(info.iconName)}</span>
+      <div class="game-result-banner-copy">
+        <span class="game-result-banner-kicker">${t('game.resultKicker')}</span>
+        <strong>${info.heading}</strong>
+        <span class="game-result-banner-reason">${icon(info.reasonIcon)}${info.reason}</span>
+        <p>${info.message}</p>
+      </div>
+    `;
   }
 
   updateButtons() {
@@ -1183,6 +1247,8 @@ export class GameView {
     this.renderAll({ animate: false });
     this.app.autoSaveGame(this.game);
     showToast(t('game.autoSavedToast'), 'success', 2600);
+    const speech = buildResultSpeech({ result: this.game.result, playerColor: this.game.playerColor });
+    if (speech) this.app.speak(speech, { silent: true });
     window.setTimeout(() => this.showGameOverDialog(), 420);
   }
 
@@ -1190,16 +1256,24 @@ export class GameView {
     if (!this.game) return;
     const game = this.game;
     const result = game.result;
-    const won = result.winner && result.winner === game.playerColor;
-    const draw = !result.winner;
-    const heading = draw ? t('game.resultDraw') : won ? t('game.resultWin') : t('game.resultLoss');
-    const reason = t(REASON_KEYS[result.reason] ?? 'reason.unknown');
+    const info = this.resultPresentation(result);
+    const pieceSet = getSettings().pieceSet;
+    const kingColor = info.tone === 'loss' ? oppositeColor(game.playerColor) : game.playerColor;
+    const pieces = info.draw
+      ? `<img class="result-piece" src="assets/pieces/${pieceSet}/wK.svg" alt=""><span class="result-piece-sep"></span><img class="result-piece" src="assets/pieces/${pieceSet}/bK.svg" alt="">`
+      : `<img class="result-piece is-winner" src="assets/pieces/${pieceSet}/${kingColor}K.svg" alt="">`;
     const body = document.createElement('div');
-    body.className = 'game-result-body';
+    body.className = `game-result-body is-${info.tone} reason-${info.reasonKey}`;
     body.innerHTML = `
-      <span class="game-result-icon">${icon(draw ? 'flag' : won ? 'trophy' : 'flag-check')}</span>
-      <h3>${heading}</h3>
-      <p>${t('game.gameOverBy', { result: heading, reason })}</p>
+      <div class="game-result-visual" aria-hidden="true">
+        <span class="game-result-rays"></span>
+        <div class="game-result-pieces">${pieces}</div>
+        <span class="game-result-icon">${icon(info.iconName)}</span>
+      </div>
+      <span class="game-result-kicker">${t('game.resultKicker')}</span>
+      <h3>${info.heading}</h3>
+      <span class="game-result-reason">${icon(info.reasonIcon)}${info.reason}</span>
+      <p class="game-result-message">${info.message}</p>
       <div class="result-meta">
         <span>${moveCountLabel(game.ply)}</span>
         <span>${t('app.name')} · ${formatDate(game.createdAt)}</span>
@@ -1213,7 +1287,7 @@ export class GameView {
     showModal({
       title: t('game.gameOverTitle'),
       body,
-      className: 'modal-result',
+      className: `modal-result result-${info.tone} result-reason-${info.reasonKey}`,
       actions,
       onClose: () => {
         this.resultHandled = true;
@@ -1235,6 +1309,11 @@ export class GameView {
       onClick: () => this.app.openAnalysisGame(this.game, this.game.title),
     });
     if (!this.game.isOver) {
+      actions.push({
+        label: `${icon('door')}${t('game.menuClose')}`,
+        variant: 'btn-ghost',
+        onClick: () => this.showCloseGameDialog(),
+      });
       actions.push({
         label: `${icon('flag')}${t('game.menuResign')}`,
         variant: 'btn-ghost',
@@ -1279,6 +1358,41 @@ export class GameView {
     showModal({ title: t('game.menu'), body: '<div class="menu-note"></div>', actions, className: 'modal-menu' });
   }
 
+  showCloseGameDialog() {
+    if (!this.game || this.game.isOver) return;
+    const body = document.createElement('div');
+    body.innerHTML = `<p class="modal-text">${t('game.closeText')}</p>`;
+    showModal({
+      title: t('game.closeTitle'),
+      body,
+      className: 'modal-small modal-close-game',
+      actions: [
+        { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
+        {
+          label: t('game.closeLose'),
+          variant: 'btn-danger',
+          onClick: async () => {
+            const closed = await this.app.closeActiveGame('lose');
+            if (closed) showToast(t('game.closeLostToast'), 'success');
+          },
+        },
+        {
+          label: t('game.closeSave'),
+          variant: 'btn-primary',
+          primary: true,
+          onClick: async () => {
+            const closed = await this.app.closeActiveGame('save');
+            if (!closed) {
+              showToast(t('library.saveFailed'), 'error');
+              return;
+            }
+            showToast(t('game.closeSavedToast'), 'success');
+          },
+        },
+      ],
+    });
+  }
+
   showSaveDialog() {
     if (!this.game) return;
     const body = document.createElement('div');
@@ -1317,6 +1431,28 @@ export class GameView {
       ],
     });
     setTimeout(() => input.focus(), 50);
+  }
+
+  closeCurrent() {
+    this.stopTimer();
+    this.searchToken += 1;
+    this.analysisToken += 1;
+    this.engineBusy = false;
+    this.playEngine?.cancelActive?.();
+    if (this.game) this.game.pauseClock();
+    this.game = null;
+    this.resultHandled = false;
+    this.currentAnalysis = null;
+    this.analysisEnabled = false;
+    this.arrows = [];
+    this.board.clearSelection();
+    this.board.setArrows([]);
+    this.coachFeed.innerHTML = '';
+    this.moveList.innerHTML = '';
+    if (this.resultBanner) {
+      this.resultBanner.hidden = true;
+      this.resultBanner.innerHTML = '';
+    }
   }
 
   refresh() {

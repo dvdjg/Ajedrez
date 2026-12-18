@@ -22,11 +22,15 @@ export function getGameRecord(id) {
 export function saveGameRecord(record) {
   const games = listGames();
   const index = games.findIndex((game) => game.id === record.id);
-  if (index >= 0) games[index] = record;
-  else games.push(record);
+  const existing = index >= 0 ? games[index] : null;
+  const nextRecord = !record.analysis && existing?.analysis
+    ? { ...record, analysis: existing.analysis }
+    : record;
+  if (index >= 0) games[index] = nextRecord;
+  else games.push(nextRecord);
   games.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   write(GAMES_KEY, games.slice(0, MAX_GAMES));
-  return record;
+  return nextRecord;
 }
 
 export function deleteGameRecord(id) {

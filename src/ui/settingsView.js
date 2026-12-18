@@ -170,6 +170,7 @@ export class SettingsView {
       showToast(t('settings.clearGamesDone'), 'success');
     });
     document.getElementById('settings-export').addEventListener('click', () => this.app.exportAllGames());
+    document.getElementById('settings-check-updates').addEventListener('click', () => this.app.checkForUpdates?.({ manual: true }));
     document.getElementById('settings-licenses').addEventListener('click', () => this.app.showLicenses());
   }
 

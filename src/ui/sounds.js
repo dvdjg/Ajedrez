@@ -13,12 +13,19 @@
 export class SoundPlayer {
   constructor() {
     this.enabled = true;
+    this.volume = 1;
     this.context = null;
     this.master = null;
   }
 
   setEnabled(value) {
     this.enabled = Boolean(value);
+  }
+
+  setVolume(value) {
+    const numeric = Number(value);
+    this.volume = Number.isFinite(numeric) ? Math.min(1, Math.max(0, numeric)) : 1;
+    if (this.master) this.master.gain.value = 0.45 * this.volume;
   }
 
   play(type) {
@@ -62,7 +69,7 @@ export class SoundPlayer {
     if (!AudioContext) return;
     this.context = new AudioContext();
     this.master = this.context.createGain();
-    this.master.gain.value = 0.45;
+    this.master.gain.value = 0.45 * this.volume;
     this.master.connect(this.context.destination);
   }
 

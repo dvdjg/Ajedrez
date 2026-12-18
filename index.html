@@ -114,7 +114,14 @@
         <svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg>
         <select data-language-select aria-label="Idioma" data-i18n-aria="nav.language"></select>
       </label>
-      <button class="icon-btn" type="button" id="sound-toggle" aria-label="Sonido"><svg class="ic"><use href="#i-volume"></use></svg></button>
+      <div class="sound-widget" id="sound-widget">
+        <button class="icon-btn" type="button" id="sound-toggle" aria-label="Sonido y volumen" data-i18n-aria="nav.soundSettings" aria-haspopup="dialog" aria-expanded="false" aria-controls="sound-panel"><svg class="ic"><use href="#i-volume"></use></svg></button>
+        <div class="sound-panel" id="sound-panel" role="dialog" aria-label="Sonido y volumen" data-i18n-aria="nav.soundSettings" hidden>
+          <label class="toggle-row sound-panel-toggle"><span><strong data-i18n="settings.sound">Sonidos</strong></span><input type="checkbox" id="sound-enabled"><span class="switch"></span></label>
+          <label class="sound-volume-label" for="sound-volume"><span data-i18n="nav.soundVolume">Volumen</span><output id="sound-volume-value">100%</output></label>
+          <input class="sound-volume-range" id="sound-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Volumen" data-i18n-aria="nav.soundVolume">
+        </div>
+      </div>
       <button class="icon-btn" type="button" id="help-button" aria-label="Ayuda" data-i18n-aria="nav.help"><svg class="ic"><use href="#i-help"></use></svg></button>
     </div>
   </header>
@@ -376,6 +383,7 @@
             <div class="evalbar-slot" id="game-evalbar-slot"></div>
             <div id="game-board" class="board"></div>
           </div>
+          <div class="game-result-banner" id="game-result-banner" hidden></div>
           <div class="player-bar" id="player-bottom"></div>
           <div class="board-toolbar">
             <div class="toolbar-group">
@@ -526,7 +534,10 @@
                     <option value="max" data-i18n="analysis.depthMax">Máxima</option>
                   </select>
                 </div>
-                <button class="btn btn-primary btn-sm" type="button" id="btn-analyze-all"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="analysis.analyzeAllShort">Analizar todo</span></button>
+                <div class="report-actions">
+                  <button class="btn btn-secondary btn-sm" type="button" id="btn-save-analysis" disabled><svg class="ic"><use href="#i-save"></use></svg><span data-i18n="analysis.saveAnalysis">Guardar análisis</span></button>
+                  <button class="btn btn-primary btn-sm" type="button" id="btn-analyze-all"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="analysis.analyzeAllShort">Analizar todo</span></button>
+                </div>
               </div>
               <div class="analysis-progress" id="analysis-progress" hidden>
                 <div class="progress-track"><span></span></div>
@@ -1189,6 +1200,9 @@
           </details>
           <div class="toggle-list about-updates">
             <label class="toggle-row"><span><strong data-i18n="settings.updateChecks">Buscar actualizaciones</strong><small class="toggle-help" data-i18n="settings.updateChecksHelp">Comprueba si hay una versión nueva al iniciar, cada 30 minutos y al volver a la pestaña.</small></span><input type="checkbox" id="settings-update-checks"><span class="switch"></span></label>
+          </div>
+          <div class="settings-actions">
+            <button class="btn btn-secondary btn-sm" type="button" id="settings-check-updates"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="settings.checkUpdatesNow">Buscar actualizaciones ahora</span></button>
           </div>
           <button class="btn btn-ghost btn-sm" type="button" id="settings-licenses"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="settings.licenses">Licencias y créditos</span></button>
         </section>

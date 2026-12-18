@@ -196,3 +196,20 @@ export function buildRivalIntro({ tutorId = 'balanced', rivalId = 'standard', le
   const levelDescription = SPEECH_PROFILES[lang]?.level?.[levelId] ?? t(`level.${levelId}.description`);
   return t('game.rivalIntroStandard', { tutor, tutorDescription, rival, rivalDescription, level, levelDescription });
 }
+
+
+/** Comentario hablado al terminar la partida; felicita al jugador si gana y no se felicita a sí mismo. */
+export function buildResultSpeech({ result, playerColor = null, neutral = false } = {}) {
+  if (!result?.over) return '';
+  const reasonKey = `reason.${result.reason ?? 'unknown'}`;
+  const translated = t(reasonKey);
+  const reason = translated === reasonKey ? t('reason.unknown') : translated;
+  if (!result.winner) {
+    return result.reason === 'stalemate'
+      ? t('game.resultSpeechStalemate')
+      : t('game.resultSpeechDraw', { reason });
+  }
+  if (neutral || playerColor == null) return t('game.resultSpeechNeutral', { reason });
+  if (result.winner === playerColor) return t('game.resultSpeechWin', { reason });
+  return t('game.resultSpeechLoss', { reason });
+}

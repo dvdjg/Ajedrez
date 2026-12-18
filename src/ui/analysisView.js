@@ -10,6 +10,7 @@ import { Chess } from '../../vendor/chessjs/chess.js';
 import { moveCountLabel, t } from '../core/i18n/index.js';
 import { DEPTH_PROFILES } from '../core/analyst.js';
 import { buildTimeline, buildReport, formatAccuracy, resultLabelParts } from '../core/report.js';
+import { buildAnalysisSnapshot, restoreAnalysisSnapshot } from '../core/analysisSnapshot.js';
 import { classifyMove } from '../core/quality.js';
 import { describeMove, describePositionSummary, describeAlternativeLine } from '../core/coach.js';
 import { analyzeEndgame } from '../core/endgames.js';
@@ -123,6 +124,7 @@ export class AnalysisView {
     this.progressText = document.getElementById('analysis-progress-text');
     this.progressBar = this.progress.querySelector('.progress-track span');
     this.analyzeAllButton = document.getElementById('btn-analyze-all');
+    this.saveAnalysisButton = document.getElementById('btn-save-analysis');
     this.stopButton = document.getElementById('btn-stop-analysis');
     this.playButton = document.getElementById('btn-nav-play');
     this.arrowsButton = document.getElementById('btn-analysis-arrows');
@@ -150,6 +152,7 @@ export class AnalysisView {
     document.getElementById('btn-analysis-arrows').addEventListener('click', () => this.toggleArrows());
     document.getElementById('btn-reanalyze').addEventListener('click', () => this.reanalyze());
     document.getElementById('btn-analyze-all').addEventListener('click', () => this.startFullAnalysis());
+    this.saveAnalysisButton.addEventListener('click', () => this.saveAnalysis());
     document.getElementById('btn-stop-analysis').addEventListener('click', () => this.stopFullAnalysis());
     this.tutorSelect.addEventListener('change', () => {
       this.tutorProfile = getTutor(this.tutorSelect.value).id;
@@ -199,6 +202,7 @@ export class AnalysisView {
       this.progress.hidden = true;
       this.analyzeAllButton.disabled = false;
       this.analysisLoading = false;
+      this.updateSaveAnalysisButton();
     }
   }
 
@@ -236,6 +240,13 @@ export class AnalysisView {
       this.title = options.title ?? timeline.title;
       this.analyses = new Array(timeline.positions.length).fill(null);
       this.qualities = new Array(timeline.moves.length).fill(null);
+      const saved = options.record?.analysis
+        ? restoreAnalysisSnapshot(options.record.analysis, timeline.positions.length, timeline.moves.length)
+        : null;
+      if (saved) {
+        this.analyses = saved.analyses;
+        this.qualities = saved.qualities;
+      }
       this.currentIndex = 0;
       this.selectedMoveIndex = null;
       this.currentAnalysis = null;
@@ -249,13 +260,17 @@ export class AnalysisView {
       this.stopPlayback({ request: false });
       this.stopDemoPlayback();
       this.removeDemoBanner();
-      this.depthKey = getSettings().analysisDepth ?? 'balanced';
+      this.depthKey = saved && DEPTH_PROFILES[saved.depthKey]
+        ? saved.depthKey
+        : (getSettings().analysisDepth ?? 'balanced');
+      this.currentAnalysis = this.analyses[0] ?? null;
       this.depthSelect.value = this.depthKey;
       this.showEmpty(false);
       this.setTab('report');
       this.renderAll();
       this.updateDepthLabels();
       this.drawGraph();
+      this.updateSaveAnalysisButton();
       if (this.viewActive) this.requestScene({ immediate: true });
     } catch (error) {
       console.error(error);
@@ -1004,6 +1019,7 @@ export class AnalysisView {
     this.tryClassify(index - 1);
     this.tryClassify(index);
     this.drawGraph();
+    this.updateSaveAnalysisButton();
     if (this.activeTab === 'report') this.renderReport();
     if (this.activeTab === 'coach') this.renderCoach();
     this.renderMoveList();
@@ -1087,6 +1103,7 @@ export class AnalysisView {
     this.renderEnginePanel();
     await this.analyzeIndex(index, { priority: 12 });
     this.analysisLoading = false;
+    this.updateSaveAnalysisButton();
     this.renderEnginePanel();
   }
 
@@ -1097,6 +1114,7 @@ export class AnalysisView {
     const token = ++this.scanToken;
     this.scan = { running: true, cancelled: false };
     this.analyzeAllButton.disabled = true;
+    this.updateSaveAnalysisButton();
     this.progress.hidden = false;
     this.progressBar.style.width = '0%';
     this.setTab('report');
@@ -1140,6 +1158,7 @@ export class AnalysisView {
         for (let moveIndex = 0; moveIndex < this.timeline.moves.length; moveIndex += 1) {
           this.tryClassify(moveIndex);
         }
+        this.updateSaveAnalysisButton();
         if (!this.scan.cancelled) {
           this.renderReport();
           this.renderMoveList();
@@ -1156,6 +1175,31 @@ export class AnalysisView {
 
   stopFullAnalysis() {
     this.scan.cancelled = true;
+  }
+
+  updateSaveAnalysisButton() {
+    if (!this.saveAnalysisButton) return;
+    const hasAnalysis = Boolean(this.timeline) && !this.scan.running && this.analyses.some(Boolean);
+    this.saveAnalysisButton.disabled = !hasAnalysis;
+    this.saveAnalysisButton.classList.toggle('is-saved', Boolean(this.record?.analysis));
+  }
+
+  saveAnalysis() {
+    if (!this.timeline || this.scan.running || !this.analyses.some(Boolean)) return;
+    const snapshot = buildAnalysisSnapshot(this.analyses, this.qualities, this.depthKey);
+    const saved = this.app.saveAnalysis({
+      pgn: this.pgn,
+      title: this.title,
+      record: this.record,
+      snapshot,
+    });
+    if (!saved) {
+      showToast(t('analysis.saveAnalysisFailed'), 'error');
+      return;
+    }
+    this.record = saved;
+    this.updateSaveAnalysisButton();
+    showToast(t('analysis.analysisSaved'), 'success');
   }
 
   drawGraph() {

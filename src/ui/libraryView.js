@@ -130,7 +130,8 @@ export class LibraryView {
 
   buildCard(record) {
     const card = document.createElement('article');
-    card.className = 'game-card';
+    const hasTitle = Boolean(String(record.title ?? '').trim());
+    card.className = `game-card${hasTitle ? ' is-titled' : ''}`;
     card.dataset.gameId = record.id;
     const result = recordResultInfo(record);
     const moves = record.moves ?? 0;
@@ -146,8 +147,7 @@ export class LibraryView {
     card.innerHTML = `
       <div class="game-card-top">
         <div class="game-card-title">
-          <strong>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</strong>
-          <small>${escape(record.title || '')}</small>
+          ${hasTitle ? `<span class="game-title-eyebrow">${icon('book')}${t('library.titledBadge')}</span><strong class="game-title-main">${escape(record.title)}</strong><small>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</small>` : `<strong>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</strong>`}
         </div>
         <span class="result-badge ${result.kind}">${t(result.textKey)}</span>
       </div>

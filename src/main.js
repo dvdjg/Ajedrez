@@ -88,11 +88,13 @@ class App {
     setLanguage(this.settings.language, { silent: true });
     applyStaticTranslations(document);
     this.sound.setEnabled(this.settings.sound);
+    this.sound.setVolume(this.settings.soundVolume ?? 1);
     this.configureSpeech(this.settings);
     this.populateLanguageSelects();
     this.bindHeader();
     this.bindGlobalKeys();
     this.bindNavigation();
+    this.bindSoundWidget();
     this.buildViews();
     this.speech.onVoicesChanged = () => this.views.settings?.refreshSpeechVoices?.();
     const unlockSpeech = () => this.speech.piper.unlockAudio();
@@ -146,19 +148,24 @@ class App {
   }
 
   /** Comprueba version.json y, si hay una versión nueva, pregunta antes de recargar. */
-  async checkForUpdates() {
-    if (this.updatePromptOpen || !getSettings().checkUpdates) return;
+  async checkForUpdates({ manual = false } = {}) {
+    if (this.updatePromptOpen) return;
+    if (!manual && !getSettings().checkUpdates) return;
     const local = document.querySelector('meta[name="ajedrez-version"]')?.content;
     if (!local) return;
+    if (manual) showToast(t('app.checkingUpdates'), 'info', 1500);
     try {
       const response = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!response.ok) return;
+      if (!response.ok) throw new Error(String(response.status));
       const data = await response.json();
       const remote = String(data?.version ?? '').trim();
-      if (!remote || remote === local || remote === this.updateDismissed) return;
+      if (!remote || remote === local || remote === this.updateDismissed) {
+        if (manual) showToast(t('app.noUpdates'), 'info', 2200);
+        return;
+      }
       this.promptUpdate(remote, local);
     } catch {
-      // Sin red o sin version.json: no se interrumpe la app.
+      if (manual) showToast(t('app.updateCheckError'), 'error', 3000);
     }
   }
 
@@ -230,10 +237,53 @@ class App {
       });
     });
     document.getElementById('help-button').addEventListener('click', () => this.showHelp());
-    document.getElementById('sound-toggle').addEventListener('click', () => {
-      this.updateSetting({ sound: !this.settings.sound });
-      showToast(t(this.settings.sound ? 'toast.soundOn' : 'toast.soundOff'), 'info', 1800);
+  }
+
+  bindSoundWidget() {
+    const button = document.getElementById('sound-toggle');
+    const panel = document.getElementById('sound-panel');
+    const enabled = document.getElementById('sound-enabled');
+    const range = document.getElementById('sound-volume');
+    const output = document.getElementById('sound-volume-value');
+    if (!button || !panel || !enabled || !range || !output) return;
+    this.soundWidget = { button, panel, enabled, range, output };
+    const setOpen = (open) => {
+      panel.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+    };
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setOpen(panel.hidden);
     });
+    document.addEventListener('pointerdown', (event) => {
+      if (!panel.hidden && !event.target.closest('#sound-widget')) setOpen(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !panel.hidden) {
+        setOpen(false);
+        button.focus();
+      }
+    });
+    enabled.addEventListener('change', () => {
+      this.updateSetting({ sound: enabled.checked });
+      showToast(t(enabled.checked ? 'toast.soundOn' : 'toast.soundOff'), 'info', 1800);
+    });
+    range.addEventListener('input', () => {
+      const percent = Number(range.value);
+      output.textContent = `${percent}%`;
+      this.sound.setVolume(percent / 100);
+      this.renderSoundIcon();
+    });
+    range.addEventListener('change', () => {
+      this.updateSetting({ soundVolume: Number(range.value) / 100 });
+    });
+  }
+
+  renderSoundIcon() {
+    const button = document.getElementById('sound-toggle');
+    if (!button) return;
+    const active = this.settings.sound && this.sound.volume > 0;
+    button.innerHTML = `<svg class="ic"><use href="#i-${active ? 'volume' : 'volume-x'}"></use></svg>`;
   }
 
   bindHeader() {
@@ -262,9 +312,18 @@ class App {
     document.querySelectorAll('[data-language-select]').forEach((select) => {
       if (select.value !== this.settings.language) select.value = this.settings.language;
     });
+    this.renderSoundIcon();
     const soundButton = document.getElementById('sound-toggle');
-    soundButton.innerHTML = `<svg class="ic"><use href="#i-${this.settings.sound ? 'volume' : 'volume-x'}"></use></svg>`;
-    soundButton.setAttribute('aria-label', t(this.settings.sound ? 'nav.soundOn' : 'nav.soundOff'));
+    if (soundButton) {
+      soundButton.setAttribute('aria-label', t('nav.soundSettings'));
+      soundButton.setAttribute('aria-expanded', String(!document.getElementById('sound-panel')?.hidden));
+    }
+    if (this.soundWidget) {
+      const percent = Math.round((this.settings.soundVolume ?? 1) * 100);
+      this.soundWidget.enabled.checked = Boolean(this.settings.sound);
+      this.soundWidget.range.value = String(percent);
+      this.soundWidget.output.textContent = `${percent}%`;
+    }
   }
 
   updateSetting(patch) {
@@ -276,6 +335,7 @@ class App {
     this.settings = settings;
     this.lastLanguage = settings.language;
     this.sound.setEnabled(settings.sound);
+    this.sound.setVolume(settings.soundVolume ?? 1);
     this.configureSpeech(settings);
     this.views.game?.renderTutorAvatar?.();
     this.applyHeaderState();
@@ -434,6 +494,29 @@ class App {
     await this.views.game.resume(record);
   }
 
+  async closeActiveGame(outcome = 'save') {
+    const game = this.activeGame;
+    if (!game) return false;
+    window.clearTimeout(this.sessionTimer);
+    this.sessionTimer = null;
+    if (outcome === 'lose') {
+      const winner = game.playerColor === 'w' ? 'b' : 'w';
+      game.end(winner, 'abandonment');
+      this.autoSaveGame(game);
+    } else {
+      const record = this.saveGame(game, game.title || undefined);
+      if (!record) return false;
+    }
+    this.activeGame = null;
+    this.sessionRecord = null;
+    clearSession();
+    this.views.game?.closeCurrent?.();
+    this.views.library?.refresh?.();
+    this.views.home?.refresh?.();
+    await this.navigate('home');
+    return true;
+  }
+
   openAnalysisGame(game, title = '', options = {}) {
     if (!game) return;
     this.views.analysis.loadPgn(game.toPgn(), { title: title || game.title, tutorProfile: game.tutorProfile });
@@ -471,9 +554,10 @@ class App {
   }
 
   saveSessionFor(game) {
-    if (!game) return;
+    if (!game || game !== this.activeGame) return;
     window.clearTimeout(this.sessionTimer);
     this.sessionTimer = window.setTimeout(() => {
+      if (game !== this.activeGame) return;
       const record = game.toRecord();
       saveSession(record);
       this.sessionRecord = record;
@@ -515,11 +599,56 @@ class App {
     return saved ? record : null;
   }
 
+  saveAnalysis({ pgn, title = '', record = null, snapshot = null } = {}) {
+    if (!pgn || !snapshot) return null;
+    const normalizedPgn = String(pgn).trim();
+    let target = record ? { ...record } : null;
+    if (this.activeGame) {
+      let activePgn = '';
+      try {
+        activePgn = this.activeGame.toPgn().trim();
+      } catch {
+        activePgn = '';
+      }
+      if (activePgn === normalizedPgn) {
+        const activeRecord = this.activeGame.toRecord();
+        target = target ? { ...activeRecord, ...target } : activeRecord;
+        if (title) target.title = title;
+      }
+    }
+    if (!target) {
+      const found = listGames().find((item) => String(item.pgn ?? '').trim() === normalizedPgn);
+      if (found) target = { ...found };
+    }
+    if (!target) {
+      const game = Game.fromPgn(pgn, { mode: 'analysis', playerColor: null });
+      target = game.toRecord();
+      if (title) target.title = title;
+    }
+    target.analysis = snapshot;
+    target.updatedAt = Date.now();
+    saveGameRecord(target);
+    if (this.sessionRecord?.id === target.id) {
+      this.sessionRecord = { ...this.sessionRecord, analysis: snapshot, updatedAt: target.updatedAt };
+      saveSession(this.sessionRecord);
+    }
+    const stored = listGames().find((item) => item.id === target.id) ?? null;
+    this.views.library?.refresh?.();
+    this.views.home?.refresh?.();
+    this.views.home?.refreshContinue?.();
+    return stored;
+  }
+
   deleteGame(id) {
     const games = listGames();
     const remaining = games.filter((game) => game.id !== id);
     clearGameRecords();
     for (const game of remaining) saveGameRecord(game);
+    if (this.activeGame?.id === id) {
+      this.activeGame = null;
+      window.clearTimeout(this.sessionTimer);
+      this.sessionTimer = null;
+    }
     if (this.sessionRecord?.id === id) {
       clearSession();
       this.sessionRecord = null;
@@ -663,6 +792,7 @@ class App {
   showLicenses() {
     const body = `
       <div class="license-list">
+        <p class="license-author">${escapeHtml(t('settings.licenseAuthor'))}</p>
         <p>${t('settings.licenseIntro')}</p>
         <ul>
           <li>${t('settings.licenseStockfish')}</li>
@@ -752,8 +882,12 @@ class App {
   }
 
   clearSavedGames() {
-    clearGameRecords();
+    window.clearTimeout(this.sessionTimer);
+    this.sessionTimer = null;
+    this.activeGame = null;
     this.sessionRecord = null;
+    this.views.game?.stopTimer?.();
+    clearGameRecords();
     clearSession();
     this.views.library?.refresh?.();
     this.views.home?.refresh?.();
