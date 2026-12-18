@@ -8,6 +8,7 @@
 
 import { LobbyHub } from '../../../server/lobbyHub.js';
 import { tournamentsApi } from './tournaments.js';
+import { adminFeedbackApi, feedbackApi } from './feedback.js';
 
 const HUB_NAME = 'global';
 
@@ -145,6 +146,17 @@ export default {
     }
     if (url.pathname === '/api/error-report') {
       return errorReportApi(request, env);
+    }
+    if (url.pathname === '/api/feedback' || url.pathname === '/api/feedback/mine') {
+      return feedbackApi(request, env, url);
+    }
+    if (url.pathname.startsWith('/api/admin/feedback')) {
+      return adminFeedbackApi(request, env, url);
+    }
+    if (url.pathname === '/admin/feedback' || url.pathname === '/admin/feedback/') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method-not-allowed' }, 405);
+      const assetRequest = new Request(new URL('/admin/feedback.html', url), { method: request.method });
+      return env.ASSETS.fetch(assetRequest);
     }
     if (url.pathname === '/api/server-info') {
       return json({

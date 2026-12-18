@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ajedrez · Feedback (administración)</title>
+  <link rel="stylesheet" href="/admin/feedback.css">
+</head>
+<body>
+  <main class="admin-shell">
+    <header class="admin-header">
+      <div>
+        <span class="eyebrow">Ajedrez · Panel privado</span>
+        <h1>Sugerencias y comentarios</h1>
+        <p class="muted">Lee, responde y organiza los mensajes enviados desde la app.</p>
+      </div>
+      <button class="btn ghost" type="button" id="logout-button" hidden>Cerrar sesión</button>
+    </header>
+
+    <section class="card login-card" id="login-view">
+      <h2>Acceso de administración</h2>
+      <p class="muted">Introduce la clave <code>ADMIN_TOKEN</code> configurada en el Worker. Solo se guarda durante esta pestaña.</p>
+      <form id="login-form" class="login-form">
+        <label for="admin-token">Clave de administración</label>
+        <div class="login-row">
+          <input type="password" id="admin-token" autocomplete="current-password" required>
+          <button class="btn primary" type="submit" id="login-submit">Entrar</button>
+        </div>
+        <p class="status error" id="login-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section id="panel-view" hidden>
+      <div class="toolbar">
+        <input type="search" id="filter-q" placeholder="Buscar por nick o texto…" aria-label="Buscar feedback">
+        <select id="filter-status" aria-label="Filtrar por estado">
+          <option value="">Todos los estados</option>
+          <option value="received">Recibidos</option>
+          <option value="reviewing">En revisión</option>
+          <option value="answered">Respondidos</option>
+          <option value="closed">Cerrados</option>
+        </select>
+        <select id="filter-category" aria-label="Filtrar por categoría">
+          <option value="">Todas las categorías</option>
+          <option value="suggestion">Sugerencias</option>
+          <option value="bug">Errores</option>
+          <option value="other">Otros</option>
+        </select>
+        <button class="btn" type="button" id="refresh-button">Actualizar</button>
+        <span class="total" id="feedback-total" aria-live="polite"></span>
+      </div>
+
+      <div class="admin-grid">
+        <section class="card list-panel" aria-label="Mensajes recibidos">
+          <div id="feedback-list" class="feedback-list"></div>
+        </section>
+        <section class="card detail-panel" aria-label="Detalle del mensaje">
+          <p class="empty" id="detail-empty">Selecciona un mensaje de la lista para leerlo y responder.</p>
+          <article id="detail" hidden>
+            <div class="detail-head">
+              <div>
+                <strong id="detail-nick"></strong>
+                <p class="muted small" id="detail-context"></p>
+              </div>
+              <span class="pill" id="detail-status"></span>
+            </div>
+            <div class="message-box" id="detail-message"></div>
+            <label for="reply-status">Estado</label>
+            <select id="reply-status">
+              <option value="received">Recibido</option>
+              <option value="reviewing">En revisión</option>
+              <option value="answered">Respondido</option>
+              <option value="closed">Cerrado</option>
+            </select>
+            <label for="reply-text">Respuesta visible para el remitente</label>
+            <textarea id="reply-text" rows="7" maxlength="3000" placeholder="Escribe aquí la respuesta…"></textarea>
+            <div class="detail-actions">
+              <button class="btn primary" type="button" id="save-reply">Guardar respuesta</button>
+              <span class="status" id="save-status" role="status"></span>
+            </div>
+          </article>
+        </section>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/admin/feedback.js"></script>
+</body>
+</html>

@@ -96,3 +96,23 @@ CREATE TABLE IF NOT EXISTS error_reports (
   details_json TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_error_reports_created ON error_reports(created_at);
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  nickname TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'suggestion',
+  message TEXT NOT NULL,
+  page TEXT NOT NULL DEFAULT '',
+  app_version TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'received',
+  admin_reply TEXT NOT NULL DEFAULT '',
+  replied_at INTEGER,
+  client_token_hash TEXT NOT NULL,
+  ip_hash TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at);
+CREATE INDEX IF NOT EXISTS idx_feedback_token ON feedback(client_token_hash, created_at);
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status, created_at);

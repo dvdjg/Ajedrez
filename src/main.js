@@ -40,6 +40,7 @@ import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
 import { SpeechPlayer } from './ui/speech.js';
 import { showErrorReportDialog } from './ui/errorReportView.js';
+import { openFeedbackDialog } from './ui/feedbackView.js';
 import { HomeView } from './ui/homeView.js';
 import { GameView } from './ui/gameView.js';
 import { AnalysisView } from './ui/analysisView.js';
@@ -793,7 +794,14 @@ class App {
         </ul></section>
       </div>
     `;
-    showModal({ title: t('help.title'), body, actions: [{ label: t('help.close'), variant: 'btn-primary', close: true }] });
+    showModal({
+      title: t('help.title'),
+      body,
+      actions: [
+        { label: `${icon('edit')}${t('feedback.helpAction')}`, variant: 'btn-secondary', onClick: () => openFeedbackDialog() },
+        { label: t('help.close'), variant: 'btn-primary', close: true },
+      ],
+    });
   }
 
   showLicenses() {

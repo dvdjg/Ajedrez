@@ -4948,3 +4948,27 @@ html[data-clock-design='minimal'] .clock-pill.is-low { color: var(--danger); }
 .error-report-status.is-error { color: var(--danger); }
 .error-report-issue { margin: 0; font-size: 0.78rem; }
 .error-report-issue a { color: var(--accent-ink); font-weight: 650; }
+
+/* Feedback y sugerencias */
+.modal-feedback { width: min(560px, 100%); }
+.modal-feedback-messages { width: min(640px, 100%); }
+.feedback-dialog { display: flex; flex-direction: column; gap: 6px; }
+.feedback-dialog .field-label { margin-top: 8px; }
+.feedback-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.feedback-status { margin: 4px 0 0; font-size: 0.82rem; line-height: 1.4; }
+.feedback-status.is-ok { color: var(--success); }
+.feedback-status.is-error { color: var(--danger); }
+.feedback-messages-list { display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow: auto; }
+.feedback-message-card { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.feedback-message-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.feedback-message-head strong { font-size: 0.86rem; }
+.feedback-state { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--muted); font-size: 0.68rem; font-weight: 700; }
+.feedback-state.is-received { background: var(--gold-soft); color: #6b4b18; }
+.feedback-state.is-reviewing { background: #e5eef7; color: #2c5879; }
+.feedback-state.is-answered { background: var(--accent-soft); color: var(--accent-ink); }
+.feedback-state.is-closed { background: #eceae6; color: #5e655f; }
+.feedback-message-text { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.feedback-reply { margin-top: 8px; padding: 9px 11px; border-left: 3px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
+.feedback-reply.is-pending { border-left-color: var(--line-strong); background: var(--surface-3); color: var(--muted); }
+.feedback-reply strong { display: block; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.feedback-reply p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }

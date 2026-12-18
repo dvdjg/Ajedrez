@@ -13,7 +13,7 @@ import { injectRuntimeConfig } from '../../tools/config-injection.mjs';
 
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const output = resolve(fileURLToPath(new URL('./public', import.meta.url)));
-const entries = ['index.html', 'src', 'assets', 'vendor', 'manifest.webmanifest', 'sw.js', 'offline-assets.json', 'version.json', 'LICENSE'];
+const entries = ['index.html', 'src', 'assets', 'vendor', 'admin', 'manifest.webmanifest', 'sw.js', 'offline-assets.json', 'version.json', 'LICENSE'];
 // Workers Assets limita a 25 MiB por archivo: los modelos Piper y el servidor ws no se suben.
 const excluded = new Set([
   resolve(root, 'assets/piper'),
