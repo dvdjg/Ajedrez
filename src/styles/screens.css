@@ -5048,3 +5048,34 @@ html[data-clock-design='minimal'] .clock-pill.is-low { color: var(--danger); }
 .game-book-score-black { background: #2f3b33; }
 .game-book-meta, .game-book-opening { color: var(--muted); font-size: 0.66rem; line-height: 1.35; }
 .game-book-play { flex: 0 0 auto; min-height: 30px; padding: 0 8px; }
+
+/* Repertorio y repetición espaciada */
+.explorer-repertoire-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.modal-repertoire { width: min(920px, 100%); }
+.repertoire-save-dialog { display: flex; flex-direction: column; gap: 7px; }
+.repertoire-line-preview { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink-soft); font-weight: 650; overflow-wrap: anywhere; }
+.repertoire-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.repertoire-summary p { margin: 0; }
+.repertoire-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 12px; text-align: center; }
+.repertoire-list { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto; }
+.repertoire-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); min-width: 0; }
+.repertoire-item-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.repertoire-item-main strong { font-size: 0.86rem; overflow-wrap: anywhere; }
+.repertoire-item-main small { color: var(--muted); font-size: 0.68rem; overflow-wrap: anywhere; }
+.repertoire-due { color: var(--muted); font-size: 0.68rem; }
+.repertoire-due.is-due { color: var(--accent-ink); font-weight: 700; }
+.repertoire-item-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.repertoire-practice-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.repertoire-practice-head strong { flex: 1; min-width: 120px; font-size: 0.95rem; overflow-wrap: anywhere; }
+.repertoire-practice-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 0.7fr); gap: 16px; align-items: start; }
+.repertoire-board-wrap { width: 100%; max-width: 480px; margin: 0 auto; }
+.repertoire-practice-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.repertoire-prompt { margin: 0; font-weight: 700; line-height: 1.45; }
+.repertoire-rating { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.repertoire-rating p { margin: 0 0 8px; }
+@media (max-width: 720px) {
+  .repertoire-practice-grid { grid-template-columns: minmax(0, 1fr); }
+  .repertoire-board-wrap { max-width: 380px; }
+  .repertoire-item { align-items: flex-start; flex-direction: column; }
+  .repertoire-item-actions { width: 100%; justify-content: flex-end; }
+}

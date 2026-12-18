@@ -13,6 +13,8 @@ import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { getLanguage, piece, t } from '../core/i18n/index.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
+import { getDueRepertoire } from '../core/repertoire.js';
+import { openRepertoireDialog, openSaveRepertoireDialog } from './repertoireView.js';
 import { EvalBar, promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance, evalTextFromAnalysis } from './render.js';
@@ -35,6 +37,9 @@ export class ExplorerView {
     this.engineLinesEl = document.getElementById('explorer-engine-lines');
     this.evalSummaryEl = document.getElementById('explorer-eval-summary');
     this.gamesEl = document.getElementById('explorer-games');
+    this.saveLineButton = document.getElementById('explorer-save-line');
+    this.repertoireButton = document.getElementById('explorer-open-repertoire');
+    this.repertoireDue = document.getElementById('explorer-repertoire-due');
     this.tutorEl = document.getElementById('explorer-tutor');
     this.chess = new Chess();
     this.stack = [];
@@ -69,6 +74,10 @@ export class ExplorerView {
     document.getElementById('explorer-play-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
     document.getElementById('explorer-listen').addEventListener('click', () => this.listen());
     this.evaluateButton.addEventListener('click', () => this.evaluatePosition());
+    this.saveLineButton.addEventListener('click', () => this.saveLine());
+    this.repertoireButton.addEventListener('click', () => {
+      openRepertoireDialog({ onChange: () => this.updateRepertoireBadge() });
+    });
     this.movesEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-explorer-san]');
       if (button) this.playSan(button.dataset.explorerSan);
@@ -138,6 +147,7 @@ export class ExplorerView {
     this.renderTutor();
     this.renderPath();
     this.renderEvaluationUi();
+    this.updateRepertoireBadge();
     if (fetchStats) this.loadExplorer();
     else this.renderExplorer();
   }
@@ -164,6 +174,30 @@ export class ExplorerView {
       button.dataset.explorerPly = String(index + 1);
       button.textContent = `${Math.floor(index / 2) + 1}${item.color === 'w' ? '.' : '…'} ${item.san}`;
       this.pathEl.append(button);
+    });
+  }
+
+  updateRepertoireBadge() {
+    if (this.saveLineButton) this.saveLineButton.disabled = !this.stack.length;
+    if (this.repertoireDue) {
+      const due = getDueRepertoire().length;
+      this.repertoireDue.hidden = !due;
+      this.repertoireDue.textContent = String(due);
+    }
+  }
+
+  saveLine() {
+    if (!this.stack.length) return;
+    const moves = this.stack.map((item) => item.san);
+    const startFen = new Chess().fen();
+    const openingText = this.openingEl.textContent?.trim() ?? '';
+    const isGeneric = !openingText || openingText === t('explorer.position') || openingText === t('explorer.loading') || openingText === t('explorer.offline');
+    const name = isGeneric ? `${t('repertoire.unnamed')} ${moves.slice(0, 4).join(' ')}` : openingText;
+    openSaveRepertoireDialog({
+      name,
+      startFen,
+      moves,
+      onSaved: () => this.updateRepertoireBadge(),
     });
   }
 

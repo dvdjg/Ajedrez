@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.0.56">
+  <meta name="ajedrez-version" content="1.0.57">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -798,6 +798,10 @@
             <div class="explorer-moves explorer-tree" id="explorer-moves"></div>
             <div class="explorer-engine-lines" id="explorer-engine-lines" hidden></div>
             <div id="explorer-games" class="explorer-games" hidden></div>
+            <div class="explorer-repertoire-actions">
+              <button class="btn btn-secondary btn-sm" type="button" id="explorer-save-line" disabled><svg class="ic"><use href="#i-save"></use></svg><span data-i18n="repertoire.saveLine">Guardar línea</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="explorer-open-repertoire"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="repertoire.myRepertoire">Mi repertorio</span><span class="count-pill" id="explorer-repertoire-due" hidden>0</span></button>
+            </div>
           </section>
           <section class="card explorer-panel">
             <h3 data-i18n="explorer.tutorTitle">Tutor</h3>
@@ -1194,7 +1198,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.56</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.0.57</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

@@ -1,5 +1,5 @@
 {
-  "version": "bfd8ca153281",
+  "version": "bc15dd3ba935",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -148,6 +148,7 @@
     "src/core/openings.js",
     "src/core/profile.js",
     "src/core/quality.js",
+    "src/core/repertoire.js",
     "src/core/report.js",
     "src/core/rivals.js",
     "src/core/settings.js",
@@ -186,6 +187,7 @@
     "src/ui/piper.js",
     "src/ui/profileView.js",
     "src/ui/render.js",
+    "src/ui/repertoireView.js",
     "src/ui/rivalAvatar.js",
     "src/ui/settingsView.js",
     "src/ui/sounds.js",
