@@ -81,3 +81,18 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_profile ON notifications(profile_id, created_at);
+
+CREATE TABLE IF NOT EXISTS error_reports (
+  id TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  app_version TEXT,
+  context TEXT,
+  name TEXT,
+  message TEXT NOT NULL,
+  stack TEXT,
+  url TEXT,
+  platform TEXT,
+  language TEXT,
+  details_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_error_reports_created ON error_reports(created_at);

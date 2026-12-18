@@ -143,6 +143,9 @@ export default {
     if (url.pathname.startsWith('/api/notifications')) {
       return notificationsApi(request, env, url);
     }
+    if (url.pathname === '/api/error-report') {
+      return errorReportApi(request, env);
+    }
     if (url.pathname === '/api/server-info') {
       return json({
         online: true,
@@ -156,6 +159,62 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+
+function clipText(value, maxLength) {
+  return String(value ?? '').trim().slice(0, maxLength);
+}
+
+async function errorReportApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
+  if (request.method !== 'POST') return json({ error: 'method-not-allowed' }, 405);
+  if (!env.DB) return json({ error: 'db-unavailable' }, 503);
+  try {
+    const raw = await request.text();
+    if (raw.length > 20000) return json({ error: 'payload-too-large' }, 413);
+    let body;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return json({ error: 'invalid-json' }, 400);
+    }
+    const message = clipText(body?.message, 2000);
+    if (!message) return json({ error: 'message-required' }, 400);
+    const context = clipText(body?.context, 200);
+    const name = clipText(body?.name, 80);
+    const stack = clipText(body?.stack, 8000);
+    const version = clipText(body?.version, 40);
+    const url = clipText(body?.url, 500);
+    const platform = clipText(body?.platform, 200);
+    const language = clipText(body?.language, 20);
+    const reportId = typeof body?.id === 'string' && /^[a-zA-Z0-9_-]{4,80}$/.test(body.id)
+      ? body.id
+      : `err-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const details = JSON.stringify(body ?? {}).slice(0, 12000);
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS error_reports (
+        id TEXT PRIMARY KEY,
+        created_at INTEGER NOT NULL,
+        app_version TEXT,
+        context TEXT,
+        name TEXT,
+        message TEXT NOT NULL,
+        stack TEXT,
+        url TEXT,
+        platform TEXT,
+        language TEXT,
+        details_json TEXT NOT NULL DEFAULT '{}'
+      )`,
+    ).run();
+    await env.DB.prepare(
+      `INSERT INTO error_reports (id, created_at, app_version, context, name, message, stack, url, platform, language, details_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(reportId, Date.now(), version, context, name, message, stack, url, platform, language, details).run();
+    return json({ ok: true, id: reportId }, 201);
+  } catch (error) {
+    console.error('error-report failed', error);
+    return json({ error: 'server-error' }, 500);
+  }
+}
 
 function json(value, status = 200) {
   return new Response(JSON.stringify(value), {

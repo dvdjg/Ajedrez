@@ -39,6 +39,7 @@ import { isNewerVersion, resolveUpdateUrl } from './core/updateCheck.js';
 import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
 import { SpeechPlayer } from './ui/speech.js';
+import { showErrorReportDialog } from './ui/errorReportView.js';
 import { HomeView } from './ui/homeView.js';
 import { GameView } from './ui/gameView.js';
 import { AnalysisView } from './ui/analysisView.js';
@@ -920,10 +921,40 @@ function modalIsOpen() {
   return Boolean(document.querySelector('.modal-backdrop.visible'));
 }
 
+let errorDialogOpen = false;
+
+function isIgnorableRuntimeError(error) {
+  const message = String(error?.message ?? error ?? '');
+  return /ResizeObserver loop|AbortError|NS_BINDING_ABORTED|The user aborted a request|Script error\./i.test(message);
+}
+
+function reportApplicationError(error, context, title) {
+  if (errorDialogOpen || isIgnorableRuntimeError(error)) return;
+  errorDialogOpen = true;
+  const normalized = error instanceof Error ? error : new Error(String(error ?? 'Error'));
+  showErrorReportDialog(normalized, {
+    context,
+    title,
+    onClose: () => {
+      errorDialogOpen = false;
+    },
+  });
+}
+
+window.addEventListener('error', (event) => {
+  if (!event.error) return;
+  reportApplicationError(event.error, t('errors.runtimeContext'), t('errors.runtimeTitle'));
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event.reason instanceof Error ? event.reason : new Error(String(event.reason ?? 'Error'));
+  reportApplicationError(reason, t('errors.runtimeContext'), t('errors.runtimeTitle'));
+});
+
 const app = new App();
 window.ajedrezApp = app;
 
 app.boot().catch((error) => {
   console.error(error);
-  showToast(t('common.error'), 'error', 6000);
+  reportApplicationError(error, t('errors.bootContext'), t('errors.bootTitle'));
 });

@@ -29,7 +29,7 @@ export class CatalogView {
     this.categoriesEl = document.getElementById('catalog-categories');
     this.itemsEl = document.getElementById('catalog-items');
     this.boardEl = document.getElementById('catalog-board');
-    this.catalogLayout = document.getElementById('catalog-layout');
+    this.catalogLayout = document.getElementById('catalog-layout') ?? document.querySelector('#screen-catalog .catalog-layout');
     this.lessonsLayout = document.getElementById('catalog-lessons-layout');
     this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
@@ -55,7 +55,7 @@ export class CatalogView {
       onSelect: (square) => this.handleChallengeSelect(square),
       onMove: (move) => this.handleChallengeMove(move),
     });
-    this.lessonsView = new LessonsView(app);
+    this.lessonsView = this.lessonsLayout ? new LessonsView(app) : null;
     this.applyAppearance();
     this.bind();
   }
@@ -86,28 +86,28 @@ export class CatalogView {
 
   activate() {
     this.applyAppearance();
-    this.lessonsView.applyAppearance();
+    this.lessonsView?.applyAppearance();
     this.renderCategories();
-    if (this.categoryId === LESSONS_CATEGORY_ID) {
-      this.catalogLayout.hidden = true;
+    if (this.categoryId === LESSONS_CATEGORY_ID && this.lessonsView) {
+      if (this.catalogLayout) this.catalogLayout.hidden = true;
       this.lessonsLayout.hidden = false;
       this.lessonsView.activate();
       return;
     }
-    this.catalogLayout.hidden = false;
-    this.lessonsLayout.hidden = true;
+    if (this.catalogLayout) this.catalogLayout.hidden = false;
+    if (this.lessonsLayout) this.lessonsLayout.hidden = true;
     this.selectFirstItem();
   }
 
   deactivate() {
     this.pause();
-    this.lessonsView.deactivate();
+    this.lessonsView?.deactivate?.();
     this.app.speech?.cancel?.();
   }
 
   refresh() {
     this.applyAppearance();
-    if (this.categoryId === LESSONS_CATEGORY_ID) {
+    if (this.categoryId === LESSONS_CATEGORY_ID && this.lessonsView) {
       this.lessonsView.refresh();
       return;
     }
@@ -116,7 +116,7 @@ export class CatalogView {
 
   refreshLanguage() {
     this.applyAppearance();
-    this.lessonsView.refreshLanguage();
+    this.lessonsView?.refreshLanguage?.();
     this.renderCategories();
     if (this.categoryId === LESSONS_CATEGORY_ID) return;
     this.renderItems();
@@ -125,7 +125,7 @@ export class CatalogView {
 
   refreshAppearance() {
     this.applyAppearance();
-    this.lessonsView.refreshAppearance();
+    this.lessonsView?.refreshAppearance?.();
   }
 
   applyAppearance() {
@@ -134,20 +134,21 @@ export class CatalogView {
 
   selectCategory(id) {
     this.pause();
-    this.lessonsView.pause();
-    this.lessonsView.stopSpeech();
+    this.lessonsView?.pause?.();
+    this.lessonsView?.stopSpeech?.();
     this.categoryId = id === LESSONS_CATEGORY_ID ? LESSONS_CATEGORY_ID : (CATALOG_CATEGORIES.some((category) => category.id === id) ? id : CATALOG_CATEGORIES[0].id);
+    if (this.categoryId === LESSONS_CATEGORY_ID && !this.lessonsView) this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
     this.renderCategories();
     if (this.categoryId === LESSONS_CATEGORY_ID) {
-      this.catalogLayout.hidden = true;
+      if (this.catalogLayout) this.catalogLayout.hidden = true;
       this.lessonsLayout.hidden = false;
       this.lessonsView.activate();
       return;
     }
-    this.lessonsView.deactivate();
-    this.catalogLayout.hidden = false;
-    this.lessonsLayout.hidden = true;
+    this.lessonsView?.deactivate?.();
+    if (this.catalogLayout) this.catalogLayout.hidden = false;
+    if (this.lessonsLayout) this.lessonsLayout.hidden = true;
     this.selectFirstItem();
   }
 
