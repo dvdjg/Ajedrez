@@ -1,6 +1,6 @@
 {
   "name": "ajedrez-local",
-  "version": "1.0.59",
+  "version": "1.0.60",
   "private": true,
   "type": "module",
   "description": "Ajedrez para navegador con motor Stockfish WASM, tutor y análisis.",
@@ -12,7 +12,7 @@
     "build:android": "node tools/build-android.mjs",
     "build:android:full": "node tools/build-android.mjs --full",
     "lint": "eslint .",
-    "test:unit": "node --test tests/unit/game.test.mjs tests/unit/catalog.test.mjs tests/unit/catalog-notes.test.mjs tests/unit/rivals.test.mjs tests/unit/tutor-speech.test.mjs tests/unit/analysis-snapshot.test.mjs tests/unit/update-check.test.mjs tests/unit/error-report.test.mjs tests/unit/repertoire.test.mjs",
+    "test:unit": "node --test tests/unit/game.test.mjs tests/unit/catalog.test.mjs tests/unit/catalog-notes.test.mjs tests/unit/rivals.test.mjs tests/unit/tutor-speech.test.mjs tests/unit/analysis-snapshot.test.mjs tests/unit/update-check.test.mjs tests/unit/error-report.test.mjs tests/unit/repertoire.test.mjs tests/unit/structure.test.mjs",
     "test:e2e": "playwright test",
     "test": "node tools/test-runner.mjs"
   },

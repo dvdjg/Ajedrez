@@ -8,11 +8,13 @@
 
 export const DEFAULT_PUBLIC_URL = 'https://dvdjg.github.io/Ajedrez/';
 
+/** Extrae los componentes numéricos principales de una versión semántica. */
 export function parseVersion(value) {
   const match = String(value ?? '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)/);
   return match ? match.slice(1).map(Number) : null;
 }
 
+/** Devuelve `true` solo si la versión remota es estrictamente más nueva. */
 export function isNewerVersion(remote, local) {
   const next = parseVersion(remote);
   const current = parseVersion(local);
@@ -23,6 +25,11 @@ export function isNewerVersion(remote, local) {
   return false;
 }
 
+/**
+ * Resuelve la URL de `version.json`: mismo origen en web y servidor público en apps nativas.
+ * @param {{publicUrl?: string, native?: boolean, baseUrl?: string}} options
+ * @returns {string} URL absoluta o relativa de `version.json`.
+ */
 export function resolveUpdateUrl({ publicUrl = '', native = false, baseUrl = '' } = {}) {
   const configured = String(publicUrl ?? '').trim();
   const base = String(native ? (configured || DEFAULT_PUBLIC_URL) : (baseUrl || configured || DEFAULT_PUBLIC_URL)).trim();

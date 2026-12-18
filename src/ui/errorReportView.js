@@ -17,6 +17,12 @@ import {
 } from '../core/errorReport.js';
 import { icon, showModal, showToast } from './components.js';
 
+/**
+ * Muestra el informe técnico de un error y ofrece enviarlo, copiarlo, descargarlo o abrir una incidencia.
+ * @param {unknown} error Error capturado.
+ * @param {{context?: string, title?: string|false, remember?: boolean}} options Contexto visible y control del buffer.
+ * @returns {object} Modal creado.
+ */
 export function showErrorReportDialog(error, options = {}) {
   const context = options.context || t('errors.runtimeContext');
   if (options.remember !== false) rememberError(error, context);

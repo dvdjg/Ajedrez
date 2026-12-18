@@ -5,22 +5,14 @@
  * @usedBy App, feedbackView y pruebas.
  */
 
+import { resolveHubBase } from './hub.js';
+
 const TOKEN_KEY = 'ajedrez.feedback.token';
 
 export const FEEDBACK_CATEGORIES = ['suggestion', 'bug', 'other'];
 
-function feedbackApiBase() {
-  const configured = window.AJEDREZ_HUB_URL || document.querySelector('meta[name="ajedrez-hub-url"]')?.content;
-  let base = configured || window.location.origin;
-  try {
-    const url = new URL(base, window.location.href);
-    if (url.protocol === 'ws:') url.protocol = 'http:';
-    if (url.protocol === 'wss:') url.protocol = 'https:';
-    base = url.origin;
-  } catch {}
-  return base.replace(/\/$/, '');
-}
 
+/** Devuelve el token anónimo local del dispositivo y lo crea si no existe. */
 export function ensureFeedbackToken() {
   let token = '';
   try {
@@ -42,7 +34,7 @@ async function feedbackRequest(path, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch(`${feedbackApiBase()}${path}`, {
+    const response = await fetch(`${resolveHubBase()}${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
@@ -65,6 +57,11 @@ async function feedbackRequest(path, options = {}) {
   }
 }
 
+/**
+ * Envía una sugerencia o comentario a la API de feedback.
+ * @param {{nickname: string, category: string, message: string, page?: string, version?: string, language?: string, website?: string}} payload
+ * @returns {Promise<object>} Confirmación del servidor.
+ */
 export function submitFeedback({ nickname, category, message, page = '', version = '', language = '', website = '' }) {
   return feedbackRequest('/api/feedback', {
     method: 'POST',
@@ -72,6 +69,7 @@ export function submitFeedback({ nickname, category, message, page = '', version
   });
 }
 
+/** Recupera los mensajes y respuestas asociados al token de este dispositivo. */
 export async function fetchMyFeedback() {
   const data = await feedbackRequest('/api/feedback/mine', { method: 'GET' });
   return Array.isArray(data.items) ? data.items : [];

@@ -19,6 +19,7 @@ function categoryLabel(category) {
   return t(`feedback.cat_${category}`);
 }
 
+/** Abre el formulario para enviar una sugerencia o comentario con el token anónimo del dispositivo. */
 export function openFeedbackDialog() {
   const profile = loadProfile();
   const defaultNick = String(profile.displayName || profile.username || '').trim();
@@ -117,6 +118,7 @@ export function openFeedbackDialog() {
   });
 }
 
+/** Muestra los mensajes enviados desde este dispositivo y las respuestas del administrador. */
 export function openMyFeedbackDialog() {
   const body = document.createElement('div');
   body.className = 'feedback-dialog feedback-messages-dialog';

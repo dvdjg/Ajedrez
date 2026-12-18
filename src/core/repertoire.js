@@ -35,6 +35,7 @@ function normalizeEntry(raw) {
   };
 }
 
+/** Carga y normaliza las líneas guardadas en este dispositivo. */
 export function loadRepertoire() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
@@ -51,6 +52,10 @@ function writeRepertoire(lines) {
   } catch {}
 }
 
+/**
+ * Añade una línea al repertorio; si ya existe la misma FEN y secuencia devuelve la existente.
+ * @returns {{entry: object, duplicate: boolean}}
+ */
 export function addRepertoireLine({ name, startFen, moves }) {
   const cleanMoves = Array.isArray(moves) ? moves.map((move) => String(move ?? '').trim()).filter(Boolean) : [];
   const cleanFen = String(startFen ?? '').trim();
@@ -81,6 +86,7 @@ export function addRepertoireLine({ name, startFen, moves }) {
   return { entry, duplicate: false };
 }
 
+/** Elimina una línea por identificador y devuelve si se encontró. */
 export function removeRepertoireLine(id) {
   const lines = loadRepertoire();
   const next = lines.filter((entry) => entry.id !== id);
@@ -89,12 +95,20 @@ export function removeRepertoireLine(id) {
   return true;
 }
 
+/** Devuelve las líneas pendientes de repaso ordenadas por fecha de vencimiento. */
 export function getDueRepertoire(lines = loadRepertoire(), now = Date.now()) {
   return lines
     .filter((entry) => !Number.isFinite(entry.dueAt) || entry.dueAt <= now)
     .sort((a, b) => a.dueAt - b.dueAt);
 }
 
+/**
+ * Registra un repaso y reprograma la línea.
+ * @param {string} id Identificador de la línea.
+ * @param {'again'|'good'|'easy'} grade Resultado subjetivo del repaso.
+ * @param {number} now Marca temporal para programar el siguiente vencimiento.
+ * @returns {object|null}
+ */
 export function reviewRepertoireLine(id, grade = 'good', now = Date.now()) {
   const lines = loadRepertoire();
   const entry = lines.find((item) => item.id === id);

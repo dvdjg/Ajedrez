@@ -54,6 +54,13 @@ function loadFenIntoState(fen, squares, castling) {
   return parts[1] === 'b' ? 'b' : 'w';
 }
 
+/**
+ * Abre el editor visual de posiciones. Permite colocar o arrastrar piezas, cambiar turno y
+ * enroques, borrar fuera del tablero y devolver la FEN solo cuando `chess.js` puede cargarla.
+ * Se admiten posiciones no alcanzables legalmente (reyes adyacentes, varias damas, etc.);
+ * `chess.js` sigue rechazando las que no puede representar, como reyes ausentes o peones en la fila 1/8.
+ * @param {{fen?: string, applyLabel?: string|null, onApply?: Function|null, onPlay?: Function|null, onAnalyze?: Function|null}} options
+ */
 export function openBoardEditorDialog({
   fen = START_FEN,
   applyLabel = null,

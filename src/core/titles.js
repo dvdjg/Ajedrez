@@ -24,6 +24,11 @@ function looksGenerated(record) {
   return rest === time || rest.endsWith(` · ${time}`);
 }
 
+/**
+ * Indica si el título lo escribió el jugador y no es el título automático de versiones antiguas.
+ * @param {object} record Registro de biblioteca.
+ * @returns {boolean}
+ */
 export function hasCustomGameTitle(record) {
   const title = String(record?.title ?? '').trim();
   if (!title) return false;

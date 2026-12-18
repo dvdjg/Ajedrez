@@ -5,6 +5,8 @@
  * @usedBy ProfileView, CatalogView y HomeView.
  */
 
+import { resolveHubBase } from './hub.js';
+
 const PROFILE_KEY = 'ajedrez.profile.v1';
 const PROGRESS_KEY = 'ajedrez.progress.v1';
 
@@ -115,17 +117,6 @@ export function getAchievements(progress = loadProgress()) {
 }
 
 
-function profileApiBase() {
-  const configured = window.AJEDREZ_HUB_URL || document.querySelector('meta[name="ajedrez-hub-url"]')?.content;
-  let base = configured || window.location.origin;
-  try {
-    const url = new URL(base, window.location.href);
-    if (url.protocol === 'ws:') url.protocol = 'http:';
-    if (url.protocol === 'wss:') url.protocol = 'https:';
-    base = url.origin;
-  } catch {}
-  return base.replace(/\/$/, '');
-}
 
 export function ensureSyncToken(profile) {
   if (profile.syncToken) return profile.syncToken;
@@ -137,7 +128,7 @@ export function ensureSyncToken(profile) {
 
 export async function syncProfileToCloud(profile, progress = loadProgress()) {
   const token = ensureSyncToken(profile);
-  const response = await fetch(`${profileApiBase()}/api/profile/sync`, {
+  const response = await fetch(`${resolveHubBase()}/api/profile/sync`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -190,7 +181,7 @@ export function ensureRecoveryCode(profile) {
 export async function recoverCloudProfile({ username, recoveryCode }) {
   const profile = loadProfile();
   const newToken = ensureSyncToken({ syncToken: '' });
-  const response = await fetch(`${profileApiBase()}/api/profile/recover`, {
+  const response = await fetch(`${resolveHubBase()}/api/profile/recover`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, recoveryCode, newToken }),
@@ -233,7 +224,7 @@ export async function recoverCloudProfile({ username, recoveryCode }) {
 }
 
 export async function fetchCloudProfile(username) {
-  const response = await fetch(`${profileApiBase()}/api/profile/${encodeURIComponent(username)}`, { cache: 'no-store' });
+  const response = await fetch(`${resolveHubBase()}/api/profile/${encodeURIComponent(username)}`, { cache: 'no-store' });
   if (!response.ok) return null;
   const data = await response.json();
   return data.profile ?? null;
@@ -243,7 +234,7 @@ export async function fetchCloudProfile(username) {
 async function friendsFetch(path, options = {}) {
   const profile = loadProfile();
   if (!profile.syncToken) { const error = new Error('not-connected'); error.code = 'not-connected'; throw error; }
-  const response = await fetch(`${profileApiBase()}${path}`, {
+  const response = await fetch(`${resolveHubBase()}${path}`, {
     ...options,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${profile.syncToken}`, ...(options.headers ?? {}) },
   });

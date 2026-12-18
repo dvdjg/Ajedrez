@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { formatPercent, formatShare, friendlyMoveName } from '../../src/core/moveText.js';
+import { normalizeHubBase } from '../../src/core/hub.js';
+
+test('moveText genera etiquetas legibles y porcentajes coherentes', () => {
+  const translate = (key, params = {}) => `${key}:${params.piece ?? ''}:${params.square ?? ''}`;
+  assert.equal(friendlyMoveName('Nf6', translate), 'explorer.moveTo:Caballo:f6');
+  assert.equal(friendlyMoveName('exd5', translate), 'explorer.moveCapture:Peón:d5');
+  assert.equal(friendlyMoveName('O-O', translate), 'explorer.castleShort::');
+  assert.equal(formatPercent(1, 3), '33%');
+  assert.equal(formatPercent(0, 0), '0%');
+  assert.equal(formatShare(1, 1000), '<1%');
+  assert.equal(formatShare(600, 1000), '60%');
+});
+
+test('normalizeHubBase unifica orígenes HTTP y WebSocket', () => {
+  assert.equal(normalizeHubBase('wss://hub.example.test/ws', 'http://localhost:4173'), 'https://hub.example.test');
+  assert.equal(normalizeHubBase('ws://localhost:8787/ws', ''), 'http://localhost:8787');
+  assert.equal(normalizeHubBase('', 'https://example.test/path'), 'https://example.test');
+  assert.equal(normalizeHubBase('ruta-relativa', 'https://example.test/app'), 'https://example.test');
+});

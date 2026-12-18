@@ -7,9 +7,16 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { fetchOpeningExplorer } from '../core/lichess.js';
-import { piece, t } from '../core/i18n/index.js';
+import { t } from '../core/i18n/index.js';
+import { formatPercent, formatShare, friendlyMoveName } from '../core/moveText.js';
 
+/**
+ * Panel de la pestaña «Base» de una partida. Consulta la base de maestros de Lichess para la FEN
+ * actual, muestra porcentajes por jugada y permite previsualizar o jugar una respuesta sugerida.
+ * Mantiene un token de petición para descartar respuestas de posiciones anteriores.
+ */
 export class GameBookPanel {
+  /** @param {{game: object|null, playBookMove?: Function}} view Vista de partida propietaria. */
   constructor(view) {
     this.view = view;
     this.content = document.getElementById('game-book-content');
@@ -26,16 +33,19 @@ export class GameBookPanel {
     });
   }
 
+  /** Invalida las peticiones en curso incrementando el token de la instancia. */
   cancel() {
     this.token += 1;
   }
 
+  /** Cancela cargas pendientes y vacía el contenido de la pestaña. */
   clear() {
     this.cancel();
     this.selected = null;
     this.content?.replaceChildren();
   }
 
+  /** Sustituye el contenido por un mensaje de estado en texto plano. */
   message(text) {
     if (!this.content) return;
     const p = document.createElement('p');
@@ -44,6 +54,7 @@ export class GameBookPanel {
     this.content.replaceChildren(p);
   }
 
+  /** Carga las respuestas habituales para la posición actual si la partida sigue activa. */
   async load() {
     const game = this.view.game;
     if (!game || !this.content) return;
@@ -77,9 +88,9 @@ export class GameBookPanel {
       summary.className = 'field-help';
       summary.textContent = t('explorer.stats', {
         total: total.toLocaleString(locale),
-        white: pctBook(data.white, total),
-        draw: pctBook(data.draws, total),
-        black: pctBook(data.black, total),
+        white: formatPercent(data.white, total),
+        draw: formatPercent(data.draws, total),
+        black: formatPercent(data.black, total),
       });
       this.content.append(summary);
     }
@@ -98,7 +109,7 @@ export class GameBookPanel {
       const top = document.createElement('span');
       top.className = 'game-book-top';
       const name = document.createElement('strong');
-      name.textContent = bookMoveName(move.san);
+      name.textContent = friendlyMoveName(move.san);
       const san = document.createElement('span');
       san.className = 'game-book-san';
       san.textContent = move.san;
@@ -121,7 +132,7 @@ export class GameBookPanel {
       }
       const meta = document.createElement('span');
       meta.className = 'game-book-meta';
-      meta.textContent = `${moveTotal.toLocaleString(locale)} · ${pctBook(move.white, moveTotal)} / ${pctBook(move.draws, moveTotal)} / ${pctBook(move.black, moveTotal)}`;
+      meta.textContent = `${moveTotal.toLocaleString(locale)} · ${formatPercent(move.white, moveTotal)} / ${formatPercent(move.draws, moveTotal)} / ${formatPercent(move.black, moveTotal)}`;
       main.append(top, bar, scores, meta);
       if (move.opening?.name) {
         const opening = document.createElement('small');
@@ -142,6 +153,7 @@ export class GameBookPanel {
     }
   }
 
+  /** Indica si la jugada sugerida se puede aplicar ahora en la partida. */
   canPlay(san) {
     const game = this.view.game;
     if (!game || !game.isHumanTurn || game.isOver) return false;
@@ -154,6 +166,7 @@ export class GameBookPanel {
     }
   }
 
+  /** Muestra en el tablero la posición resultante de una respuesta sugerida. */
   preview(san) {
     const game = this.view.game;
     if (!game) return;
@@ -173,6 +186,7 @@ export class GameBookPanel {
     this.view.board.setArrows(this.view.arrows);
   }
 
+  /** Reproduce una respuesta sugerida en la partida cuando es legal en la posición actual. */
   play(san) {
     if (!this.canPlay(san)) return;
     const game = this.view.game;
@@ -187,31 +201,4 @@ export class GameBookPanel {
     this.selected = null;
     this.view.handleBoardMove({ from: move.from, to: move.to, promotion: move.promotion });
   }
-}
-
-function bookMoveName(san) {
-  const clean = String(san ?? '').replace(/[+#]/g, '');
-  if (clean.startsWith('O-O-O')) return t('explorer.castleLong');
-  if (clean.startsWith('O-O')) return t('explorer.castleShort');
-  const letter = /^[NBRQK]/.test(clean) ? clean[0] : 'p';
-  const rest = letter === 'p' ? clean : clean.slice(1);
-  const capture = rest.includes('x');
-  const target = rest.replace('x', '').match(/[a-h][1-8]/)?.[0] ?? '';
-  const rawName = piece(letter.toLowerCase(), 'nom');
-  const stripped = String(rawName).replace(/^(el|la|los|las|le|les|the|der|die|das|il|lo)\s+/i, '');
-  const name = stripped.charAt(0).toUpperCase() + stripped.slice(1);
-  return capture
-    ? t('explorer.moveCapture', { piece: name, square: target })
-    : t('explorer.moveTo', { piece: name, square: target });
-}
-
-function formatShare(value, total) {
-  if (!total) return '0%';
-  const rounded = Math.round(((value ?? 0) / total) * 100);
-  return value > 0 && rounded === 0 ? '<1%' : `${rounded}%`;
-}
-
-function pctBook(value, total) {
-  if (!total) return '0%';
-  return `${Math.round(((value ?? 0) / total) * 100)}%`;
 }

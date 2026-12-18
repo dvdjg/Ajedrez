@@ -11,7 +11,8 @@ import { describeMove } from '../core/coach.js';
 import { detectOpening } from '../core/openings.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
-import { getLanguage, piece, t } from '../core/i18n/index.js';
+import { getLanguage, t } from '../core/i18n/index.js';
+import { formatPercent, formatShare, friendlyMoveName } from '../core/moveText.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { getDueRepertoire } from '../core/repertoire.js';
 import { openRepertoireDialog, openSaveRepertoireDialog } from './repertoireView.js';
@@ -118,6 +119,7 @@ export class ExplorerView {
     applyBoardAppearance(this.boardEl, getSettings(), this.board);
   }
 
+  /** Vuelve a la posición inicial y limpia evaluación y selección. */
   reset() {
     this.requestToken += 1;
     this.evalToken += 1;
@@ -128,6 +130,10 @@ export class ExplorerView {
     this.render({ fetchStats: true });
   }
 
+  /**
+   * Repinta tablero, ruta, evaluación y lista de jugadas.
+   * @param {{fetchStats?: boolean}} options Si es falso, no consulta la base externa.
+   */
   render({ fetchStats = true } = {}) {
     const chess = this.chess;
     const fen = chess.fen();
@@ -188,6 +194,7 @@ export class ExplorerView {
     }
   }
 
+  /** Carga una FEN concreta y actualiza la evaluación y las respuestas disponibles. */
   loadFen(fen) {
     this.evalToken += 1;
     this.requestToken += 1;
@@ -198,6 +205,7 @@ export class ExplorerView {
     this.render({ fetchStats: true });
   }
 
+  /** Abre el editor visual con la posición actual y aplica el resultado al confirmar. */
   openEditor() {
     openBoardEditorDialog({
       fen: this.chess.fen(),
@@ -220,6 +228,7 @@ export class ExplorerView {
     });
   }
 
+  /** Guarda en el repertorio local la secuencia desde la posición inicial hasta la actual. */
   saveLine() {
     if (!this.stack.length) return;
     const moves = this.stack.map((item) => item.san);
@@ -326,9 +335,9 @@ export class ExplorerView {
     this.statsEl.textContent = total > 0
       ? t('explorer.stats', {
         total: total.toLocaleString(locale),
-        white: pct(data.white, total),
-        draw: pct(data.draws, total),
-        black: pct(data.black, total),
+        white: formatPercent(data.white, total),
+        draw: formatPercent(data.draws, total),
+        black: formatPercent(data.black, total),
       })
       : t('explorer.noGames');
     this.renderMoves(data, total);
@@ -366,9 +375,9 @@ export class ExplorerView {
       button.style.setProperty('--popularity', `${Math.max(4, popularity)}%`);
       button.setAttribute('aria-label', `${friendlyMoveName(move.san)}. ${t('explorer.moveStatSummary', {
         total: moveTotal.toLocaleString(locale),
-        white: pct(move.white, moveTotal),
-        draw: pct(move.draws, moveTotal),
-        black: pct(move.black, moveTotal),
+        white: formatPercent(move.white, moveTotal),
+        draw: formatPercent(move.draws, moveTotal),
+        black: formatPercent(move.black, moveTotal),
       })}`);
 
       const top = document.createElement('div');
@@ -394,9 +403,9 @@ export class ExplorerView {
       scoreBar.className = 'explorer-scorebar';
       scoreBar.title = t('explorer.moveStatSummary', {
         total: moveTotal.toLocaleString(locale),
-        white: pct(move.white, moveTotal),
-        draw: pct(move.draws, moveTotal),
-        black: pct(move.black, moveTotal),
+        white: formatPercent(move.white, moveTotal),
+        draw: formatPercent(move.draws, moveTotal),
+        black: formatPercent(move.black, moveTotal),
       });
       for (const [key, value] of [['white', move.white], ['draw', move.draws], ['black', move.black]]) {
         const part = document.createElement('span');
@@ -407,7 +416,7 @@ export class ExplorerView {
 
       const meta = document.createElement('span');
       meta.className = 'explorer-node-meta';
-      meta.textContent = `${moveTotal.toLocaleString(locale)} · ${pct(move.white, moveTotal)} / ${pct(move.draws, moveTotal)} / ${pct(move.black, moveTotal)}`;
+      meta.textContent = `${moveTotal.toLocaleString(locale)} · ${formatPercent(move.white, moveTotal)} / ${formatPercent(move.draws, moveTotal)} / ${formatPercent(move.black, moveTotal)}`;
 
       const verdictRow = document.createElement('div');
       verdictRow.className = 'explorer-node-verdicts';
@@ -619,12 +628,14 @@ export class ExplorerView {
     this.render({ fetchStats: true });
   }
 
+  /** Abre la posición actual en la vista de análisis con la línea recorrida. */
   analyze() {
     const pgn = this.chess.pgn();
     const title = this.openingEl.textContent?.trim() || t('explorer.title');
     this.app.openAnalysisPgn(pgn, title);
   }
 
+  /** Inicia una partida desde la FEN actual; `mode` decide motor o tutor. */
   playFromHere(mode = 'engine') {
     if (this.chess.isGameOver()) {
       showToast(t('explorer.gameOver'), 'info');
@@ -646,33 +657,6 @@ export class ExplorerView {
 
 function moveTotalOf(move) {
   return (move?.white ?? 0) + (move?.draws ?? 0) + (move?.black ?? 0);
-}
-
-function friendlyMoveName(san) {
-  const clean = String(san ?? '').replace(/[+#]/g, '');
-  if (clean.startsWith('O-O-O')) return t('explorer.castleLong');
-  if (clean.startsWith('O-O')) return t('explorer.castleShort');
-  const letter = /^[NBRQK]/.test(clean) ? clean[0] : 'p';
-  const rest = letter === 'p' ? clean : clean.slice(1);
-  const capture = rest.includes('x');
-  const target = rest.replace('x', '').match(/[a-h][1-8]/)?.[0] ?? '';
-  const rawName = piece(letter.toLowerCase(), 'nom');
-  const stripped = String(rawName).replace(/^(el|la|los|las|le|les|the|der|die|das|il|lo)\s+/i, '');
-  const name = stripped.charAt(0).toUpperCase() + stripped.slice(1);
-  return capture
-    ? t('explorer.moveCapture', { piece: name, square: target })
-    : t('explorer.moveTo', { piece: name, square: target });
-}
-
-function formatShare(value, total) {
-  if (!total) return '0%';
-  const rounded = Math.round(((value ?? 0) / total) * 100);
-  return value > 0 && rounded === 0 ? '<1%' : `${rounded}%`;
-}
-
-function pct(value, total) {
-  if (!total) return '0%';
-  return `${Math.round(((value ?? 0) / total) * 100)}%`;
 }
 
 function findKingSquare(chess, color) {

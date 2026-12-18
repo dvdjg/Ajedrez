@@ -20,6 +20,10 @@ import { ChessBoard } from './board.js';
 import { confirmDialog, icon, promotionDialog, showModal, showToast } from './components.js';
 import { applyBoardAppearance } from './render.js';
 
+/**
+ * Pide un nombre y guarda la línea actual en el repertorio local.
+ * @param {{name?: string, startFen: string, moves: string[], onSaved?: Function|null}} options
+ */
 export function openSaveRepertoireDialog({ name = '', startFen, moves, onSaved = null } = {}) {
   const cleanMoves = Array.isArray(moves) ? moves.filter(Boolean) : [];
   const body = document.createElement('div');
@@ -72,6 +76,10 @@ export function openSaveRepertoireDialog({ name = '', startFen, moves, onSaved =
   });
 }
 
+/**
+ * Abre el repertorio: lista de líneas, práctica pendiente y repaso con repetición espaciada.
+ * @param {{onChange?: Function|null, initialLineId?: string|null}} options Callback tras guardar o repasar.
+ */
 export function openRepertoireDialog({ onChange = null, initialLineId = null } = {}) {
   const body = document.createElement('div');
   body.className = 'repertoire-dialog';

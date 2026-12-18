@@ -13,7 +13,8 @@ import { recordActivity } from '../core/profile.js';
 import { describeMove } from '../core/coach.js';
 import { detectOpening } from '../core/openings.js';
 import { getSettings } from '../core/settings.js';
-import { getLanguage, piece, t } from '../core/i18n/index.js';
+import { getLanguage, t } from '../core/i18n/index.js';
+import { friendlyMoveName } from '../core/moveText.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -132,6 +133,7 @@ export class CatalogView {
     applyBoardAppearance(this.boardEl, getSettings(), this.board);
   }
 
+  /** Cambia de categoría y muestra la primera ficha o el panel de lecciones. */
   selectCategory(id) {
     this.pause();
     this.lessonsView?.pause?.();
@@ -166,6 +168,7 @@ export class CatalogView {
     if (first) this.selectItem(first.id);
   }
 
+  /** Selecciona una ficha del catálogo y reinicia su recorrido. */
   selectItem(id) {
     this.pause();
     this.app.speech?.cancel?.();
@@ -287,19 +290,6 @@ export class CatalogView {
     return chess;
   }
 
-  friendlyMoveName(san) {
-    const clean = String(san ?? '').replace(/[+#]/g, '');
-    if (clean.startsWith('O-O-O')) return t('explorer.castleLong');
-    if (clean.startsWith('O-O')) return t('explorer.castleShort');
-    const letter = /^[NBRQK]/.test(clean) ? clean[0] : 'p';
-    const rest = letter === 'p' ? clean : clean.slice(1);
-    const capture = rest.includes('x');
-    const target = rest.replace('x', '').match(/[a-h][1-8]/)?.[0] ?? '';
-    const raw = piece(letter.toLowerCase(), 'nom');
-    const stripped = String(raw).replace(/^(el|la|los|las|le|les|the|der|die|das|il|lo)\s+/i, '');
-    const name = stripped.charAt(0).toUpperCase() + stripped.slice(1);
-    return capture ? t('explorer.moveCapture', { piece: name, square: target }) : t('explorer.moveTo', { piece: name, square: target });
-  }
 
   renderDetail() {
     const item = this.currentItem;
@@ -334,7 +324,7 @@ export class CatalogView {
     if (step) {
       const number = Math.floor(step.ply / 2) + 1;
       const side = step.color === 'w' ? t('catalog.whiteShort') : t('catalog.blackShort');
-      stepMove.textContent = `${number}${step.color === 'w' ? '.' : '...'} ${side}: ${this.friendlyMoveName(step.san)}`;
+      stepMove.textContent = `${number}${step.color === 'w' ? '.' : '...'} ${side}: ${friendlyMoveName(step.san)}`;
     }
     this.renderStepBar();
 
@@ -352,7 +342,7 @@ export class CatalogView {
     solutionRow.hidden = !item.solution;
     document.getElementById('catalog-solution').textContent = this.solutionShown ? t('catalog.hideSolution') : t('catalog.showSolution');
     solutionText.hidden = !this.solutionShown || !item.solution;
-    solutionText.textContent = item.solution ? `${this.friendlyMoveName(item.solution)} (${item.solution}) · ${item.solutionText}` : '';
+    solutionText.textContent = item.solution ? `${friendlyMoveName(item.solution)} (${item.solution}) · ${item.solutionText}` : '';
     document.getElementById('catalog-analyze').disabled = item.category === 'desafios';
     const isChallenge = item.category === 'desafios';
     const solved = Boolean(this.challengeFinal);
@@ -526,6 +516,7 @@ export class CatalogView {
     }
   }
 
+  /** Abre la ficha actual en Análisis con su PGN o posición inicial. */
   analyze() {
     const item = this.currentItemData;
     if (!item) return;
@@ -540,6 +531,7 @@ export class CatalogView {
     this.app.openAnalysisGame(game, item.title);
   }
 
+  /** Juega desde la posición de la ficha; `mode` decide motor o tutor. */
   playFromHere(mode) {
     const position = this.currentPosition;
     const item = this.currentItemData;
@@ -558,6 +550,7 @@ export class CatalogView {
     });
   }
 
+  /** Revela y narra la solución del desafío actual registrando práctica asistida. */
   showSolution() {
     const item = this.currentItemData;
     if (!item?.solution) return;
@@ -569,7 +562,7 @@ export class CatalogView {
       recordActivity({ type: 'challenge', id: item.id, title: item.title, level: item.level, clean: false });
     }
     this.renderDetail();
-    const text = `${this.friendlyMoveName(item.solution)}. ${item.solutionText}`;
+    const text = `${friendlyMoveName(item.solution)}. ${item.solutionText}`;
     if (getSettings().speechEnabled) this.app.speak(humanizeTutorText(text, getLanguage()), { silent: true });
   }
 }

@@ -6,6 +6,8 @@
  * @see docs/REFERENCIA_CODIGO.md
  */
 
+import { resolveHubBase } from './hub.js';
+
 const RECENT_LIMIT = 8;
 const recentErrors = [];
 
@@ -31,6 +33,7 @@ function errorInfo(error) {
   return { name: 'Error', message: asText(error, 2000) || 'Error', stack: '' };
 }
 
+/** Registra un error reciente en el buffer en memoria que acompaña al siguiente informe. */
 export function rememberError(error, context = '') {
   const info = errorInfo(error);
   recentErrors.push({
@@ -44,20 +47,14 @@ export function rememberError(error, context = '') {
   return info;
 }
 
-function hubBase() {
-  if (typeof window === 'undefined') return '';
-  const configured = window.AJEDREZ_HUB_URL
-    || (typeof document !== 'undefined' ? document.querySelector('meta[name="ajedrez-hub-url"]')?.content : '');
-  let base = configured || window.location?.origin || '';
-  try {
-    const url = new URL(base, window.location?.href);
-    if (url.protocol === 'ws:') url.protocol = 'http:';
-    if (url.protocol === 'wss:') url.protocol = 'https:';
-    base = url.origin;
-  } catch {}
-  return String(base).replace(/\/$/, '');
-}
 
+/**
+ * Construye el informe técnico sin incluir credenciales, perfiles ni partidas.
+ * @param {unknown} error Error capturado.
+ * @param {string} context Fase o pantalla donde ocurrió.
+ * @param {{extra?: object}} options Metadatos adicionales permitidos.
+ * @returns {object} Informe serializable.
+ */
 export function buildErrorReport(error, context = '', options = {}) {
   const info = errorInfo(error);
   const hasDom = typeof document !== 'undefined';
@@ -99,6 +96,7 @@ export function buildErrorReport(error, context = '', options = {}) {
   return report;
 }
 
+/** Da formato legible al informe para copiarlo, descargarlo o adjuntarlo a una incidencia. */
 export function formatErrorReport(report) {
   const lines = [
     `Ajedrez ${report.version || '—'} · ${report.createdAt}`,
@@ -120,14 +118,19 @@ export function formatErrorReport(report) {
   return lines.join('\n');
 }
 
+/** Genera una URL prellenada para abrir una incidencia en GitHub. */
 export function errorIssueUrl(report) {
   const title = `Error: ${String(report.message || 'Error').slice(0, 90)} (${report.version || 'sin versión'})`;
   const body = `${formatErrorReport(report).slice(0, 5000)}\n\n---\nDescribe aquí qué estabas haciendo antes del error:`;
   return `https://github.com/dvdjg/Ajedrez/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
 
+/**
+ * Envía el informe al Worker del proyecto con un timeout de 8 s.
+ * @returns {Promise<object>} Respuesta JSON del servidor.
+ */
 export async function submitErrorReport(report) {
-  const base = hubBase();
+  const base = resolveHubBase();
   if (!base) throw new Error('sin-servidor');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);

@@ -7,15 +7,15 @@ Este documento describe las clases, métodos, funciones, constantes, variables d
 Cada archivo propio lleva una cabecera `@file` con `@summary`, `@requires` y `@usedBy`; las clases y métodos con lógica no evidente llevan además JSDoc o comentarios junto al bloque afectado. Esta referencia amplía esa información con el inventario de símbolos, consumidores y requisitos.
 
 - Se documenta el código propio de `src/`, `server/`, `deploy/cloudflare/` y `tools/`.
-- No se documentan línea a línea las librerías de `vendor/` (Stockfish, chess.js, Piper, `ws`) ni los diccionarios de traducción `src/core/i18n/{es,en,fr,de,it}.js`: son datos o código de terceros; sí se documenta su contrato y la API que los consume.
+- No se documentan línea a línea las librerías de `vendor/` (Stockfish, chess.js, Piper, `ws`) ni los diccionarios de traducción de `src/core/i18n/*.js`: son datos o código de terceros; sí se documenta su contrato y la API que los consume.
 - En las vistas, los campos cuyo nombre coincide con un `id` del HTML son referencias DOM guardadas en el constructor o en `cacheElements()`. Se reutilizan para no consultar el DOM en cada render; la descripción del método que las crea y del render que las usa aplica a todos esos campos.
 - «Consumidor» indica el primer módulo que llama al símbolo. Si un método solo lo usa su propia clase, se indica «interno».
 - Los requisitos compartidos son: navegador con módulos ES, DOM cargado antes de instanciar vistas, `localStorage` disponible (con degradación), Node.js 18+ para el servidor y archivos de `assets/` y `vendor/` servidos por HTTP.
 
 ## Mapa de capas
 
-- `src/core`: lógica sin DOM: reglas, relojes, motor, análisis, calidad, aperturas, informes, almacenamiento, ajustes e i18n.
-- `src/ui`: tablero, componentes visuales, síntesis de voz, sonido, transporte online y las seis vistas.
+- `src/core`: lógica sin DOM: reglas, relojes, motor, análisis, calidad, aperturas, informes, almacenamiento, ajustes, i18n, actualizaciones, informes de error, feedback, repertorio, textos de jugadas y resolución del hub.
+- `src/ui`: tablero, componentes visuales, síntesis de voz, sonido, transporte online y vistas (Inicio, Partida, Análisis, Biblioteca, Ajustes, Online, Historia, Chess960, Explorador, Aprender/Catálogo, Perfil y Torneos), además de los diálogos de feedback, errores, repertorio y editor de posiciones.
 - `src/main.js`: compositor `App`; crea vistas y motores, navega, aplica ajustes y coordina voz, sonido y sesión.
 - `server.mjs` y `server/lobbyHub.js`: servidor local Node y autoridad de salas.
 - `deploy/cloudflare`: adaptación del hub a Workers y Durable Objects.
@@ -39,7 +39,7 @@ Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag
 | --- | --- | --- | --- |
 | `constructor()` | Inicializa ajustes, servicios, estado de sesión y pila de navegación. | Arranque global | `loadSettings`, `loadSession`, DOM y `localStorage`. |
 | `async boot()` | Arranca la app, aplica tema/idioma, enlaza eventos, crea vistas y abre la pantalla inicial o la sala indicada en la URL. | `app.boot()` al final del módulo | Vistas y DOM disponibles; no debe llamarse dos veces. |
-| `buildViews()` | Instancia `HomeView`, `GameView`, `AnalysisView`, `LibraryView`, `SettingsView`, `OnlineView`, `LessonsView`, `HistoryView` y `Chess960View`. | `boot` | Todos los contenedores de pantalla en el HTML. |
+| `buildViews()` | Instancia `HomeView`, `GameView`, `AnalysisView`, `LibraryView`, `SettingsView`, `OnlineView`, `HistoryView`, `Chess960View`, `ExplorerView`, `CatalogView`, `ProfileView` y `TournamentsView`. `CatalogView` compone internamente `LessonsView` para la categoría de lecciones; ya no existe una pantalla independiente de lecciones. | `boot` | Todos los contenedores de pantalla en el HTML. |
 | `bindNavigation()` | Conecta cabecera, navegación inferior, ayuda y sonido. | `boot` | Elementos `[data-nav]`, `help-button`, `sound-toggle`. |
 | `bindHeader()` | Conecta los selects de idioma. | `boot` | Selects `[data-language-select]`. |
 | `populateLanguageSelects()` | Rellena los selects con `LANGUAGES`. | `boot`, cambios de idioma | `LANGUAGES`. |
@@ -53,9 +53,9 @@ Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag
 | `updateBackButtons()` | Muestra u oculta las flechas `game-back`, `analysis-back`, `online-back`, `library-back` y `settings-back` según el historial. | `boot` y `navigate` | Botones en el HTML. |
 | `showScreen(name)` | Activa la sección `.screen`, marca la navegación y hace scroll al inicio. | `navigate` | Una sección `screen-<name>`. |
 | `registerOfflineWorker()` | Registra `sw.js` fuera de Capacitor y en contextos seguros para precargar la app offline. | `boot` | `manifest.webmanifest`, `sw.js` y `offline-assets.json`. |
-| `checkForUpdates()` | Consulta `version.json` sin caché si `checkUpdates` (al activarlo, `SettingsView` llama en el acto a `App.checkForUpdates()`) está activo; si hay versión distinta muestra el diálogo de actualización. | `boot`, intervalo de 30 min y `visibilitychange` | `version.json` y meta `ajedrez-version`. |
-| `promptUpdate(version,current)` | Modal con «Más tarde» y «Actualizar ahora»; guarda la versión descartada en memoria. | `checkForUpdates` | `showModal` y claves `app.update*`. |
-| `applyUpdate()` | Pide `registration.update()` al service worker y recarga la página. | `promptUpdate` | Navegador; SW opcional. |
+| `checkForUpdates({ manual })` | Consulta `version.json` sin caché; en automático solo si `checkUpdates` está activo y en manual siempre, mostrando toast de comprobación, «sin novedades» o error. Usa `resolveUpdateUrl` (mismo origen en web, URL pública en nativo) y `isNewerVersion` (semver estricto). | `boot`, intervalo de 30 min, `visibilitychange`, evento `online` y `SettingsView` | `version.json`, meta `ajedrez-version` y `AJEDREZ_PUBLIC_URL`. |
+| `promptUpdate(version,current)` | Modal con «Más tarde» y «Actualizar ahora»; guarda la versión descartada solo en memoria durante la sesión. | `checkForUpdates` | `showModal` y claves `app.update*`. |
+| `applyUpdate()` | Pide `registration.update()` al service worker, espera 600 ms y recarga la página; si no hay SW recarga igualmente. | `promptUpdate` | Navegador; SW opcional. |
 | `async startGame(options)` | Confirma si hay una partida en curso y delega en `GameView.startNew`. | Inicio y acciones de nueva partida | `GameView`; puede abrir confirmación. |
 | `async continueSession()` | Reabre la sesión guardada en partida o análisis. | Inicio | `loadSession` y `GameView.resume`/`AnalysisView`. |
 | `openAnalysisGame(game, title, options)` | Carga un objeto `Game` en el análisis y navega a la vista. | `GameView`/menús | `AnalysisView.loadPgn`. |
@@ -107,7 +107,7 @@ Contrato de internacionalización: diccionarios anidados, resolución con fallba
 | `lookup(lang, key)` | Resuelve una ruta de clave. | `t`, `tp`, `piece` | Diccionario. |
 | `interpolate(value, params)` | Sustituye placeholders. | `t` | Ninguno. |
 
-Los archivos `es.js`, `en.js`, `fr.js`, `de.js` e `it.js` son catálogos de datos; no contienen lógica. Sus claves se agrupan por `app`, `nav`, `common`, `home`, `game`, `analysis`, `library`, `settings`, `online`, `toast`, `coach`, `reason`, `quality`, `level`, `time`, `tutors`, `pieces`, `help` y `licenses`.
+Los archivos de `src/core/i18n/` (`es`, `en`, `fr`, `de`, `it`, `ru`, `ro`, `ca`, `gl` y `eu`) son catálogos de datos; no contienen lógica. Sus claves se agrupan por `app`, `nav`, `common`, `home`, `game`, `analysis`, `library`, `settings`, `online`, `toast`, `coach`, `reason`, `quality`, `level`, `time`, `tutors`, `pieces`, `help` y `licenses`.
 
 ### `src/core/levels.js`
 
@@ -207,7 +207,7 @@ Campos: `id`, `createdAt`, `updatedAt`, `mode` (`engine`/`tutorial`/`analysis`),
 | `getMaterial()` | Calcula ventaja material. | Barras de jugador | `chess`. |
 | `getHeaders()` | Devuelve cabeceras PGN. | `GameView` | `chess`. |
 | `normalizeTimeControl`, `formatPgnDate`, `inferTermination`, `cloneEntries` | Helpers internos de normalización/serialización. | Módulo | Datos válidos. |
-| `defaultTitle(game)` | Genera un título legible para biblioteca. | `GameView` | `Game`. |
+| `hasCustomGameTitle(record)` | Distingue un título escrito por el jugador del título automático de registros antiguos (`customTitle` booleano o heurística por prefijo). | `GameView`, `AnalysisView`, `LibraryView`, `HomeView` | Registro de biblioteca. |
 
 ### `src/core/engine.js`
 
@@ -306,6 +306,22 @@ Consumidor: `GameView` (tarjeta de final), coach y análisis.
 - `emptySideStats()`, `resultLabelParts(result)`, `formatAccuracy(value)`: helpers/formato.
 
 Consumidor: `AnalysisView.renderReport`, exportaciones y pruebas.
+
+### Módulos de soporte añadidos
+
+- `src/core/hub.js`: `normalizeHubBase(configured, fallback)` normaliza la URL del hub a un origen `http(s)` aunque se configure con `ws(s)` o ruta relativa; `resolveHubBase()` lee la configuración de runtime y la meta del documento, usando el origen actual como respaldo en web.
+- `src/core/moveText.js`: `friendlyMoveName(san, translate)` convierte SAN en texto legible por piezas y casillas (enroques, captura, coronación, jaque); `formatPercent(value, total)` y `formatShare(value, total)` comparten el formato porcentual del Explorador y de la pestaña Base.
+- `src/core/updateCheck.js`: `DEFAULT_PUBLIC_URL`, `parseVersion`, `isNewerVersion(remote, local)` y `resolveUpdateUrl({ publicUrl, native, baseUrl })`. La comparación numérica evita que versiones como `1.0.9` superen a `1.0.10`.
+- `src/core/analysisSnapshot.js`: `ANALYSIS_SNAPSHOT_VERSION`, `serializeAnalysis`, `restoreAnalysis`, `buildAnalysisSnapshot(analyses, qualities, depthKey)` y `restoreAnalysisSnapshot(snapshot, positionCount, moveCount)`. Guarda en el registro de partida evaluaciones, PV y clasificaciones restaurables, y descarta instantáneas incompatibles.
+- `src/core/titles.js`: `hasCustomGameTitle(record)` centraliza la decisión de mostrar el título del jugador o el título automático de la interfaz.
+- `src/core/errorReport.js`: `rememberError(error, context)`, `buildErrorReport(error, context, options)`, `formatErrorReport(report)`, `errorIssueUrl(report)` y `submitErrorReport(report)`. El informe incluye mensaje, pila, navegador, URL sin parámetros sensibles, versión e idioma, y omite credenciales, perfiles y partidas.
+- `src/core/feedback.js`: `FEEDBACK_CATEGORIES` (`suggestion`, `bug`, `other`), `ensureFeedbackToken()`, `submitFeedback(payload)` y `fetchMyFeedback()`. El token anónimo se guarda en `ajedrez.feedback.token`; el formulario envía además página, versión, idioma y un campo trampa `website`.
+- `src/core/repertoire.js`: `loadRepertoire()`, `addRepertoireLine({ name, startFen, moves })`, `removeRepertoireLine(id)`, `getDueRepertoire(lines, now)` y `reviewRepertoireLine(id, grade, now)`. Persiste en `ajedrez.repertoire.v1`; `grade` admite `again` (+10 min), `good` (1 día con factor creciente) y `easy` (4 días con factor creciente).
+- `src/ui/feedbackView.js`: `openFeedbackDialog()` y `openMyFeedbackDialog()` cubren el envío desde Ayuda y la consulta de respuestas del dispositivo.
+- `src/ui/errorReportView.js`: `showErrorReportDialog(error, options)` presenta el informe y las acciones de enviar, copiar, descargar y abrir incidencia.
+- `src/ui/repertoireView.js`: `openSaveRepertoireDialog(options)` y `openRepertoireDialog(options)` listan líneas, muestran práctica pendiente y reproducen repasos con `reviewRepertoireLine`.
+- `src/ui/boardEditorView.js`: `openBoardEditorDialog(options)` edita la posición con paleta y arrastre; devuelve la FEN solo cuando `chess.js` puede cargarla, por lo que admite posiciones no alcanzables legalmente pero no reyes ausentes ni peones en la fila 1/8.
+- `src/ui/gameBookPanel.js`: `GameBookPanel(view)` mantiene la pestaña Base de la partida. `load` consulta la base de maestros de Lichess para la FEN actual, `render` pinta porcentajes, `preview(san)` muestra la posición en el tablero, `canPlay(san)` valida el turno local y `play(san)` aplica la respuesta sugerida; `cancel`/`clear` invalidan cargas anteriores.
 
 ## Interfaz
 
@@ -439,7 +455,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### `src/ui/lessonsView.js`
 
-- `LessonsView`: lecciones en árbol con tablero **interactivo**. El estado es `history` (jugadas exploradas), `tree` (ramas hijas de la posición actual), `playing`, `timer`, `whyOpen`, `evaluating`, `promotionOpen`, `currentStepText`, `currentWhyText`. Métodos `bind`, `activate`, `deactivate`, `refresh`, `refreshLanguage`, `refreshAppearance`, `applyAppearance`, `selectLesson`, `renderLessonList`, `recomputeTree`, `describeHistoryItem`, `handleSelect`, `handleBoardMove`, `playBranch`, `commitMove`, `evaluateFreeMove`, `renderStep`, `renderBranches`, `renderSources`, `renderFreeResult`, `step`, `backToTheory`, `togglePlay`, `pause`, `speakCurrent`, `showWhy`, `listen`. Cada paso (siguiente, anterior, rama o reproducción) llama a `speakCurrent` si la narración está activa; `pause` y `deactivate` cancelan la voz. Una jugada del tablero que coincide con el árbol sigue la teoría; si no, `evaluateFreeMove` analiza antes/después con `App.ensureAnalyst()`, clasifica con `classifyMove`, comenta con `describeMove` ampliado y ofrece `Volver a la teoría`.
+- `LessonsView` se instancia dentro de `CatalogView` cuando existe el contenedor de lecciones y solo se activa en la categoría `lecciones`; el antiguo destino de navegación `lessons` redirige a `catalog/lecciones`. Lecciones en árbol con tablero **interactivo**. El estado es `history` (jugadas exploradas), `tree` (ramas hijas de la posición actual), `playing`, `timer`, `whyOpen`, `evaluating`, `promotionOpen`, `currentStepText`, `currentWhyText`. Métodos `bind`, `activate`, `deactivate`, `refresh`, `refreshLanguage`, `refreshAppearance`, `applyAppearance`, `selectLesson`, `renderLessonList`, `recomputeTree`, `describeHistoryItem`, `handleSelect`, `handleBoardMove`, `playBranch`, `commitMove`, `evaluateFreeMove`, `renderStep`, `renderBranches`, `renderSources`, `renderFreeResult`, `step`, `backToTheory`, `togglePlay`, `pause`, `speakCurrent`, `showWhy`, `listen`. Cada paso (siguiente, anterior, rama o reproducción) llama a `speakCurrent` si la narración está activa; `pause` y `deactivate` cancelan la voz. Una jugada del tablero que coincide con el árbol sigue la teoría; si no, `evaluateFreeMove` analiza antes/después con `App.ensureAnalyst()`, clasifica con `classifyMove`, comenta con `describeMove` ampliado y ofrece `Volver a la teoría`.
 - `src/core/lessons.js`: árboles de `LESSONS` (Italiano, Siciliana, Gambito de Dama y Gambito de Rey) con ramas principales, variantes y transposiciones; `getLesson`, `getMainLine`, `lessonTitle`, `findBranch`, `moveLabel`, `validateLessonTree` (comprueba que todas las SAN son legales). Las ideas pedagógicas se localizan con `lessons.ideas.*` y las referencias externas viven en `lesson.sources` (Lichess, Chess.com y FIDE).
 
 ### PWA iOS
@@ -448,7 +464,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Quality gates y tests
 
-- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `Game` sin tiempo/con tiempo, undo, bandera, elapsed y loadPgn/toRecord; catálogo legal, reseñas y `chooseRivalMove`. `tests/e2e/smoke.spec.js` (Playwright): clic simple con destinos y respuesta del motor, doble clic que deselecciona y arrastre real de ratón. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
+- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `catalog`, `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire` y `structure` (textos de jugadas y normalización del hub). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `board-editor`, `repertoire`, `feedback`, `error-report`, `endgame-analysis` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
 - `tools/test-runner.mjs`: librería asíncrona `runQualityGates({lint, unit, e2e, parallelE2e})` y `runCommand`, ejecutable con `npm test`. `.github/workflows/quality.yml` es reusable y se invoca desde `pages.yml` y `android.yml` como dependencia obligatoria antes de publicar.
 
 ### Ventana de Windows (PWA)
@@ -466,7 +482,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Perfil local y logros (`src/core/profile.js`, `src/ui/profileView.js`, `src/ui/avatar.js`)
 
-- Perfil local persistente (`ajedrez.profile.v1`): usuario único local, nombre visible, descripción, avatar por capas, privacidad y fechas. `usernameError` valida 3-20 caracteres alfanuméricos/guion bajo. El editor de avatar usa `AVATAR_OPTIONS` y `renderProfileAvatar`. Progreso (`ajedrez.progress.v1`): `recordActivity`, `getProgressStats`, `ACHIEVEMENTS`, `getAchievements`; las actividades guardan `cleanBest` y `assistedBest`. `CatalogView.maybeRecordCompletion` registra fichas no-desafío al llegar al final de su recorrido (`catalog`/`lesson`); `LessonsView.commitMove` registra una lección al alcanzar una hoja (`lesson`) con `clean: !lessonAssisted`; mostrar «¿Por qué?» o evaluar una jugada libre marca `lessonAssisted` y la interfaz muestra `Logro limpio` o `Práctica con ayuda` en `#lessons-clean-state`. `CatalogView` permite resolver desafíos en el tablero: la solución sin mostrar ayuda registra logro limpio; mostrar la solución registra práctica asistida. La nube usa D1 (binding `DB`, base `ajedrez-db`, esquema `schema.sql`) con API en el Worker: `POST /api/profile/sync` (registro/actualización por token secreto local), `GET /api/profile/me` y `GET /api/profile/:username`. El cliente genera un `syncToken` aleatorio en `ensureSyncToken`, lo guarda en el perfil local y lo envía como credencial; el Worker guarda solo su hash SHA-256. El código de recuperación se genera en cliente (`ensureRecoveryCode`), se guarda solo su hash en `recovery_hash` y permite canjearlo por un token nuevo en `POST /api/profile/recover`. `recordActivity` programa `queueCloudSync` para sincronizar en segundo plano; guardar el perfil sincroniza si ya está conectado. Amistades: API `/api/friends` (listar), `/api/friends/request`, `/api/friends/respond`, `/api/friends/remove` y `/api/friends/block` con la tabla `friendships`; `ProfileView` muestra solicitudes recibidas/enviadas, amigos y acciones aceptar/rechazar/eliminar. Torneos MVP: `deploy/cloudflare/src/tournaments.js` (`/api/tournaments`, `/:id`, `/:id/join`, `/:id/start`, `/:id/match`) y `TournamentsView`; liga round-robin, inscripción, emparejamientos, clasificación y reporte de resultados por el organizador. `tournament_matches` guarda los cruces.
+- Perfil local persistente (`ajedrez.profile.v1`): usuario único local, nombre visible, descripción, avatar por capas, privacidad y fechas. `usernameError` valida 3-20 caracteres alfanuméricos/guion bajo. El editor de avatar usa `AVATAR_OPTIONS` y `renderProfileAvatar`. Progreso (`ajedrez.progress.v1`): `recordActivity`, `getProgressStats`, `ACHIEVEMENTS`, `getAchievements`; las actividades guardan `cleanBest` y `assistedBest`. `CatalogView.maybeRecordCompletion` registra fichas no-desafío al llegar al final de su recorrido (`catalog`/`lesson`); `LessonsView.commitMove` (integrado en la categoría de lecciones de `CatalogView`) registra una lección al alcanzar una hoja (`lesson`) con `clean: !lessonAssisted`; mostrar «¿Por qué?» o evaluar una jugada libre marca `lessonAssisted` y la interfaz muestra `Logro limpio` o `Práctica con ayuda` en `#lessons-clean-state`. `CatalogView` permite resolver desafíos en el tablero: la solución sin mostrar ayuda registra logro limpio; mostrar la solución registra práctica asistida. La nube usa D1 (binding `DB`, base `ajedrez-db`, esquema `schema.sql`) con API en el Worker: `POST /api/profile/sync` (registro/actualización por token secreto local), `GET /api/profile/me` y `GET /api/profile/:username`. El cliente genera un `syncToken` aleatorio en `ensureSyncToken`, lo guarda en el perfil local y lo envía como credencial; el Worker guarda solo su hash SHA-256. El código de recuperación se genera en cliente (`ensureRecoveryCode`), se guarda solo su hash en `recovery_hash` y permite canjearlo por un token nuevo en `POST /api/profile/recover`. `recordActivity` programa `queueCloudSync` para sincronizar en segundo plano; guardar el perfil sincroniza si ya está conectado. Amistades: API `/api/friends` (listar), `/api/friends/request`, `/api/friends/respond`, `/api/friends/remove` y `/api/friends/block` con la tabla `friendships`; `ProfileView` muestra solicitudes recibidas/enviadas, amigos y acciones aceptar/rechazar/eliminar. Torneos MVP: `deploy/cloudflare/src/tournaments.js` (`/api/tournaments`, `/:id`, `/:id/join`, `/:id/start`, `/:id/match`) y `TournamentsView`; liga round-robin, inscripción, emparejamientos, clasificación y reporte de resultados por el organizador. `tournament_matches` guarda los cruces.
 
 ### Narración conversacional y calidad en el tablero
 
@@ -505,8 +521,8 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### `src/ui/catalogView.js` y `src/core/catalog.js`
 
-- `CATALOG_CATEGORIES`, `CORE_CATALOG_ITEMS` y `EXTRA_CATALOG_ITEMS` (`catalogExtra.js`): catálogo curado navegable por menús y subgrupos con siete categorías (aperturas clásicas, modernas, defensas y sistemas, gambitos y celadas, finales, jugadas históricas y desafíos) y 67 fichas; `CatalogView.renderItems` agrupa por `item.group`. Cada ficha tiene título, subtítulo, nivel, descripción, jugadas SAN o FEN y, en desafíos, solución. Los datos no exponen FEN ni URLs al usuario; las acciones son legibles: analizar con Stockfish, jugar desde la posición, jugar con tutor, escuchar explicación y mostrar solución.
-- `CatalogView`: pinta categorías, subgrupos de fichas, tablero de vista previa con **recorrido explicado jugada a jugada** (`buildSteps`, `chessAtStep`, `goToStep`, `togglePlay`, narración por paso), explicación del tutor con nombre legible de la jugada, reseñas y curiosidades de `CATALOG_NOTES` (`catalogNotes.js`) y plan de continuación; `analyze()` abre PGN o `Game` con `startFen` en `AnalysisView`; `playFromHere(mode)` inicia `GameView` con la posición y color del turno; `showSolution()` revela y narra la solución del desafío. El explorador online elimina la FEN visible y el formulario de ID/URL; enlaza al catálogo guiado para evitar códigos crípticos. La reproducción automática de `CatalogView` y `LessonsView` espera la promesa real de fin de voz (`SpeechPlayer.waitForSpeechEnd` para Web Speech y el `speak` de Piper) antes de avanzar; pausar cancela la voz y las esperas. Las reseñas de `CATALOG_NOTES` solo se muestran cuando la posición actual coincide con la ficha final (salvo categoría histórica); las curiosidades generales viven en `CURIOSITIES` y aparecen aleatoriamente en la tarjeta discreta `#home-curiosity` de Inicio. Las tarjetas de jugadas usan `friendlyMoveName(san)` para mostrar títulos como «Caballo a f6» o «Peón captura en d4», con la SAN como texto secundario, y añaden ayuda contextual y botones de acción descriptivos.
+- `CATALOG_CATEGORIES`, `CORE_CATALOG_ITEMS` y `EXTRA_CATALOG_ITEMS` (`catalogExtra.js`): catálogo curado navegable por menús y subgrupos con ocho categorías (aperturas clásicas, aperturas modernas, defensas y sistemas, gambitos y celadas, finales y cierres, jugadas históricas, desafíos de ajedrez y lecciones interactivas) y 63 fichas; las cuatro fichas duplicadas de lecciones y sus reseñas se retiraron al fusionar Lecciones dentro de Aprender; `CatalogView.renderItems` agrupa por `item.group`. Cada ficha tiene título, subtítulo, nivel, descripción, jugadas SAN o FEN y, en desafíos, solución. Los datos no exponen FEN ni URLs al usuario; las acciones son legibles: analizar con Stockfish, jugar desde la posición, jugar con tutor, escuchar explicación y mostrar solución.
+- `CatalogView`: pinta categorías, subgrupos de fichas, tablero de vista previa con **recorrido explicado jugada a jugada** (`buildSteps`, `chessAtStep`, `goToStep`, `togglePlay`, narración por paso), explicación del tutor con nombre legible de la jugada, reseñas y curiosidades de `CATALOG_NOTES` (`catalogNotes.js`) y plan de continuación; `analyze()` abre PGN o `Game` con `startFen` en `AnalysisView`; `playFromHere(mode)` inicia `GameView` con la posición y color del turno; `showSolution()` revela y narra la solución del desafío. El Explorador de jugadas muestra el árbol de variantes con evaluación y veredictos, permite abrir el editor visual, guardar líneas en el repertorio y consultar solo la base de maestros de Lichess (el endpoint comunitario `/lichess` devuelve 401 sin autenticación). El editor de posiciones está disponible desde Explorador y Ajustes, con paleta, arrastre, borrado fuera del tablero, turno y enroques libres; `chess.js` valida únicamente la estructura que puede cargar. La reproducción automática de `CatalogView` y `LessonsView` espera la promesa real de fin de voz (`SpeechPlayer.waitForSpeechEnd` para Web Speech y el `speak` de Piper) antes de avanzar; pausar cancela la voz y las esperas. Las reseñas de `CATALOG_NOTES` solo se muestran cuando la posición actual coincide con la ficha final (salvo categoría histórica); las curiosidades generales viven en `CURIOSITIES` y aparecen aleatoriamente en la tarjeta discreta `#home-curiosity` de Inicio. Las tarjetas de jugadas usan `friendlyMoveName(san)` para mostrar títulos como «Caballo a f6» o «Peón captura en d4», con la SAN como texto secundario, y añaden ayuda contextual y botones de acción descriptivos.
 
 ### `src/ui/historyView.js`
 
@@ -530,6 +546,14 @@ Métodos: `constructor`, `bind`, `activate`, `isInRoom`, `deactivate`, `showEntr
 
 Consumidores: `App`; requiere `OnlineClient`, `VoiceChat`, tablero, servidor `/ws` y protocolo de `server/lobbyHub.js`. Los detalles de estados y eventos están en `docs/ARQUITECTURA.md` y `docs/CLOUDFLARE.md`.
 
+### Diálogos de feedback, errores, repertorio y editor
+
+- `openFeedbackDialog` reutiliza el nombre del perfil local, valida longitud y envía con `submitFeedback`; muestra el estado de éxito y ofrece consultar «Mis mensajes». `openMyFeedbackDialog` renderiza cada mensaje con su estado (`pending`, `read`, `replied`) y la respuesta del administrador, usando el token anónimo del dispositivo.
+- `showErrorReportDialog` construye el informe con `buildErrorReport`, evita duplicar el registro en el buffer cuando se le pasa `remember: false`, muestra el detalle desplegable y ofrece envío, copia, descarga `.txt` y apertura de incidencia en GitHub.
+- `openSaveRepertoireDialog` valida nombre y jugadas; `openRepertoireDialog` calcula pendientes con `getDueRepertoire`, permite practicar con el tablero, pedir la solución y repasar con los tres grados de `reviewRepertoireLine`. Los cambios notifican a `onChange`.
+- `openBoardEditorDialog` mantiene `squares`, `castling` y `turn` como estado local; los clics y el arrastre desde la paleta o entre casillas actualizan el mapa y `renderBoard` dibuja la posición. Al aplicar, `readFen` serializa y `new Chess(fen)` decide si la posición es cargable; los errores de `chess.js` se muestran como aviso. También permite analizar o jugar la posición resultante mediante `onAnalyze`/`onPlay`.
+- `GameBookPanel` usa `fetchOpeningExplorer(fen)` y su propio `token` para evitar que una respuesta tardía pise la posición actual; `GameView` lo instancia y llama a `load` al abrir la pestaña Base.
+
 ## Globales de módulo
 
 Estas constantes y variables viven en el ámbito del módulo, no en una clase. Se listan las que afectan al comportamiento o a los contratos; las constantes puramente literales de una función se omiten.
@@ -547,6 +571,9 @@ Estas constantes y variables viven en el ámbito del módulo, no en una clase. S
 | `src/ui/analysisView.js` | `PIECE_ORDER` | Orden de capturas en la barra de material. |
 | `src/ui/board.js` | `PIECE_BASE`, `DEFAULT_FEN` | Base de SVG y FEN inicial. |
 | `src/ui/components.js` | `modalStack` | Pila de modales abiertos para cerrar el superior. |
+| `src/core/analysisSnapshot.js` | `ANALYSIS_SNAPSHOT_VERSION` | Versión del formato de análisis guardado. |
+| `src/core/updateCheck.js` | `DEFAULT_PUBLIC_URL` | URL pública de respaldo para comprobar actualizaciones nativas. |
+| `src/core/feedback.js` | `FEEDBACK_CATEGORIES` | Categorías válidas de sugerencia/comentario. |
 | `src/ui/gameView.js` | `REASON_KEYS` | Mapa de motivos de fin a claves i18n. |
 | `src/ui/homeView.js` | `HERO_PGN_MOVES` | PGN de demostración del tablero de portada. |
 | `src/ui/onlineView.js` | `DEFAULT_FEN`, `NAME_KEY`, `TOKEN_PREFIX`, `PIECE_VALUE`, `EVENT_KEYS`, `ERROR_KEYS` | FEN inicial, claves de nombre/token, valores materiales y mapas de eventos/errores. |
@@ -649,7 +676,7 @@ Configuración declarativa: nombre, cuenta, main, compatibility date/flags, asse
 ## Contratos globales y estado
 
 - `window.ajedrezApp`: instancia `App`; permite depuración y pruebas. No es API pública de terceros.
-- `localStorage`: `ajedrez.settings.v1`, `ajedrez.games.v1`, `ajedrez.session.v1`, `ajedrez.online.name`, `ajedrez.online.token.<CODE>`.
+- `localStorage`: `ajedrez.settings.v1`, `ajedrez.games.v1`, `ajedrez.session.v1`, `ajedrez.online.name`, `ajedrez.online.token.<CODE>`, `ajedrez.feedback.token`, `ajedrez.repertoire.v1`, además de perfil (`ajedrez.profile.v1`) y progreso (`ajedrez.progress.v1`).
 - Eventos online: `joined`, `state`, `game`, `log`, `moderation`, `kicked`, `lobby-closed`, `session-moved`, `error`, `voice-signal`, `hello`, `pong`.
 - Requisitos de online: servidor `/ws`, HTTPS para micrófono, WebSocket abierto y token de sala.
 - Requisitos de voz: `navigator.mediaDevices.getUserMedia`, `RTCPeerConnection`, contexto seguro, STUN accesible; TURN opcional pero recomendable.
@@ -658,4 +685,4 @@ Configuración declarativa: nombre, cuenta, main, compatibility date/flags, asse
 
 ## Cómo mantener esta referencia
 
-Al añadir una clase, método, función exportada o campo de estado relevante, añadir una fila en la sección del módulo y actualizar `docs/ARQUITECTURA.md` si cambia el flujo. Los métodos privados sin efecto externo pueden agruparse en la fila del método público que los usa, pero deben figurar al menos en el inventario de la sección. Las traducciones nuevas se añaden a los seis diccionarios y se validan con la comprobación de claves usada durante el desarrollo.
+Al añadir una clase, método, función exportada o campo de estado relevante, añadir una fila en la sección del módulo y actualizar `docs/ARQUITECTURA.md` si cambia el flujo. Los métodos privados sin efecto externo pueden agruparse en la fila del método público que los usa, pero deben figurar al menos en el inventario de la sección. Las traducciones nuevas se añaden a los diccionarios de `src/core/i18n/` (al menos es/en; el resto cae a inglés si falta la clave) y se validan con la comprobación de claves usada durante el desarrollo.

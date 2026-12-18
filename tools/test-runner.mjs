@@ -31,6 +31,7 @@ const UNIT_FILES = [
   'tests/unit/update-check.test.mjs',
   'tests/unit/error-report.test.mjs',
   'tests/unit/repertoire.test.mjs',
+  'tests/unit/structure.test.mjs',
 ];
 
 /**

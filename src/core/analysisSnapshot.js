@@ -20,6 +20,7 @@ function cloneLine(line) {
   };
 }
 
+/** Convierte el análisis de una posición en una estructura JSON compacta y sin campos internos. */
 export function serializeAnalysis(analysis) {
   if (!analysis) return null;
   const lines = Array.isArray(analysis.lines)
@@ -48,6 +49,7 @@ export function serializeAnalysis(analysis) {
   };
 }
 
+/** Reconstruye un análisis utilizable por `AnalysisView` desde una instantánea guardada. */
 export function restoreAnalysis(data) {
   if (!data || typeof data !== 'object') return null;
   const lines = Array.isArray(data.lines)
@@ -75,6 +77,13 @@ function cloneQuality(quality) {
   return { ...quality };
 }
 
+/**
+ * Crea la instantánea que se guarda junto al registro de la partida.
+ * @param {Array<object|null>} analyses Análisis por posición.
+ * @param {Array<object|null>} qualities Clasificación por jugada.
+ * @param {string} depthKey Perfil de profundidad usado.
+ * @returns {object} Instantánea versionada.
+ */
 export function buildAnalysisSnapshot(analyses, qualities, depthKey = 'balanced') {
   const positions = Array.isArray(analyses) ? analyses.map(serializeAnalysis) : [];
   return {
@@ -86,6 +95,10 @@ export function buildAnalysisSnapshot(analyses, qualities, depthKey = 'balanced'
   };
 }
 
+/**
+ * Restaura una instantánea solo si su versión y número de posiciones coinciden con la partida.
+ * @returns {{analyses: Array, qualities: Array, depthKey: string}|null}
+ */
 export function restoreAnalysisSnapshot(snapshot, positionCount, moveCount) {
   if (!snapshot || snapshot.version !== ANALYSIS_SNAPSHOT_VERSION) return null;
   if (!Array.isArray(snapshot.positions) || snapshot.positions.length !== positionCount) return null;

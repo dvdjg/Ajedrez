@@ -15,8 +15,12 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - `tutors.js` define los cinco perfiles de tutor y su probabilidad de usar el libro de aperturas. El perfil se guarda en la partida y modifica las frases del coach, no la fuerza del análisis.
 - `endgames.js` detecta tipos de final y devuelve claves de consejos, no texto.
 - `report.js` construye la línea temporal desde PGN, calcula precisión y agrega el informe.
-- `storage.js` y `settings.js` encapsulan localStorage con versiones; `i18n/` contiene los seis diccionarios y el aplicador de traducciones estáticas.
+- `storage.js` y `settings.js` encapsulan localStorage con versiones; `i18n/` contiene diez diccionarios (es, en, fr, de, it, ru, ro, ca, gl y eu) y el aplicador de traducciones estáticas.
 - `levels.js` y `util.js` contienen datos y utilidades puras.
+- `hub.js` normaliza la URL del hub y `moveText.js` comparte los títulos legibles de jugadas y el formato de porcentajes.
+- `analysisSnapshot.js` serializa y restaura el análisis guardado con la partida; `updateCheck.js` compara versiones semver y resuelve `version.json` en web o apps nativas.
+- `feedback.js`, `errorReport.js`, `titles.js` y `repertoire.js` aíslan respectivamente el feedback anónimo, los informes de error, la detección de títulos personalizados y el repertorio con repetición espaciada.
+- `catalog.js` y `catalogExtra.js` reúnen las 63 fichas en ocho categorías, incluida «Lecciones interactivas»; `lessons.js` conserva los árboles de las cuatro lecciones y `lessonsView.js` se usa solo dentro de la categoría de Aprender.
 
 ### Interfaz (`src/ui`)
 
@@ -27,7 +31,8 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - `render.js` centraliza el render de barras de jugador, listas de jugadas y tarjetas de final.
 - `speech.js` encapsula la Web Speech API, la selección de voz por idioma, el selector manual y la cancelación de la locución. `onlineClient.js` gestiona el WebSocket, los tokens, el ping y la reconexión; `voiceChat.js` gestiona una malla WebRTC de audio con señalización por la sala.
 - `components.js` contiene modales accesibles, toasts, selector de promoción y barra de evaluación.
-- `main.js` es el compositor: navegación, ajustes, idiomas, sesión, biblioteca, motores compartidos y diálogos comunes.
+- `main.js` es el compositor: navegación, ajustes, idiomas, sesión, biblioteca, motores compartidos y diálogos comunes. También integra actualizaciones manuales/automáticas, cierre ordenado de partidas, feedback, informe de errores y sincronización del perfil.
+- `explorerView.js` mantiene el árbol de variantes con evaluación de Stockfish y la base de maestros; `boardEditorView.js` edita posiciones; `repertoireView.js` guarda y repasa líneas; `feedbackView.js` y `errorReportView.js` gestionan los diálogos de Ayuda y errores; `gameBookPanel.js` alimenta la pestaña Base de la partida; `catalogView.js` integra catálogo y lecciones.
 
 ### Estilos (`src/styles`)
 
@@ -51,9 +56,22 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 5. El coach describe la jugada seleccionada y ofrece la mejor alternativa. La demostración reconstruye la línea PV desde el FEN anterior y la reproduce en el tablero.
 6. Las posiciones de jaque mate o tablas se resuelven sin llamar al motor (`terminalAnalysis`).
 
+## Flujos de Explorador, repertorio y editor
+
+1. `ExplorerView` parte de la FEN inicial o de la posición de una partida, pide evaluación a `Analyst` y consulta solo el endpoint de maestros de Lichess (`/masters`; `/lichess` devuelve 401 sin autenticación). El árbol muestra jugadas legibles y veredictos, y permite analizar o jugar desde cualquier nodo.
+2. El editor visual (`openBoardEditorDialog`) mantiene un mapa de casillas, turno y derechos de enroque. Acepta posiciones no alcanzables legalmente; al aplicar, `new Chess(fen)` de `chess.js` valida la estructura que puede cargar (un rey por bando, peones fuera de la fila 1/8).
+3. El repertorio guarda `{ name, startFen, moves }` y programa repasos con `getDueRepertoire`/`reviewRepertoireLine`: «otra vez» en 10 minutos, «bien» y «fácil» con intervalos crecientes.
+
+## Datos, soporte y juego
+
+- La pestaña «Base» de la partida (`GameBookPanel`) consulta la base de maestros por FEN, descarta respuestas tardías con un token de petición y permite previsualizar o reproducir una respuesta sugerida cuando el turno local lo permite.
+- El análisis completo puede guardarse con la partida (`analysisSnapshot.js`) y restaurarse al reabrir el registro si coinciden versión y número de posiciones.
+- `App.checkForUpdates` compara versiones semver contra `version.json`, usa la URL pública configurada en apps nativas y se ejecuta al arrancar, cada 30 minutos, al volver a la pestaña y al recuperar conexión; el botón manual de Ajustes fuerza la comprobación e informa del resultado.
+- El feedback se envía a `/api/feedback` con un token anónimo local; el propietario puede leerlo o responderlo en `/admin/feedback` con el secreto `ADMIN_TOKEN`. Los informes de error usan `/api/error-report`; ambas tablas viven en D1 (`feedback`, `error_reports`) y el panel admin no se incluye en los archivos que el Worker sirve como assets estáticos.
+- Al cerrar una partida activa se puede guardar o perder por abandono; las partidas terminadas guardan el análisis completo, el resultado y el motivo.
 ## i18n
 
-Los diccionarios son objetos anidados en `src/core/i18n/{es,en,fr,de,it}.js`. `t()` resuelve claves con punto y parámetros `{nombre}`; si falta una traducción cae a inglés y luego a español. `tp()` usa `Intl.PluralRules` para singular/plural. `applyStaticTranslations` traduce atributos `data-i18n`, `data-i18n-html`, `data-i18n-placeholder`, `data-i18n-title` y `data-i18n-aria`.
+Los diccionarios son objetos anidados en `src/core/i18n/{es,en,fr,de,it,ru,ro,ca,gl,eu}.js`. `t()` resuelve claves con punto y parámetros `{nombre}`; si falta una traducción cae a inglés y luego a español. `tp()` usa `Intl.PluralRules` para singular/plural. `applyStaticTranslations` traduce atributos `data-i18n`, `data-i18n-html`, `data-i18n-placeholder`, `data-i18n-title` y `data-i18n-aria`.
 
 Al cambiar de idioma se regeneran las descripciones del tutor de la partida actual, además de la interfaz. Los nombres de apertura usan el nombre internacional en inglés; las ideas y todos los comentarios sí están localizados.
 
@@ -64,6 +82,9 @@ Los perfiles de tutor (`balanced`, `tactical`, `positional`, `openings`, `endgam
 - `ajedrez.settings.v1`: preferencias.
 - `ajedrez.games.v1`: hasta 250 registros con PGN, metadatos, relojes, comentarios y resultado.
 - `ajedrez.session.v1`: sesión actual para reanudar.
+- `ajedrez.repertoire.v1`: líneas guardadas y fechas de repaso (`again`, `good`, `easy`).
+- `ajedrez.feedback.token`: token anónimo del dispositivo para consultar sus mensajes.
+- `ajedrez.profile.v1` y `ajedrez.progress.v1`: perfil local, logros y sincronización opcional con D1.
 - El registro de una partida en curso se actualiza en la biblioteca; al terminar se marca `autoSaved`.
 - Exportar el JSON de la biblioteca y los PGN es la vía de portabilidad.
 
