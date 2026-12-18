@@ -2,7 +2,7 @@
  * @file src/ui/lessonsView.js
  * @summary Lecciones guiadas en árbol: tablero interactivo, variantes, evaluación de jugadas libres y narración.
  * @requires ChessBoard, lessons, coach, quality, openings, Analyst de App, i18n y componentes.
- * @usedBy App.
+ * @usedBy CatalogView.
  * @see docs/REFERENCIA_CODIGO.md
  */
 
@@ -71,7 +71,6 @@ export class LessonsView {
   }
 
   bind() {
-    document.getElementById('lessons-back').addEventListener('click', () => this.app.navigateBack());
     this.listEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-lesson-id]');
       if (!button) return;

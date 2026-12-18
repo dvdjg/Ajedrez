@@ -17,8 +17,10 @@ import { getLanguage, piece, t } from '../core/i18n/index.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
+import { LessonsView } from './lessonsView.js';
 
 const AUTOPLAY_MS = 3200;
+const LESSONS_CATEGORY_ID = 'lecciones';
 
 /** Vista de catálogo con submenús, recorrido explicado, reseñas y acciones de análisis/juego. */
 export class CatalogView {
@@ -27,6 +29,8 @@ export class CatalogView {
     this.categoriesEl = document.getElementById('catalog-categories');
     this.itemsEl = document.getElementById('catalog-items');
     this.boardEl = document.getElementById('catalog-board');
+    this.catalogLayout = document.getElementById('catalog-layout');
+    this.lessonsLayout = document.getElementById('catalog-lessons-layout');
     this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
     this.solutionShown = false;
@@ -51,6 +55,7 @@ export class CatalogView {
       onSelect: (square) => this.handleChallengeSelect(square),
       onMove: (move) => this.handleChallengeMove(move),
     });
+    this.lessonsView = new LessonsView(app);
     this.applyAppearance();
     this.bind();
   }
@@ -60,11 +65,7 @@ export class CatalogView {
     this.categoriesEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-catalog-category]');
       if (!button) return;
-      this.pause();
-      this.categoryId = button.dataset.catalogCategory;
-      this.itemId = null;
-      this.renderCategories();
-      this.selectFirstItem();
+      this.selectCategory(button.dataset.catalogCategory);
     });
     this.itemsEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-catalog-item]');
@@ -85,36 +86,73 @@ export class CatalogView {
 
   activate() {
     this.applyAppearance();
+    this.lessonsView.applyAppearance();
     this.renderCategories();
+    if (this.categoryId === LESSONS_CATEGORY_ID) {
+      this.catalogLayout.hidden = true;
+      this.lessonsLayout.hidden = false;
+      this.lessonsView.activate();
+      return;
+    }
+    this.catalogLayout.hidden = false;
+    this.lessonsLayout.hidden = true;
     this.selectFirstItem();
   }
 
   deactivate() {
     this.pause();
+    this.lessonsView.deactivate();
     this.app.speech?.cancel?.();
   }
 
   refresh() {
     this.applyAppearance();
+    if (this.categoryId === LESSONS_CATEGORY_ID) {
+      this.lessonsView.refresh();
+      return;
+    }
     this.renderDetail();
   }
 
   refreshLanguage() {
     this.applyAppearance();
+    this.lessonsView.refreshLanguage();
     this.renderCategories();
+    if (this.categoryId === LESSONS_CATEGORY_ID) return;
     this.renderItems();
     this.renderDetail();
   }
 
   refreshAppearance() {
     this.applyAppearance();
+    this.lessonsView.refreshAppearance();
   }
 
   applyAppearance() {
     applyBoardAppearance(this.boardEl, getSettings(), this.board);
   }
 
+  selectCategory(id) {
+    this.pause();
+    this.lessonsView.pause();
+    this.lessonsView.stopSpeech();
+    this.categoryId = id === LESSONS_CATEGORY_ID ? LESSONS_CATEGORY_ID : (CATALOG_CATEGORIES.some((category) => category.id === id) ? id : CATALOG_CATEGORIES[0].id);
+    this.itemId = null;
+    this.renderCategories();
+    if (this.categoryId === LESSONS_CATEGORY_ID) {
+      this.catalogLayout.hidden = true;
+      this.lessonsLayout.hidden = false;
+      this.lessonsView.activate();
+      return;
+    }
+    this.lessonsView.deactivate();
+    this.catalogLayout.hidden = false;
+    this.lessonsLayout.hidden = true;
+    this.selectFirstItem();
+  }
+
   get currentItems() {
+    if (this.categoryId === LESSONS_CATEGORY_ID) return [];
     return CATALOG_ITEMS.filter((item) => item.category === this.categoryId);
   }
 

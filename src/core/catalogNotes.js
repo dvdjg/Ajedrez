@@ -6,17 +6,9 @@
  */
 
 export const CATALOG_NOTES = {
-  italiana: {
-    review: 'El nombre «Giuoco Piano» significa «juego lento» y se usa desde el siglo XVI para distinguir esta línea tranquila del «Giuoco Furioso», el juego violento que se buscaba antes. En el Romanticismo era habitual sacrificar piezas en f7; hoy la Italiana ha vuelto a la élite con el Giuoco Pianissimo y el desarrollo moderno.',
-    continuation: 'Si las negras atacan el centro con ...exd4 y ...Bb4+, las blancas suelen responder con Nc3 y O-O, cediendo el peón de d5 a cambio de desarrollo. Si las negras juegan ...d6 y ...O-O, las blancas preparan d4 con c3 y buscan espacio en el centro; si el rival retrasa el enroque, conviene abrir el centro cuanto antes.',
-  },
   espanola: {
     review: 'La Ruy López debe su nombre al clérigo español Ruy López de Segura, que analizó 3.Bb5 en el siglo XVI. Mucho después se convirtió en la apertura favorita de Steinitz, Lasker y Fischer. La maniobra ...a6, ...b5 y ...Bb3 es tan característica que se conoce como «defensa Morphy».',
     continuation: 'Tras ...a6 y ...b5, las blancas suelen jugar Bb3 y c3 para preparar d4, mientras las negras buscan ...d6 y ...O-O. Si el rival cambia en c6 (variante del cambio), las negras aceptan peones dobles en c6 a cambio de la pareja de alfiles; si las negras juegan ...Nxe4, hay que reaccionar con d4 y Re1 para recuperar el peón con desarrollo.',
-  },
-  siciliana: {
-    review: 'La Siciliana es la respuesta más popular contra 1.e4 desde hace décadas. Debe su nombre a que el italiano Pietro Carrera la describió en el siglo XVII como una defensa siciliana. Su idea esencial es cambiar el peón de c por el peón central blanco para obtener una columna semiabierta y contrajuego.',
-    continuation: 'Si las blancas abren el centro con d4 y cambian en d4, las negras buscan ...a6, ...e5 y ...Be6 para presionar el caballo de b3. Si las blancas eligen Alapin (2.c3) o Siciliana cerrada (2.Nc3), las negras deben desarrollar con ...Nf6, ...e6 y ...d5 para golpear el centro antes de que las blancas lancen f4.',
   },
   najdorf: {
     review: 'Miguel Najdorf popularizó ...a6 en la Siciliana en los años 1940. El ajedrecista argentino de origen polaco también batió récords de simultáneas a ciegas. La Najdorf es célebre por posiciones de enroques opuestos en las que cada bando ataca sin esperar.',
@@ -25,14 +17,6 @@ export const CATALOG_NOTES = {
   dragon: {
     review: 'El Dragón debe su nombre al alfil de g7, que desde lejos parece un dragón vigilando la gran diagonal. Fue muy popular en los años 1950 y 1960 con jugadores como Efim Geller y el húngaro Lajos Portisch; la línea tajada de las blancas (Be3, f3, Qd2, O-O-O) y la carrera de peones en flancos opuestos es una de las imágenes más conocidas del ajedrez moderno.',
     continuation: 'Las blancas suelen enrocar largo y avanzar h4-h5; las negras deben contraatacar en el flanco de dama con ...Rb8, ...a6 y ...b5, o golpear el centro con ...d5 cuando las piezas estén colocadas. Si las blancas retrasan f3, ...Ng4 y ...Nxd4 dan contrajuego inmediato.',
-  },
-  qgd: {
-    review: 'El Gambito de Dama no es un sacrificio real: el peón de c4 se recupera fácilmente y lo que se gana es tiempo y control del centro. El adjetivo «rehusado» se debe a que las negras no capturan en c4. Lasker, Capablanca y Kaspárov han defendido esta apertura, sólida y estratégica.',
-    continuation: 'Si las negras juegan ...dxc4 (Gambito de Dama aceptado), las blancas recuperan el peón con e3, Bxc4 y O-O. Si mantienen el centro con ...e6, ...Be7 y ...O-O, las blancas suelen cambiar en d5 y jugar Rc1 para presionar la columna c; si las negras juegan ...c5, hay que cambiar en d5 y jugar dxc5 para fijar la estructura.',
-  },
-  'gambito-rey': {
-    review: 'El Gambito de Rey fue el favorito de los románticos del siglo XIX, que sacrificaban un peón por un ataque al rey. En el siglo XX pareció refutado, pero Spasski y Fischer lo volvieron a usar en partidas memorables. Su nombre alude al peón de f4 que se entrega para abrir la columna f.',
-    continuation: 'Si las negras aceptan con ...exf4, las blancas suelen seguir con Nf3 y h4 para atacar g5; si las negras juegan ...g5, hay que sacrificar o avanzar h4 y Ne5 con iniciativa. Si las negras rehúsan con ...Bc5, las blancas desarrollan con Nf3, Nc3 y Bc4 y aprovechan el centro abierto.',
   },
   francesa: {
     review: 'La Defensa Francesa fue analizada en el siglo XIX en París y adoptada después por jugadores como Nimzowitsch y Botvinnik. Su rasgo más famoso es el «alfil malo» de c8, que a menudo queda encerrado detrás de los peones de e6 y d5.',

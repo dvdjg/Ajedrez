@@ -94,7 +94,6 @@ export class HomeView {
     document.getElementById('card-explorer').addEventListener('click', () => this.app.navigate('explorer'));
     document.getElementById('card-c960').addEventListener('click', () => this.app.navigate('chess960'));
     document.getElementById('card-history').addEventListener('click', () => this.app.navigate('history'));
-    document.getElementById('card-lessons').addEventListener('click', () => this.app.navigate('lessons'));
     document.getElementById('card-tutorial').addEventListener('click', () => this.quickStart(true));
     document.getElementById('card-analysis').addEventListener('click', () => this.app.openAnalysisCurrent());
     document.getElementById('card-online').addEventListener('click', () => this.app.navigate('online'));

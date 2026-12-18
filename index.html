@@ -263,11 +263,11 @@
           <button class="card feature-card feature-catalog" type="button" id="card-catalog">
             <span class="feature-icon"><svg class="ic"><use href="#i-library"></use></svg></span>
             <span class="feature-body">
-              <span class="feature-eyebrow" data-i18n="catalog.eyebrow">Catálogo guiado</span>
-              <strong data-i18n="catalog.homeTitle">Elige qué aprender o jugar</strong>
-              <span class="feature-text" data-i18n="catalog.homeText">Aperturas clásicas y modernas, gambitos, finales, partidas históricas y desafíos explicados con el tutor, listos para analizar o jugar desde la posición.</span>
+              <span class="feature-eyebrow" data-i18n="catalog.eyebrow">Aprender</span>
+              <strong data-i18n="catalog.homeTitle">Lecciones interactivas, teoría y desafíos</strong>
+              <span class="feature-text" data-i18n="catalog.homeText">Aprende con lecciones interactivas en árbol, fichas guiadas de aperturas y defensas, finales, partidas históricas y desafíos, con tutor y Stockfish.</span>
             </span>
-            <span class="feature-link"><span data-i18n="catalog.homeCta">Abrir catálogo</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
+            <span class="feature-link"><span data-i18n="catalog.homeCta">Entrar en Aprender</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
           </button>
           <button class="card feature-card feature-explorer" type="button" id="card-explorer">
             <span class="feature-icon"><svg class="ic"><use href="#i-globe"></use></svg></span>
@@ -295,15 +295,6 @@
               <span class="feature-text" data-i18n="history.homeCardText">Conoce a los campeones, las ideas que transformaron el juego y las imágenes que conservan su memoria.</span>
             </span>
             <span class="feature-link"><span data-i18n="history.homeCardCta">Abrir historia</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
-          </button>
-          <button class="card feature-card feature-lessons" type="button" id="card-lessons">
-            <span class="feature-icon"><svg class="ic"><use href="#i-book"></use></svg></span>
-            <span class="feature-body">
-              <span class="feature-eyebrow" data-i18n="lessons.eyebrow">Lecciones guiadas</span>
-              <strong data-i18n="lessons.homeCardTitle">Aprende aperturas y gambitos paso a paso</strong>
-              <span class="feature-text" data-i18n="lessons.homeCardText">Reproduce la línea con pausa, pregunta el porqué de cada jugada y compara alternativas con Stockfish.</span>
-            </span>
-            <span class="feature-link"><span data-i18n="lessons.homeCardCta">Abrir lecciones</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
           </button>
           <button class="card feature-card feature-tutor" type="button" id="card-tutorial">
             <span class="feature-icon"><svg class="ic"><use href="#i-graduation"></use></svg></span>
@@ -699,55 +690,6 @@
       </div>
     </section>
 
-    <section id="screen-lessons" class="screen">
-      <div class="screen-head">
-        <button class="icon-btn" type="button" id="lessons-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
-        <div class="screen-head-title">
-          <h1 data-i18n="lessons.title">Lecciones guiadas</h1>
-          <p data-i18n="lessons.subtitle">Aperturas, defensas y gambitos comentados paso a paso</p>
-        </div>
-      </div>
-      <div class="lessons-layout">
-        <aside class="card lessons-list-card" aria-label="Lecciones">
-          <h2 data-i18n="lessons.choose">Elige una lección</h2>
-          <div id="lessons-list" class="lessons-list"></div>
-        </aside>
-        <div class="lessons-main">
-          <section class="card lessons-board-card">
-            <header class="lessons-board-head">
-              <div>
-                <span class="lesson-kind" id="lessons-lesson-kind"></span>
-                <h2 id="lessons-lesson-title"></h2>
-              </div>
-              <div class="lessons-head-meta">
-                <span class="lesson-kind" id="lessons-clean-state"></span>
-                <span class="lesson-counter" id="lessons-counter"></span>
-              </div>
-            </header>
-            <div class="lessons-board-wrap"><div id="lessons-board"></div></div>
-            <div class="lessons-controls">
-              <button class="btn btn-ghost btn-sm" type="button" id="lessons-prev"><svg class="ic"><use href="#i-chevron-left"></use></svg><span data-i18n="lessons.prev">Anterior</span></button>
-              <button class="btn btn-primary btn-sm" type="button" id="lessons-play"><svg class="ic"><use href="#i-play"></use></svg><span data-i18n="lessons.play">Reproducir</span></button>
-              <button class="btn btn-ghost btn-sm" type="button" id="lessons-next"><span data-i18n="lessons.next">Siguiente</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
-            </div>
-          </section>
-          <section class="card lessons-panel">
-            <div id="lessons-step-text" class="lesson-step-text"></div>
-            <div id="lessons-branches" class="lessons-branches-box"></div>
-            <div class="lessons-actions">
-              <button class="btn btn-secondary btn-sm" type="button" id="lessons-why" aria-expanded="false"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="lessons.why">¿Por qué?</span></button>
-              <button class="btn btn-ghost btn-sm" type="button" id="lessons-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="lessons.listen">Escuchar</span></button>
-            </div>
-            <p id="lessons-why-text" class="lessons-why" hidden></p>
-            <p class="lessons-board-hint"><svg class="ic"><use href="#i-info"></use></svg><span data-i18n="lessons.boardHint">Mueve una pieza en el tablero para probar otra jugada: si no está en la teoría, el tutor la evaluará con Stockfish.</span></p>
-            <p id="lessons-free-result" class="lessons-alt-result" hidden></p>
-            <button class="btn btn-ghost btn-sm lessons-theory-btn" type="button" id="lessons-theory" hidden><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="lessons.backToTheory">Volver a la teoría</span></button>
-            <div id="lessons-sources" class="lessons-sources"></div>
-          </section>
-        </div>
-      </div>
-    </section>
-
     <section id="screen-history" class="screen">
       <div class="screen-head">
         <button class="icon-btn" type="button" id="history-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
@@ -844,9 +786,9 @@
             </div>
           </section>
           <section class="card explorer-panel">
-            <h3 data-i18n="explorer.catalogTitle">¿Buscas una partida histórica o una apertura concreta?</h3>
-            <p class="field-help" data-i18n="explorer.catalogHelp">Abre el catálogo guiado para elegir por menús entre aperturas, gambitos, finales, partidas históricas y desafíos, sin escribir códigos ni posiciones.</p>
-            <button class="btn btn-secondary btn-sm" type="button" data-nav="catalog"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="explorer.catalogCta">Ir al catálogo guiado</span></button>
+            <h3 data-i18n="explorer.catalogTitle">¿Buscas una lección, una partida histórica o una apertura concreta?</h3>
+            <p class="field-help" data-i18n="explorer.catalogHelp">Abre Aprender para elegir entre lecciones interactivas, aperturas, gambitos, finales, partidas históricas y desafíos, sin escribir códigos ni posiciones.</p>
+            <button class="btn btn-secondary btn-sm" type="button" data-nav="catalog"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="explorer.catalogCta">Ir a Aprender</span></button>
           </section>
 
         </div>
@@ -857,14 +799,14 @@
       <div class="screen-head">
         <button class="icon-btn" type="button" id="catalog-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
         <div class="screen-head-title">
-          <h1 data-i18n="catalog.title">Catálogo guiado</h1>
-          <p data-i18n="catalog.subtitle">Elige una categoría y descubre qué explicar, analizar o jugar</p>
+          <h1 data-i18n="catalog.title">Aprender</h1>
+          <p data-i18n="catalog.subtitle">Lecciones interactivas, catálogo de aperturas, finales, historia y desafíos</p>
         </div>
       </div>
       <div id="catalog-categories" class="catalog-categories" role="menu"></div>
-      <div class="catalog-layout">
+      <div class="catalog-layout" id="catalog-layout">
         <aside class="card catalog-list-card">
-          <h2 data-i18n="catalog.choose">Elige una opción</h2>
+          <h2 data-i18n="catalog.choose">Elige una categoría u opción</h2>
           <div id="catalog-items" class="catalog-items"></div>
         </aside>
         <section class="card catalog-detail-card" id="catalog-detail">
@@ -912,6 +854,45 @@
             <button class="btn btn-secondary btn-sm" type="button" id="catalog-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="catalog.tutorPlay">Jugar con tutor</span></button>
           </div>
         </section>
+      </div>
+      <div class="lessons-layout" id="catalog-lessons-layout" hidden>
+        <aside class="card lessons-list-card" aria-label="Lecciones">
+          <h2 data-i18n="lessons.choose">Elige una lección</h2>
+          <div id="lessons-list" class="lessons-list"></div>
+        </aside>
+        <div class="lessons-main">
+          <section class="card lessons-board-card">
+            <header class="lessons-board-head">
+              <div>
+                <span class="lesson-kind" id="lessons-lesson-kind"></span>
+                <h2 id="lessons-lesson-title"></h2>
+              </div>
+              <div class="lessons-head-meta">
+                <span class="lesson-kind" id="lessons-clean-state"></span>
+                <span class="lesson-counter" id="lessons-counter"></span>
+              </div>
+            </header>
+            <div class="lessons-board-wrap"><div id="lessons-board"></div></div>
+            <div class="lessons-controls">
+              <button class="btn btn-ghost btn-sm" type="button" id="lessons-prev"><svg class="ic"><use href="#i-chevron-left"></use></svg><span data-i18n="lessons.prev">Anterior</span></button>
+              <button class="btn btn-primary btn-sm" type="button" id="lessons-play"><svg class="ic"><use href="#i-play"></use></svg><span data-i18n="lessons.play">Reproducir</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="lessons-next"><span data-i18n="lessons.next">Siguiente</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
+            </div>
+          </section>
+          <section class="card lessons-panel">
+            <div id="lessons-step-text" class="lesson-step-text"></div>
+            <div id="lessons-branches" class="lessons-branches-box"></div>
+            <div class="lessons-actions">
+              <button class="btn btn-secondary btn-sm" type="button" id="lessons-why" aria-expanded="false"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="lessons.why">¿Por qué?</span></button>
+              <button class="btn btn-ghost btn-sm" type="button" id="lessons-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="lessons.listen">Escuchar</span></button>
+            </div>
+            <p id="lessons-why-text" class="lessons-why" hidden></p>
+            <p class="lessons-board-hint"><svg class="ic"><use href="#i-info"></use></svg><span data-i18n="lessons.boardHint">Mueve una pieza en el tablero para probar otra jugada: si no está en la teoría, el tutor la evaluará con Stockfish.</span></p>
+            <p id="lessons-free-result" class="lessons-alt-result" hidden></p>
+            <button class="btn btn-ghost btn-sm lessons-theory-btn" type="button" id="lessons-theory" hidden><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="lessons.backToTheory">Volver a la teoría</span></button>
+            <div id="lessons-sources" class="lessons-sources"></div>
+          </section>
+        </div>
       </div>
     </section>
 

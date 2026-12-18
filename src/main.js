@@ -44,7 +44,6 @@ import { AnalysisView } from './ui/analysisView.js';
 import { LibraryView } from './ui/libraryView.js';
 import { SettingsView } from './ui/settingsView.js';
 import { OnlineView } from './ui/onlineView.js';
-import { LessonsView } from './ui/lessonsView.js';
 import { HistoryView } from './ui/historyView.js';
 import { Chess960View } from './ui/chess960View.js';
 import { ExplorerView } from './ui/explorerView.js';
@@ -219,7 +218,6 @@ class App {
     this.views.library = new LibraryView(this);
     this.views.settings = new SettingsView(this);
     this.views.online = new OnlineView(this);
-    this.views.lessons = new LessonsView(this);
     this.views.history = new HistoryView(this);
     this.views.chess960 = new Chess960View(this);
     this.views.explorer = new ExplorerView(this);
@@ -343,7 +341,6 @@ class App {
     this.views.game?.refreshAppearance();
     this.views.analysis?.refreshAppearance();
     this.views.online?.refreshAppearance?.();
-    this.views.lessons?.refreshAppearance?.();
     this.views.chess960?.refreshAppearance?.();
     this.views.explorer?.refreshAppearance?.();
     this.views.catalog?.refreshAppearance?.();
@@ -354,7 +351,7 @@ class App {
   refreshLanguage() {
     applyStaticTranslations(document);
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'lessons', 'history', 'chess960', 'explorer', 'catalog', 'profile', 'tournaments']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'chess960', 'explorer', 'catalog', 'profile', 'tournaments']) {
       this.views[name]?.refreshLanguage?.();
     }
   }
@@ -373,6 +370,10 @@ class App {
   }
 
   async navigate(name, options = {}) {
+    if (name === 'lessons') {
+      name = 'catalog';
+      options = { ...options, category: 'lecciones' };
+    }
     if (!this.views[name]) name = 'home';
     const fromHistory = Boolean(options.fromHistory);
     // Salir de una sala online exige confirmación antes de tocar el historial:
@@ -391,12 +392,12 @@ class App {
       }
     }
     if (name === this.currentScreen) {
+      if (options.category) this.views[name].selectCategory?.(options.category);
       if (name === 'home') this.views.home.refresh();
       if (name === 'library') this.views.library.refresh();
       if (name === 'settings') this.views.settings.refresh();
       if (name === 'analysis') this.views.analysis.refresh();
       if (name === 'online') this.views.online.refresh();
-      if (name === 'lessons') this.views.lessons.refresh();
       if (name === 'history') this.views.history.refresh();
       if (name === 'chess960') this.views.chess960.refresh();
       if (name === 'explorer') this.views.explorer.refresh();
@@ -427,14 +428,14 @@ class App {
     if (this.currentScreen === 'analysis' && name !== 'analysis') {
       this.views.analysis.deactivate();
     }
-    if (this.currentScreen === 'lessons' && name !== 'lessons') {
-      this.views.lessons.deactivate();
-    }
     if (this.currentScreen === 'chess960' && name !== 'chess960') {
       this.views.chess960.deactivate();
     }
     if (this.currentScreen === 'explorer' && name !== 'explorer') {
       this.views.explorer.deactivate();
+    }
+    if (options.category) {
+      this.views[name].categoryId = options.category;
     }
     this.showScreen(name);
     this.views[name].activate?.();
@@ -450,7 +451,7 @@ class App {
 
   updateBackButtons() {
     const canGoBack = this.navStack.length > 0;
-    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'lessons-back', 'history-back', 'c960-back', 'explorer-back', 'catalog-back', 'profile-back', 'tournaments-back']) {
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'history-back', 'c960-back', 'explorer-back', 'catalog-back', 'profile-back', 'tournaments-back']) {
       const button = document.getElementById(id);
       if (button) button.hidden = !canGoBack;
     }
