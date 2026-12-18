@@ -12,7 +12,7 @@
     "build:android": "node tools/build-android.mjs",
     "build:android:full": "node tools/build-android.mjs --full",
     "lint": "eslint .",
-    "test:unit": "node --test tests/unit/game.test.mjs tests/unit/catalog.test.mjs tests/unit/catalog-notes.test.mjs tests/unit/rivals.test.mjs tests/unit/tutor-speech.test.mjs",
+    "test:unit": "node --test tests/unit/game.test.mjs tests/unit/catalog.test.mjs tests/unit/catalog-notes.test.mjs tests/unit/rivals.test.mjs tests/unit/tutor-speech.test.mjs tests/unit/analysis-snapshot.test.mjs",
     "test:e2e": "playwright test",
     "test": "node tools/test-runner.mjs"
   },

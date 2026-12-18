@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSpokenMove } from '../../src/core/tutorSpeech.js';
+import { buildSpokenMove, buildResultSpeech } from '../../src/core/tutorSpeech.js';
+import { normalizeSpeechText } from '../../src/ui/speech.js';
 
 test('amenazas y debilidades se orientan según quién mueve', () => {
   const tutor = buildSpokenMove({
@@ -36,4 +37,23 @@ test('flags de chess.js como string no rompen la narración (jaque mate final)',
   assert.doesNotThrow(() => buildSpokenMove({
     san: last.san, isPlayer: true, move: last, quality: { key: 'best' }, coachText: 'Es jaque mate.',
   }));
+});
+
+
+test('el narrador no lee las aclaraciones entre paréntesis', () => {
+  const spoken = normalizeSpeechText('Avanza el caballo a d7. Más sólida era dxe4 capturando el peón de e4 (+0,5).');
+  assert.equal(spoken, 'Avanza el caballo a d7. Más sólida era dxe4 capturando el peón de e4.');
+  assert.equal(normalizeSpeechText('Jugada sólida (mejor que la anterior) y activa.'), 'Jugada sólida y activa.');
+});
+
+test('el narrador comenta el final y felicita al ganador sin felicitarse a sí mismo', () => {
+  const win = buildResultSpeech({ result: { over: true, winner: 'w', reason: 'checkmate' }, playerColor: 'w' });
+  const loss = buildResultSpeech({ result: { over: true, winner: 'b', reason: 'checkmate' }, playerColor: 'w' });
+  const stalemate = buildResultSpeech({ result: { over: true, winner: null, reason: 'stalemate' }, playerColor: 'w' });
+  assert.match(win, /Enhorabuena/);
+  assert.match(win, /jaque mate/);
+  assert.doesNotMatch(loss, /Enhorabuena/);
+  assert.match(loss, /esta vez gano yo/);
+  assert.match(stalemate, /Rey ahogado/);
+  assert.match(stalemate, /tablas/);
 });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { CATALOG_CATEGORIES, CATALOG_ITEMS } from '../../src/core/catalog.js';
+import { OPENINGS } from '../../src/core/openings.js';
 
 test('catálogo: categorías y todas las posiciones/soluciones son legales', () => {
   assert.equal(CATALOG_CATEGORIES.length, 7);
@@ -19,4 +20,10 @@ test('catálogo: categorías y todas las posiciones/soluciones son legales', () 
       assert.ok(move, `solución ilegal ${item.id}`);
     }
   }
+});
+
+
+test('nombres de aperturas en español con tildes correctas', () => {
+  assert.ok(OPENINGS.some((opening) => opening.name === 'Apertura del alfil, defensa Berlín'));
+  assert.ok(!OPENINGS.some((opening) => opening.name.includes('defensa Berlin')));
 });
