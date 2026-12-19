@@ -58,7 +58,8 @@ export function describeMove({
   const isMate = move.san.includes('#');
   const advice = tutorAdvice({ tutorId, move, fenBefore, chessAfter, ply, opening, quality });
 
-  if (!isMate && quality && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) {
+  if (!isMate && isPlayer && quality && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) {
+    // En jugadas del rival (motor o tutor) no se nombra otra jugada mejor: el listado ya la muestra.
     sentences.push(alternativeSentence(beforeAnalysis, fenBefore, quality));
   } else if (quality?.key === 'best') {
     sentences.push(t(isPlayer ? 'coach.bestConfirmedYou' : 'coach.bestConfirmedEngine'));

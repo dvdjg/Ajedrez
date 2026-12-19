@@ -85,8 +85,9 @@ function cleanSpokenCoachText(text, { san, move, isPlayer = null, neutral = fals
     .join(' ').replace(/\s+/g, ' ').trim();
 }
 
-function temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang }) {
+function temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang, isPlayer = true, neutral = false }) {
   if (!beforeAnalysis?.lines?.length || commentaryLevel === 'normal') return '';
+  if (!isPlayer && !neutral) return '';
   const normalize = (value) => String(value ?? '').replace(/[+#]$/, '');
   const played = normalize(san);
   const bestSan = beforeAnalysis.bestSan ?? beforeAnalysis.lines[0]?.pvSan?.[0];
@@ -177,7 +178,7 @@ export function buildSpokenMove({
   const extras = [];
   if (highlight) extras.push(highlight);
   const spokenCoachText = cleanSpokenCoachText(coachText, { san, move, isPlayer, neutral });
-  const tempting = temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang });
+  const tempting = temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang, isPlayer, neutral });
   const extended = commentaryLevel !== 'normal' ? pick(lang, 'extended', phrases.extended) : '';
   return [opener, ...extras, spokenCoachText, tempting, extended].filter(Boolean).join(' ');
 }
@@ -189,6 +190,53 @@ export function buildTimeControlSpeech(timeControl = null) {
   const preset = getTimeControl(timeControl.id);
   const detail = t(preset.detailKey);
   return t('game.timeIntroTimed', { time: timeControl.label, detail });
+}
+
+/** Presentación inicial completa: tipo de partida, modalidad, color, rival/tipo, ritmo y narración. */
+export function buildGameIntro({
+  mode = 'engine',
+  playerColor = 'w',
+  tutorId = 'balanced',
+  rivalId = 'standard',
+  levelId = 'intermedio',
+  timeControl = null,
+  customStart = false,
+} = {}) {
+  const lang = getLanguage();
+  const rivalKey = rivalId || 'standard';
+  const rivalName = t(`rivals.${rivalKey}.name`);
+  const rivalDescription = t(`rivals.${rivalKey}.description`);
+  const tutorName = t(`tutors.${tutorId}.name`);
+  const tutorDescription = SPEECH_PROFILES[lang]?.tutor?.[tutorId] ?? t(`tutors.${tutorId}.description`);
+  const levelName = t(`level.${levelId}.name`);
+  const levelDescription = SPEECH_PROFILES[lang]?.level?.[levelId] ?? t(`level.${levelId}.description`);
+  const modeKey = mode === 'tutorial'
+    ? 'game.introModeTutorial'
+    : rivalKey !== 'standard'
+      ? 'game.introModeRival'
+      : 'game.introModeEngine';
+  const tutorial = mode === 'tutorial';
+  const gameKey = tutorial
+    ? (customStart ? 'game.introGameCustomTogether' : 'game.introGameStandardTogether')
+    : (customStart ? 'game.introGameCustom' : 'game.introGameStandard');
+  const pieces = [
+    t(gameKey),
+    t('game.introSetup', {
+      mode: t(modeKey),
+      color: t(playerColor === 'b' ? 'game.introColorBlack' : 'game.introColorWhite'),
+    }),
+  ];
+  if (tutorial) {
+    pieces.push(t('game.introTutorLead', { tutor: tutorName, tutorDescription }));
+  }
+  if (rivalKey !== 'standard') {
+    pieces.push(t('game.introRivalHuman', { rival: rivalName, rivalDescription }));
+  } else {
+    pieces.push(t('game.introRivalStandard', { rival: rivalName, rivalDescription, level: levelName, levelDescription }));
+  }
+  if (timeControl) pieces.push(buildTimeControlSpeech(timeControl));
+  pieces.push(t('game.introComments'));
+  return pieces.filter(Boolean).join(' ');
 }
 
 /** Presentación hablada del ritmo, el rival y el tutor elegidos al iniciar una partida con tutor. */

@@ -20,7 +20,7 @@ import {
 } from '../core/openings.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
-import { buildSpokenMove, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../core/tutorSpeech.js';
+import { buildSpokenMove, buildGameIntro, buildResultSpeech } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
 import { hasCustomGameTitle } from '../core/titles.js';
 import { getSettings, updateSettings } from '../core/settings.js';
@@ -233,14 +233,15 @@ export class GameView {
     this.app.saveSessionFor(game);
     this.app.playSound('start');
     if (getSettings().speechEnabled) {
-      const intro = this.game.mode === 'tutorial'
-        ? buildRivalIntro({
-          tutorId: this.game.tutorProfile,
-          rivalId: this.game.rivalId,
-          levelId: this.game.levelId,
-          timeControl: this.game.timeControl,
-        })
-        : buildTimeControlSpeech(this.game.timeControl);
+      const intro = buildGameIntro({
+        mode: game.mode,
+        playerColor: color,
+        tutorId: game.tutorProfile,
+        rivalId: game.rivalId,
+        levelId: game.levelId,
+        timeControl: game.timeControl,
+        customStart: startFen !== new Chess().fen(),
+      });
       if (intro) this.app.speak(intro, { silent: true });
     }
     await this.initializeEngine();

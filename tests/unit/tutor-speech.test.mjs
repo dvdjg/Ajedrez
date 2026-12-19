@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSpokenMove, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../../src/core/tutorSpeech.js';
+import { buildSpokenMove, buildGameIntro, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../../src/core/tutorSpeech.js';
+import { describeMove } from '../../src/core/coach.js';
 import { normalizeSpeechText } from '../../src/ui/speech.js';
 
 test('amenazas y debilidades se orientan según quién mueve', () => {
@@ -42,7 +43,7 @@ test('flags de chess.js como string no rompen la narración (jaque mate final)',
 
 test('el narrador no lee las aclaraciones entre paréntesis', () => {
   const spoken = normalizeSpeechText('Avanza el caballo a d7. Más sólida era dxe4 capturando el peón de e4 (+0,5).');
-  assert.equal(spoken, 'Avanza el caballo a d7. Más sólida era dxe4 capturando el peón de e4.');
+  assert.equal(spoken, 'Avanza el caballo a, d7. Más sólida era dxe4 capturando el peón de, e4.');
   assert.equal(normalizeSpeechText('Jugada sólida (mejor que la anterior) y activa.'), 'Jugada sólida y activa.');
 });
 
@@ -68,4 +69,74 @@ test('el narrador anuncia el ritmo de juego al iniciar la partida', () => {
   });
   assert.match(intro, /^El ritmo de juego es Rápida: 10 \+ 0\./);
   assert.match(intro, /Voy a ser tu tutor/);
+});
+
+test('el narrador hace una pausa antes de nombrar una casilla para no unir preposición y casilla', () => {
+  assert.equal(normalizeSpeechText('El peón de e4 es pasado.'), 'El peón de, e4 es pasado.');
+  assert.equal(normalizeSpeechText('Desarrolla el caballo a d7 y captura dxe4.'), 'Desarrolla el caballo a, d7 y captura dxe4.');
+  assert.equal(normalizeSpeechText('Casilla e4, peón de e4.'), 'Casilla, e4, peón de, e4.');
+});
+
+test('el narrador presenta tipo de partida, modalidad, color, rival, nivel y ritmo al iniciar', () => {
+  const tutorial = buildGameIntro({
+    mode: 'tutorial', playerColor: 'w', tutorId: 'balanced', rivalId: 'standard', levelId: 'intermedio',
+    timeControl: { id: '3-2', label: '3 + 2', initial: 180, increment: 2 },
+  });
+  assert.match(tutorial, /^Vamos a jugar una partida de ajedrez estándar\./);
+  assert.match(tutorial, /Modalidad: con tutor\. Jugarás con las blancas\./);
+  assert.match(tutorial, /Voy a ser tu tutor: Equilibrado\./);
+  assert.match(tutorial, /Tu rival será Stockfish clásico\./);
+  assert.match(tutorial, /Nivel: Intermedio\./);
+  assert.match(tutorial, /El ritmo de juego es Blitz: 3 \+ 2\./);
+  assert.match(tutorial, /Te iré comentando las jugadas\.$/);
+  const motor = buildGameIntro({
+    mode: 'engine', playerColor: 'w', rivalId: 'standard', levelId: 'intermedio',
+    timeControl: { id: '5-0', label: '5 + 0', initial: 300, increment: 0 },
+  });
+  assert.match(motor, /Modalidad: contra el motor\. Jugarás con las blancas\./);
+  assert.match(motor, /Tu rival será Stockfish clásico\./);
+  assert.doesNotMatch(motor, /Voy a ser tu tutor/);
+  const custom = buildGameIntro({
+    mode: 'engine', playerColor: 'b', rivalId: 'bruto',
+    timeControl: { id: 'none', label: '∞', initial: null, increment: 0 }, customStart: true,
+  });
+  assert.match(custom, /^Vas a jugar una partida de ajedrez desde una posición personalizada\./);
+  assert.match(custom, /Modalidad: contra un rival humano simulado\. Jugarás con las negras\./);
+  assert.match(custom, /Te enfrentarás a El Bruto\./);
+  assert.match(custom, /El ritmo de juego es sin límite\./);
+});
+
+test('la explicación no nombra otra jugada mejor cuando mueve el rival, pero sí cuando mueve el jugador', async () => {
+  const { Chess } = await import('../../vendor/chessjs/chess.js');
+  const chess = new Chess();
+  const fenBefore = chess.fen();
+  const played = chess.move('e4');
+  const beforeAnalysis = { bestSan: 'd4', scoreWhiteCp: 20 };
+  const quality = { key: 'mistake', bestSan: 'd4', cpLoss: 150 };
+  const common = {
+    move: played, fenBefore, fenAfter: chess.fen(), ply: 0, quality, beforeAnalysis,
+    opening: null, commentaryLevel: 'normal',
+  };
+  const human = describeMove({ ...common, playerColor: 'w' });
+  assert.match(human, /Más sólida era d4/);
+  const rival = describeMove({ ...common, playerColor: 'b' });
+  assert.doesNotMatch(rival, /Más sólida era|Stockfish prefería|\bd4\b/);
+});
+
+test('la voz omite la alternativa tentadora cuando mueve el rival', () => {
+  const beforeAnalysis = {
+    bestSan: 'Nf3',
+    lines: [
+      { scoreWhiteCp: 100, pvSan: ['Nf3', 'd5'] },
+      { scoreWhiteCp: 0, pvSan: ['d4', 'd5'] },
+    ],
+  };
+  const common = {
+    san: 'e4', move: { color: 'w', san: 'e4', flags: [], piece: 'p' }, quality: null,
+    commentaryLevel: 'extended', beforeAnalysis, coachText: '',
+  };
+  const human = buildSpokenMove({ ...common, isPlayer: true });
+  assert.match(human, /Parece buena idea|A primera vista/);
+  const rival = buildSpokenMove({ ...common, isPlayer: false });
+  assert.doesNotMatch(rival, /Parece buena idea|A primera vista/);
 });

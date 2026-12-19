@@ -303,6 +303,8 @@ function normalizeSpeechText(text) {
   }
   return value
     .replace(/\s+([.,;:!?…])/g, '$1')
+    // Pausa breve entre la palabra y la casilla (p. ej. «peón de e4» -> «peón de, e4»).
+    .replace(/(\p{L}+)\s+([a-h][1-8])\b/giu, '$1, $2')
     .replace(/[{}]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
