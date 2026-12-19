@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.1.1">
+  <meta name="ajedrez-version" content="1.1.2">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -127,6 +127,10 @@
       <label class="language-picker" title="Idioma" data-i18n-title="nav.language">
         <svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg>
         <select data-language-select aria-label="Idioma" data-i18n-aria="nav.language"></select>
+      </label>
+      <label class="font-picker" title="Tamaño de letra" data-i18n-title="nav.textSize">
+        <span class="font-picker-mark" aria-hidden="true">Aa</span>
+        <select id="header-font-size-select" data-font-size-select data-compact="true" aria-label="Tamaño de letra" data-i18n-aria="nav.textSize"></select>
       </label>
       <div class="sound-widget" id="sound-widget">
         <button class="icon-btn" type="button" id="sound-toggle" aria-label="Sonido y volumen" data-i18n-aria="nav.soundSettings" aria-haspopup="dialog" aria-expanded="false" aria-controls="sound-panel"><svg class="ic"><use href="#i-volume"></use></svg></button>
@@ -1096,6 +1100,12 @@
               <select data-language-select aria-label="Idioma" data-i18n-aria="nav.language"></select>
             </label>
           </div>
+          <div class="setting-row">
+            <div class="setting-label"><strong data-i18n="settings.textSizeLabel">Tamaño de letra</strong><small data-i18n="settings.textSizeHelp">Agranda los textos pequeños; los botones se adaptan y pueden ocupar varias líneas.</small></div>
+            <label class="select-field">
+              <select id="settings-font-size" data-font-size-select aria-label="Tamaño de letra" data-i18n-aria="nav.textSize"></select>
+            </label>
+          </div>
         </section>
 
         <section class="card settings-card settings-board-card">
@@ -1221,7 +1231,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.1.1</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.1.2</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

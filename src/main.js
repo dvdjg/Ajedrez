@@ -18,6 +18,7 @@ import { Game } from './core/game.js';
 import { EngineClient } from './core/engine.js';
 import { Analyst } from './core/analyst.js';
 import {
+  FONT_SIZES,
   applySettings,
   getSettings,
   loadSettings,
@@ -110,6 +111,7 @@ class App {
     this.sound.setVolume(this.settings.soundVolume ?? 1);
     this.configureSpeech(this.settings);
     this.populateLanguageSelects();
+    this.populateFontSelects();
     this.bindHeader();
     this.bindGlobalKeys();
     this.bindNavigation();
@@ -317,6 +319,11 @@ class App {
         showToast(t('toast.languageChanged'), 'success', 1800);
       });
     });
+    document.querySelectorAll('[data-font-size-select]').forEach((select) => {
+      select.addEventListener('change', () => {
+        this.updateSetting({ fontSize: select.value });
+      });
+    });
   }
 
   populateLanguageSelects() {
@@ -332,9 +339,28 @@ class App {
     });
   }
 
+  populateFontSelects() {
+    document.querySelectorAll('[data-font-size-select]').forEach((select) => {
+      select.innerHTML = '';
+      const compact = select.dataset.compact === 'true';
+      for (const option of FONT_SIZES) {
+        const item = document.createElement('option');
+        item.value = option.id;
+        item.textContent = compact ? option.short : t(option.labelKey);
+        if (compact) item.title = t(option.labelKey);
+        select.append(item);
+      }
+      select.value = this.settings.fontSize || 'normal';
+    });
+  }
+
   applyHeaderState() {
     document.querySelectorAll('[data-language-select]').forEach((select) => {
       if (select.value !== this.settings.language) select.value = this.settings.language;
+    });
+    document.querySelectorAll('[data-font-size-select]').forEach((select) => {
+      if (select.value !== this.settings.fontSize) select.value = this.settings.fontSize || 'normal';
+      select.setAttribute('title', t('nav.textSize'));
     });
     this.renderSoundIcon();
     const soundButton = document.getElementById('sound-toggle');
@@ -376,6 +402,7 @@ class App {
 
   refreshLanguage() {
     applyStaticTranslations(document);
+    this.populateFontSelects();
     this.applyHeaderState();
     for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'chess960', 'explorer', 'catalog', 'profile', 'tournaments', 'stream']) {
       this.views[name]?.refreshLanguage?.();

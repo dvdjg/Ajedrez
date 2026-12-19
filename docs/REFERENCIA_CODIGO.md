@@ -42,8 +42,9 @@ Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag
 | `buildViews()` | Instancia `HomeView`, `GameView`, `AnalysisView`, `LibraryView`, `SettingsView`, `OnlineView`, `HistoryView`, `Chess960View`, `ExplorerView`, `CatalogView`, `ProfileView` y `TournamentsView`. `CatalogView` compone internamente `LessonsView` para la categoría de lecciones; ya no existe una pantalla independiente de lecciones. | `boot` | Todos los contenedores de pantalla en el HTML. |
 | `bindNavigation()` | Conecta cabecera, navegación inferior, ayuda y sonido. | `boot` | Elementos `[data-nav]`, `help-button`, `sound-toggle`. |
 | `bindHeader()` | Conecta los selects de idioma. | `boot` | Selects `[data-language-select]`. |
-| `populateLanguageSelects()` | Rellena los selects con `LANGUAGES`. | `boot`, cambios de idioma | `LANGUAGES`. |
-| `applyHeaderState()` | Sincroniza el selector de idioma y el icono de sonido con los ajustes. | `boot`, `handleSettingsChange`, `refreshLanguage` | Controles de cabecera. |
+| `populateLanguageSelects()` | Rellena los selects con `LANGUAGES` (once idiomas, incluido `pt` «Português (Brasil)»). | `boot`, cambios de idioma | `LANGUAGES`. |
+| `populateFontSelects()` | Rellena los selects `[data-font-size-select]` con `FONT_SIZES`; en cabecera usa etiquetas compactas (`A−`, `A`, `A+`, `A++`) y en Ajustes las claves traducidas. | `boot`, `refreshLanguage` | `FONT_SIZES`. |
+| `applyHeaderState()` | Sincroniza los selectores de idioma y tamaño de letra, el icono de sonido y el panel de volumen con los ajustes. | `boot`, `handleSettingsChange`, `refreshLanguage` | Controles de cabecera. |
 | `updateSetting(patch)` | Delega un cambio de ajuste en `updateSettings`; el cambio llega por el evento global. | Vistas y cabecera | `settings.js`. |
 | `handleSettingsChange(settings)` | Aplica sonido, voz, tema y apariencia a las vistas; regenera textos si cambia el idioma. | Suscripción a `onSettingsChange` | Vistas creadas. |
 | `refreshLanguage()` | Aplica traducciones estáticas y refresca todas las vistas. | `onLanguageChange` y `handleSettingsChange` | Vistas creadas. |
@@ -149,7 +150,7 @@ Funciones puras y constantes compartidas por todo el proyecto.
 ### `src/core/settings.js`
 
 - `BOARD_THEMES` / `PIECE_SETS`: catálogos de temas y estilos SVG.
-- `DEFAULT_SETTINGS`: valores iniciales; incluye idioma, tema, piezas, voz, motor, evaluación, animaciones y coordenadas.
+- `FONT_SIZES`: opciones `small`, `normal`, `large` y `xlarge` con clave de etiqueta y símbolo compacto para cabecera; `DEFAULT_SETTINGS.fontSize` es `normal` y `loadSettings` lo valida. `applySettings(settings)` aplica `data-text-size` en `<html>`.
 - `loadSettings()`: lee y normaliza `localStorage`; si falla, usa defaults.
 - `getSettings()`: devuelve la copia en memoria.
 - `updateSettings(patch, options)`: fusiona, persiste y notifica; `options.silent` evita notificar.
@@ -441,7 +442,7 @@ Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `set
 | `async undo` | Deshace jugada, restaura reloj y comentarios. | Botón/tecla | Historial. |
 | `flipBoard`, `handleKey` | Orientación y atajos. | UI | Partida. |
 | `startTimer`, `stopTimer`, `renderClocks` | Relojes por intervalo y render. | Ciclo de vida | Reloj activo. |
-| `renderAll`, `applyAppearance`, `renderHeader`, `renderBoard`, `renderPlayerBars`, `renderMoveList`, `renderTutorSelect`, `renderCoachPanel`, `renderOpening`, `renderStatus`, `updateButtons` | Render de la pantalla. | Cambios de estado | DOM. |
+| `renderAll`, `applyAppearance`, `renderHeader`, `renderBoard`, `renderPlayerBars`, `renderMoveList`, `renderTutorSelect`, `renderCoachPanel`, `renderOpening`, `renderStatus`, `updateButtons` | Render de la pantalla. `renderMoveList` desplaza solo el scrollTop interno de `.move-list` para mostrar la jugada activa, sin `scrollIntoView` ni mover la página; CSS desactiva `overflow-anchor` en juego/análisis. `updateButtons` desenfoca el botón antes de deshabilitarlo. | Cambios de estado | DOM. |
 | `renderTutorAvatar`, `setTutorSpeaking`, `setTutorAmplitude` | Actualizan el avatar SVG y su boca con el perfil de voz y la amplitud/estado de habla. | `renderCoachPanel`, `App.speech` | `TutorAvatar`, `SpeechPlayer.getAvatarProfile`. |
 | `resultSentence`, `handleGameOver`, `showGameOverDialog` | Resultado y archivado automático. | Fin de partida | `App.autoSaveGame`. |
 | `showGameMenu`, `showSaveDialog`, `refresh`, `refreshAppearance`, `refreshLanguage`, `regenerateCoachEntries` | Menús y actualización global. | App/ajustes/idioma | Vistas y datos. |
@@ -465,7 +466,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Quality gates y tests
 
-- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `catalog`, `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire`, `structure`, `position-support` y `stream-studio` (estado de emisión, escenas, encuestas, enlaces y parser Twitch). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `board-editor`, `repertoire`, `feedback`, `error-report`, `game-time`, `stream` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores, ritmo de juego, Modo emisión con OBS/remoto y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
+- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `catalog`, `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire`, `structure`, `position-support`, `stream-studio` (estado de emisión, escenas, encuestas, enlaces y parser Twitch) e `i18n` (registro de portugués de Brasil). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `board-editor`, `repertoire`, `feedback`, `error-report`, `game-time`, `stream`, `mobile-ui` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores, ritmo de juego, Modo emisión con OBS/remoto, tamaño de letra/scroll móvil y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
 - `tools/test-runner.mjs`: librería asíncrona `runQualityGates({lint, unit, e2e, parallelE2e})` y `runCommand`, ejecutable con `npm test`. `.github/workflows/quality.yml` es reusable y se invoca desde `pages.yml` y `android.yml` como dependencia obligatoria antes de publicar.
 
 ### Ventana de Windows (PWA)
@@ -487,7 +488,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Narración conversacional y calidad en el tablero
 
-- `src/core/tutorSpeech.js`: `hasMoveFlag` normaliza `move.flags` de chess.js (string) y de `VariantChess` (array) para detectar enroques sin lanzar `flags.some is not a function`; `buildSpokenMove` construye solo el texto hablado; distingue jugador, respuesta del tutor y jugada del tutor, usa `TUTOR_SPEECH_PHRASES` (10 idiomas) con selección aleatoria sin repetición inmediata, destaca libro/gambito/jugada brillante/error/jaque/enroque/captura/coronación y añade frase extra en nivel ampliado. `cleanSpokenCoachText(text, { san, move })` elimina de la locución las frases que mencionan al motor/Stockfish y las que repiten la jugada ya nombrada en la apertura conversacional (casilla destino, SAN o enroque); el texto escrito no cambia. En jugadas propias del tutor no presume de las mejores y, si comete un error, usa las variantes `ownMistake` («me he equivocado…»). `GameView.spokenComment` la usa en `generateCoachEntry`, `annotateMove` y `speakCoachFallback`; el texto escrito no cambia.
+- `src/core/tutorSpeech.js`: `hasMoveFlag` normaliza `move.flags` de chess.js (string) y de `VariantChess` (array) para detectar enroques sin lanzar `flags.some is not a function`; `buildSpokenMove` construye solo el texto hablado; distingue jugador, respuesta del tutor y jugada del tutor, usa `TUTOR_SPEECH_PHRASES` (11 idiomas, incluido `pt`) con selección aleatoria sin repetición inmediata, destaca libro/gambito/jugada brillante/error/jaque/enroque/captura/coronación y añade frase extra en nivel ampliado. `cleanSpokenCoachText(text, { san, move })` elimina de la locución las frases que mencionan al motor/Stockfish y las que repiten la jugada ya nombrada en la apertura conversacional (casilla destino, SAN o enroque); el texto escrito no cambia. En jugadas propias del tutor no presume de las mejores y, si comete un error, usa las variantes `ownMistake` («me he equivocado…»). `GameView.spokenComment` la usa en `generateCoachEntry`, `annotateMove` y `speakCoachFallback`; el texto escrito no cambia.
 - `ChessBoard.onPointerUp` mantiene la selección tras un clic simple sobre una pieza propia (solo `deselectOnTap` la cancela al pulsar de nuevo la misma casilla), de modo que el segundo clic sobre una casilla destino ejecuta la jugada. `ChessBoard.showQualityBadge(square, quality, duration)`: añade un badge temporal `.cb-quality-badge` en la esquina superior derecha de la casilla afectada; `setPosition` y `destroy` limpian badges y timers. `annotateMove` lo muestra al clasificar la última jugada.
 
 ### Narrador online voz en off
@@ -527,7 +528,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### `src/ui/historyView.js`
 
-- `HistoryView`: vista de historia del ajedrez; renderiza `HISTORY_ENTRIES` (`src/core/history.js`) como tarjetas con imagen WebP local, crédito enlazado a Wikimedia Commons, licencia, época, rol, título, cuerpo, curiosidad y enlace externo. Métodos `bind`, `activate`, `refresh`, `refreshLanguage`, `render`, `renderCard`. Los textos están en `history.*` de los seis diccionarios; los créditos y orígenes de las imágenes se documentan también en `assets/history/CREDITS.md`.
+- `HistoryView`: vista de historia del ajedrez; renderiza `HISTORY_ENTRIES` (`src/core/history.js`) como tarjetas con imagen WebP local, crédito enlazado a Wikimedia Commons, licencia, época, rol, título, cuerpo, curiosidad y enlace externo. Métodos `bind`, `activate`, `refresh`, `refreshLanguage`, `render`, `renderCard`. Los textos están en `history.*` de los diccionarios disponibles; los créditos y orígenes de las imágenes se documentan también en `assets/history/CREDITS.md`.
 
 ### `src/ui/libraryView.js`
 
@@ -706,4 +707,4 @@ Configuración declarativa: nombre, cuenta, main, compatibility date/flags, asse
 
 ## Cómo mantener esta referencia
 
-Al añadir una clase, método, función exportada o campo de estado relevante, añadir una fila en la sección del módulo y actualizar `docs/ARQUITECTURA.md` si cambia el flujo. Los métodos privados sin efecto externo pueden agruparse en la fila del método público que los usa, pero deben figurar al menos en el inventario de la sección. Las traducciones nuevas se añaden a los diccionarios de `src/core/i18n/` (al menos es/en; el resto cae a inglés si falta la clave) y se validan con la comprobación de claves usada durante el desarrollo.
+Al añadir una clase, método, función exportada o campo de estado relevante, añadir una fila en la sección del módulo y actualizar `docs/ARQUITECTURA.md` si cambia el flujo. Los métodos privados sin efecto externo pueden agruparse en la fila del método público que los usa, pero deben figurar al menos en el inventario de la sección. Las traducciones nuevas se añaden a los diccionarios de `src/core/i18n/` (al menos es/en; `pt` cubre la interfaz general y las claves nuevas caen a inglés si faltan; el resto cae a inglés si falta la clave) y se validan con la comprobación de claves usada durante el desarrollo.

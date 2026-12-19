@@ -507,5 +507,55 @@ export const TUTOR_SPEECH_PHRASES = {
       "Oker ibili naiz mugimendu honekin.",
       "Agian apur bat hobeto jokatu nezakeen."
     ]
+  },
+  "pt": {
+    "player": [
+      "Muito bem, você jogou {move}.",
+      "Você escolheu {move}; vamos ver como fica.",
+      "Você moveu {move}."
+    ],
+    "reply": [
+      "Você jogou {prev}; eu respondo com {move}.",
+      "Depois do seu {prev}, decidi jogar {move}.",
+      "Você moveu {prev} e eu respondo {move}; fique atento."
+    ],
+    "tutor": [
+      "Decidi jogar {move}.",
+      "Vou responder com {move}.",
+      "Minha vez: jogo {move}."
+    ],
+    "book": [
+      "Isto é teoria conhecida.",
+      "Continuamos dentro do livro."
+    ],
+    "great": [
+      "Muito boa jogada!",
+      "Excelente recurso!"
+    ],
+    "mistake": [
+      "Cuidado com esta jogada.",
+      "Aqui é preciso ficar atento."
+    ],
+    "special": [
+      "Olha, a situação ficou interessante!",
+      "Observe bem o que acontece agora."
+    ],
+    "extended": [
+      "Vamos olhar um pouco mais longe.",
+      "Preste atenção aos detalhes da posição."
+    ],
+    "moveTo": "{piece} para {square}",
+    "moveCapture": "{piece} captura em {square}",
+    "castleShort": "Roque curto",
+    "castleLong": "Roque longo",
+    "neutral": [
+      "Agora joga {move}.",
+      "Joga-se {move}."
+    ],
+    "ownMistake": [
+      "Desta vez não escolhi bem.",
+      "Errei com este movimento.",
+      "Talvez pudesse ter jogado um pouco melhor."
+    ]
   }
 };

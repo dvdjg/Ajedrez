@@ -1,5 +1,5 @@
 {
-  "version": "112aacf61b3d",
+  "version": "18a3f14107c6",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -141,6 +141,7 @@
     "src/core/i18n/gl.js",
     "src/core/i18n/index.js",
     "src/core/i18n/it.js",
+    "src/core/i18n/pt.js",
     "src/core/i18n/ro.js",
     "src/core/i18n/ru.js",
     "src/core/lessons.js",

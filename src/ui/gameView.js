@@ -1258,9 +1258,17 @@ export class GameView {
 
   updateButtons() {
     if (!this.game) return;
-    this.undoButton.disabled = this.game.ply === 0;
-    this.hintButton.disabled = this.game.isOver || !this.game.isHumanTurn;
-    this.coachHint.disabled = this.game.isOver || !this.game.isHumanTurn;
+    const disableUndo = this.game.ply === 0;
+    // Desenfocar antes de deshabilitar evita que el navegador desplace la página al perder el foco.
+    if (disableUndo && document.activeElement === this.undoButton) this.undoButton.blur();
+    this.undoButton.disabled = disableUndo;
+    const disableHint = this.game.isOver || !this.game.isHumanTurn;
+    if (disableHint) {
+      if (document.activeElement === this.hintButton) this.hintButton.blur();
+      if (document.activeElement === this.coachHint) this.coachHint.blur();
+    }
+    this.hintButton.disabled = disableHint;
+    this.coachHint.disabled = disableHint;
   }
 
   resultSentence(result) {

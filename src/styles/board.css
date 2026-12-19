@@ -172,7 +172,7 @@
 .cb .coord {
   position: absolute;
   font-family: var(--font-ui);
-  font-size: clamp(8px, 1.1vw, 11px);
+  font-size: calc(clamp(8px, 1.1vw, 11px) + var(--text-boost, 0rem));
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
@@ -317,7 +317,7 @@
   }
 
   .cb .coord {
-    font-size: 8px;
+    font-size: calc(8px + var(--text-boost, 0rem));
   }
 }
 

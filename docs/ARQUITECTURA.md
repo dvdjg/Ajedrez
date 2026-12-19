@@ -15,7 +15,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - `tutors.js` define los cinco perfiles de tutor y su probabilidad de usar el libro de aperturas. El perfil se guarda en la partida y modifica las frases del coach, no la fuerza del análisis.
 - `endgames.js` detecta tipos de final y devuelve claves de consejos, no texto.
 - `report.js` construye la línea temporal desde PGN, calcula precisión y agrega el informe.
-- `storage.js` y `settings.js` encapsulan localStorage con versiones; `i18n/` contiene diez diccionarios (es, en, fr, de, it, ru, ro, ca, gl y eu) y el aplicador de traducciones estáticas.
+- `storage.js` y `settings.js` encapsulan localStorage con versiones; `i18n/` contiene once diccionarios (es, en, pt, fr, de, it, ru, ro, ca, gl y eu) y el aplicador de traducciones estáticas.
 - `levels.js` y `util.js` contienen datos y utilidades puras.
 - `hub.js` normaliza la URL del hub y `moveText.js` comparte los títulos legibles de jugadas y el formato de porcentajes.
 - `analysisSnapshot.js` serializa y restaura el análisis guardado con la partida; `updateCheck.js` compara versiones semver y resuelve `version.json` en web o apps nativas.
@@ -36,7 +36,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 
 ### Estilos (`src/styles`)
 
-`base.css` define tokens, tipografía, componentes y modales; `board.css` el tablero y sus capas; `screens.css` las pantallas, el layout de juego/análisis y las media queries. El tema claro/oscuro se resuelve con variables CSS y `data-appearance`.
+`base.css` define tokens, tipografía, componentes y modales; `board.css` el tablero y sus capas; `screens.css` las pantallas, el layout de juego/análisis y las media queries; `stream.css` el Modo emisión. El tema claro/oscuro se resuelve con variables CSS y `data-appearance`; `data-text-size` ajusta `--ui-scale` (escala global) y `--text-boost` (refuerzo absoluto que beneficia más a los textos pequeños) y los botones/listas permiten salto de línea y crecimiento vertical. Las vistas de juego/análisis usan `overflow-anchor: none` y solo desplazan el `scrollTop` de sus listas internas, evitando saltos de página al repintar tras deshacer o pedir pista.
 
 ### Modo emisión (`src/core/streamStudio.js`, `src/core/streamSync.js`, `src/core/twitchChat.js`, `src/ui/stream*.js`, `src/styles/stream.css`)
 
@@ -78,7 +78,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - Al cerrar una partida activa se puede guardar o perder por abandono; las partidas terminadas guardan el análisis completo, el resultado y el motivo.
 ## i18n
 
-Los diccionarios son objetos anidados en `src/core/i18n/{es,en,fr,de,it,ru,ro,ca,gl,eu}.js`. `t()` resuelve claves con punto y parámetros `{nombre}`; si falta una traducción cae a inglés y luego a español. `tp()` usa `Intl.PluralRules` para singular/plural. `applyStaticTranslations` traduce atributos `data-i18n`, `data-i18n-html`, `data-i18n-placeholder`, `data-i18n-title` y `data-i18n-aria`.
+Los diccionarios son objetos anidados en `src/core/i18n/{es,en,pt,fr,de,it,ru,ro,ca,gl,eu}.js`; `pt` es portugués de Brasil y las claves nuevas sin traducir caen a inglés como en el resto de idiomas. `t()` resuelve claves con punto y parámetros `{nombre}`; si falta una traducción cae a inglés y luego a español. `tp()` usa `Intl.PluralRules` para singular/plural. `applyStaticTranslations` traduce atributos `data-i18n`, `data-i18n-html`, `data-i18n-placeholder`, `data-i18n-title` y `data-i18n-aria`.
 
 Al cambiar de idioma se regeneran las descripciones del tutor de la partida actual, además de la interfaz. Los nombres de apertura usan el nombre internacional en inglés; las ideas y todos los comentarios sí están localizados.
 
@@ -86,7 +86,7 @@ Los perfiles de tutor (`balanced`, `tactical`, `positional`, `openings`, `endgam
 
 ## Persistencia
 
-- `ajedrez.settings.v1`: preferencias.
+- `ajedrez.settings.v1`: preferencias, incluido `fontSize` (`small`, `normal`, `large`, `xlarge`).
 - `ajedrez.games.v1`: hasta 250 registros con PGN, metadatos, relojes, comentarios y resultado.
 - `ajedrez.session.v1`: sesión actual para reanudar.
 - `ajedrez.repertoire.v1`: líneas guardadas y fechas de repaso (`again`, `good`, `easy`).

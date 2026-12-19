@@ -34,6 +34,7 @@ const UNIT_FILES = [
   'tests/unit/structure.test.mjs',
   'tests/unit/position-support.test.mjs',
   'tests/unit/stream-studio.test.mjs',
+  'tests/unit/i18n.test.mjs',
 ];
 
 /**

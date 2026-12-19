@@ -1,7 +1,7 @@
 /**
  * @file src/core/i18n/index.js
  * @summary Resolución de idioma, traducciones, plurales, piezas y aplicación de atributos data-i18n*.
- * @requires Diccionarios es/en/fr/de/it/ru y DOM.
+ * @requires Diccionarios es/en/pt/fr/de/it/ru/ro/ca/gl/eu y DOM.
  * @usedBy Todo el proyecto.
  * @see docs/REFERENCIA_CODIGO.md
  */
@@ -16,6 +16,7 @@ import ro from './ro.js';
 import ca from './ca.js';
 import gl from './gl.js';
 import eu from './eu.js';
+import pt from './pt.js';
 
 export const LANGUAGES = [
   { code: 'es', label: 'Español' },
@@ -28,9 +29,10 @@ export const LANGUAGES = [
   { code: 'ca', label: 'Català' },
   { code: 'gl', label: 'Galego' },
   { code: 'eu', label: 'Euskara' },
+  { code: 'pt', label: 'Português (Brasil)' },
 ];
 
-const dictionaries = { es, en, fr, de, it, ru, ro, ca, gl, eu };
+const dictionaries = { es, en, fr, de, it, ru, ro, ca, gl, eu, pt };
 const listeners = new Set();
 let current = 'es';
 

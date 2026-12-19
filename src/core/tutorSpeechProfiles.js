@@ -1,4 +1,4 @@
-// Descripciones habladas en primera persona para tutor y niveles (10 idiomas; español e inglés revisados; resto automático).
+// Descripciones habladas en primera persona para tutor y niveles (11 idiomas; español, inglés y portugués revisados; resto automático).
 export const SPEECH_PROFILES = {
   "es": {
     "tutor": {
@@ -188,6 +188,25 @@ export const SPEECH_PROFILES = {
       "experto": "Ia zehaztasunik eza zigortuko du eta aldaera sakonak kalkulatuko ditu.",
       "maestro": "Goi mailan jokatuko du eta pentsatzeko denbora hartuko du; Eskarmentu handiko jokalarientzat da.",
       "gran-maestro": "Motorraren indar osoa erakutsiko du; Akats bakoitza garesti ordaintzen da."
+    }
+  },
+  "pt": {
+    "tutor": {
+      "balanced": "Tentarei explicar o essencial de cada jogada com uma visão completa e imparcial.",
+      "tactical": "Vou focar especialmente em xeques, capturas, ameaças e peças sem defesa, para que você não perca nada tático.",
+      "positional": "Quero que você veja o desenvolvimento, o centro, a estrutura de peões e a segurança do rei.",
+      "openings": "Vamos seguir a teoria: explicarei os planos de abertura e avisarei quando sairmos do livro.",
+      "endgames": "Vamos focar na técnica de finais, nos peões passados e na atividade do rei."
+    },
+    "level": {
+      "aprendiz": "Vai jogar com calma e cometer erros naturais; é perfeito para aprender sem pressão.",
+      "principiante": "Vai começar a punir erros óbvios, mas deixará espaço para experimentar.",
+      "aficionado": "Vai calcular jogadas simples e defender com ordem; é um adversário confortável para praticar.",
+      "intermedio": "Vou procurar táticas de duas ou três jogadas e aproveitar os deslizes.",
+      "avanzado": "Será sólido em tática e estratégia; você precisará jogar com precisão.",
+      "experto": "Vai punir quase qualquer imprecisão e calcular variantes profundas.",
+      "maestro": "Vou jogar em alto nível e pensar com calma; é para jogadores experientes.",
+      "gran-maestro": "Vou mostrar toda a força do motor; cada erro custa caro."
     }
   }
 };

@@ -20,6 +20,13 @@ export const BOARD_THEMES = [
   { id: 'custom', nameKey: 'settings.themeCustom', light: '#f0d9b5', dark: '#b58863', accent: '#e3c56b', label: '#2a2118' },
 ];
 
+export const FONT_SIZES = [
+  { id: 'small', labelKey: 'settings.textSizeSmall', short: 'A−' },
+  { id: 'normal', labelKey: 'settings.textSizeNormal', short: 'A' },
+  { id: 'large', labelKey: 'settings.textSizeLarge', short: 'A+' },
+  { id: 'xlarge', labelKey: 'settings.textSizeXLarge', short: 'A++' },
+];
+
 export const PIECE_SETS = [
   { id: 'merida', nameKey: 'settings.piecesMerida' },
   { id: 'cburnett', nameKey: 'settings.piecesClassic' },
@@ -34,6 +41,7 @@ export const PIECE_SETS = [
 export const DEFAULT_SETTINGS = {
   version: 3,
   language: 'es',
+  fontSize: 'normal',
   appearance: 'auto',
   boardTheme: 'bosque',
   pieceSet: 'merida',
@@ -97,6 +105,7 @@ export function loadSettings() {
     persist();
   }
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
+  if (!FONT_SIZES.some((font) => font.id === cache.fontSize)) cache.fontSize = DEFAULT_SETTINGS.fontSize;
   const soundVolume = Number(cache.soundVolume);
   cache.soundVolume = Number.isFinite(soundVolume)
     ? Math.min(1, Math.max(0, soundVolume))
@@ -139,6 +148,7 @@ export function onSettingsChange(listener) {
 
 export function applySettings(settings = loadSettings()) {
   document.documentElement.dataset.appearance = resolveAppearance(settings.appearance);
+  document.documentElement.dataset.textSize = FONT_SIZES.some((font) => font.id === settings.fontSize) ? settings.fontSize : DEFAULT_SETTINGS.fontSize;
   document.documentElement.dataset.boardTheme = settings.boardTheme;
   document.documentElement.dataset.pieceSet = settings.pieceSet;
   document.documentElement.dataset.clockDesign = settings.clockDesign || 'classic';

@@ -166,7 +166,13 @@ export function renderMoveList(container, options) {
     container.append(row);
   }
   if (activeButton) {
-    requestAnimationFrame(() => activeButton.scrollIntoView({ block: 'nearest' }));
+    requestAnimationFrame(() => {
+      // Desplaza solo la lista interna; nunca la página que contiene el tablero.
+      const item = activeButton.getBoundingClientRect();
+      const view = container.getBoundingClientRect();
+      if (item.top < view.top) container.scrollTop -= view.top - item.top;
+      else if (item.bottom > view.bottom) container.scrollTop += item.bottom - view.bottom;
+    });
   } else if (clickable) {
     requestAnimationFrame(() => {
       container.scrollTop = container.scrollHeight;
