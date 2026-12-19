@@ -63,6 +63,13 @@ export class StreamView {
   constructor(app) {
     this.app = app;
     this.root = document.getElementById('screen-stream');
+    // Compatibilidad con HTML antiguo cacheado junto a un JS nuevo: crear el contenedor si falta.
+    if (!this.root) {
+      this.root = document.createElement('section');
+      this.root.id = 'screen-stream';
+      this.root.className = 'screen';
+      (document.getElementById('screens') ?? document.body).append(this.root);
+    }
     this.state = loadLiveState();
     this.prefs = loadStreamPrefs();
     this.room = loadStreamRoom();

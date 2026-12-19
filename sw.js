@@ -6,7 +6,7 @@
  * @see docs/REFERENCIA_CODIGO.md y docs/APK.md
  */
 
-const CACHE_NAME = 'ajedrez-offline-v3';
+const CACHE_NAME = 'ajedrez-offline-v4';
 const PIPER_CACHE = 'ajedrez-piper-voices-v1';
 const ASSET_LIST = 'offline-assets.json';
 
@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: 'no-store' });
         if (response.ok) {
           const cache = await caches.open(CACHE_NAME);
           cache.put(request, response.clone());
@@ -78,7 +78,7 @@ self.addEventListener('fetch', (event) => {
     const cached = await cache.match(request);
     if (!mutable && cached) return cached;
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, { cache: 'no-cache' });
       if (response.ok && response.type === 'basic') cache.put(request, response.clone());
       return response;
     } catch {
