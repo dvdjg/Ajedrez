@@ -218,7 +218,7 @@ export function renderCoachFeed(container, entries, playerColor, options = {}) {
       speakButton.title = t('game.speakComment');
       speakButton.setAttribute('aria-label', t('game.speakComment'));
       speakButton.innerHTML = '<svg class="ic"><use href="#i-volume"></use></svg>';
-      speakButton.addEventListener('click', () => options.onSpeak(entry.text));
+      speakButton.addEventListener('click', () => options.onSpeak(entry.text, entry));
       head.append(speakButton);
     }
     const text = document.createElement('p');

@@ -8,6 +8,7 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { fetchOpeningExplorer } from '../core/lichess.js';
 import { describeMove } from '../core/coach.js';
+import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { detectOpening } from '../core/openings.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
@@ -52,6 +53,7 @@ export class ExplorerView {
     this.evalToken = 0;
     this.promotionOpen = false;
     this.tutorText = '';
+    this.tutorSpokenText = '';
     this.currentAnalysis = null;
     this.evaluationCache = new Map();
     this.board = new ChessBoard(this.boardEl, {
@@ -164,6 +166,9 @@ export class ExplorerView {
   renderTutor() {
     const last = this.stack[this.stack.length - 1];
     this.tutorText = last ? last.text : t('explorer.tutorStart');
+    this.tutorSpokenText = last
+      ? (last.spoken || buildStudyMoveSpeech({ san: last.san, coachText: last.text }))
+      : humanizeTutorText(this.tutorText, getLanguage());
     this.tutorEl.textContent = this.tutorText;
   }
 
@@ -613,10 +618,11 @@ export class ExplorerView {
       playerColor: null,
       commentaryLevel: level === 'normal' ? 'extended' : level,
     });
+    const spoken = buildStudyMoveSpeech({ san: move.san, coachText: text });
     this.chess = probe;
-    this.stack.push({ from: move.from, to: move.to, san: move.san, color: move.color, ply: beforeSan.length, text });
+    this.stack.push({ from: move.from, to: move.to, san: move.san, color: move.color, ply: beforeSan.length, text, spoken });
     this.render({ fetchStats: true });
-    if (getSettings().speechEnabled) this.app.speak(humanizeTutorText(text, getLanguage()), { silent: true });
+    if (getSettings().speechEnabled) this.app.speak(spoken, { silent: true });
   }
 
   playSan(san) {
@@ -673,7 +679,8 @@ export class ExplorerView {
   }
 
   listen() {
-    this.app.speak(humanizeTutorText(this.tutorText, getLanguage()), { silent: true });
+    const text = this.tutorSpokenText || buildStudyMoveSpeech({ san: this.stack[this.stack.length - 1]?.san, coachText: this.tutorText });
+    this.app.speak(text, { silent: true });
   }
 }
 

@@ -8,6 +8,7 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { t } from '../core/i18n/index.js';
+import { spokenMoveName } from '../core/tutorSpeech.js';
 import { getSettings, getBoardTheme } from '../core/settings.js';
 import { copyText, escapeHtml } from '../core/util.js';
 import {
@@ -1521,7 +1522,7 @@ export class StreamView {
   narrateScene() {
     const title = this.state.stage.title || t('stream.defaultTitle');
     const caption = this.state.stage.caption;
-    const line = this.state.ghostMoves.map((move) => move.san).join(', ');
+    const line = this.state.ghostMoves.map((move) => spokenMoveName(move.san)).join(', ');
     const summary = line ? t('stream.ghostSummary', { count: this.state.ghostMoves.length, line }) : '';
     const text = [title, caption, summary].filter(Boolean).join('. ');
     if (!text) {

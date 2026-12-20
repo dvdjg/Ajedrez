@@ -10,8 +10,8 @@ import { generate960Position, makeFen } from '../core/chess960.js';
 import { makeSanAndPlay } from '../../vendor/chessops/chess960.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { describeMove } from '../core/coach.js';
-import { getLanguage, piece, t } from '../core/i18n/index.js';
-import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
+import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
+import { piece, t } from '../core/i18n/index.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -28,6 +28,7 @@ export class Chess960View {
     this.narratorToggle = document.getElementById('c960-narrator');
     this.listenButton = document.getElementById('c960-listen');
     this.lastComment = '';
+    this.lastSpoken = '';
     this.engineBusy = false;
     this.gameToken = 0;
     this.engine = null;
@@ -110,6 +111,7 @@ export class Chess960View {
     this.startFen = generated.fen;
     this.moves = [];
     this.lastComment = '';
+    this.lastSpoken = '';
     this.app.speech?.cancel?.();
     this.playerColor = this.colorChoice === 'random'
       ? (Math.random() < 0.5 ? 'w' : 'b')
@@ -133,7 +135,7 @@ export class Chess960View {
     this.board.setSelectableColor(this.turnColor());
     this.layoutEl.textContent = this.describeLayout(fen);
     this.narratorToggle.checked = Boolean(getSettings().speechEnabled);
-    this.listenButton.disabled = !this.lastComment;
+    this.listenButton.disabled = !this.lastSpoken;
     this.movesEl.innerHTML = '';
     this.moves.forEach((move, index) => {
       const item = document.createElement('span');
@@ -271,16 +273,17 @@ export class Chess960View {
       commentaryLevel: getSettings().commentaryLevel,
     });
     this.lastComment = text || '';
+    this.lastSpoken = buildStudyMoveSpeech({ san, coachText: this.lastComment });
     this.render();
-    if (this.lastComment && getSettings().speechEnabled) {
-      this.app.speak(humanizeTutorText(this.lastComment, getLanguage()), { silent: true });
+    if (this.lastSpoken && getSettings().speechEnabled) {
+      this.app.speak(this.lastSpoken, { silent: true });
     }
     if (color === 'w') this.engineBusy = false;
   }
 
   repeatComment() {
-    if (this.lastComment && getSettings().speechEnabled) {
-      this.app.speak(humanizeTutorText(this.lastComment, getLanguage()), { silent: true });
+    if (this.lastSpoken && getSettings().speechEnabled) {
+      this.app.speak(this.lastSpoken, { silent: true });
     }
   }
 

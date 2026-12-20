@@ -546,6 +546,40 @@ export class GameView {
     }
   }
 
+  /** Lee en voz alta una entrada del tutor anunciando siempre la jugada antes del comentario. */
+  speakCoachEntry(entry, fallbackText = null) {
+    const text = entry?.text ?? fallbackText ?? '';
+    if (!entry) {
+      if (text) this.app.speak(text, { force: true });
+      return;
+    }
+    const game = this.game;
+    const ply = Number.isInteger(entry.ply) ? entry.ply : -1;
+    const move = game && ply >= 0 ? game.moveLog[ply] ?? null : null;
+    if (!game || (!move && !entry.san)) {
+      if (text) this.app.speak(text, { force: true });
+      return;
+    }
+    const history = game.chess.history();
+    const previous = ply > 0 ? game.moveLog[ply - 1] ?? null : null;
+    const playerColor = game.playerColor;
+    const opening = ply >= 0 ? detectOpening(history.slice(0, ply + 1)) : null;
+    const previousOpening = ply > 0 ? detectOpening(history.slice(0, ply)) : null;
+    const spoken = buildSpokenMove({
+      san: entry.san ?? move.san,
+      previousSan: previous?.san ?? null,
+      previousIsPlayer: previous ? previous.color === playerColor : false,
+      isPlayer: playerColor == null || (move?.color ?? entry.color) === playerColor,
+      quality: entry.quality ?? null,
+      opening,
+      previousOpening,
+      commentaryLevel: getSettings().commentaryLevel,
+      coachText: text,
+      move,
+    });
+    this.app.speak(spoken, { force: true });
+  }
+
   spokenComment(move, ply, quality, opening, previousOpening, coachText, beforeAnalysis = null) {
     if (!this.game) return coachText;
     const previous = this.game.moveLog[ply - 1] ?? null;
@@ -827,10 +861,23 @@ export class GameView {
 
   speakCoachFallback(gameRef, ply, move) {
     if (!this.viewActive || !getSettings().speechEnabled || !this.shouldNarrateMove(move)) return;
-    const raw = gameRef.getCoachEntry(ply)?.text;
-    const text = this.dedupeAdvice(raw);
-    if (!text) return;
-    if (!this.game || gameRef !== this.game) { this.app.speak(text, { silent: true }); return; }
+    const entry = gameRef.getCoachEntry(ply);
+    const raw = entry?.text;
+    const text = this.dedupeAdvice(raw) ?? '';
+    const opening = detectOpening(gameRef.chess.history().slice(0, ply + 1));
+    if (!this.game || gameRef !== this.game) {
+      const spoken = buildSpokenMove({
+        san: move.san,
+        move,
+        neutral: true,
+        quality: entry?.quality ?? null,
+        opening,
+        commentaryLevel: getSettings().commentaryLevel,
+        coachText: text,
+      });
+      this.app.speak(spoken, { silent: true });
+      return;
+    }
     const previous = this.game.moveLog[ply - 1] ?? null;
     const playerColor = this.game.playerColor;
     const spoken = buildSpokenMove({
@@ -838,8 +885,8 @@ export class GameView {
       previousSan: previous?.san ?? null,
       previousIsPlayer: previous ? previous.color === playerColor : false,
       isPlayer: playerColor == null || move.color === playerColor,
-      quality: gameRef.getCoachEntry(ply)?.quality ?? null,
-      opening: detectOpening(this.game.chess.history().slice(0, ply + 1)),
+      quality: entry?.quality ?? null,
+      opening,
       commentaryLevel: getSettings().commentaryLevel,
       coachText: text,
       move,
@@ -1251,7 +1298,7 @@ export class GameView {
     this.renderTutorAvatar();
     const entries = this.game.coachEntries;
     renderCoachFeed(this.coachFeed, entries, this.game.playerColor, {
-      onSpeak: (text) => this.app.speak(text, { force: true }),
+      onSpeak: (text, entry) => this.speakCoachEntry(entry, text),
     });
     const tutor = getTutor(this.game.tutorProfile);
     const intro = document.createElement('article');

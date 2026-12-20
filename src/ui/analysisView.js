@@ -13,6 +13,7 @@ import { buildTimeline, buildReport, formatAccuracy, resultLabelParts } from '..
 import { buildAnalysisSnapshot, restoreAnalysisSnapshot } from '../core/analysisSnapshot.js';
 import { classifyMove } from '../core/quality.js';
 import { describeMove, describePositionSummary, describeAlternativeLine } from '../core/coach.js';
+import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import {
   detectOpening,
@@ -726,6 +727,7 @@ export class AnalysisView {
       const after = this.analyses[selected + 1];
       const opening = detectOpening(this.timeline.moves.slice(0, selected + 1).map((item) => item.san));
       let coachText = '';
+      let coachSpoken = '';
       if (before) {
         const text = describeMove({
           move,
@@ -739,6 +741,7 @@ export class AnalysisView {
           tutorId: this.tutorProfile,
         });
         coachText = text;
+        coachSpoken = buildStudyMoveSpeech({ san: move.san, coachText: text });
         const paragraph = document.createElement('p');
         paragraph.className = 'analysis-coach-text';
         paragraph.textContent = text;
@@ -755,7 +758,7 @@ export class AnalysisView {
         listen.type = 'button';
         listen.className = 'btn btn-ghost btn-xs coach-listen';
         listen.innerHTML = `<svg class="ic"><use href="#i-volume"></use></svg><span>${t('game.speakComment')}</span>`;
-        listen.addEventListener('click', () => this.app.speak(coachText, { force: true }));
+        listen.addEventListener('click', () => this.app.speak(coachSpoken, { force: true }));
         card.append(listen);
       }
       if (before?.bestSan && quality && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) {
