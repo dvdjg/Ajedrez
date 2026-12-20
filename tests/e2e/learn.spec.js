@@ -72,10 +72,10 @@ test('Aprender canta siempre la jugada antes del comentario en lecciones y ficha
   await page.locator('#lessons-branches .lesson-branch').first().click();
   await expect(page.locator('#lessons-counter')).toContainText('1');
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
-  await page.locator('#lessons-next').click();
+  await page.locator('#lessons-branches .lesson-branch').first().click();
   await expect(page.locator('#lessons-counter')).toContainText('2');
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
-  await page.locator('#lessons-prev').click();
+  await page.locator('#lessons-route [data-lesson-depth="1"]').click();
   await expect(page.locator('#lessons-counter')).toContainText('1');
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
   await page.locator('#lessons-listen').click();
@@ -196,4 +196,40 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
   expect(breadth.spoken[0]).not.toBe(depth.spoken[0]);
   expect(breadth.transitions).toBe(25);
   expect(breadth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');
+});
+
+test('Lecciones: navegación por el árbol con ruta clicable, ramas y fin de línea', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.locator('#card-catalog').click();
+  await page.locator('[data-catalog-category="lecciones"]').click();
+  await expect(page.locator('#catalog-lessons-layout')).toBeVisible();
+  await expect(page.locator('#lessons-prev')).toHaveCount(0);
+  await expect(page.locator('#lessons-next')).toHaveCount(0);
+  await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(1);
+  await expect(page.locator('#lessons-route .explorer-path-node.is-active')).toContainText('Inicio');
+  await expect(page.locator('#lessons-branches h3')).toContainText('Elige la siguiente jugada');
+  await expect(page.locator('#lessons-branches .lesson-branch')).toHaveCount(4);
+
+  for (const san of ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6']) {
+    await page.locator(`#lessons-branches [data-branch-san="${san}"]`).click();
+  }
+  await expect(page.locator('#lessons-counter')).toContainText('6');
+  await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(7);
+  await expect(page.locator('#lessons-branches .lessons-end-of-line')).toBeVisible();
+  await expect(page.locator('#lessons-branches .lessons-end-of-line')).toContainText('Fin de esta variante');
+
+  await page.locator('#lessons-branches [data-lesson-action="back-branch"]').click();
+  await expect(page.locator('#lessons-counter')).toContainText('0');
+  await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(1);
+  await expect(page.locator('#lessons-route .explorer-path-node.is-active')).toContainText('Inicio');
+  await expect(page.locator('#lessons-branches .lesson-branch')).toHaveCount(4);
+
+  await page.locator('#lessons-branches [data-branch-san="e4"]').click();
+  await page.locator('#lessons-branches [data-branch-san="e5"]').click();
+  await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(3);
+  await page.locator('#lessons-route [data-lesson-depth="1"]').click();
+  await expect(page.locator('#lessons-counter')).toContainText('1');
+  await expect(page.locator('#lessons-route .explorer-path-node.is-active')).toContainText('e4');
 });

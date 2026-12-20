@@ -13,6 +13,7 @@ import { collectLeafRoutes, commonPrefixLength, routesForMode } from '../core/le
 import { detectOpening } from '../core/openings.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
+import { escapeHtml } from '../core/util.js';
 import { recordActivity } from '../core/profile.js';
 import { getLanguage, t } from '../core/i18n/index.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
@@ -43,8 +44,7 @@ export class LessonsView {
     this.whyEl = document.getElementById('lessons-why-text');
     this.freeResultEl = document.getElementById('lessons-free-result');
     this.sourcesEl = document.getElementById('lessons-sources');
-    this.prevButton = document.getElementById('lessons-prev');
-    this.nextButton = document.getElementById('lessons-next');
+    this.routeEl = document.getElementById('lessons-route');
     this.playButton = document.getElementById('lessons-play');
     this.whyButton = document.getElementById('lessons-why');
     this.listenButton = document.getElementById('lessons-listen');
@@ -84,8 +84,6 @@ export class LessonsView {
       if (!button) return;
       this.selectLesson(button.dataset.lessonId);
     });
-    this.prevButton.addEventListener('click', () => this.step(-1));
-    this.nextButton.addEventListener('click', () => this.step(1));
     this.playButton.addEventListener('click', () => this.togglePlay());
     this.traversalSelect?.addEventListener('change', () => {
       const mode = ['depth', 'breadth', 'main'].includes(this.traversalSelect.value) ? this.traversalSelect.value : 'depth';
@@ -96,7 +94,17 @@ export class LessonsView {
     this.whyButton.addEventListener('click', () => this.showWhy());
     this.listenButton.addEventListener('click', () => this.listen());
     this.theoryButton.addEventListener('click', () => this.backToTheory());
+    this.routeEl?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-lesson-depth]');
+      if (!button) return;
+      this.goToPathLength(Number(button.dataset.lessonDepth));
+    });
     this.branchesEl.addEventListener('click', (event) => {
+      const back = event.target.closest('[data-lesson-action="back-branch"]');
+      if (back) {
+        this.backToBranchPoint();
+        return;
+      }
       const button = event.target.closest('[data-branch-san]');
       if (!button) return;
       this.playBranch(button.dataset.branchSan);
@@ -420,10 +428,8 @@ export class LessonsView {
     this.whyButton.setAttribute('aria-expanded', String(this.whyOpen));
     this.whyButton.classList.toggle('is-active', this.whyOpen);
 
-    const hasMain = Boolean(this.tree?.length);
-    this.prevButton.disabled = this.history.length === 0;
-    this.nextButton.disabled = !hasMain;
     this.theoryButton.hidden = !(this.history.some((item) => item.inTree) && step && !step.inTree);
+    this.renderRoute();
     this.renderPlayButton();
     this.renderBranches(chess);
     this.renderSources();
@@ -439,11 +445,45 @@ export class LessonsView {
       : '';
   }
 
+  renderRoute() {
+    if (!this.routeEl) return;
+    this.routeEl.replaceChildren();
+    const addNode = (depth, label, active) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `explorer-path-node${active ? ' is-active' : ''}`;
+      button.dataset.lessonDepth = String(depth);
+      button.textContent = label;
+      this.routeEl.append(button);
+    };
+    addNode(0, t('lessons.start'), this.history.length === 0);
+    this.history.forEach((item, index) => {
+      addNode(index + 1, moveLabel(item.san, item.color, item.ply), index === this.history.length - 1);
+    });
+  }
+
   renderBranches(chess) {
     this.branchesEl.innerHTML = '';
-    if (!this.tree?.length) return;
+    if (!this.tree?.length) {
+      const step = this.history[this.history.length - 1];
+      if (!step?.inTree) return;
+      const box = document.createElement('div');
+      box.className = 'lessons-end-of-line';
+      const heading = document.createElement('h3');
+      heading.textContent = t('lessons.endOfLineTitle');
+      const text = document.createElement('p');
+      text.textContent = t('lessons.endOfLineText');
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'btn btn-secondary btn-sm';
+      back.dataset.lessonAction = 'back-branch';
+      back.innerHTML = `<svg class="ic"><use href="#i-undo"></use></svg><span>${escapeHtml(t('lessons.backToBranch'))}</span>`;
+      box.append(heading, text, back);
+      this.branchesEl.append(box);
+      return;
+    }
     const heading = document.createElement('h3');
-    heading.textContent = t('lessons.variants');
+    heading.textContent = t('lessons.nextMovesTitle');
     this.branchesEl.append(heading);
     const list = document.createElement('div');
     list.className = 'lesson-branches';
@@ -457,7 +497,11 @@ export class LessonsView {
       main.textContent = moveLabel(branch.san, chess.turn(), this.history.length);
       const note = document.createElement('span');
       note.className = 'lesson-branch-note';
-      note.textContent = index === 0 ? t('lessons.mainLine') : t('lessons.sideLine');
+      const kind = this.tree.length === 1
+        ? t('lessons.uniqueContinuation')
+        : t(index === 0 ? 'lessons.mainLine' : 'lessons.sideLine');
+      const idea = branch.idea ? t(`lessons.ideas.${branch.idea}`) : '';
+      note.textContent = idea ? `${kind} · ${idea}` : kind;
       button.append(main, note);
       list.append(button);
     });
@@ -563,20 +607,32 @@ export class LessonsView {
     return `${back} ${t('lessons.tourNext', { current: index + 1, total })}`;
   }
 
-  step(delta) {
+  goToPathLength(length) {
+    const target = Math.max(0, Math.min(this.history.length, length));
+    if (target === this.history.length) return;
     this.pause();
-    if (delta < 0) {
-      if (!this.history.length) return;
-      this.history.pop();
-      this.recomputeTree();
-      this.whyOpen = false;
-      this.evaluating = false;
-      this.renderStep({ animate: true, narrate: this.history.length > 0 });
-      return;
+    this.history = this.history.slice(0, target);
+    this.recomputeTree();
+    this.whyOpen = false;
+    this.evaluating = false;
+    this.renderStep({ animate: true, narrate: target > 0 });
+  }
+
+  backToBranchPoint() {
+    this.pause();
+    let branches = this.lesson.tree;
+    let target = 0;
+    for (let depth = 0; depth < this.history.length; depth += 1) {
+      if (branches?.length > 1) target = depth;
+      const item = this.history[depth];
+      const branch = findBranch(branches ?? [], item.san);
+      branches = branch ? branch.children : null;
     }
-    const nextBranch = this.tree?.[0];
-    if (!nextBranch) return;
-    this.playBranch(nextBranch.san);
+    this.history = this.history.slice(0, target);
+    this.recomputeTree();
+    this.whyOpen = false;
+    this.evaluating = false;
+    this.renderStep({ animate: true, narrate: false });
   }
 
   backToTheory() {

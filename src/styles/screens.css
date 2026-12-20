@@ -5280,3 +5280,8 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
 .lesson-tour-mode { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: calc(0.72rem + var(--text-boost, 0rem)); font-weight: 650; }
 .lesson-tour-mode select { min-height: 32px; max-width: 100%; padding: 3px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: calc(0.74rem + var(--text-boost, 0rem)); }
 .lesson-tour-progress { color: var(--muted); font-size: calc(0.68rem + var(--text-boost, 0rem)); line-height: 1.35; text-align: right; overflow-wrap: anywhere; }
+
+/* Navegación por el árbol de la lección: ruta clicable y ramas visibles */
+.lessons-route { padding: 4px 0 8px; margin: 0 0 4px; }
+.lessons-end-of-line { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--surface-2); }
+.lessons-end-of-line p { margin: 0; color: var(--ink-soft); font-size: calc(0.78rem + var(--text-boost, 0rem)); line-height: 1.45; }

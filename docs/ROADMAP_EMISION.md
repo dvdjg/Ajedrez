@@ -112,6 +112,7 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Selector de recorrido en Lecciones: En profundidad, En anchura o Solo línea principal, con progreso «Variante X de N».
 - [x] El narrador presenta cada variante y las respuestas disponibles en cada posición, y anuncia el final del recorrido con el total explorado.
 - [x] Separar las jugadas históricas como contenido lineal, sin ramificaciones.
+- [x] Sustituir los botones Anterior/Siguiente por una ruta clicable y tarjetas de ramas con su idea pedagógica, con aviso de fin de variante y retorno a la última bifurcación.
 
 ## Criterios de aceptación
 
