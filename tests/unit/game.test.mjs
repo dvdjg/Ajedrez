@@ -77,3 +77,24 @@ test('hasCustomGameTitle distingue títulos propios de los automáticos antiguos
   assert.equal(hasCustomGameTitle({ white: 'Tú', black: 'Stockfish', title: 'Título propio', createdAt }), true);
   assert.equal(hasCustomGameTitle({ title: '', white: 'Tú', black: 'Stockfish', createdAt }), false);
 });
+
+test('el reloj no corre hasta el primer movimiento y se congela al deshacer hasta el inicio', () => {
+  const game = new Game({ timeControl: { id: '3-2', initial: 180, increment: 2 }, playerColor: 'w' });
+  assert.equal(game.clockRunning, false);
+  assert.equal(game.tick(1000), 'stopped');
+  assert.equal(game.clocks.w, 180000);
+  assert.equal(game.clocks.b, 180000);
+  const move = game.move({ from: 'e2', to: 'e4' }, { now: 5000 });
+  assert.equal(move.san, 'e4');
+  assert.equal(game.clockRunning, true);
+  assert.equal(game.clocks.w, 182000);
+  assert.equal(game.tick(6000), 'ok');
+  assert.equal(game.clocks.b, 179000);
+  game.undo();
+  assert.equal(game.ply, 0);
+  assert.equal(game.started, false);
+  assert.equal(game.clockRunning, false);
+  assert.equal(game.clocks.w, 180000);
+  assert.equal(game.clocks.b, 180000);
+  assert.equal(game.tick(9000), 'stopped');
+});

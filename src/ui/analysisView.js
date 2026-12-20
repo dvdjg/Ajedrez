@@ -1010,6 +1010,7 @@ export class AnalysisView {
 
   goTo(index, options = {}) {
     if (!this.timeline) return;
+    this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
     if (this.streamVariation) this.app.views.stream?.clearGhostForNavigation?.();
     if (this.preview) this.exitDemo({ silent: true });

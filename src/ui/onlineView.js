@@ -334,6 +334,16 @@ export class OnlineView {
   }
 
   async fetchServerInfo() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.serverInfo = null;
+      this.serverReady = false;
+      if (!this.inRoom) {
+        this.entryStatus.textContent = t('online.noInternet');
+        this.entryStatus.hidden = false;
+      }
+      this.setEntryBusy(this.entryBusy);
+      return;
+    }
     const configuredHub = window.AJEDREZ_HUB_URL || document.querySelector('meta[name="ajedrez-hub-url"]')?.content;
     if (configuredHub) {
       // En una app estática (Pages/APK) el hub vive en otro origen. No se consulta
@@ -377,6 +387,7 @@ export class OnlineView {
 
   createFromForm() {
     if (this.entryBusy) return;
+    if (!this.ensureOnlineAvailable()) return;
     const name = this.readName();
     this.nameInput.value = name;
     localStorage.setItem(NAME_KEY, name);
@@ -394,6 +405,7 @@ export class OnlineView {
 
   joinFromForm() {
     if (this.entryBusy) return;
+    if (!this.ensureOnlineAvailable()) return;
     const code = normalizeCode(this.codeInput.value);
     if (code.length !== 6) {
       this.showEntryError(t('online.errorCode'));
@@ -407,8 +419,22 @@ export class OnlineView {
     this.startEntry({ mode: 'join', code, name, token });
   }
 
+  ensureOnlineAvailable() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.showEntryError(t('online.noInternet'));
+      return false;
+    }
+    if (!this.serverReady) {
+      this.showEntryError(t('online.serverUnavailable'));
+      this.fetchServerInfo();
+      return false;
+    }
+    return true;
+  }
+
   startEntry(identity, options = {}) {
     if (this.entryBusy) return;
+    if (!this.ensureOnlineAvailable()) return;
     this.entryBusy = true;
     this.pendingMove = false;
     this.closeClient();
@@ -441,8 +467,9 @@ export class OnlineView {
   }
 
   setEntryBusy(busy) {
-    this.createButton.disabled = Boolean(busy) || !this.serverReady;
-    this.joinButton.disabled = Boolean(busy) || !this.serverReady;
+    // Los botones siguen activos: si el servidor no está disponible, el clic muestra un aviso.
+    this.createButton.disabled = Boolean(busy);
+    this.joinButton.disabled = Boolean(busy);
     this.nameInput.disabled = Boolean(busy);
     this.codeInput.disabled = Boolean(busy);
   }
@@ -851,7 +878,10 @@ export class OnlineView {
     }
     this.materialDiff = white - black;
     if (initial) this.lastRenderedFen = null;
-    if (isNewMove) this.narrateOnlineMove(gameData, isVariant);
+    if (isNewMove) {
+      this.app.speech?.cancel?.();
+      this.narrateOnlineMove(gameData, isVariant);
+    }
     else if (resultChanged) this.narrateOnlineResult(gameData);
   }
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { buildSpokenMove, buildGameIntro, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../../src/core/tutorSpeech.js';
 import { describeMove } from '../../src/core/coach.js';
 import { normalizeSpeechText } from '../../src/ui/speech.js';
+import { splitSpeechChunks } from '../../src/ui/piper.js';
 
 test('amenazas y debilidades se orientan según quién mueve', () => {
   const tutor = buildSpokenMove({
@@ -141,4 +142,14 @@ test('la voz omite la alternativa tentadora cuando mueve el rival', () => {
   assert.match(human, /Parece buena idea|A primera vista/);
   const rival = buildSpokenMove({ ...common, isPlayer: false });
   assert.doesNotMatch(rival, /Parece buena idea|A primera vista/);
+});
+
+test('la voz neuronal divide textos largos en fragmentos breves para encadenar la síntesis', () => {
+  const long = `${'Primera frase de prueba. '.repeat(3)}${'Una cláusula bastante larga con varias palabras para obligar a partir por espacios, '.repeat(3)}y el final.`;
+  const chunks = splitSpeechChunks(long, 90);
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((chunk) => chunk.length <= 90));
+  assert.equal(chunks.join(' ').replace(/\s+/g, ' '), long.replace(/\s+/g, ' ').trim());
+  assert.deepEqual(splitSpeechChunks('Texto corto.', 90), ['Texto corto.']);
+  assert.deepEqual(splitSpeechChunks('   ', 90), []);
 });

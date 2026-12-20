@@ -55,7 +55,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 3. El motor de juego (`skill` bajo) es independiente del analista (`skill` 20). La evaluación y las notas nunca se degradan por el nivel elegido.
 4. Cada movimiento genera una descripción heurística inmediata. Si la evaluación está activa, se solicitan en paralelo las posiciones antes y después al analista, se clasifica la jugada y se actualiza la tarjeta del tutor.
 5. Cada cambio guarda la sesión (con debounce) y la biblioteca. Al terminar, se archiva automáticamente.
-6. Los relojes usan marcas de tiempo reales y guardan una instantánea por jugada para que «Deshacer» restaure el tiempo correcto.
+6. Los relojes usan marcas de tiempo reales y guardan una instantánea por jugada para que «Deshacer» restaure el tiempo correcto. El reloj no empieza a contar hasta el primer movimiento de pieza; al deshacer hasta la posición inicial vuelve a congelarse.
 
 ## Flujo de análisis
 
@@ -109,7 +109,7 @@ El modo online es una capa independiente del modo local. No modifica `Game` ni e
 - `lobbyHub.js` mantiene las salas en memoria. Cada sala tiene código de seis caracteres, propietario, asientos de blancas y negras, hasta ocho miembros, un `chess.js` autoritativo, versión de partida, registro de eventos y temporizadores.
 - Los miembros reciben un token de sesión. Al reconectar con el token se reutiliza la identidad, el asiento y el nombre; sin token se crea un miembro nuevo. La desconexión tiene dos minutos de gracia y el traspaso de propiedad doce segundos.
 - El servidor valida turno, legalidad, versión, asientos, conexión de ambos jugadores, permisos de chat y permisos de voz. El cliente no aplica movimientos localmente: espera el mensaje `game` con el FEN y el historial.
-- El chat y los eventos pasan por el servidor. La voz solo usa el servidor para señalización (`voice-signal`); el audio viaja por WebRTC entre navegadores.
+- El chat y los eventos pasan por el servidor. La voz solo usa el servidor para señalización (`voice-signal`); el audio viaja por WebRTC entre navegadores. Si no hay conexión o el servidor no está disponible, crear/unirse muestra un aviso informativo y las consultas online («Jugadas reales», Explorador, chat de Twitch) indican que no están disponibles en ese momento.
 - La partida termina por mate, ahogado, material insuficiente, rendición, tablas acordadas o abandono. Una nueva partida la inicia el propietario; el servidor reinicia el `chess.js` y sube la versión.
 
 ### Protocolo
@@ -148,7 +148,7 @@ La versión evita condiciones de carrera: si llega un movimiento con una versió
 
 La voz está detrás de la fachada `SpeechPlayer` (`src/ui/speech.js`), que separa selección de motor, voz, síntesis, reproducción, progreso y cancelación. Hay dos proveedores:
 
-- `WebSpeechProvider`: Web Speech API nativa. Se usa cuando hay una voz local para el idioma en modo automático.
+- `WebSpeechProvider`: Web Speech API nativa. Se usa cuando hay una voz local para el idioma en modo automático. La voz Piper se sintetiza por fragmentos breves en su propio Web Worker: el primero se prepara antes de empezar a sonar y el siguiente se sintetiza durante la reproducción del actual; una jugada nueva o un cambio de posición cancela el audio y los fragmentos pendientes, y el Worker de Piper permanece separado del de Stockfish.
 - `PiperProvider` (`src/ui/piper.js`): Web Worker clásico (`vendor/piper/piper-worker.js`) que importa ONNX Runtime WebAssembly y `piper_phonemize`. Carga una voz ONNX local, ejecuta la inferencia y devuelve WAV; la reproducción se hace con Web Audio. El contexto de audio se desbloquea en el primer gesto para cumplir las políticas de autoplay móvil.
 
 El modo `auto` usa la voz del sistema si coincide con el idioma; si no, usa Piper para español o inglés. Los modos explícitos permiten forzar cualquiera de los dos. Las listas de voces se filtran por idioma y ambos proveedores validan que la voz elegida coincida con el texto; si no hay voz nativa, no se usa una voz de otro idioma. Solo se conserva una sesión ONNX en memoria y se libera al cambiar de voz; el modelo se vuelve a cargar desde disco si hace falta.

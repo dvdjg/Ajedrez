@@ -74,6 +74,13 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Desacoplar evaluación y comentarios: se puede ocultar la evaluación manteniendo los comentarios, o desactivar los comentarios manteniendo la evaluación.
 - [x] Renombrar y destacar la pestaña «Jugadas reales» de la partida, que consulta online la base de maestros de Lichess para mostrar las respuestas más habituales de partidas reales (sin Stockfish), con previsualización y reproducción.
 
+## Fase 11 · Voz neuronal encadenada, reloj al primer movimiento y avisos online
+
+- [x] Dividir la locución Piper en fragmentos breves y sintetizarlos en su Web Worker: primer fragmento listo antes de sonar y siguientes preparados mientras habla el actual.
+- [x] Cancelar audio y fragmentos pendientes cuando una jugada nueva, navegación o cierre invalida la locución anterior; el Worker de Piper no bloquea el hilo principal ni el Worker de Stockfish.
+- [x] El reloj de la partida no empieza a contar hasta el primer movimiento de pieza y se congela de nuevo al deshacer hasta el inicio.
+- [x] Cualquier opción online (salas, Jugadas reales, Explorador, chat de Twitch) muestra un mensaje informativo si no está disponible en ese momento.
+
 ## Criterios de aceptación
 
 - La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.

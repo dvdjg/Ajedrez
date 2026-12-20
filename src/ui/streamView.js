@@ -770,6 +770,11 @@ export class StreamView {
       case 'stream-logo-file': this.handleLogoFile(el); break;
       case 'stream-poll-visible': this.setPollVisible(el.checked); break;
       case 'stream-chat-enabled':
+        if (el.checked && typeof navigator !== 'undefined' && navigator.onLine === false) {
+          el.checked = false;
+          showToast(t('stream.chatOffline'), 'info', 2800);
+          break;
+        }
         this.updateChatField({ enabled: el.checked, channel: this.palette.querySelector('#stream-chat-channel').value });
         break;
       case 'stream-chat-channel':

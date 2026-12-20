@@ -14,6 +14,64 @@ export const PIPER_VOICES = [
 ];
 
 /**
+ * Divide una locución larga en fragmentos breves para empezar a hablar antes y
+ * sintetizar el siguiente mientras se reproduce el actual. Respeta frases y
+ * cláusulas; solo parte por palabras si una cláusula supera el límite.
+ */
+export function splitSpeechChunks(text, maxChars = 150) {
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  if (clean.length <= maxChars) return [clean];
+  const sentences = (clean.match(/[^.!?…]+[.!?…]+(?=\s|$)|[^.!?…]+$/g) ?? [clean])
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  const chunks = [];
+  let current = '';
+  const flush = () => {
+    if (current) chunks.push(current);
+    current = '';
+  };
+  const addPart = (rawPart) => {
+    const part = rawPart.trim();
+    if (!part) return;
+    if (part.length > maxChars) {
+      flush();
+      let line = '';
+      for (const word of part.split(' ')) {
+        if (!line) line = word;
+        else if ((line + ' ' + word).length <= maxChars) line += ' ' + word;
+        else {
+          chunks.push(line);
+          line = word;
+        }
+      }
+      current = line;
+      return;
+    }
+    if (!current) current = part;
+    else if ((current + ' ' + part).length <= maxChars) current += ' ' + part;
+    else {
+      flush();
+      current = part;
+    }
+  };
+  for (const sentence of sentences) {
+    if (sentence.length <= maxChars) {
+      addPart(sentence);
+      continue;
+    }
+    const clauses = sentence.split(/(?<=[,;:])\s+/).filter(Boolean);
+    if (clauses.length > 1) {
+      for (const clause of clauses) addPart(clause);
+    } else {
+      addPart(sentence);
+    }
+  }
+  flush();
+  return chunks;
+}
+
+/**
  * Voz neuronal local ejecutada en Web Worker. Carga ONNX bajo demanda y reproduce WAV.
  * Requiere vendor/piper y assets/piper; el build de Cloudflare los excluye por tamaño.
  */
@@ -39,6 +97,8 @@ export class PiperProvider {
     this.onEnd = null;
     this.onAmplitude = null;
     this.volume = 1;
+    this.generation = 0;
+    this.chunkDone = null;
     const configuredBase = window.AJEDREZ_PIPER_VOICE_BASE || document.querySelector('meta[name="ajedrez-piper-voice-base"]')?.content || '';
     this.voiceBase = configuredBase
       ? new URL(configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`, location.href).href
@@ -148,29 +208,145 @@ export class PiperProvider {
     if (this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
   }
 
+  requestChunk(text, voiceId, options = {}) {
+    const id = ++this.counter;
+    const worker = this.ensureWorker();
+    const promise = new Promise((resolve, reject) => {
+      this.pending.set(id, {
+        resolve,
+        reject,
+        onStatus: options.onStatus,
+        onProgress: options.onProgress,
+        voiceId,
+      });
+    });
+    worker.postMessage({ type: 'speak', id, text, voiceId, voiceBase: this.voiceBase || undefined });
+    return promise.then((result) => (result && result.wav ? result.wav : false));
+  }
+
+  /**
+   * Sintetiza por fragmentos en el Worker: prepara el primero antes de empezar a
+   * hablar y encadena el siguiente mientras se reproduce el actual. Un nuevo
+   * speak/cancel invalida los fragmentos pendientes y corta el audio en curso.
+   */
   async speak(text, options = {}) {
-    if (this.source) {
-      try {
-        this.source.stop();
-      } catch {
-        this.source = null;
-      }
-    }
+    this.cancel();
     const requested = PIPER_VOICES.find((voice) => voice.id === options.voiceId && voice.lang === options.language);
     const voice = requested ?? PIPER_VOICES.find((item) => item.lang === options.language);
     if (!voice) throw new Error('No hay una voz Piper para este idioma');
+    const chunks = splitSpeechChunks(text);
+    if (!chunks.length) return false;
     const voiceId = voice.id;
-    const id = ++this.counter;
-    this.latestId = id;
+    const generation = this.generation;
+    const requestedVolume = options.volume == null ? this.volume : Number(options.volume);
+    const volume = Number.isFinite(requestedVolume) ? Math.min(1, Math.max(0, requestedVolume)) : this.volume;
     this.loading.add(voiceId);
-    const worker = this.ensureWorker();
-    const result = new Promise((resolve, reject) => {
-      const requestedVolume = options.volume == null ? this.volume : Number(options.volume);
-      const volume = Number.isFinite(requestedVolume) ? Math.min(1, Math.max(0, requestedVolume)) : this.volume;
-      this.pending.set(id, { resolve, reject, onStatus: options.onStatus, onProgress: options.onProgress, voiceId, volume });
-    });
-    worker.postMessage({ type: 'speak', id, text, voiceId, voiceBase: this.voiceBase || undefined });
-    return result;
+    let next = this.requestChunk(chunks[0], voiceId, options);
+    let started = false;
+    try {
+      for (let index = 0; index < chunks.length; index += 1) {
+        const wav = await next;
+        if (generation !== this.generation) return false;
+        if (!wav) throw new Error('No se pudo sintetizar la voz');
+        this.loaded.add(voiceId);
+        this.loading.delete(voiceId);
+        const following = index + 1 < chunks.length
+          ? this.requestChunk(chunks[index + 1], voiceId)
+          : null;
+        const playback = await this.startChunk(wav, volume, generation);
+        if (generation !== this.generation) {
+          playback?.stop?.();
+          return false;
+        }
+        if (!playback?.started) {
+          this.finishSpeaking();
+          return false;
+        }
+        if (!started) {
+          started = true;
+          this.ended = false;
+          this.onStart?.();
+        }
+        await playback.done;
+        if (generation !== this.generation) return false;
+        next = following;
+      }
+      if (generation !== this.generation) return false;
+      this.finishSpeaking();
+      return true;
+    } catch (error) {
+      if (generation !== this.generation) return false;
+      this.loading.delete(voiceId);
+      this.finishSpeaking();
+      throw error;
+    }
+  }
+
+  async startChunk(wav, volume, generation) {
+    const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error('AudioContext no disponible');
+    this.audioContext = this.audioContext ?? new AudioContextClass();
+    await Promise.race([
+      this.audioContext.resume(),
+      new Promise((resolve) => setTimeout(resolve, 300)),
+    ]);
+    if (generation !== this.generation) return { started: false };
+    if (this.audioContext.state !== 'running') return { started: false };
+    const buffer = await this.audioContext.decodeAudioData(wav.slice(0));
+    if (generation !== this.generation) return { started: false };
+    if (this.source) {
+      try { this.source.stop(); } catch { this.source = null; }
+    }
+    const source = this.audioContext.createBufferSource();
+    source.buffer = buffer;
+    const analyser = this.audioContext.createAnalyser();
+    analyser.fftSize = 256;
+    const gain = this.audioContext.createGain();
+    const level = Number(volume);
+    gain.gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1;
+    source.connect(gain);
+    gain.connect(analyser);
+    analyser.connect(this.audioContext.destination);
+    this.source = source;
+    this.analyser = analyser;
+    this.gainNode = gain;
+    let resolveDone;
+    const done = new Promise((resolve) => { resolveDone = resolve; });
+    this.chunkDone = resolveDone;
+    const data = new Uint8Array(analyser.fftSize);
+    const tickAmplitude = () => {
+      if (this.analyser !== analyser) return;
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 1) {
+        const value = (data[i] - 128) / 128;
+        sum += value * value;
+      }
+      this.onAmplitude?.(Math.min(1, Math.sqrt(sum / data.length) * 4.5));
+      this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
+    };
+    source.onended = () => {
+      if (this.source === source) {
+        this.source = null;
+        this.analyser = null;
+        this.gainNode = null;
+      }
+      if (this.amplitudeFrame) cancelAnimationFrame(this.amplitudeFrame);
+      this.amplitudeFrame = null;
+      this.onAmplitude?.(0);
+      if (this.chunkDone === resolveDone) this.chunkDone = null;
+      resolveDone(true);
+    };
+    this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
+    source.start();
+    return {
+      started: true,
+      done,
+      stop: () => {
+        try { source.stop(); } catch {}
+        resolveDone(true);
+      },
+    };
   }
 
   async preload(voiceId, options = {}) {
@@ -220,22 +396,16 @@ export class PiperProvider {
       pending.reject(new Error(message.error));
       return;
     }
+    if (message.type === 'cancelled') {
+      this.pending.delete(message.id);
+      pending.resolve(false);
+      return;
+    }
     if (message.type === 'result') {
       this.loaded.add(pending.voiceId);
       this.loading.delete(pending.voiceId);
       this.pending.delete(message.id);
-      if (message.id !== this.latestId) {
-        pending.resolve(false);
-        return;
-      }
-      try {
-        await this.play(message.wav, pending.volume);
-        this.emitStatus({ state: 'ready', voiceId: pending.voiceId });
-        pending.resolve(true);
-      } catch (error) {
-        this.emitStatus({ state: 'error', voiceId: pending.voiceId, error: String(error?.message ?? error) });
-        pending.reject(error);
-      }
+      pending.resolve({ wav: message.wav });
     }
   }
 
@@ -304,24 +474,32 @@ export class PiperProvider {
     this.amplitudeFrame = null;
     this.analyser = null;
     this.gainNode = null;
+    this.chunkDone = null;
     this.onAmplitude?.(0);
     this.onEnd?.();
   }
 
   cancel() {
+    this.generation += 1;
     this.latestId = ++this.counter;
-    if (this.source) {
-      try {
-        this.source.stop();
-      } catch {
-        this.source = null;
-      }
+    const ids = [...this.pending.keys()];
+    if (this.worker && ids.length) {
+      try { this.worker.postMessage({ type: 'cancel', ids }); } catch {}
     }
+    if (this.source) {
+      const source = this.source;
+      this.source = null;
+      try { source.stop(); } catch {}
+    }
+    const done = this.chunkDone;
+    this.chunkDone = null;
+    if (done) done();
     this.finishSpeaking();
     for (const pending of this.pending.values()) {
       pending.resolve(false);
     }
     this.pending.clear();
+    this.loading.clear();
   }
 
   voiceForLanguage(language) {

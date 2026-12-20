@@ -231,6 +231,7 @@ export class Chess960View {
   }
 
   playMove(move, color) {
+    this.app.speech?.cancel?.();
     const fenBefore = makeFen(this.pos.toSetup());
     const piece = this.pos.board.get(move.from);
     const target = this.pos.board.get(move.to);

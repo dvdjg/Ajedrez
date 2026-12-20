@@ -301,6 +301,16 @@ export class ExplorerView {
     this.gamesEl.hidden = true;
     this.evaluateButton.disabled = true;
     this.setEngineStatus('');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.loading = false;
+      const local = detectOpening(this.chess.history());
+      this.openingEl.textContent = local?.name ? local.name : t('explorer.offline');
+      this.statsEl.textContent = t('explorer.offlineHelp');
+      this.movesEl.replaceChildren();
+      this.gamesEl.hidden = true;
+      this.evaluateButton.disabled = true;
+      return;
+    }
     try {
       const data = await fetchOpeningExplorer(this.chess.fen(), { topGames: 3 });
       if (token !== this.requestToken) return;

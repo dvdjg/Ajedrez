@@ -201,6 +201,7 @@ export class GameView {
   }
 
   async startNew(options = {}) {
+    this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
     const startFen = options.startFen ?? activeStartFen(getSettings());
     const startIssue = enginePositionIssue(startFen);
@@ -267,7 +268,7 @@ export class GameView {
     }
     await this.initializeEngine();
     if (this.viewActive) {
-      this.game.startClock();
+      // No se arranca el reloj hasta el primer movimiento; el intervalo queda a la espera.
       this.startTimer();
     }
     if (this.game.isEngineTurn) {
@@ -278,6 +279,7 @@ export class GameView {
   }
 
   async resume(record) {
+    this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
     this.stopTimer();
     this.searchToken += 1;
@@ -353,6 +355,7 @@ export class GameView {
   }
 
   deactivate() {
+    this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
     this.viewActive = false;
     this.stopTimer();
@@ -471,6 +474,8 @@ export class GameView {
 
   afterMove(move, { byEngine }) {
     if (!this.game) return;
+    // Cualquier jugada nueva invalida la locución anterior: se corta de inmediato.
+    this.app.speech?.cancel?.();
     const check = this.game.inCheck();
     const over = this.game.isOver;
     if (over) this.app.playSound('gameEnd');
@@ -961,6 +966,7 @@ export class GameView {
       showToast(t('game.undoEmpty'), 'info');
       return;
     }
+    this.app.speech?.cancel?.();
     this.searchToken += 1;
     this.analysisToken += 1;
     this.engineBusy = false;
@@ -1703,6 +1709,7 @@ export class GameView {
   }
 
   closeCurrent() {
+    this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
     this.stopTimer();
     this.bookPanel.clear();

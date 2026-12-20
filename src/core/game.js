@@ -223,8 +223,9 @@ export class Game {
     this.updatedAt = Date.now();
     if (this.timeControl.initial && this.clocks[move.color] != null) {
       this.clocks[move.color] += this.timeControl.increment * 1000;
-      this.lastTick = now;
     }
+    // El reloj empieza a contar con la primera pieza movida: hasta entonces tick() no descuenta.
+    this.lastTick = now;
     // La instantánea de relojes permite que undo restaure el tiempo exacto anterior.
     this.moveLog.push({ ...move, clocksBefore: clockBefore, elapsedBefore, annotation: null });
     this.clockRunning = !this.isOver;
@@ -239,10 +240,10 @@ export class Game {
     if (entry?.elapsedBefore) this.elapsed = { ...entry.elapsedBefore };
     this.termination = null;
     this.updatedAt = Date.now();
-    if (this.timeControl.initial) {
-      this.clockRunning = !this.isOver;
-      this.lastTick = performance.now();
-    }
+    const hasMoves = this.chess.history().length > 0;
+    this.started = hasMoves ? this.started : false;
+    this.clockRunning = hasMoves && !this.isOver;
+    this.lastTick = performance.now();
     this.syncResultHeader();
     return undone;
   }

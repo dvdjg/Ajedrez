@@ -17,6 +17,16 @@ let phonemizerPromise = null;
 let pendingPhonemes = null;
 let queue = Promise.resolve();
 const sessions = new Map();
+const cancelledIds = new Set();
+
+function isCancelled(id) {
+  return cancelledIds.has(id);
+}
+
+function finishCancelled(id) {
+  cancelledIds.delete(id);
+  postMessage({ type: 'cancelled', id });
+}
 
 function getPhonemizer() {
   if (!phonemizerPromise) {
@@ -161,12 +171,15 @@ function wavFromFloat32(samples, sampleRate) {
 }
 
 async function speak({ id, text, voiceId }) {
+  if (isCancelled(id)) { finishCancelled(id); return; }
   postMessage({ type: 'status', id, state: 'loading' });
   const voice = await loadVoice(voiceId, (loaded, total) => {
     postMessage({ type: 'progress', id, loaded, total });
   });
+  if (isCancelled(id)) { finishCancelled(id); return; }
   postMessage({ type: 'status', id, state: 'synthesizing' });
   const phonemeIds = await phonemize(text, voice.config);
+  if (isCancelled(id)) { finishCancelled(id); return; }
   if (!phonemeIds.length) throw new Error('No se generaron fonemas');
   const { config, session } = voice;
   const feeds = {
@@ -182,8 +195,10 @@ async function speak({ id, text, voiceId }) {
     feeds.sid = new ort.Tensor('int64', [0], [1]);
   }
   const output = await session.run(feeds);
+  if (isCancelled(id)) { finishCancelled(id); return; }
   const first = output.output ?? output[Object.keys(output)[0]];
   const wav = wavFromFloat32(first.data, config.audio.sample_rate);
+  cancelledIds.delete(id);
   postMessage({ type: 'result', id, wav }, [wav]);
 }
 
@@ -193,6 +208,12 @@ self.onmessage = (event) => {
   if (message.voiceBase) {
     const base = new URL(message.voiceBase, self.location.href);
     voiceBase = base.href.endsWith('/') ? base : new URL(`${base.href}/`);
+  }
+  if (message.type === 'cancel') {
+    for (const id of Array.isArray(message.ids) ? message.ids : [message.id]) {
+      if (id != null) cancelledIds.add(id);
+    }
+    return;
   }
   if (message.type === 'preload') {
     queue = queue
@@ -207,7 +228,17 @@ self.onmessage = (event) => {
   }
   if (message.type === 'speak') {
     queue = queue
-      .then(() => speak(message))
-      .catch((error) => postMessage({ type: 'error', id: message.id, error: String(error?.message ?? error) }));
+      .then(async () => {
+        if (isCancelled(message.id)) { finishCancelled(message.id); return; }
+        try {
+          await speak(message);
+        } finally {
+          cancelledIds.delete(message.id);
+        }
+      })
+      .catch((error) => {
+        cancelledIds.delete(message.id);
+        postMessage({ type: 'error', id: message.id, error: String(error?.message ?? error) });
+      });
   }
 };

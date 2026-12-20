@@ -61,6 +61,10 @@ export class GameBookPanel {
     const token = ++this.token;
     const fen = game.fen;
     this.selected = null;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.message(t('game.bookOffline'));
+      return;
+    }
     this.message(t('game.bookLoading'));
     try {
       const data = await fetchOpeningExplorer(fen);
