@@ -1270,6 +1270,7 @@ export default {
     speechDownloadNeeded: "This voice is not included; download it to use it offline.",
     speechDownloadError: "Could not download the voice.",
     speechDownloadReady: "Voice available offline.",
+    speechVolume: 'Narrator volume',
     speechTest: 'Test voice',
     speechTestText: "Hello, I am your chess coach. Let's improve together.",
     speechUnsupported: 'This browser does not provide speech synthesis.',

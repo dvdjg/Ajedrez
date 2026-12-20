@@ -379,13 +379,13 @@ Funciones de render compartidas; no mantienen estado.
 
 - `WebSpeechProvider`: Web Speech API; campos `supported`, `voices`, `onVoicesChanged`, `lastError`; métodos `getVoices`, `loadVoices`, `hasVoiceForLanguage`, `speak`, `pickVoice`, `cancel`, `isSpeaking`.
 - El constructor de `ChessBoard` aplica `is-disabled` cuando `interactive: false`, de modo que los tableros de vista previa (Inicio y Ajustes) permiten el arrastre vertical de la pantalla (`touch-action: pan-y`).
-- `SpeechPlayer`: fachada de voz; hooks `onSpeakStart`, `onSpeakEnd` y `onAmplitude` para sincronizar el avatar; método `getAvatarProfile(language)` para deducir el género de la voz; campos `web`, `piper`, `providers`, `supported`, `language`, `mode`, `enabled`, `webVoiceURI`, `piperVoiceId`, `onVoicesChanged`, `onStatus`; métodos `registerProvider`, `getVoices`, `getPiperVoices`, `setLanguage`, `setMode`, `setEnabled`, `setWebVoice`, `setPiperVoice`, `resolveEngine`, `willUsePiper`, `speak`, `preloadPiper`, `cancel`, `isSpeaking`.
+- `SpeechPlayer`: fachada de voz; hooks `onSpeakStart`, `onSpeakEnd` y `onAmplitude` para sincronizar el avatar; método `getAvatarProfile(language)` para deducir el género de la voz; campos `web`, `piper`, `providers`, `supported`, `language`, `mode`, `enabled`, `volume`, `webVoiceURI`, `piperVoiceId`, `onVoicesChanged`, `onStatus`; métodos `registerProvider`, `getVoices`, `getPiperVoices`, `setLanguage`, `setMode`, `setEnabled`, `setVolume`, `setWebVoice`, `setPiperVoice`, `resolveEngine`, `willUsePiper`, `speak`, `preloadPiper`, `cancel`, `isSpeaking`. `setVolume(0..1)` se aplica a `SpeechSynthesisUtterance.volume` en Web Speech y a una ganancia de Web Audio en Piper (`PiperProvider.setVolume`/`play(wav, volume)`); `speak` admite además `options.volume`. El ajuste persistente es `speechVolume` (por defecto 1); `App.configureSpeech` lo sincroniza y Ajustes → Voz del tutor lo edita con `#settings-speech-volume`.
 - `voiceMatchesLanguage(voice,language)`, `normalizeSpeechText(text)`: helpers. `normalizeSpeechText` quita aclaraciones entre paréntesis, normaliza espacios y añade una pausa con coma antes de una casilla suelta solo si la última letra de la palabra coincide con la letra de la casilla (`de e4` -> `de, e4`, `a a4` -> `a, a4`; `a e4` queda igual) para que el TTS no las una al leer; no altera SAN como `dxe4`.
 - Consumidores: `App.configureSpeech/speak`, ajustes, tutor y análisis.
 
 ### `src/ui/piper.js`
 
-- `PIPER_VOICES`: catálogo de voces Piper (español/inglés).
+- `PIPER_VOICES`: catálogo de voces Piper (español/inglés). `PiperProvider` aplica `this.volume` o `options.volume` mediante un nodo `GainNode` entre la fuente y el analizador; el volumen 0 silencia sin detener la locución ni el avatar.
 - `PiperProvider`: worker Piper, carga de ONNX, progreso y reproducción WAV; campos `supported`, `bundled` (meta `ajedrez-piper-bundled`), `worker`, `pending`, `counter`, `latestId`, `loaded`, `loading`, `onStatus`, `audioContext`, `source`, `voiceBase` (meta `ajedrez-piper-voice-base`); métodos `getVoices`, `hasVoiceForLanguage`, `isLoaded`, `voiceAssetUrls`, `hasRemoteBase`, `isVoiceCached`, `downloadVoice`, `ensureWorker`, `unlockAudio`, `speak`, `preload`, `handleMessage`, `emitStatus`, `play`, `cancel`, `voiceForLanguage`. `downloadVoice` guarda `.onnx` y `.onnx.json` en Cache Storage (`ajedrez-piper-voices-v1`).
 - Requiere `vendor/piper` y `assets/piper`; en el build Cloudflare se excluyen.
 
@@ -536,7 +536,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### `src/ui/settingsView.js`
 
-`SettingsView` edita ajustes y muestra previsualización. Campos DOM cacheados y `app`. Métodos `constructor`, `bind`, `buildPreview`, `activate`, `refresh`, `refreshLanguage`, `renderThemes`, `refreshThemes`, `renderPieces`, `refreshPieces`, `refreshSpeechVoices`, `refreshAppearanceButtons`, `refreshToggles`, `setCustomColor`. `refreshSpeechVoices` filtra las voces del sistema y Piper por idioma con `voiceMatchesLanguage` y oculta las opciones sin voz. Consumidor: `App`; requiere `settings`, `ChessBoard` y voces.
+`SettingsView` edita ajustes y muestra previsualización. Campos DOM cacheados y `app`. Métodos `constructor`, `bind`, `buildPreview`, `activate`, `refresh`, `refreshLanguage`, `renderThemes`, `refreshThemes`, `renderPieces`, `refreshPieces`, `refreshSpeechVoices`, `refreshAppearanceButtons`, `refreshToggles`, `setCustomColor`. `refreshSpeechVoices` filtra las voces del sistema y Piper por idioma con `voiceMatchesLanguage` y oculta las opciones sin voz. El volumen del narrador se edita con `#settings-speech-volume`/`#settings-speech-volume-value` (0–100 %, `speechVolume`), se previsualiza en vivo con `app.speech.setVolume` y persiste al cambiar; es independiente de `soundVolume` del widget de sonido. Consumidor: `App`; requiere `settings`, `ChessBoard` y voces.
 
 ### `src/ui/onlineView.js`
 

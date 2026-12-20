@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.2.1">
+  <meta name="ajedrez-version" content="1.2.2">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -1174,6 +1174,8 @@
           <div class="toggle-list">
             <label class="toggle-row"><span><strong data-i18n="settings.speechEnabled">Narrar los comentarios automáticamente</strong><small class="toggle-help" data-i18n="settings.speechHelp">La voz se genera con las voces del navegador y del sistema; la calidad depende del dispositivo.</small></span><input type="checkbox" id="settings-speech"><span class="switch"></span></label>
             <label class="toggle-row"><span><strong data-i18n="settings.narratePlayerMoves">Narrar también mis jugadas</strong><small class="toggle-help" data-i18n="settings.narratePlayerMovesHelp">Si se desactiva, el narrador solo lee los comentarios de las jugadas del rival.</small></span><input type="checkbox" id="settings-narrate-player"><span class="switch"></span></label>
+            <label class="sound-volume-label speech-volume-label" for="settings-speech-volume"><span data-i18n="settings.speechVolume">Volumen del narrador</span><output id="settings-speech-volume-value">100%</output></label>
+            <input class="sound-volume-range" id="settings-speech-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Volumen del narrador" data-i18n-aria="settings.speechVolume">
             <div class="setting-row compact-row">
               <div class="setting-label"><strong data-i18n="settings.speechEngine">Motor de voz</strong></div>
               <label class="select-field"><select id="settings-speech-engine"></select></label>
@@ -1229,7 +1231,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.2.1</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.2.2</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

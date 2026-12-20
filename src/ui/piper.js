@@ -37,6 +37,7 @@ export class PiperProvider {
     this.onStart = null;
     this.onEnd = null;
     this.onAmplitude = null;
+    this.volume = 1;
     const configuredBase = window.AJEDREZ_PIPER_VOICE_BASE || document.querySelector('meta[name="ajedrez-piper-voice-base"]')?.content || '';
     this.voiceBase = configuredBase
       ? new URL(configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`, location.href).href
@@ -45,6 +46,11 @@ export class PiperProvider {
 
   getVoices() {
     return PIPER_VOICES;
+  }
+
+  setVolume(value) {
+    const number = Number(value);
+    this.volume = Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : 1;
   }
 
   hasVoiceForLanguage(language) {
@@ -154,7 +160,9 @@ export class PiperProvider {
     this.loading.add(voiceId);
     const worker = this.ensureWorker();
     const result = new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject, onStatus: options.onStatus, onProgress: options.onProgress, voiceId });
+      const requestedVolume = options.volume == null ? this.volume : Number(options.volume);
+      const volume = Number.isFinite(requestedVolume) ? Math.min(1, Math.max(0, requestedVolume)) : this.volume;
+      this.pending.set(id, { resolve, reject, onStatus: options.onStatus, onProgress: options.onProgress, voiceId, volume });
     });
     worker.postMessage({ type: 'speak', id, text, voiceId, voiceBase: this.voiceBase || undefined });
     return result;
@@ -216,7 +224,7 @@ export class PiperProvider {
         return;
       }
       try {
-        await this.play(message.wav);
+        await this.play(message.wav, pending.volume);
         this.emitStatus({ state: 'ready', voiceId: pending.voiceId });
         pending.resolve(true);
       } catch (error) {
@@ -230,7 +238,7 @@ export class PiperProvider {
     if (this.onStatus) this.onStatus({ engine: 'piper', ...status });
   }
 
-  async play(wav) {
+  async play(wav, volume = this.volume) {
     const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
     if (!AudioContextClass) throw new Error('AudioContext no disponible');
     this.audioContext = this.audioContext ?? new AudioContextClass();
@@ -255,7 +263,11 @@ export class PiperProvider {
     source.buffer = buffer;
     const analyser = this.audioContext.createAnalyser();
     analyser.fftSize = 256;
-    source.connect(analyser);
+    const gain = this.audioContext.createGain();
+    const level = Number(volume);
+    gain.gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1;
+    source.connect(gain);
+    gain.connect(analyser);
     analyser.connect(this.audioContext.destination);
     this.source = source;
     this.analyser = analyser;

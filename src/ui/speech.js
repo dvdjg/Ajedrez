@@ -66,7 +66,8 @@ export class WebSpeechProvider {
       utterance.lang = voice.lang;
       utterance.rate = options.rate ?? 0.98;
       utterance.pitch = 1;
-      utterance.volume = 1;
+      const webVolume = Number(options.volume ?? 1);
+      utterance.volume = Number.isFinite(webVolume) ? Math.min(1, Math.max(0, webVolume)) : 1;
       utterance.onstart = () => {
         this.speaking = true;
         this.onStart?.();
@@ -125,6 +126,7 @@ export class SpeechPlayer {
     this.language = 'es';
     this.mode = 'auto';
     this.enabled = false;
+    this.volume = 1;
     this.webVoiceURI = '';
     this.piperVoiceId = '';
     this.onVoicesChanged = null;
@@ -173,6 +175,13 @@ export class SpeechPlayer {
     if (!this.enabled) this.cancel();
   }
 
+  /** Volumen 0..1 compartido por Web Speech y Piper; 0 silencia sin apagar la narración. */
+  setVolume(value) {
+    const number = Number(value);
+    this.volume = Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : 1;
+    this.piper.setVolume?.(this.volume);
+  }
+
   setWebVoice(voiceURI) {
     this.webVoiceURI = voiceURI ?? '';
   }
@@ -211,10 +220,15 @@ export class SpeechPlayer {
     if (engine === 'piper' && !voiceId) {
       return Promise.reject(new Error('No hay voz Piper para este idioma'));
     }
+    const effectiveVolume = options.volume == null ? this.volume : (() => {
+      const number = Number(options.volume);
+      return Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : this.volume;
+    })();
     const webOptions = {
       language,
       voiceId: this.webVoiceURI,
       onStatus: options.onStatus,
+      volume: effectiveVolume,
     };
     const speakWithWeb = () => {
       const waiter = this.waitForSpeechEnd(120000);
@@ -238,6 +252,7 @@ export class SpeechPlayer {
       onStatus: options.onStatus,
       onProgress: options.onProgress,
       rate: options.rate,
+      volume: effectiveVolume,
     })).catch((error) => {
       if (this.mode === 'auto' && this.web.supported) return speakWithWeb();
       throw error;

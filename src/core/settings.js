@@ -73,6 +73,7 @@ export const DEFAULT_SETTINGS = {
   speechEngine: 'auto',
   speechVoice: '',
   speechPiperVoice: '',
+  speechVolume: 1,
 };
 
 let cache = null;
@@ -110,6 +111,10 @@ export function loadSettings() {
   cache.soundVolume = Number.isFinite(soundVolume)
     ? Math.min(1, Math.max(0, soundVolume))
     : DEFAULT_SETTINGS.soundVolume;
+  const speechVolume = Number(cache.speechVolume);
+  cache.speechVolume = Number.isFinite(speechVolume)
+    ? Math.min(1, Math.max(0, speechVolume))
+    : DEFAULT_SETTINGS.speechVolume;
   return cache;
 }
 

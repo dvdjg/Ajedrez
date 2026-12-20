@@ -221,7 +221,7 @@ test('actualización automática al arrancar cuando version.json publica una ver
   await expect(modal).toBeVisible();
   await expect(modal).toContainText('Nueva versión disponible');
   await expect(modal).toContainText('9.9.9');
-  await expect(modal).toContainText('1.2.1');
+  await expect(modal).toContainText('1.2.2');
 });
 
 test('una partida sin título propio no muestra insignia ni título inventado', async ({ page }) => {
@@ -238,4 +238,30 @@ test('una partida sin título propio no muestra insignia ni título inventado', 
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]')[0]);
   expect(record.title).toBe('');
   expect(record.customTitle).toBe(false);
+});
+
+
+test('volumen del narrador: slider en Ajustes, aplicado a la voz y persistente', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => { try { localStorage.clear(); } catch {} });
+  await page.reload();
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.locator('[data-nav="settings"]').first().click();
+  const slider = page.locator('#settings-speech-volume');
+  await expect(slider).toBeVisible();
+  await expect(page.locator('#settings-speech-volume-value')).toHaveText('100%');
+  await slider.evaluate((el) => {
+    el.value = '40';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.locator('#settings-speech-volume-value')).toHaveText('40%');
+  expect(await page.evaluate(() => window.ajedrezApp.speech.volume)).toBeCloseTo(0.4, 5);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.settings.v1')).speechVolume)).toBeCloseTo(0.4, 5);
+  await page.reload();
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.locator('[data-nav="settings"]').first().click();
+  await expect(page.locator('#settings-speech-volume')).toHaveValue('40');
+  await expect(page.locator('#settings-speech-volume-value')).toHaveText('40%');
+  expect(await page.evaluate(() => window.ajedrezApp.speech.volume)).toBeCloseTo(0.4, 5);
 });

@@ -809,6 +809,7 @@ class App {
     this.speech.setMode(settings.speechEngine === 'system' ? 'web' : settings.speechEngine);
     this.speech.setWebVoice(settings.speechVoice);
     this.speech.setPiperVoice(settings.speechPiperVoice);
+    this.speech.setVolume(settings.speechVolume ?? 1);
   }
 
   speak(text, options = {}) {

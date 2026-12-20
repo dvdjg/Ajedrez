@@ -1266,6 +1266,7 @@ export default {
     speechDownloadNeeded: "Esta voz no está incluida; descárgala para usarla sin conexión.",
     speechDownloadError: "No se pudo descargar la voz.",
     speechDownloadReady: "Voz disponible sin conexión.",
+    speechVolume: 'Volumen del narrador',
     speechTest: 'Probar voz',
     speechTestText: 'Hola, soy tu entrenador de ajedrez. Vamos a mejorar juntos.',
     speechUnsupported: 'Este navegador no ofrece síntesis de voz.',

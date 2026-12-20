@@ -36,6 +36,8 @@ export class SettingsView {
     this.speechVoice = document.getElementById('settings-speech-voice');
     this.speechNote = document.getElementById('settings-speech-note');
     this.speechTest = document.getElementById('settings-speech-test');
+    this.speechVolume = document.getElementById('settings-speech-volume');
+    this.speechVolumeValue = document.getElementById('settings-speech-volume-value');
     this.narratePlayer = document.getElementById('settings-narrate-player');
     this.commentaryLevel = document.getElementById('settings-commentary-level');
     this.updateChecks = document.getElementById('settings-update-checks');
@@ -133,6 +135,14 @@ export class SettingsView {
     this.speechEngine.addEventListener('change', () => {
       updateSettings({ speechEngine: this.speechEngine.value });
     });
+    this.speechVolume.addEventListener('input', () => {
+      const percent = Number(this.speechVolume.value);
+      this.speechVolumeValue.textContent = `${percent}%`;
+      this.app.speech.setVolume(percent / 100);
+    });
+    this.speechVolume.addEventListener('change', () => {
+      updateSettings({ speechVolume: Number(this.speechVolume.value) / 100 });
+    });
     this.speechVoice.addEventListener('change', () => {
       const mode = getSettings().speechEngine;
       if (mode === 'piper') updateSettings({ speechPiperVoice: this.speechVoice.value });
@@ -223,6 +233,9 @@ export class SettingsView {
     this.depthSelect.value = settings.analysisDepth;
     this.commentaryLevel.value = settings.commentaryLevel;
     this.speechToggle.checked = settings.speechEnabled;
+    const speechPercent = Math.round((settings.speechVolume ?? 1) * 100);
+    this.speechVolume.value = String(speechPercent);
+    this.speechVolumeValue.textContent = `${speechPercent}%`;
     this.narratePlayer.checked = settings.narratePlayerMoves;
     this.startPositionSelect.value = START_POSITIONS.some((item) => item.id === settings.startPositionId) || settings.startPositionId === 'custom' ? settings.startPositionId : 'standard';
     this.customFenInput.value = settings.customStartFen || '';
