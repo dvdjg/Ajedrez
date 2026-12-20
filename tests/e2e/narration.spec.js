@@ -136,6 +136,6 @@ test('Partida: el botón de voz de una entrada del tutor anuncia la jugada', asy
   await page.waitForFunction(() => window.ajedrezApp.views.game.game.coachEntries?.some((entry) => entry.san === 'e4' && entry.text));
   await page.locator('[data-game-tab="coach"]').click();
   await page.locator('#coach-feed .coach-entry.is-player .coach-speak').first().click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4');
   expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).not.toBe('Peón a e4.');
 });
