@@ -191,3 +191,50 @@ test('análisis: Emitir o grabar y Configurar posición simplificados bajo la ba
   await page.locator('.modal-board-editor').getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.locator('.modal-board-editor')).toHaveCount(0);
 });
+
+
+test('Reiniciar partida pregunta si guardar la actual; sin guardar se pierde el progreso', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await startEngineGame(page);
+  await page.locator('#game-board .cb-square[data-square="e2"]').click();
+  await page.locator('#game-board .cb-square[data-square="e4"]').click();
+  await page.waitForFunction(() => window.ajedrezApp.activeGame?.ply >= 1);
+  const firstId = await page.evaluate(() => window.ajedrezApp.activeGame.id);
+
+  await page.locator('#game-menu-btn').click();
+  await page.locator('.modal-menu button', { hasText: 'Reiniciar partida' }).click();
+  const dialog = page.locator('.modal-restart-game');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('¿Quieres guardar la partida actual antes de reiniciar?');
+  await expect(dialog).toContainText('se perderá todo lo hecho hasta ahora');
+  await dialog.getByRole('button', { name: 'Reiniciar sin guardar' }).click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.activeGame?.ply)).toBe(0);
+  expect(await page.evaluate(() => window.ajedrezApp.activeGame.id)).not.toBe(firstId);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]').length)).toBe(0);
+
+  // Con «Guardar y reiniciar» la partida anterior queda en la biblioteca y empieza una nueva.
+  await page.locator('#game-board .cb-square[data-square="d2"]').click();
+  await page.locator('#game-board .cb-square[data-square="d4"]').click();
+  await page.waitForFunction(() => window.ajedrezApp.activeGame?.ply >= 1);
+  const savedCandidateId = await page.evaluate(() => window.ajedrezApp.activeGame.id);
+  await page.locator('#game-menu-btn').click();
+  await page.locator('.modal-menu button', { hasText: 'Reiniciar partida' }).click();
+  await page.locator('.modal-restart-game').getByRole('button', { name: 'Guardar y reiniciar' }).click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.activeGame?.ply)).toBe(0);
+  expect(await page.evaluate(() => window.ajedrezApp.activeGame.id)).not.toBe(savedCandidateId);
+  await expect.poll(() => page.evaluate((id) => {
+    const games = JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]');
+    return games.length === 1 && games[0].id === id && games[0].moves >= 1;
+  }, savedCandidateId)).toBe(true);
+
+  // Cancelar mantiene la partida en curso.
+  await page.locator('#game-board .cb-square[data-square="c2"]').click();
+  await page.locator('#game-board .cb-square[data-square="c4"]').click();
+  await page.waitForFunction(() => window.ajedrezApp.activeGame?.ply >= 1);
+  const activeId = await page.evaluate(() => window.ajedrezApp.activeGame.id);
+  await page.locator('#game-menu-btn').click();
+  await page.locator('.modal-menu button', { hasText: 'Reiniciar partida' }).click();
+  await page.locator('.modal-restart-game').getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.locator('.modal-restart-game')).toHaveCount(0);
+  expect(await page.evaluate(() => window.ajedrezApp.activeGame.id)).toBe(activeId);
+});

@@ -29,6 +29,7 @@ import {
 import {
   clearGameRecords,
   clearSession,
+  deleteGameRecord,
   exportAllGames,
   listGames,
   loadSession,
@@ -714,6 +715,20 @@ class App {
     this.views.home?.refresh?.();
     this.views.home?.refreshContinue?.();
     return stored;
+  }
+
+  /** Descarta el progreso de una partida y borra su autoguardado sin tocar la partida activa. */
+  discardGameRecord(game) {
+    if (!game) return;
+    window.clearTimeout(this.sessionTimer);
+    this.sessionTimer = null;
+    deleteGameRecord(game.id);
+    if (this.sessionRecord?.id === game.id) {
+      clearSession();
+      this.sessionRecord = null;
+    }
+    this.views.library?.refresh?.();
+    this.views.home?.refreshContinue?.();
   }
 
   deleteGame(id) {

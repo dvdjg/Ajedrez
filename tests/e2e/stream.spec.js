@@ -61,6 +61,11 @@ test('estudio integrado sobre la partida: sigue la jugada, dibuja, varía, guard
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');
   await waitApp(page);
+  await page.evaluate(() => {
+    window.__copied = '';
+    navigator.clipboard.writeText = async (value) => { window.__copied = String(value); };
+    navigator.clipboard.readText = async () => window.__copied;
+  });
   await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
   await page.locator('#btn-start-engine').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
@@ -173,8 +178,8 @@ test('estudio integrado sobre la partida: sigue la jugada, dibuja, varía, guard
 
   await openDetails(page, 'stream-room-details');
   await page.locator('#stream-share-scene').click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('broadcast=1&scene=');
-  const shareUrl = await page.evaluate(() => navigator.clipboard.readText());
+  await expect.poll(() => page.evaluate(() => window.__copied)).toContain('broadcast=1&scene=');
+  const shareUrl = await page.evaluate(() => window.__copied);
   const shared = await context.newPage();
   await shared.goto(shareUrl);
   await shared.waitForSelector('#stream-broadcast-root .cb-square');

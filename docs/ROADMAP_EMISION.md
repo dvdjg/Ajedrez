@@ -88,6 +88,11 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Selector de nivel de juego durante la partida, con efecto inmediato en las siguientes jugadas del motor y pérdida de la Jugada Diamante.
 - [x] Alineación uniforme de las opciones en directo, la insignia y el contenido de «Jugadas reales» dentro del panel lateral.
 
+## Fase 13 · Reiniciar partida con guardado opcional
+
+- [x] Opción «Reiniciar partida» en el menú de la partida con diálogo que pregunta si guardar la actual, reiniciar sin guardar o cancelar.
+- [x] «Guardar y reiniciar» conserva la partida en la biblioteca y empieza otra con la misma configuración; «Reiniciar sin guardar» pierde el progreso y elimina el autoguardado de la biblioteca.
+
 ## Criterios de aceptación
 
 - La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.

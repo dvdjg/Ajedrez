@@ -1489,6 +1489,11 @@ export class GameView {
       onClick: () => this.openBoardEditor(),
     });
     actions.push({
+      label: `${icon('refresh')}${t('game.menuRestart')}`,
+      variant: 'btn-ghost',
+      onClick: () => this.restartGame(),
+    });
+    actions.push({
       label: `${icon('plus')}${t('game.menuNew')}`,
       variant: 'btn-ghost',
       onClick: async () => {
@@ -1511,6 +1516,39 @@ export class GameView {
       onClick: () => this.app.navigate('home'),
     });
     showModal({ title: t('game.menu'), body: '<div class="menu-note"></div>', actions, className: 'modal-menu' });
+  }
+
+  /** Pregunta si guardar la partida actual y la reinicia con la misma configuración. */
+  restartGame() {
+    if (!this.game) return;
+    const gameRef = this.game;
+    const body = document.createElement('div');
+    body.innerHTML = `<p class="modal-text">${t('game.restartText')}</p>`;
+    let modal;
+    modal = showModal({
+      title: t('game.restartTitle'),
+      body,
+      className: 'modal-small modal-restart-game',
+      actions: [
+        { label: t('common.cancel'), variant: 'btn-ghost', close: false, onClick: () => modal.close() },
+        { label: t('game.restartDiscard'), variant: 'btn-danger', close: false, onClick: () => { modal.close(); this.restartCurrentGame(gameRef, false); } },
+        { label: t('game.restartSave'), variant: 'btn-primary', primary: true, close: false, onClick: () => { modal.close(); this.restartCurrentGame(gameRef, true); } },
+      ],
+    });
+  }
+
+  restartCurrentGame(gameRef, save) {
+    if (!this.game || this.game !== gameRef) return;
+    if (save) {
+      const record = this.app.saveGame(this.game, this.game.title || undefined);
+      if (!record) {
+        showToast(t('library.saveFailed'), 'error');
+        return;
+      }
+    } else {
+      this.app.discardGameRecord?.(this.game);
+    }
+    this.startNew(this.gameConfig ?? {});
   }
 
   populateLevelSelect() {
