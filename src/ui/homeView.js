@@ -15,7 +15,7 @@ import { activeStartFen } from '../core/startPositions.js';
 import { CURIOSITIES } from '../core/curiosities.js';
 import { listGames } from '../core/storage.js';
 import { hasCustomGameTitle } from '../core/titles.js';
-import { DEFAULT_TUTOR, TUTORS, getTutor } from '../core/tutors.js';
+import { DEFAULT_TUTOR } from '../core/tutors.js';
 import { DEFAULT_RIVAL, RIVALS, getRival } from '../core/rivals.js';
 import { rivalAvatarSvg } from './rivalAvatar.js';
 import { loadProfile, loadProgress, getProgressStats } from '../core/profile.js';
@@ -59,9 +59,6 @@ export class HomeView {
     this.rivalGrid = document.getElementById('home-rival');
     this.rivalName = document.getElementById('home-rival-name');
     this.rivalDescription = document.getElementById('home-rival-description');
-    this.tutorGrid = document.getElementById('home-tutor');
-    this.tutorName = document.getElementById('home-tutor-name');
-    this.tutorDescription = document.getElementById('home-tutor-description');
     this.continueSlot = document.getElementById('home-continue');
     this.libraryList = document.getElementById('home-library-list');
     this.librarySubtitle = document.getElementById('home-library-subtitle');
@@ -117,13 +114,6 @@ export class HomeView {
       this.rivalId = getRival(button.dataset.rival).id;
       updateSettings({ preferredRival: this.rivalId }, { silent: true });
       this.syncRival();
-    });
-    this.tutorGrid.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-tutor]');
-      if (!button) return;
-      this.tutorId = getTutor(button.dataset.tutor).id;
-      updateSettings({ preferredTutor: this.tutorId }, { silent: true });
-      this.syncTutor();
     });
     this.libraryList.addEventListener('click', (event) => {
       const button = event.target.closest('[data-game-id]');
@@ -221,8 +211,6 @@ export class HomeView {
     this.syncLevel();
     this.renderRivals();
     this.syncRival();
-    this.renderTutors();
-    this.syncTutor();
     this.renderTimeControls();
     this.refreshContinue();
     this.refreshProfileCard();
@@ -294,31 +282,6 @@ export class HomeView {
     const humanRival = rival.id !== 'standard';
     this.levelBlock.hidden = humanRival;
     this.rivalNote.hidden = !humanRival;
-  }
-
-  renderTutors() {
-    this.tutorGrid.innerHTML = '';
-    for (const tutor of TUTORS) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'tutor-option';
-      button.dataset.tutor = tutor.id;
-      button.setAttribute('role', 'radio');
-      button.setAttribute('aria-checked', String(tutor.id === this.tutorId));
-      button.innerHTML = `<svg class="ic"><use href="#i-${tutor.icon}"></use></svg><span>${t(`tutors.${tutor.id}.name`)}</span>`;
-      this.tutorGrid.append(button);
-    }
-  }
-
-  syncTutor() {
-    const tutor = getTutor(this.tutorId);
-    this.tutorGrid.querySelectorAll('[data-tutor]').forEach((button) => {
-      const active = button.dataset.tutor === tutor.id;
-      button.classList.toggle('is-active', active);
-      button.setAttribute('aria-checked', String(active));
-    });
-    this.tutorName.textContent = t(`tutors.${tutor.id}.name`);
-    this.tutorDescription.textContent = t(`tutors.${tutor.id}.description`);
   }
 
   renderTimeControls() {
