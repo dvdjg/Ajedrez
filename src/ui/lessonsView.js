@@ -9,13 +9,14 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { describeMove } from '../core/coach.js';
 import { findBranch, getLesson, getMainLine, LESSONS, lessonTitle, moveLabel, START_FEN } from '../core/lessons.js';
+import { collectLeafRoutes, commonPrefixLength, routesForMode } from '../core/lessonTraversal.js';
 import { detectOpening } from '../core/openings.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { recordActivity } from '../core/profile.js';
 import { getLanguage, t } from '../core/i18n/index.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
-import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
+import { buildStudyMoveSpeech, spokenMoveName } from '../core/tutorSpeech.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -35,6 +36,8 @@ export class LessonsView {
     this.kindEl = document.getElementById('lessons-lesson-kind');
     this.counterEl = document.getElementById('lessons-counter');
     this.cleanStateEl = document.getElementById('lessons-clean-state');
+    this.traversalSelect = document.getElementById('lessons-traversal');
+    this.tourProgressEl = document.getElementById('lessons-tour-progress');
     this.stepEl = document.getElementById('lessons-step-text');
     this.branchesEl = document.getElementById('lessons-branches');
     this.whyEl = document.getElementById('lessons-why-text');
@@ -59,6 +62,9 @@ export class LessonsView {
     this.currentStepText = '';
     this.currentWhyText = '';
     this.currentSpokenText = '';
+    this.traversalMode = 'depth';
+    this.leafRoutes = [];
+    this.tour = null;
     this.board = new ChessBoard(this.boardEl, {
       interactive: true,
       orientation: 'w',
@@ -81,6 +87,12 @@ export class LessonsView {
     this.prevButton.addEventListener('click', () => this.step(-1));
     this.nextButton.addEventListener('click', () => this.step(1));
     this.playButton.addEventListener('click', () => this.togglePlay());
+    this.traversalSelect?.addEventListener('change', () => {
+      const mode = ['depth', 'breadth', 'main'].includes(this.traversalSelect.value) ? this.traversalSelect.value : 'depth';
+      this.pause();
+      this.traversalMode = mode;
+      this.updateTourUi();
+    });
     this.whyButton.addEventListener('click', () => this.showWhy());
     this.listenButton.addEventListener('click', () => this.listen());
     this.theoryButton.addEventListener('click', () => this.backToTheory());
@@ -110,6 +122,7 @@ export class LessonsView {
     this.applyAppearance();
     this.renderLessonList();
     this.renderStep({ animate: false });
+    this.updateTourUi();
   }
 
   refreshAppearance() {
@@ -130,12 +143,15 @@ export class LessonsView {
     this.lessonId = getLesson(id).id;
     this.history = [];
     this.tree = getLesson(this.lessonId).tree;
+    this.leafRoutes = collectLeafRoutes(this.tree);
+    this.tour = null;
     this.whyOpen = false;
     this.evaluating = false;
     this.lessonRecorded = false;
     this.lessonAssisted = false;
     this.renderLessonList();
     this.renderStep({ animate: false });
+    this.updateTourUi();
   }
 
   kindKey(lesson) {
@@ -412,6 +428,7 @@ export class LessonsView {
     this.renderBranches(chess);
     this.renderSources();
     this.renderFreeResult(step);
+    this.updateTourUi();
     if (narrate && step) this.speakCurrent();
   }
 
@@ -487,6 +504,65 @@ export class LessonsView {
     this.playButton.setAttribute('aria-pressed', String(this.playing));
   }
 
+  traversalLabel(mode = this.traversalMode) {
+    if (mode === 'breadth') return t('lessons.traversalBreadth');
+    if (mode === 'main') return t('lessons.traversalMain');
+    return t('lessons.traversalDepth');
+  }
+
+  updateTourUi() {
+    if (this.traversalSelect) this.traversalSelect.value = this.traversalMode;
+    if (!this.tourProgressEl) return;
+    if (this.tour && this.playing) {
+      this.tourProgressEl.textContent = t('lessons.tourProgress', {
+        current: this.tour.index + 1,
+        total: this.tour.total,
+        mode: this.traversalLabel(this.tour.mode),
+      });
+    } else {
+      const count = this.leafRoutes?.length ?? 0;
+      this.tourProgressEl.textContent = count ? t('lessons.tourVariantsTotal', { count }) : '';
+    }
+  }
+
+  rewindTo(length) {
+    const target = Math.max(0, Math.min(this.history.length, length));
+    if (target === this.history.length) return;
+    this.history = this.history.slice(0, target);
+    this.recomputeTree();
+    this.whyOpen = false;
+    this.evaluating = false;
+    this.renderStep({ animate: false, narrate: false });
+  }
+
+  resetToRootForTour() {
+    this.history = [];
+    this.tree = this.lesson.tree;
+    this.recomputeTree();
+    this.whyOpen = false;
+    this.evaluating = false;
+    this.renderStep({ animate: false, narrate: false });
+  }
+
+  choicesSpeech(branches = this.tree) {
+    if (!branches || branches.length < 2) return '';
+    const moves = branches.map((branch) => spokenMoveName(branch.san, getLanguage())).join(', ');
+    return t('lessons.tourChoices', { count: branches.length, moves });
+  }
+
+  tourLead(index, total, prefix, mode) {
+    if (index === 0) {
+      const start = t('lessons.tourStart', {
+        mode: this.traversalLabel(mode),
+        total,
+        current: index + 1,
+      });
+      return `${start} ${this.choicesSpeech(this.lesson.tree)}`.trim();
+    }
+    const back = prefix > 0 ? t('lessons.tourReturn') : t('lessons.tourRestart');
+    return `${back} ${t('lessons.tourNext', { current: index + 1, total })}`;
+  }
+
   step(delta) {
     this.pause();
     if (delta < 0) {
@@ -524,11 +600,54 @@ export class LessonsView {
     if (!this.tree?.length) {
       this.selectLesson(this.lessonId);
     }
+    const guided = this.traversalMode !== 'main';
+    if (guided) this.resetToRootForTour();
     this.playing = true;
     this.playToken += 1;
     const token = this.playToken;
     this.renderPlayButton();
-    this.runPlayback(token);
+    this.updateTourUi();
+    if (guided) this.runGuidedPlayback(token);
+    else this.runPlayback(token);
+  }
+
+  async runGuidedPlayback(token) {
+    const mode = this.traversalMode === 'breadth' ? 'breadth' : 'depth';
+    const routes = routesForMode(this.lesson.tree, mode);
+    if (!routes.length) {
+      this.pause();
+      return;
+    }
+    let previous = [];
+    for (let index = 0; index < routes.length; index += 1) {
+      if (!this.playing || token !== this.playToken) return;
+      const route = routes[index];
+      const prefix = commonPrefixLength(previous, route);
+      if (this.history.length > prefix) this.rewindTo(prefix);
+      this.tour = { mode, routes, index, total: routes.length };
+      this.updateTourUi();
+      for (let stepIndex = prefix; stepIndex < route.length; stepIndex += 1) {
+        if (!this.playing || token !== this.playToken) return;
+        const node = route[stepIndex];
+        this.playBranch(node.san, { keepPlaying: true, narrate: false });
+        if (!this.playing || token !== this.playToken) return;
+        if (stepIndex === prefix) {
+          const lead = this.tourLead(index, routes.length, prefix, mode);
+          this.currentSpokenText = `${lead} ${this.currentSpokenText}`.trim();
+        }
+        if (this.tree?.length > 1) {
+          this.currentSpokenText = `${this.currentSpokenText} ${this.choicesSpeech(this.tree)}`.trim();
+        }
+        if (index === routes.length - 1 && stepIndex === route.length - 1) {
+          const complete = t('lessons.tourComplete', { count: routes.length });
+          this.currentSpokenText = `${this.currentSpokenText} ${complete}`.trim();
+        }
+        await this.narrateAndWait(token);
+        if (!this.playing || token !== this.playToken) return;
+      }
+      previous = route;
+    }
+    if (this.playing && token === this.playToken) this.pause();
   }
 
   async runPlayback(token) {
@@ -592,6 +711,8 @@ export class LessonsView {
       this.renderPlayButton();
       this.app.speech?.cancel?.();
     }
+    this.tour = null;
+    this.updateTourUi();
   }
 
   speakCurrent() {

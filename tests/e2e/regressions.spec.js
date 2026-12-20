@@ -221,7 +221,7 @@ test('actualización automática al arrancar cuando version.json publica una ver
   await expect(modal).toBeVisible();
   await expect(modal).toContainText('Nueva versión disponible');
   await expect(modal).toContainText('9.9.9');
-  await expect(modal).toContainText('1.8.1');
+  await expect(modal).toContainText('1.9.0');
 });
 
 test('una partida sin título propio no muestra insignia ni título inventado', async ({ page }) => {

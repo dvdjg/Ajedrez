@@ -2,7 +2,7 @@
  * @file src/core/lessons.js
  * @summary Lecciones guiadas en árbol: líneas principales, variantes, ideas y referencias.
  * @requires chess.js, aperturas y coach.
- * @usedBy LessonsView y pruebas de lecciones.
+ * @usedBy LessonsView, lessonTraversal y pruebas de lecciones.
  * @see docs/REFERENCIA_CODIGO.md
  */
 

@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.8.1">
+  <meta name="ajedrez-version" content="1.9.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -882,6 +882,7 @@
               <div class="lessons-head-meta">
                 <span class="lesson-kind" id="lessons-clean-state"></span>
                 <span class="lesson-counter" id="lessons-counter"></span>
+                <span class="lesson-tour-progress" id="lessons-tour-progress"></span>
               </div>
             </header>
             <div class="lessons-board-wrap"><div id="lessons-board"></div></div>
@@ -889,6 +890,13 @@
               <button class="btn btn-ghost btn-sm" type="button" id="lessons-prev"><svg class="ic"><use href="#i-chevron-left"></use></svg><span data-i18n="lessons.prev">Anterior</span></button>
               <button class="btn btn-primary btn-sm" type="button" id="lessons-play"><svg class="ic"><use href="#i-play"></use></svg><span data-i18n="lessons.play">Reproducir</span></button>
               <button class="btn btn-ghost btn-sm" type="button" id="lessons-next"><span data-i18n="lessons.next">Siguiente</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
+              <label class="lesson-tour-mode" for="lessons-traversal"><span data-i18n="lessons.traversalLabel">Recorrido</span>
+                <select id="lessons-traversal">
+                  <option value="depth" data-i18n="lessons.traversalDepth">En profundidad</option>
+                  <option value="breadth" data-i18n="lessons.traversalBreadth">En anchura</option>
+                  <option value="main" data-i18n="lessons.traversalMain">Solo línea principal</option>
+                </select>
+              </label>
             </div>
           </section>
           <section class="card lessons-panel">
@@ -1187,7 +1195,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.8.1</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.9.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

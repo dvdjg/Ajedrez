@@ -144,3 +144,56 @@ test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y 
   await expect(page.locator('#catalog-review-section')).toBeVisible();
   await expect(page.locator('#catalog-review-text')).toContainText('Carlsen');
 });
+
+test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchura', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.locator('#card-catalog').click();
+  await page.locator('[data-catalog-category="lecciones"]').click();
+  await expect(page.locator('#catalog-lessons-layout')).toBeVisible();
+  await expect(page.locator('#lessons-traversal')).toHaveValue('depth');
+  await expect(page.locator('#lessons-tour-progress')).toContainText('26 variantes');
+  await page.evaluate(() => {
+    window.__spoken = [];
+    const app = window.ajedrezApp;
+    app.speak = async (text) => { window.__spoken.push(String(text ?? '')); return true; };
+    const view = app.views.catalog.lessonsView;
+    view.wait = () => Promise.resolve();
+  });
+
+  // En profundidad: completa cada rama antes de volver a la bifurcación.
+  await page.locator('#lessons-play').click();
+  await page.waitForFunction(() => {
+    const view = window.ajedrezApp.views.catalog.lessonsView;
+    return !view.playing && window.__spoken.some((text) => text.includes('Recorrido completo'));
+  }, { timeout: 30000 });
+  const depth = await page.evaluate(() => ({
+    spoken: window.__spoken,
+    transitions: window.__spoken.filter((text) => text.includes('Siguiente variante:')).length,
+  }));
+  expect(depth.spoken[0]).toContain('En profundidad');
+  expect(depth.spoken[0]).toContain('respuestas posibles');
+  expect(depth.spoken[0]).toContain('Peón a e4.');
+  expect(depth.transitions).toBe(25);
+  expect(depth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');
+
+  // En anchura: primero las líneas más cortas y todas las alternativas de cada nivel.
+  await page.evaluate(() => { window.__spoken = []; });
+  await page.locator('#lessons-traversal').selectOption('breadth');
+  await expect(page.locator('#lessons-traversal')).toHaveValue('breadth');
+  await page.locator('#lessons-play').click();
+  await page.waitForFunction(() => {
+    const view = window.ajedrezApp.views.catalog.lessonsView;
+    return !view.playing && window.__spoken.some((text) => text.includes('Recorrido completo'));
+  }, { timeout: 30000 });
+  const breadth = await page.evaluate(() => ({
+    spoken: window.__spoken,
+    transitions: window.__spoken.filter((text) => text.includes('Siguiente variante:')).length,
+  }));
+  expect(breadth.spoken[0]).toContain('En anchura');
+  expect(breadth.spoken[0]).toContain('respuestas posibles');
+  expect(breadth.spoken[0]).not.toBe(depth.spoken[0]);
+  expect(breadth.transitions).toBe(25);
+  expect(breadth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');
+});

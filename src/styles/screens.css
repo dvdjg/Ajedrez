@@ -5275,3 +5275,8 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
   .catalog-shell:not(.is-picker-closed) .catalog-picker { order: -1; position: static; max-height: 62vh; }
   .catalog-picker .catalog-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Recorrido guiado de lecciones: profundidad, anchura o línea principal */
+.lesson-tour-mode { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: calc(0.72rem + var(--text-boost, 0rem)); font-weight: 650; }
+.lesson-tour-mode select { min-height: 32px; max-width: 100%; padding: 3px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: calc(0.74rem + var(--text-boost, 0rem)); }
+.lesson-tour-progress { color: var(--muted); font-size: calc(0.68rem + var(--text-boost, 0rem)); line-height: 1.35; text-align: right; overflow-wrap: anywhere; }

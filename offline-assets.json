@@ -1,5 +1,5 @@
 {
-  "version": "9eeb480c23b1",
+  "version": "ccbfb5b8b4cf",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -145,6 +145,7 @@
     "src/core/i18n/pt.js",
     "src/core/i18n/ro.js",
     "src/core/i18n/ru.js",
+    "src/core/lessonTraversal.js",
     "src/core/lessons.js",
     "src/core/levels.js",
     "src/core/lichess.js",

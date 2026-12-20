@@ -106,6 +106,13 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Mostrar en Aprender un panel de jugadas navegable con notación figurina (♟♞♝♜♛♚ y ♚O-O) al estilo de Lichess.
 - [x] Recolocar el selector de categoría y opciones como panel lateral derecho colapsable al elegir una opción, dejando el detalle a ancho completo.
 
+## Fase 16 · Recorrido guiado por todas las variantes de una lección
+
+- [x] Enumerar todas las rutas completas (hojas) del árbol de cada lección y ordenarlas en profundidad (DFS) o en anchura (primero las líneas más cortas).
+- [x] Selector de recorrido en Lecciones: En profundidad, En anchura o Solo línea principal, con progreso «Variante X de N».
+- [x] El narrador presenta cada variante y las respuestas disponibles en cada posición, y anuncia el final del recorrido con el total explorado.
+- [x] Separar las jugadas históricas como contenido lineal, sin ramificaciones.
+
 ## Criterios de aceptación
 
 - La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.

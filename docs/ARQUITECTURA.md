@@ -20,7 +20,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 - `hub.js` normaliza la URL del hub y `moveText.js` comparte los títulos legibles de jugadas y el formato de porcentajes.
 - `analysisSnapshot.js` serializa y restaura el análisis guardado con la partida; `updateCheck.js` compara versiones semver y resuelve `version.json` en web o apps nativas.
 - `feedback.js`, `errorReport.js`, `titles.js` y `repertoire.js` aíslan respectivamente el feedback anónimo, los informes de error, la detección de títulos personalizados y el repertorio con repetición espaciada.
-- `catalog.js`, `catalogExtra.js` y `catalogLichess.js` reúnen las 67 fichas en ocho categorías, incluida «Lecciones interactivas» y el grupo «Partidas destacadas de Lichess» dentro de «Jugadas históricas»; `lessons.js` conserva los árboles de las cuatro lecciones y `lessonsView.js` se usa solo dentro de la categoría de Aprender.
+- `catalog.js`, `catalogExtra.js` y `catalogLichess.js` reúnen las 67 fichas en ocho categorías, incluida «Lecciones interactivas» y el grupo «Partidas destacadas de Lichess» dentro de «Jugadas históricas»; `lessons.js` conserva los árboles de las cuatro lecciones, `lessonTraversal.js` enumera todas las rutas hoja y las ordena en profundidad o anchura, y `lessonsView.js` se usa solo dentro de la categoría de Aprender con reproducción guiada de todas las variantes.
 
 ### Interfaz (`src/ui`)
 
