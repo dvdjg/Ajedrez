@@ -256,6 +256,19 @@ test('repetición para grabar: importa PGN desde URL, navega, crea variaciones y
   });
   await page.goto('/');
   await waitApp(page);
+  await page.evaluate((pgn) => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input?.url ?? '';
+      if (url.includes('example.test/demo.pgn')) {
+        return Promise.resolve(new Response(pgn, {
+          status: 200,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*' },
+        }));
+      }
+      return realFetch(input, init);
+    };
+  }, DEMO_PGN);
   await page.locator('[data-nav="analysis"]').first().click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'analysis');
   await page.locator('#analysis-empty-import').click();
