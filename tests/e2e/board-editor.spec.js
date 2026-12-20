@@ -55,22 +55,7 @@ test('editor visual: casillas cuadradas, posiciones imposibles y aplicación', a
   await expect(modal).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.explorer.chess.fen())).toBe(impossible);
 
-  await page.locator('[data-nav="settings"]').first().click();
-  await page.locator('#settings-open-editor').scrollIntoViewIfNeeded();
-  await page.locator('#settings-open-editor').click();
-  const settingsModal = page.locator('.modal-board-editor');
-  await expect(settingsModal).toBeVisible();
-  await settingsModal.locator('#editor-clear').click();
-  await settingsModal.locator('[data-editor-piece="wK"]').click();
-  await settingsModal.locator('[data-editor-square="a1"]').click();
-  await settingsModal.locator('[data-editor-piece="bK"]').click();
-  await settingsModal.locator('[data-editor-square="h8"]').click();
-  await settingsModal.locator('.btn-primary').click();
-  await expect(settingsModal).toBeHidden();
-  const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}'));
-  expect(settings.startPositionId).toBe('custom');
-  expect(settings.customStartFen).toBe('7k/8/8/8/8/8/8/K7 w - - 0 1');
-  await expect(page.locator('#settings-start-position')).toHaveValue('custom');
+  await expect(page.locator('#start-position-card')).toHaveCount(0);
 });
 
 test('editor visual: arrastrar dentro, borrar fuera y crear desde la paleta', async ({ page }) => {
@@ -105,53 +90,131 @@ test('editor visual: arrastrar dentro, borrar fuera y crear desde la paleta', as
   await expect(square('c5').locator('img')).toHaveAttribute('src', /bQ\.svg$/);
   await expect(modal.locator('#editor-fen-preview')).toHaveText('rnbqkbnr/pppppppp/8/2q5/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1');
 });
-test('Configurar posición está disponible en Inicio, Partida, Análisis y Sala online', async ({ page }) => {
+test('Configurar posición: aperturas, FEN y solo para esa partida', async ({ page }) => {
   await page.addInitScript(() => {
-    try { localStorage.clear(); } catch {}
+    if (localStorage.getItem('__legacy_seed')) return;
+    localStorage.setItem('__legacy_seed', '1');
+    localStorage.setItem('ajedrez.settings.v1', JSON.stringify({
+      version: 3,
+      language: 'es',
+      startPositionId: 'custom',
+      customStartFen: '7k/8/8/8/8/8/8/K7 w - - 0 1',
+    }));
   });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  const legacy = await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}'));
+  expect(legacy.startPositionId).toBeUndefined();
+  expect(legacy.customStartFen).toBeUndefined();
+  expect(legacy.version).toBe(4);
+  await expect(page.locator('#start-position-card')).toHaveCount(0);
 
-  await page.locator('#home-open-editor').click();
-  const homeModal = page.locator('.modal-board-editor');
-  await expect(homeModal).toBeVisible();
-  await homeModal.locator('#editor-clear').click();
-  await homeModal.locator('[data-editor-piece="wK"]').click();
-  await homeModal.locator('[data-editor-square="a1"]').click();
-  await homeModal.locator('[data-editor-piece="bK"]').click();
-  await homeModal.locator('[data-editor-square="h8"]').click();
-  await homeModal.locator('.btn-primary').click();
-  await expect(homeModal).toBeHidden();
-  await expect.poll(() => page.evaluate(() => {
-    const settings = JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}');
-    return settings.customStartFen;
-  })).toBe('7k/8/8/8/8/8/8/K7 w - - 0 1');
-
+  // Jugar parte siempre de la posición estándar; la antigua FEN global no se aplica.
+  const standardFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
   await page.locator('#btn-start-engine').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
-  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe('7k/8/8/8/8/8/8/K7 w - - 0 1');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(standardFen);
+  await expect(page.locator('#game-diamond-badge')).toContainText('Jugada Diamante');
 
+  // Desde Inicio: listado de aperturas, carga de FEN y Jugar desde aquí solo para esa partida.
+  await page.locator('[data-nav="home"]').first().click();
+  await page.locator('#home-open-editor').click();
+  const modal = page.locator('.modal-board-editor');
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('#editor-preset option')).toHaveCount(6);
+  await expect(modal.locator('#editor-fen-input')).toHaveValue(standardFen);
+  const italianFen = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1';
+  await modal.locator('#editor-preset').selectOption('italian');
+  await expect(modal.locator('#editor-fen-preview')).toHaveText(italianFen);
+  await expect(modal.locator('#editor-fen-input')).toHaveValue(italianFen);
+  await modal.locator('#editor-fen-input').fill('esto no es una FEN');
+  await modal.locator('#editor-load-fen').click();
+  await expect(modal.locator('#editor-status')).toContainText('No se puede cargar para jugar o analizar');
+  await expect(modal.locator('#editor-fen-preview')).toHaveText(italianFen);
+  const customFen = '7k/8/8/8/8/8/8/K7 w - - 0 1';
+  await modal.locator('#editor-fen-input').fill(customFen);
+  await modal.locator('#editor-load-fen').click();
+  await expect(modal.locator('#editor-fen-preview')).toHaveText(customFen);
+  await expect(modal.locator('#editor-preset')).toHaveValue('custom');
+  await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
+  await expect(modal).toBeHidden();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(customFen);
+  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Jugada Diamante');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}'));
+  expect(saved.startPositionId).toBeUndefined();
+  expect(saved.customStartFen).toBeUndefined();
+
+  // Volver a pulsar Jugar en Inicio no reutiliza la FEN personalizada anterior.
+  await page.locator('[data-nav="home"]').first().click();
+  await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
+  await page.locator('#btn-start-engine').click();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(standardFen);
+
+  // En Partida, Configurar posición simplificado incluye aperturas y carga de FEN.
   await page.locator('#btn-game-editor').click();
   await expect(page.locator('#inline-editor-bar')).toBeVisible();
-  await expect(page.locator('.modal-board-editor')).toHaveCount(0);
-  await page.locator('#inline-editor-cancel').click();
+  await expect(page.locator('#inline-editor-preset option')).toHaveCount(6);
+  await page.locator('#inline-editor-preset').selectOption('qgd');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen()))
+    .toBe('rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 1');
+  await page.locator('#inline-editor-preset').selectOption('italian');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen())).toBe(italianFen);
+  await page.locator('#inline-editor-fen-input').fill('posicion-invalida');
+  await page.locator('#inline-editor-load-fen').click();
+  await expect(page.locator('#inline-editor-status')).toContainText('No se puede cargar para jugar o analizar');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen())).toBe(italianFen);
+  await page.locator('#inline-editor-fen-input').fill(customFen);
+  await page.locator('#inline-editor-load-fen').click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen())).toBe(customFen);
+  await page.locator('#inline-editor-preset').selectOption('italian');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen())).toBe(italianFen);
+  await page.locator('#inline-editor-apply').click();
   await expect(page.locator('#inline-editor-bar')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(italianFen);
 
+  // Reiniciar repite la posición elegida para esa partida; Nueva partida vuelve a la estándar.
+  await page.locator('#game-menu-btn').click();
+  await page.locator('.modal-menu button', { hasText: 'Reiniciar partida' }).click();
+  await page.locator('.modal-restart-game').getByRole('button', { name: 'Reiniciar sin guardar' }).click();
+  await expect(page.locator('.modal-restart-game')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(italianFen);
+  await page.locator('#game-menu-btn').click();
+  await page.locator('.modal-menu button', { hasText: 'Empezar otra partida' }).click();
+  await page.locator('.modal-backdrop button.btn-primary').click();
+  await page.waitForFunction((fen) => window.ajedrezApp.views.game?.game?.fen === fen, standardFen);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(standardFen);
+
+  // Análisis: el modal también ofrece aperturas, FEN y análisis de la posición.
   await page.locator('[data-nav="analysis"]').first().click();
   await page.locator('#analysis-empty-editor').click();
   const analysisModal = page.locator('.modal-board-editor');
   await expect(analysisModal).toBeVisible();
+  await expect(analysisModal.locator('#editor-preset option')).toHaveCount(6);
+  await expect(analysisModal.locator('#editor-fen-input')).toBeVisible();
   await analysisModal.getByRole('button', { name: 'Cancelar' }).click();
   await expect(analysisModal).toBeHidden();
 
+  // Sala online: la posición se elige para esa sala, con aviso visible.
   await page.locator('[data-nav="home"]').first().click();
   await page.locator('#card-online').click();
+  await expect(page.locator('#online-start-note')).toContainText('Ajedrez estándar');
   await page.locator('#online-open-editor').click();
   const onlineModal = page.locator('.modal-board-editor');
   await expect(onlineModal).toBeVisible();
-  await onlineModal.getByRole('button', { name: 'Cancelar' }).click();
+  await onlineModal.locator('#editor-preset').selectOption('kings-gambit');
+  await onlineModal.getByRole('button', { name: 'Usar esta posición' }).click();
   await expect(onlineModal).toBeHidden();
+  await expect(page.locator('#online-start-note')).toContainText('Gambito de Rey');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.online.selectedStartFen))
+    .toBe('rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b KQkq - 0 1');
+  const c960Switch = page.locator('label[for="online-c960"] .switch');
+  await c960Switch.click();
+  await expect(page.locator('#online-start-note')).toContainText('Chess960');
+  await c960Switch.click();
+  await expect(page.locator('#online-start-note')).toContainText('Gambito de Rey');
 });
 test('dama extra: Stockfish avisa sin congelar la partida y admite la posición si falta un peón', async ({ page }) => {
   await page.addInitScript(() => {

@@ -11,7 +11,7 @@ import { gamesCountLabel, getLanguage, moveCountLabel, t } from '../core/i18n/in
 import { LEVELS, TIME_CONTROLS } from '../core/levels.js';
 import { openingDisplayName } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
-import { activeStartFen } from '../core/startPositions.js';
+import { STANDARD_START_FEN } from '../core/startPositions.js';
 import { CURIOSITIES } from '../core/curiosities.js';
 import { listGames } from '../core/storage.js';
 import { hasCustomGameTitle } from '../core/titles.js';
@@ -370,16 +370,11 @@ export class HomeView {
     }
   }
 
-  /** Abre el editor visual para elegir la posición inicial de las próximas partidas. */
+  /** Abre el editor visual para iniciar una partida con una apertura o FEN concreto. */
   openBoardEditor() {
     openBoardEditorDialog({
-      fen: activeStartFen(getSettings()),
-      applyLabel: t('settings.editorApply'),
+      fen: STANDARD_START_FEN,
       engineApply: true,
-      onApply: (fen) => {
-        updateSettings({ startPositionId: 'custom', customStartFen: fen });
-        showToast(t('settings.startPositionSaved'), 'success');
-      },
       onPlay: (fen) => {
         const chess = new Chess(fen);
         this.app.startGame({
@@ -403,6 +398,7 @@ export class HomeView {
     const color = this.color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : this.color;
     this.app.startGame({
       mode: 'engine',
+      startFen: STANDARD_START_FEN,
       color,
       levelId: this.currentLevel.id,
       timeControlId: this.timeControlId,

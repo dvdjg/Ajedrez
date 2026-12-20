@@ -93,6 +93,12 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Opción «Reiniciar partida» en el menú de la partida con diálogo que pregunta si guardar la actual, reiniciar sin guardar o cancelar.
 - [x] «Guardar y reiniciar» conserva la partida en la biblioteca y empieza otra con la misma configuración; «Reiniciar sin guardar» pierde el progreso y elimina el autoguardado de la biblioteca.
 
+## Fase 14 · Posición inicial por partida
+
+- [x] Retirar la Posición inicial global de Ajustes y migrar las claves antiguas (`startPositionId`/`customStartFen`); «Jugar» en Nueva partida parte siempre del ajedrez estándar.
+- [x] Añadir al editor «Configurar posición» (ventana e inline) un listado de posiciones de apertura, la FEN generada editable y la carga de FEN con validación.
+- [x] Aplicar la posición elegida solo a la partida en curso («Jugar desde aquí», «Analizar con Stockfish») o a la próxima sala online; «Reiniciar partida» conserva la posición inicial de esa partida y «Empezar otra partida» vuelve a la estándar.
+
 ## Criterios de aceptación
 
 - La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.

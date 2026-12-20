@@ -1,17 +1,22 @@
 /**
  * @file src/ui/inlineBoardEditor.js
  * @summary Editor simplificado de posición: paleta de piezas arrastrables directamente sobre el tablero activo.
- * @requires chess.js, i18n, util y componentes.
+ * @requires chess.js, START_POSITIONS, i18n, util y componentes.
  * @usedBy GameView y AnalysisView.
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { piece, t } from '../core/i18n/index.js';
 import { escapeHtml } from '../core/util.js';
+import { START_POSITIONS, STANDARD_START_FEN } from '../core/startPositions.js';
 import { icon } from './components.js';
 
 const FILES = 'abcdefgh';
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const START_FEN = STANDARD_START_FEN;
+
+function positionKey(fen) {
+  return String(fen ?? '').trim().split(/\s+/).slice(0, 4).join(' ');
+}
 const PIECE_CODES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
 
 function parsePlacement(fen) {
@@ -103,6 +108,9 @@ export class InlineBoardEditor {
   }
 
   build() {
+    const presetOptions = START_POSITIONS
+      .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(t(item.labelKey))}</option>`)
+      .join('');
     this.container.innerHTML = `
       <div class="inline-editor-bar" id="inline-editor-bar" role="group" aria-label="${escapeHtml(t('boardEditor.title'))}">
         <span class="inline-editor-title">${icon('edit')}<span>${escapeHtml(t('boardEditor.title'))}</span></span>
@@ -113,12 +121,21 @@ export class InlineBoardEditor {
           <button class="stream-compact-btn stream-compact-apply" type="button" id="inline-editor-apply" title="${escapeHtml(this.applyLabel)}">${icon('check')}<span>${escapeHtml(this.applyLabel)}</span></button>
         </div>
         <span class="inline-editor-hint">${escapeHtml(t('boardEditor.inlineHint'))}</span>
+        <div class="inline-editor-config">
+          <select class="inline-editor-preset" id="inline-editor-preset" aria-label="${escapeHtml(t('boardEditor.presetLabel'))}">${presetOptions}<option value="custom">${escapeHtml(t('boardEditor.customPosition'))}</option></select>
+          <div class="inline-editor-fen-row">
+            <input class="inline-editor-fen-input" id="inline-editor-fen-input" type="text" spellcheck="false" autocomplete="off" aria-label="${escapeHtml(t('boardEditor.loadFen'))}" placeholder="${escapeHtml(START_FEN)}">
+            <button class="stream-compact-btn" type="button" id="inline-editor-load-fen" title="${escapeHtml(t('boardEditor.loadFenAction'))}">${escapeHtml(t('boardEditor.loadFenAction'))}</button>
+          </div>
+        </div>
         <span class="inline-editor-status" id="inline-editor-status" role="status" hidden></span>
       </div>
     `;
     this.barEl = this.container.querySelector('#inline-editor-bar');
     this.paletteEl = this.container.querySelector('#inline-editor-palette');
     this.statusEl = this.container.querySelector('#inline-editor-status');
+    this.presetSelect = this.container.querySelector('#inline-editor-preset');
+    this.fenInput = this.container.querySelector('#inline-editor-fen-input');
     this.renderPalette();
   }
 
@@ -159,6 +176,18 @@ export class InlineBoardEditor {
     return `${placement} ${this.turn} ${rights} - 0 1`;
   }
 
+  matchingPreset() {
+    const key = positionKey(this.currentFen());
+    return START_POSITIONS.find((item) => positionKey(item.fen) === key)?.id ?? 'custom';
+  }
+
+  syncFenUi() {
+    const fen = this.currentFen();
+    if (this.presetSelect) this.presetSelect.value = this.matchingPreset();
+    if (this.fenInput && document.activeElement !== this.fenInput) this.fenInput.value = fen;
+    return fen;
+  }
+
   renderBoard() {
     const fen = this.currentFen();
     this.board.root.classList.add('inline-editor-board');
@@ -166,6 +195,27 @@ export class InlineBoardEditor {
     this.board.setArrows?.([]);
     this.board.clearSelection?.();
     this.board.setInteractive(false);
+    this.syncFenUi();
+  }
+
+  loadFen(fen) {
+    try {
+      const probe = new Chess();
+      probe.load(String(fen ?? '').trim());
+    } catch {
+      this.setStatus(t('boardEditor.errorInvalid'));
+      return false;
+    }
+    const parsed = parsePlacement(fen);
+    this.squares = parsed.squares;
+    this.turn = parsed.turn;
+    this.originalRights = parsed.rights;
+    this.selectedPiece = null;
+    this.renderPalette();
+    this.renderBoard();
+    if (this.fenInput) this.fenInput.value = this.currentFen();
+    this.setStatus('');
+    return true;
   }
 
   setStatus(message = '') {
@@ -179,6 +229,16 @@ export class InlineBoardEditor {
     const { signal } = this.abort;
     this.container.addEventListener('pointerdown', (event) => this.onPalettePointerDown(event), { signal });
     this.container.addEventListener('click', (event) => this.onBarClick(event), { signal });
+    this.container.addEventListener('change', (event) => {
+      if (event.target?.id !== 'inline-editor-preset') return;
+      const preset = START_POSITIONS.find((item) => item.id === event.target.value);
+      if (preset) this.loadFen(preset.fen);
+    }, { signal });
+    this.container.addEventListener('keydown', (event) => {
+      if (event.target?.id !== 'inline-editor-fen-input' || event.key !== 'Enter') return;
+      event.preventDefault();
+      this.loadFen(event.target.value);
+    }, { signal });
     this.board.root.addEventListener('pointerdown', (event) => this.onBoardPointerDown(event), { signal });
     this.onPointerMove = (event) => this.handlePointerMove(event);
     this.onPointerUp = (event) => this.handlePointerUp(event);
@@ -189,6 +249,11 @@ export class InlineBoardEditor {
   }
 
   onBarClick(event) {
+    const load = event.target.closest('#inline-editor-load-fen');
+    if (load) {
+      this.loadFen(this.fenInput?.value);
+      return;
+    }
     const apply = event.target.closest('#inline-editor-apply');
     if (apply) {
       this.setStatus('');
@@ -199,6 +264,7 @@ export class InlineBoardEditor {
     if (clear) {
       this.squares.clear();
       this.renderBoard();
+      this.setStatus('');
       return;
     }
     const cancel = event.target.closest('#inline-editor-cancel');

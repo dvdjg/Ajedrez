@@ -20,7 +20,7 @@ import {
   openingIdea,
 } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
-import { activeStartFen } from '../core/startPositions.js';
+import { STANDARD_START_FEN } from '../core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
 import { listGames } from '../core/storage.js';
@@ -1673,7 +1673,7 @@ export class AnalysisView {
   /** Abre el editor visual para analizar una posición o jugar desde ella. */
   openBoardEditor() {
     const settings = getSettings();
-    const fen = this.preview?.fen ?? this.timeline?.positions?.[this.currentIndex]?.fen ?? activeStartFen(settings);
+    const fen = this.preview?.fen ?? this.timeline?.positions?.[this.currentIndex]?.fen ?? STANDARD_START_FEN;
     openBoardEditorDialog({
       fen,
       applyLabel: t('boardEditor.analyze'),

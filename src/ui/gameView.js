@@ -24,7 +24,7 @@ import { buildSpokenMove, buildGameIntro, buildResultSpeech } from '../core/tuto
 import { classifyMove } from '../core/quality.js';
 import { hasCustomGameTitle } from '../core/titles.js';
 import { getSettings, updateSettings } from '../core/settings.js';
-import { activeStartFen } from '../core/startPositions.js';
+import { STANDARD_START_FEN } from '../core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
@@ -210,7 +210,7 @@ export class GameView {
   async startNew(options = {}) {
     this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
-    const startFen = options.startFen ?? activeStartFen(getSettings());
+    const startFen = options.startFen ?? STANDARD_START_FEN;
     const startIssue = enginePositionIssue(startFen);
     if (startIssue) {
       showToast(t(enginePositionErrorMessageKey(startIssue)), 'error', 6000);
@@ -251,7 +251,7 @@ export class GameView {
       timeControlId: timeControl.id,
       tutorId: game.tutorProfile,
       rivalId: game.rivalId,
-      startFen: options.startFen,
+      startFen,
     };
     this.analysisEnabled = this.needsAnalysis();
     this.coachDot.hidden = true;
@@ -327,6 +327,8 @@ export class GameView {
       levelId: game.levelId,
       timeControlId: game.timeControl.id,
       tutorId: game.tutorProfile,
+      rivalId: game.rivalId,
+      startFen: game.getHeaders?.().FEN || STANDARD_START_FEN,
     };
     this.analysisEnabled = this.needsAnalysis();
     this.coachDot.hidden = true;
@@ -1431,7 +1433,7 @@ export class GameView {
       <div class="result-diamond">${this.diamondBadgeHtml('result-dialog-diamond')}</div>
     `;
     const actions = [
-      { label: t('common.newGame'), variant: 'btn-ghost', onClick: () => this.startNew(this.gameConfig) },
+      { label: t('common.newGame'), variant: 'btn-ghost', onClick: () => this.startNew({ ...(this.gameConfig ?? {}), startFen: STANDARD_START_FEN }) },
       { label: t('game.analyzeGame'), variant: 'btn-primary', primary: true, onClick: () => this.app.openAnalysisGame(game, game.title, { autoAnalyze: true }) },
     ];
     showModal({
@@ -1502,7 +1504,7 @@ export class GameView {
           message: t('game.newGameConfirmText'),
           confirmLabel: t('common.confirm'),
         });
-        if (confirmed) this.startNew(this.gameConfig);
+        if (confirmed) this.startNew({ ...(this.gameConfig ?? {}), startFen: STANDARD_START_FEN });
       },
     });
     actions.push({
@@ -1730,15 +1732,10 @@ export class GameView {
     this.breakDiamond('position');
     const settings = getSettings();
     const config = this.gameConfig ?? {};
-    const fen = this.game?.fen || activeStartFen(settings);
+    const fen = this.game?.fen || STANDARD_START_FEN;
     openBoardEditorDialog({
       fen,
-      applyLabel: t('settings.editorApply'),
       engineApply: true,
-      onApply: (value) => {
-        updateSettings({ startPositionId: 'custom', customStartFen: value });
-        showToast(t('settings.startPositionSaved'), 'success');
-      },
       onPlay: (value) => {
         const chess = new Chess(value);
         this.app.startGame({

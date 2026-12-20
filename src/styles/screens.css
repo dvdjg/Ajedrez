@@ -2843,6 +2843,10 @@
   display: none;
 }
 
+.online-start-note {
+  margin: -2px 0 4px;
+}
+
 .online-entry {
   max-width: 1040px;
 }
@@ -5107,6 +5111,9 @@ html[data-clock-design='minimal'] .clock-pill.is-low { color: var(--danger); }
 .editor-castling label { display: flex; align-items: center; gap: 5px; }
 .editor-castling input:disabled { opacity: 0.45; }
 .editor-castling label:has(input:disabled) { color: var(--muted-2); }
+.editor-load-row { display: flex; gap: 6px; align-items: stretch; }
+.editor-load-row .text-input { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 5px 8px; font-size: calc(0.72rem + var(--text-boost, 0rem)); }
+.editor-load-row .btn { flex: 0 0 auto; }
 .editor-fen-preview { display: flex; flex-direction: column; gap: 3px; margin: 0; color: var(--muted); font-size: calc(0.68rem + var(--text-boost, 0rem)); }
 .editor-fen-preview code { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-2); color: var(--ink-soft); white-space: normal; overflow-wrap: anywhere; }
 .editor-status { padding: 7px 9px; border-radius: 8px; background: var(--surface-2); }

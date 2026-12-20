@@ -7,7 +7,7 @@
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
-import { activeStartFen } from '../core/startPositions.js';
+import { STANDARD_START_FEN, startPositionForFen } from '../core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { VariantChess } from '../core/variantChess.js';
 import { generate960Position } from '../core/chess960.js';
@@ -122,6 +122,7 @@ export class OnlineView {
     this.codeInput = document.getElementById('online-code');
     this.createButton = document.getElementById('online-create');
     this.openEditorButton = document.getElementById('online-open-editor');
+    this.startNote = document.getElementById('online-start-note');
     this.streamButton = document.getElementById('btn-online-stream');
     this.inlineTools = document.getElementById('online-inline-tools');
     this.inlineStreamHost = document.getElementById('online-inline-stream');
@@ -192,6 +193,7 @@ export class OnlineView {
     this.entryBusy = false;
     this.roomVariant = 'standard';
     this.roomStartFen = null;
+    this.selectedStartFen = STANDARD_START_FEN;
     this.pendingMove = false;
     this.promotionOpen = false;
     this.chatMuted = false;
@@ -233,6 +235,7 @@ export class OnlineView {
   bind() {
     this.createButton.addEventListener('click', () => this.createFromForm());
     this.openEditorButton.addEventListener('click', () => this.openBoardEditor());
+    this.c960Toggle?.addEventListener('change', () => this.renderStartPositionNote());
     this.streamButton?.addEventListener('click', () => this.handleStreamButton());
     this.joinButton.addEventListener('click', () => this.joinFromForm());
     this.codeInput.addEventListener('input', () => {
@@ -371,18 +374,29 @@ export class OnlineView {
     if (this.inRoom) this.updateShareLink();
   }
 
-  /** Configura la posición inicial que usará la próxima sala estándar creada. */
+  /** Configura la posición inicial solo para la próxima sala estándar que se cree. */
   openBoardEditor() {
     openBoardEditorDialog({
-      fen: activeStartFen(getSettings()),
-      applyLabel: t('settings.editorApply'),
+      fen: this.selectedStartFen,
+      applyLabel: t('boardEditor.usePosition'),
       engineApply: true,
       onApply: (value) => {
-        updateSettings({ startPositionId: 'custom', customStartFen: value });
+        this.selectedStartFen = value;
         if (this.c960Toggle) this.c960Toggle.checked = false;
-        showToast(t('settings.startPositionSaved'), 'success');
+        this.renderStartPositionNote();
       },
     });
+  }
+
+  renderStartPositionNote() {
+    if (!this.startNote) return;
+    if (this.c960Toggle?.checked) {
+      this.startNote.textContent = t('online.startPosition960');
+      return;
+    }
+    const preset = startPositionForFen(this.selectedStartFen);
+    const label = preset ? t(preset.labelKey) : t('boardEditor.customPosition');
+    this.startNote.textContent = t('online.startPositionSelected', { position: label });
   }
 
   createFromForm() {
@@ -392,7 +406,7 @@ export class OnlineView {
     this.nameInput.value = name;
     localStorage.setItem(NAME_KEY, name);
     const chess960 = Boolean(this.c960Toggle?.checked);
-    const startFen = chess960 ? generate960Position().fen : activeStartFen(getSettings());
+    const startFen = chess960 ? generate960Position().fen : this.selectedStartFen;
     if (!chess960) {
       const issue = enginePositionIssue(startFen);
       if (issue) {
@@ -574,7 +588,11 @@ export class OnlineView {
     this.synced = true;
     this.banner.hidden = true;
     this.selectTab(this.activeTab || 'chat');
-    if (!wasInRoom) this.chatInput.value = '';
+    if (!wasInRoom) {
+      this.chatInput.value = '';
+      this.selectedStartFen = STANDARD_START_FEN;
+      this.renderStartPositionNote();
+    }
     this.renderConnection();
     this.renderRoom({ animateGame: false });
     const self = this.selfMember();
@@ -916,6 +934,7 @@ export class OnlineView {
     this.leaveButton.hidden = true;
     this.title.textContent = t('online.title');
     this.subtitle.textContent = t('online.subtitle');
+    this.renderStartPositionNote();
     this.setEntryBusy(this.entryBusy);
     if (!this.entryStatus.textContent) this.entryStatus.hidden = true;
   }

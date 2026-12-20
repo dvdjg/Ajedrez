@@ -38,7 +38,7 @@ import {
 } from './core/storage.js';
 import { downloadText, escapeHtml, isEditableTarget } from './core/util.js';
 import { isNewerVersion, resolveUpdateUrl } from './core/updateCheck.js';
-import { activeStartFen } from './core/startPositions.js';
+import { STANDARD_START_FEN } from './core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from './core/positionSupport.js';
 import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
@@ -540,7 +540,7 @@ class App {
   }
 
   async startGame(options = {}) {
-    const startFen = options.startFen ?? activeStartFen(getSettings());
+    const startFen = options.startFen ?? STANDARD_START_FEN;
     const startIssue = enginePositionIssue(startFen);
     if (startIssue) {
       showToast(t(enginePositionErrorMessageKey(startIssue)), 'error', 6000);

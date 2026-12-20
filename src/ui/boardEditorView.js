@@ -1,8 +1,8 @@
 /**
  * @file src/ui/boardEditorView.js
  * @summary Editor visual de posiciones: paleta de piezas, turno, enroques y FEN validado.
- * @requires Chess, settings, i18n, componentes y util.
- * @usedBy ExplorerView y SettingsView.
+ * @requires Chess, settings, START_POSITIONS, i18n, componentes y util.
+ * @usedBy HomeView, GameView, AnalysisView, ExplorerView y OnlineView.
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
@@ -10,10 +10,15 @@ import { getBoardTheme, getSettings } from '../core/settings.js';
 import { piece, t } from '../core/i18n/index.js';
 import { escapeHtml } from '../core/util.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
+import { START_POSITIONS, STANDARD_START_FEN } from '../core/startPositions.js';
 import { icon, showModal } from './components.js';
 
 const FILES = 'abcdefgh';
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const START_FEN = STANDARD_START_FEN;
+
+function positionKey(fen) {
+  return String(fen ?? '').trim().split(/\s+/).slice(0, 4).join(' ');
+}
 
 function parsePlacement(fen) {
   const map = new Map();
@@ -58,6 +63,7 @@ function loadFenIntoState(fen, squares, castling) {
 /**
  * Abre el editor visual de posiciones. Permite colocar o arrastrar piezas, cambiar turno y
  * enroques, borrar fuera del tablero y devolver la FEN solo cuando `chess.js` puede cargarla.
+ * Incluye un listado de posiciones de apertura, carga y generación de FEN editable.
  * Se admiten posiciones no alcanzables legalmente para explorarlas; las acciones que usan
  * Stockfish (jugar, analizar o guardar como inicio si `engineApply` está activo) exigen además
  * que la FEN cumpla la validación de Stockfish 19. `chess.js` sigue rechazando las que no puede
@@ -84,12 +90,25 @@ export function openBoardEditorDialog({
 
   const body = document.createElement('div');
   body.className = 'board-editor-dialog';
+  const presetOptions = START_POSITIONS
+    .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(t(item.labelKey))}</option>`)
+    .join('');
   body.innerHTML = `
     <div class="board-editor-board-wrap">
       <div class="editor-board" id="editor-board" role="grid" aria-label="${escapeHtml(t('boardEditor.boardAria'))}"></div>
     </div>
     <div class="editor-controls">
       <p class="field-help">${escapeHtml(t('boardEditor.help'))}</p>
+      <label class="editor-field" for="editor-preset">${escapeHtml(t('boardEditor.presetLabel'))}
+        <select id="editor-preset">${presetOptions}<option value="custom">${escapeHtml(t('boardEditor.customPosition'))}</option></select>
+      </label>
+      <div class="editor-field">
+        <label for="editor-fen-input">${escapeHtml(t('boardEditor.loadFen'))}</label>
+        <div class="editor-load-row">
+          <input class="text-input" id="editor-fen-input" type="text" spellcheck="false" autocomplete="off" value="${escapeHtml(START_FEN)}">
+          <button class="btn btn-secondary btn-xs" type="button" id="editor-load-fen">${escapeHtml(t('boardEditor.loadFenAction'))}</button>
+        </div>
+      </div>
       <div class="editor-palette" id="editor-palette" aria-label="${escapeHtml(t('boardEditor.palette'))}"></div>
       <div class="editor-row">
         <label class="editor-field" for="editor-turn">${escapeHtml(t('boardEditor.turn'))}
@@ -119,6 +138,8 @@ export function openBoardEditorDialog({
   const turnSelect = body.querySelector('#editor-turn');
   const statusEl = body.querySelector('#editor-status');
   const fenPreview = body.querySelector('#editor-fen-preview');
+  const presetSelect = body.querySelector('#editor-preset');
+  const fenInput = body.querySelector('#editor-fen-input');
   const castlingInputs = [...body.querySelectorAll('[data-castle]')];
   boardEl.style.setProperty('--editor-light', theme.light);
   boardEl.style.setProperty('--editor-dark', theme.dark);
@@ -195,6 +216,15 @@ export function openBoardEditorDialog({
     return `${rows.join('/')} ${turn} ${rights} - 0 1`;
   };
 
+  const matchingPreset = () => {
+    const key = positionKey(buildFen());
+    return START_POSITIONS.find((item) => positionKey(item.fen) === key)?.id ?? 'custom';
+  };
+
+  const syncFenFields = () => {
+    syncFenFields();
+  };
+
   const renderBoard = () => {
     syncCastlingInputs();
     boardEl.replaceChildren();
@@ -233,7 +263,10 @@ export function openBoardEditorDialog({
         boardEl.append(button);
       }
     }
-    fenPreview.textContent = buildFen();
+    const fen = buildFen();
+    fenPreview.textContent = fen;
+    presetSelect.value = matchingPreset();
+    if (document.activeElement !== fenInput) fenInput.value = fen;
   };
 
   const validationError = (fen) => {
@@ -274,24 +307,58 @@ export function openBoardEditorDialog({
 
   turnSelect.addEventListener('change', () => {
     turn = turnSelect.value === 'b' ? 'b' : 'w';
-    fenPreview.textContent = buildFen();
+    syncFenFields();
   });
 
   for (const input of castlingInputs) {
     input.addEventListener('change', () => {
       if (input.checked) castling.add(input.dataset.castle);
       else castling.delete(input.dataset.castle);
-      fenPreview.textContent = buildFen();
+      syncFenFields();
     });
   }
 
-  body.querySelector('#editor-standard').addEventListener('click', () => {
-    turn = loadFenIntoState(START_FEN, squares, castling);
+  const applyPreset = (preset) => {
+    if (!preset) return;
+    turn = loadFenIntoState(preset.fen, squares, castling);
     turnSelect.value = turn;
     selectedPiece = null;
     renderPalette();
     renderBoard();
+    fenInput.value = buildFen();
     setStatus('');
+  };
+
+  const loadFenFromInput = () => {
+    const candidate = fenInput.value.trim();
+    try {
+      const probe = new Chess();
+      probe.load(candidate);
+    } catch {
+      setStatus(validationError(candidate), true);
+      return;
+    }
+    turn = loadFenIntoState(candidate, squares, castling);
+    turnSelect.value = turn;
+    selectedPiece = null;
+    renderPalette();
+    renderBoard();
+    fenInput.value = buildFen();
+    setStatus('');
+  };
+
+  presetSelect.addEventListener('change', () => {
+    applyPreset(START_POSITIONS.find((item) => item.id === presetSelect.value));
+  });
+  body.querySelector('#editor-load-fen').addEventListener('click', loadFenFromInput);
+  fenInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    loadFenFromInput();
+  });
+
+  body.querySelector('#editor-standard').addEventListener('click', () => {
+    applyPreset(START_POSITIONS[0]);
   });
 
   body.querySelector('#editor-clear').addEventListener('click', () => {
@@ -455,7 +522,8 @@ export function openBoardEditorDialog({
   if (onPlay) {
     actions.push({
       label: `${icon('swords')}${t('boardEditor.play')}`,
-      variant: 'btn-secondary',
+      variant: onApply ? 'btn-secondary' : 'btn-primary',
+      primary: !onApply,
       close: false,
       onClick: () => {
         const value = validatedFen(true);
@@ -465,18 +533,20 @@ export function openBoardEditorDialog({
       },
     });
   }
-  actions.push({
-    label: `${icon('check')}${escapeHtml(applyLabel || t('boardEditor.apply'))}`,
-    variant: 'btn-primary',
-    primary: true,
-    close: false,
-    onClick: () => {
-      const value = validatedFen(engineApply);
-      if (!value) return;
-      onApply?.(value);
-      modal?.close();
-    },
-  });
+  if (onApply) {
+    actions.push({
+      label: `${icon('check')}${escapeHtml(applyLabel || t('boardEditor.apply'))}`,
+      variant: 'btn-primary',
+      primary: true,
+      close: false,
+      onClick: () => {
+        const value = validatedFen(engineApply);
+        if (!value) return;
+        onApply(value);
+        modal?.close();
+      },
+    });
+  }
 
   modal = showModal({
     title: t('boardEditor.title'),

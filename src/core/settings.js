@@ -39,7 +39,7 @@ export const PIECE_SETS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  version: 3,
+  version: 4,
   language: 'es',
   fontSize: 'normal',
   appearance: 'auto',
@@ -63,8 +63,6 @@ export const DEFAULT_SETTINGS = {
   preferredTime: 'none',
   preferredTutor: 'balanced',
   preferredRival: 'standard',
-  startPositionId: 'standard',
-  customStartFen: '',
   speechEnabled: true,
   narratePlayerMoves: true,
   expandedGameTools: false,
@@ -104,6 +102,13 @@ export function loadSettings() {
     // v3: el rival por defecto del tutor vuelve a Stockfish clásico si había quedado un perfil humano.
     if (!stored.preferredRival || stored.preferredRival === 'garrulo') cache.preferredRival = 'standard';
     cache.version = 3;
+    persist();
+  }
+  if ((stored.version ?? 1) < 4) {
+    // v4: la posición inicial deja de ser global; se elige por partida en Configurar posición.
+    delete cache.startPositionId;
+    delete cache.customStartFen;
+    cache.version = 4;
     persist();
   }
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
