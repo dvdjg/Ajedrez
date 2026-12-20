@@ -122,6 +122,9 @@ export class OnlineView {
     this.codeInput = document.getElementById('online-code');
     this.createButton = document.getElementById('online-create');
     this.openEditorButton = document.getElementById('online-open-editor');
+    this.streamButton = document.getElementById('btn-online-stream');
+    this.inlineTools = document.getElementById('online-inline-tools');
+    this.inlineStreamHost = document.getElementById('online-inline-stream');
     this.c960Toggle = document.getElementById('online-c960');
     this.joinButton = document.getElementById('online-join');
     this.entryStatus = document.getElementById('online-entry-status');
@@ -230,6 +233,7 @@ export class OnlineView {
   bind() {
     this.createButton.addEventListener('click', () => this.createFromForm());
     this.openEditorButton.addEventListener('click', () => this.openBoardEditor());
+    this.streamButton?.addEventListener('click', () => this.handleStreamButton());
     this.joinButton.addEventListener('click', () => this.joinFromForm());
     this.codeInput.addEventListener('input', () => {
       const normalized = normalizeCode(this.codeInput.value);
@@ -1529,6 +1533,29 @@ export class OnlineView {
     }
   }
 
+  handleStreamButton() {
+    const stream = this.app.views.stream;
+    if (stream?.isOpen()) {
+      stream.closePalette();
+      this.updateInlineToolsVisibility();
+      return;
+    }
+    if (getSettings().expandedGameTools) {
+      stream?.openPalette();
+      return;
+    }
+    this.inlineTools.hidden = false;
+    this.inlineStreamHost.hidden = false;
+    stream?.openCompact(this.inlineStreamHost);
+    this.updateInlineToolsVisibility();
+  }
+
+  updateInlineToolsVisibility() {
+    if (!this.inlineTools) return;
+    const visible = Boolean(this.inlineStreamHost && !this.inlineStreamHost.hidden && this.inlineStreamHost.childElementCount > 0);
+    this.inlineTools.hidden = !visible;
+  }
+
   async leaveAndExit() {
     if (this.inRoom) {
       const confirmed = await confirmDialog({
@@ -1543,6 +1570,10 @@ export class OnlineView {
   }
 
   leaveRoom({ silent = false } = {}) {
+    if (this.app.views.stream?.isOpen()) {
+      this.app.views.stream.closePalette();
+      this.updateInlineToolsVisibility();
+    }
     const code = this.code;
     if (code) localStorage.removeItem(TOKEN_PREFIX + code);
     const client = this.client;

@@ -133,10 +133,10 @@ test('Configurar posición está disponible en Inicio, Partida, Análisis y Sala
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe('7k/8/8/8/8/8/8/K7 w - - 0 1');
 
   await page.locator('#btn-game-editor').click();
-  const gameModal = page.locator('.modal-board-editor');
-  await expect(gameModal).toBeVisible();
-  await gameModal.getByRole('button', { name: 'Cancelar' }).click();
-  await expect(gameModal).toBeHidden();
+  await expect(page.locator('#inline-editor-bar')).toBeVisible();
+  await expect(page.locator('.modal-board-editor')).toHaveCount(0);
+  await page.locator('#inline-editor-cancel').click();
+  await expect(page.locator('#inline-editor-bar')).toHaveCount(0);
 
   await page.locator('[data-nav="analysis"]').first().click();
   await page.locator('#analysis-empty-editor').click();

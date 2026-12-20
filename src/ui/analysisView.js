@@ -21,6 +21,7 @@ import {
 } from '../core/openings.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { activeStartFen } from '../core/startPositions.js';
+import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
 import { listGames } from '../core/storage.js';
 import { hasCustomGameTitle } from '../core/titles.js';
@@ -39,6 +40,7 @@ import {
 } from './components.js';
 import { ChessBoard } from './board.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
+import { InlineBoardEditor } from './inlineBoardEditor.js';
 import {
   applyBoardAppearance,
   endgameCard,
@@ -85,6 +87,7 @@ export class AnalysisView {
     this.playing = false;
     this.preview = null;
     this.streamVariation = null;
+    this.inlineEditor = null;
     this.demoTimer = null;
     this.scan = { running: false, cancelled: false };
     this.scanToken = 0;
@@ -143,6 +146,13 @@ export class AnalysisView {
     document.getElementById('analysis-empty-import').addEventListener('click', () => this.openImport());
     document.getElementById('analysis-empty-library').addEventListener('click', () => this.app.navigate('library'));
     document.getElementById('analysis-empty-editor').addEventListener('click', () => this.openBoardEditor());
+    this.editorButton = document.getElementById('btn-analysis-editor');
+    this.streamButton = document.getElementById('btn-analysis-stream');
+    this.inlineTools = document.getElementById('analysis-inline-tools');
+    this.inlineStreamHost = document.getElementById('analysis-inline-stream');
+    this.inlineEditorHost = document.getElementById('analysis-inline-editor');
+    this.editorButton?.addEventListener('click', () => this.handleEditorButton());
+    this.streamButton?.addEventListener('click', () => this.handleStreamButton());
     document.getElementById('analysis-empty-current').addEventListener('click', () => {
       const game = this.app.activeGame;
       if (game) this.app.openAnalysisGame(game, game.title);
@@ -197,6 +207,7 @@ export class AnalysisView {
   }
 
   deactivate() {
+    this.closeInlineEditor({ restore: false });
     this.stopPlayback({ request: false });
     this.stopDemoPlayback();
     this.streamVariation = null;
@@ -292,6 +303,109 @@ export class AnalysisView {
 
   get viewActive() {
     return this.app.currentScreen === 'analysis';
+  }
+
+  isExpandedTools() {
+    return Boolean(getSettings().expandedGameTools);
+  }
+
+  updateInlineToolsVisibility() {
+    if (!this.inlineTools) return;
+    const streamVisible = Boolean(this.inlineStreamHost && !this.inlineStreamHost.hidden && this.inlineStreamHost.childElementCount > 0);
+    const editorVisible = Boolean(this.inlineEditorHost && !this.inlineEditorHost.hidden && this.inlineEditorHost.childElementCount > 0);
+    this.inlineTools.hidden = !(streamVisible || editorVisible);
+  }
+
+  /** Botón «Emitir o grabar» del análisis: barra compacta o paleta ampliada. */
+  handleStreamButton() {
+    const stream = this.app.views.stream;
+    if (stream?.isOpen()) {
+      stream.closePalette();
+      this.updateInlineToolsVisibility();
+      return;
+    }
+    this.closeInlineEditor({ restore: true });
+    if (this.isExpandedTools()) {
+      stream?.openPalette();
+      return;
+    }
+    this.inlineTools.hidden = false;
+    this.inlineEditorHost.hidden = true;
+    this.inlineEditorHost.replaceChildren();
+    this.inlineStreamHost.hidden = false;
+    stream?.openCompact(this.inlineStreamHost);
+    this.updateInlineToolsVisibility();
+  }
+
+  /** Botón «Configurar posición» del análisis: editor inline o ventana ampliada. */
+  handleEditorButton() {
+    if (this.inlineEditor) {
+      this.closeInlineEditor();
+      return;
+    }
+    const stream = this.app.views.stream;
+    if (stream?.isOpen()) {
+      stream.closePalette();
+      this.updateInlineToolsVisibility();
+    }
+    if (this.isExpandedTools()) {
+      this.openBoardEditor();
+      return;
+    }
+    this.openInlineEditor();
+  }
+
+  openInlineEditor() {
+    if (!this.timeline || this.inlineEditor) return;
+    const position = this.timeline.positions[this.currentIndex];
+    if (!position) return;
+    if (this.preview) this.exitDemo({ silent: true });
+    this.inlineTools.hidden = false;
+    this.inlineStreamHost.hidden = true;
+    this.inlineStreamHost.replaceChildren();
+    this.inlineEditorHost.hidden = false;
+    this.inlineEditor = new InlineBoardEditor({
+      container: this.inlineEditorHost,
+      board: this.board,
+      initialFen: position.fen,
+      pieceSet: getSettings().pieceSet,
+      applyLabel: t('boardEditor.analyze'),
+      onApply: (fen) => this.applyInlineEditor(fen),
+      onCancel: () => this.closeInlineEditor(),
+    });
+    this.editorButton?.classList.add('is-active');
+    this.editorButton?.setAttribute('aria-pressed', 'true');
+    this.updateInlineToolsVisibility();
+  }
+
+  applyInlineEditor(fen) {
+    let chess;
+    try {
+      chess = new Chess();
+      chess.load(fen);
+    } catch {
+      showToast(t('boardEditor.errorInvalid'), 'error', 4200);
+      return false;
+    }
+    const issue = enginePositionIssue(fen);
+    if (issue) {
+      showToast(t(enginePositionErrorMessageKey(issue)), 'error', 6000);
+      return false;
+    }
+    this.closeInlineEditor({ restore: true });
+    const pgn = chess.pgn();
+    this.app.openAnalysisPgn(pgn, t('boardEditor.title'));
+    return true;
+  }
+
+  closeInlineEditor({ restore = true } = {}) {
+    if (!this.inlineEditor) return;
+    this.inlineEditor.destroy();
+    this.inlineEditor = null;
+    this.editorButton?.classList.remove('is-active');
+    this.editorButton?.setAttribute('aria-pressed', 'false');
+    this.updateInlineToolsVisibility();
+    if (restore && this.timeline) this.renderBoard();
   }
 
   /** Muestra una posición de variación emitida desde el estudio sin alterar la partida analizada. */
@@ -405,6 +519,10 @@ export class AnalysisView {
   }
 
   renderBoard() {
+    if (this.inlineEditor) {
+      this.board.setInteractive(false);
+      return;
+    }
     if (this.preview) {
       this.renderPreview();
       return;
@@ -892,6 +1010,7 @@ export class AnalysisView {
 
   goTo(index, options = {}) {
     if (!this.timeline) return;
+    this.closeInlineEditor({ restore: false });
     if (this.streamVariation) this.app.views.stream?.clearGhostForNavigation?.();
     if (this.preview) this.exitDemo({ silent: true });
     if (!options.keepPlaying) this.stopPlayback({ request: false });
@@ -974,6 +1093,10 @@ export class AnalysisView {
 
   handleKey(event) {
     if (!this.timeline) return false;
+    if (this.inlineEditor) {
+      if (event.key === 'Escape') { this.closeInlineEditor(); return true; }
+      return false;
+    }
     const key = event.key;
     if (key === 'ArrowLeft') {
       this.navigateStep('prev');
@@ -1350,6 +1473,7 @@ export class AnalysisView {
   }
 
   async startDemo(moveIndex) {
+    this.closeInlineEditor({ restore: true });
     this.app.views.stream?.clearGhostForNavigation?.();
     const move = this.timeline?.moves[moveIndex];
     if (!move) return;

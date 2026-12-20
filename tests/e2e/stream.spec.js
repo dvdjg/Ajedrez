@@ -65,7 +65,8 @@ test('estudio integrado sobre la partida: sigue la jugada, dibuja, varía, guard
   await page.locator('#btn-start-engine').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
 
-  await page.locator('#stream-button').click();
+  await page.evaluate(() => window.ajedrezApp.updateSetting({ expandedGameTools: true }));
+  await page.locator('#btn-game-stream').click();
   await expect(page.locator('#stream-palette')).toBeVisible();
   await expect(page.locator('#stream-source-label')).toContainText('Partida actual');
   await expect(page.locator('#game-board .stream-board-overlay')).toHaveCount(1);
@@ -196,7 +197,9 @@ test('estudio integrado: OBS, mando remoto y evaluación Stockfish siguen la par
   await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
   await page.locator('#btn-start-engine').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
-  await page.locator('#stream-button').click();
+  await page.evaluate(() => window.ajedrezApp.updateSetting({ expandedGameTools: true }));
+  await page.locator('#btn-game-stream').click();
+  await expect(page.locator('#stream-palette')).toBeVisible();
   await page.locator('[data-stream-tool="arrow"]').click();
   await dragBoardSquares(page, '#game-board', 'e2', 'e4');
 
@@ -257,7 +260,9 @@ test('repetición para grabar: importa PGN desde URL, navega, crea variaciones y
   await page.locator('.modal-backdrop button.btn-primary').click();
   await page.waitForFunction(() => window.ajedrezApp.views.analysis.timeline?.moves?.length === 6);
 
-  await page.locator('#stream-button').click();
+  await page.evaluate(() => window.ajedrezApp.updateSetting({ expandedGameTools: true }));
+  await page.locator('#btn-analysis-stream').click();
+  await expect(page.locator('#stream-palette')).toBeVisible();
   await expect(page.locator('#stream-source-label')).toContainText('Repetición · jugada 0 de 6');
   await expect(page.locator('#analysis-board .stream-board-overlay')).toHaveCount(1);
 

@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.2.3">
+  <meta name="ajedrez-version" content="1.3.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -140,7 +140,6 @@
           <input class="sound-volume-range" id="sound-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Volumen" data-i18n-aria="nav.soundVolume">
         </div>
       </div>
-      <button class="icon-btn" type="button" id="stream-button" aria-label="Emitir o grabar" data-i18n-aria="stream.openButton" data-i18n-title="stream.openButton" aria-pressed="false"><svg class="ic"><use href="#i-video"></use></svg></button>
       <button class="icon-btn" type="button" id="help-button" aria-label="Ayuda" data-i18n-aria="nav.help"><svg class="ic"><use href="#i-help"></use></svg></button>
     </div>
   </header>
@@ -403,8 +402,13 @@
               <button class="tool-btn" type="button" id="btn-game-hint" title="Pista"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="common.hint">Pista</span></button>
               <button class="tool-btn" type="button" id="btn-game-flip" title="Girar"><svg class="ic"><use href="#i-flip"></use></svg><span data-i18n="common.flip">Girar</span></button>
               <button class="tool-btn" type="button" id="btn-game-editor" title="Configurar posición" data-i18n-title="boardEditor.title"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
+              <button class="tool-btn" type="button" id="btn-game-stream" title="Emitir o grabar" data-i18n-title="stream.openButton" aria-pressed="false"><svg class="ic"><use href="#i-video"></use></svg><span data-i18n="stream.openButton">Emitir o grabar</span></button>
             </div>
             <span class="turn-chip" id="game-turn-chip"></span>
+          </div>
+          <div class="game-inline-tools" id="game-inline-tools" hidden>
+            <div class="game-inline-panel" id="game-inline-stream" hidden></div>
+            <div class="game-inline-panel" id="game-inline-editor" hidden></div>
           </div>
         </div>
 
@@ -516,7 +520,13 @@
               <span class="move-counter" id="analysis-move-counter">0 / 0</span>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-flip" title="Girar"><svg class="ic"><use href="#i-flip"></use></svg></button>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-arrows" title="Flechas"><svg class="ic"><use href="#i-target"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-analysis-editor" title="Configurar posición" data-i18n-title="boardEditor.title" aria-label="Configurar posición" data-i18n-aria="boardEditor.title"><svg class="ic"><use href="#i-edit"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-analysis-stream" title="Emitir o grabar" data-i18n-title="stream.openButton" aria-label="Emitir o grabar" data-i18n-aria="stream.openButton" aria-pressed="false"><svg class="ic"><use href="#i-video"></use></svg></button>
             </div>
+          </div>
+          <div class="game-inline-tools" id="analysis-inline-tools" hidden>
+            <div class="game-inline-panel" id="analysis-inline-stream" hidden></div>
+            <div class="game-inline-panel" id="analysis-inline-editor" hidden></div>
           </div>
         </div>
 
@@ -651,6 +661,7 @@
             <div class="board-toolbar online-toolbar">
               <div class="toolbar-group">
                 <button class="tool-btn" type="button" id="online-flip"><svg class="ic"><use href="#i-flip"></use></svg><span data-i18n="common.flip">Girar</span></button>
+                <button class="tool-btn" type="button" id="btn-online-stream" title="Emitir o grabar" data-i18n-title="stream.openButton" aria-pressed="false"><svg class="ic"><use href="#i-video"></use></svg><span data-i18n="stream.openButton">Emitir o grabar</span></button>
                 <label class="online-narrator-select"><svg class="ic"><use href="#i-volume"></use></svg><select id="online-narrator" aria-label="Narrador">
                   <option value="off" data-i18n="online.narratorOff">Narrador: apagado</option>
                   <option value="normal" data-i18n="online.narratorNormal">Narrador: normal</option>
@@ -667,6 +678,9 @@
                 <button class="tool-btn" type="button" id="online-leave-seat" hidden><svg class="ic"><use href="#i-door"></use></svg><span data-i18n="online.leaveSeat">Dejar asiento</span></button>
               </div>
               <span class="turn-chip" id="online-status-chip"></span>
+            </div>
+            <div class="game-inline-tools" id="online-inline-tools" hidden>
+              <div class="game-inline-panel" id="online-inline-stream" hidden></div>
             </div>
             <p class="online-game-status" id="online-game-status"></p>
           </div>
@@ -1203,6 +1217,7 @@
             <label class="toggle-row"><span><strong data-i18n="settings.highlightLastMove">Resaltar última jugada</strong></span><input type="checkbox" id="settings-last-move"><span class="switch"></span></label>
             <label class="toggle-row"><span><strong data-i18n="settings.animations">Animar movimientos</strong></span><input type="checkbox" id="settings-animations"><span class="switch"></span></label>
             <label class="toggle-row"><span><strong data-i18n="settings.sound">Sonidos</strong></span><input type="checkbox" id="settings-sound"><span class="switch"></span></label>
+            <label class="toggle-row"><span><strong data-i18n="settings.expandedTools">Versiones ampliadas de Emitir o grabar y Configurar posición</strong><small class="toggle-help" data-i18n="settings.expandedToolsHelp">Desactivado: ambas herramientas se abren como barras simplificadas bajo los botones del tablero. Activado: paleta flotante de emisión y editor de posición en ventana.</small></span><input type="checkbox" id="settings-expanded-tools"><span class="switch"></span></label>
           </div>
           <div class="setting-row compact-row">
             <div class="setting-label"><strong data-i18n="settings.showClocks">Mostrar relojes</strong><small data-i18n="settings.showClocksHelp">Muestra el tiempo de ambos jugadores también en partidas sin límite de tiempo.</small></div>
@@ -1231,7 +1246,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.2.3</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.3.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

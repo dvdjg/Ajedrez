@@ -1,0 +1,343 @@
+/**
+ * @file src/ui/inlineBoardEditor.js
+ * @summary Editor simplificado de posición: paleta de piezas arrastrables directamente sobre el tablero activo.
+ * @requires chess.js, i18n, util y componentes.
+ * @usedBy GameView y AnalysisView.
+ */
+
+import { Chess } from '../../vendor/chessjs/chess.js';
+import { piece, t } from '../core/i18n/index.js';
+import { escapeHtml } from '../core/util.js';
+import { icon } from './components.js';
+
+const FILES = 'abcdefgh';
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const PIECE_CODES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
+
+function parsePlacement(fen) {
+  const squares = new Map();
+  let chess;
+  try {
+    chess = new Chess(fen);
+  } catch {
+    chess = new Chess(START_FEN);
+  }
+  const canonical = chess.fen();
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (!cell) continue;
+      const code = `${cell.color}${cell.type.toUpperCase()}`;
+      squares.set(cell.square, code);
+    }
+  }
+  const parts = canonical.split(' ');
+  const turn = parts[1] === 'b' ? 'b' : 'w';
+  const rights = parts[2] && parts[2] !== '-' ? [...parts[2]] : [];
+  return { squares, turn, rights };
+}
+
+function buildPlacement(squares) {
+  const rows = [];
+  for (let rank = 8; rank >= 1; rank -= 1) {
+    let empty = 0;
+    let row = '';
+    for (const file of FILES) {
+      const code = squares.get(`${file}${rank}`);
+      if (!code) {
+        empty += 1;
+        continue;
+      }
+      if (empty) {
+        row += String(empty);
+        empty = 0;
+      }
+      row += code[0] === 'w' ? code[1] : code[1].toLowerCase();
+    }
+    if (empty) row += String(empty);
+    rows.push(row);
+  }
+  return rows.join('/');
+}
+
+function validCastlingRights(squares, originalRights) {
+  const has = (right) => originalRights.includes(right);
+  const rights = [];
+  if (has('K') && squares.get('e1') === 'wK' && squares.get('h1') === 'wR') rights.push('K');
+  if (has('Q') && squares.get('e1') === 'wK' && squares.get('a1') === 'wR') rights.push('Q');
+  if (has('k') && squares.get('e8') === 'bK' && squares.get('h8') === 'bR') rights.push('k');
+  if (has('q') && squares.get('e8') === 'bK' && squares.get('a8') === 'bR') rights.push('q');
+  return rights.join('') || '-';
+}
+
+/** Monta la barra de piezas y acciones sobre el contenedor y edita el tablero indicado. */
+export class InlineBoardEditor {
+  constructor({
+    container,
+    board,
+    initialFen = START_FEN,
+    turn = null,
+    pieceSet = 'merida',
+    applyLabel = t('boardEditor.play'),
+    onApply = null,
+    onCancel = null,
+  }) {
+    this.container = container;
+    this.board = board;
+    this.pieceSet = pieceSet;
+    this.applyLabel = applyLabel;
+    this.onApply = onApply;
+    this.onCancel = onCancel;
+    const parsed = parsePlacement(initialFen);
+    this.squares = parsed.squares;
+    this.turn = turn === 'b' || turn === 'w' ? turn : parsed.turn;
+    this.originalRights = parsed.rights;
+    this.selectedPiece = null;
+    this.dragCandidate = null;
+    this.suppressClick = false;
+    this.build();
+    this.bind();
+    this.renderBoard();
+    this.container.hidden = false;
+    const parent = this.container.closest('.game-inline-tools');
+    if (parent) parent.hidden = false;
+  }
+
+  build() {
+    this.container.innerHTML = `
+      <div class="inline-editor-bar" id="inline-editor-bar" role="group" aria-label="${escapeHtml(t('boardEditor.title'))}">
+        <span class="inline-editor-title">${icon('edit')}<span>${escapeHtml(t('boardEditor.title'))}</span></span>
+        <div class="inline-editor-palette" id="inline-editor-palette" role="group" aria-label="${escapeHtml(t('boardEditor.palette'))}"></div>
+        <div class="inline-editor-actions">
+          <button class="stream-compact-btn" type="button" id="inline-editor-clear" title="${escapeHtml(t('boardEditor.clear'))}">${icon('trash')}<span>${escapeHtml(t('boardEditor.clear'))}</span></button>
+          <button class="stream-compact-btn" type="button" id="inline-editor-cancel" title="${escapeHtml(t('common.cancel'))}">${icon('x')}<span>${escapeHtml(t('common.cancel'))}</span></button>
+          <button class="stream-compact-btn stream-compact-apply" type="button" id="inline-editor-apply" title="${escapeHtml(this.applyLabel)}">${icon('check')}<span>${escapeHtml(this.applyLabel)}</span></button>
+        </div>
+        <span class="inline-editor-hint">${escapeHtml(t('boardEditor.inlineHint'))}</span>
+        <span class="inline-editor-status" id="inline-editor-status" role="status" hidden></span>
+      </div>
+    `;
+    this.barEl = this.container.querySelector('#inline-editor-bar');
+    this.paletteEl = this.container.querySelector('#inline-editor-palette');
+    this.statusEl = this.container.querySelector('#inline-editor-status');
+    this.renderPalette();
+  }
+
+  pieceImage(code) {
+    const image = document.createElement('img');
+    image.src = `assets/pieces/${this.pieceSet}/${code}.svg`;
+    image.alt = '';
+    image.draggable = false;
+    return image;
+  }
+
+  renderPalette() {
+    this.paletteEl.replaceChildren();
+    for (const code of PIECE_CODES) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `inline-editor-piece${this.selectedPiece === code ? ' is-active' : ''}`;
+      button.dataset.inlinePiece = code;
+      const color = code[0] === 'w' ? t('common.white') : t('common.black');
+      button.title = `${color}: ${piece(code[1].toLowerCase(), 'nom')}`;
+      button.setAttribute('aria-label', button.title);
+      button.append(this.pieceImage(code));
+      this.paletteEl.append(button);
+    }
+    const eraser = document.createElement('button');
+    eraser.type = 'button';
+    eraser.className = `inline-editor-piece inline-editor-erase${this.selectedPiece === 'erase' ? ' is-active' : ''}`;
+    eraser.dataset.inlinePiece = 'erase';
+    eraser.title = t('boardEditor.erase');
+    eraser.setAttribute('aria-label', t('boardEditor.erase'));
+    eraser.innerHTML = icon('trash');
+    this.paletteEl.append(eraser);
+  }
+
+  currentFen() {
+    const placement = buildPlacement(this.squares);
+    const rights = validCastlingRights(this.squares, this.originalRights);
+    return `${placement} ${this.turn} ${rights} - 0 1`;
+  }
+
+  renderBoard() {
+    const fen = this.currentFen();
+    this.board.root.classList.add('inline-editor-board');
+    this.board.setPosition(fen, { animate: false, lastMove: null, check: null });
+    this.board.setArrows?.([]);
+    this.board.clearSelection?.();
+    this.board.setInteractive(false);
+  }
+
+  setStatus(message = '') {
+    if (!this.statusEl) return;
+    this.statusEl.hidden = !message;
+    this.statusEl.textContent = message;
+  }
+
+  bind() {
+    this.abort = new AbortController();
+    const { signal } = this.abort;
+    this.container.addEventListener('pointerdown', (event) => this.onPalettePointerDown(event), { signal });
+    this.container.addEventListener('click', (event) => this.onBarClick(event), { signal });
+    this.board.root.addEventListener('pointerdown', (event) => this.onBoardPointerDown(event), { signal });
+    this.onPointerMove = (event) => this.handlePointerMove(event);
+    this.onPointerUp = (event) => this.handlePointerUp(event);
+    this.onPointerCancel = (event) => this.handlePointerCancel(event);
+    document.addEventListener('pointermove', this.onPointerMove, { passive: false });
+    document.addEventListener('pointerup', this.onPointerUp);
+    document.addEventListener('pointercancel', this.onPointerCancel);
+  }
+
+  onBarClick(event) {
+    const apply = event.target.closest('#inline-editor-apply');
+    if (apply) {
+      this.setStatus('');
+      this.onApply?.(this.currentFen());
+      return;
+    }
+    const clear = event.target.closest('#inline-editor-clear');
+    if (clear) {
+      this.squares.clear();
+      this.renderBoard();
+      return;
+    }
+    const cancel = event.target.closest('#inline-editor-cancel');
+    if (cancel) this.onCancel?.();
+  }
+
+  onPalettePointerDown(event) {
+    if (this.suppressClick) return;
+    if (event.button != null && event.button !== 0) return;
+    const item = event.target.closest('[data-inline-piece]');
+    if (!item) return;
+    event.preventDefault();
+    this.startDrag(event, 'palette', item.dataset.inlinePiece, null, item);
+  }
+
+  onBoardPointerDown(event) {
+    if (this.suppressClick) return;
+    if (event.button != null && event.button !== 0) return;
+    const squareEl = event.target.closest?.('[data-square]');
+    if (!squareEl || !this.board.root.contains(squareEl)) return;
+    const square = squareEl.dataset.square;
+    const code = this.squares.get(square);
+    if (!code) return;
+    event.preventDefault();
+    this.startDrag(event, 'board', code, square, squareEl);
+  }
+
+  startDrag(event, mode, code, fromSquare, sourceEl) {
+    this.dragCandidate = {
+      pointerId: event.pointerId,
+      mode,
+      code,
+      fromSquare,
+      sourceEl,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+      ghost: null,
+    };
+    try { event.target.setPointerCapture?.(event.pointerId); } catch {}
+  }
+
+  createGhost(code) {
+    const ghost = document.createElement('div');
+    ghost.className = 'inline-editor-ghost';
+    if (code === 'erase') ghost.innerHTML = icon('trash');
+    else ghost.append(this.pieceImage(code));
+    document.body.append(ghost);
+    this.dragCandidate.ghost = ghost;
+    return ghost;
+  }
+
+  dropSquareAt(clientX, clientY) {
+    const element = document.elementFromPoint(clientX, clientY);
+    const squareEl = element?.closest?.('[data-square]');
+    if (!squareEl || !this.board.root.contains(squareEl)) return null;
+    return squareEl.dataset.square;
+  }
+
+  clearDropTargets() {
+    this.board.root.querySelectorAll('.inline-editor-drop').forEach((el) => el.classList.remove('inline-editor-drop'));
+  }
+
+  cleanupDrag() {
+    this.dragCandidate?.ghost?.remove();
+    this.dragCandidate?.sourceEl?.classList.remove('is-dragging');
+    this.clearDropTargets();
+    document.body.classList.remove('inline-editor-dragging');
+    this.dragCandidate = null;
+  }
+
+  handlePointerMove(event) {
+    const drag = this.dragCandidate;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.dragging) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
+      drag.dragging = true;
+      this.createGhost(drag.code);
+      if (drag.mode === 'board') drag.sourceEl?.classList.add('is-dragging');
+      document.body.classList.add('inline-editor-dragging');
+    }
+    event.preventDefault();
+    if (drag.ghost) {
+      drag.ghost.style.left = `${event.clientX}px`;
+      drag.ghost.style.top = `${event.clientY}px`;
+    }
+    this.clearDropTargets();
+    const hovered = this.dropSquareAt(event.clientX, event.clientY);
+    if (hovered) this.board.root.querySelector(`.cb-square[data-square="${hovered}"]`)?.classList.add('inline-editor-drop');
+  }
+
+  handlePointerUp(event) {
+    const drag = this.dragCandidate;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.dragging) {
+      this.dragCandidate = null;
+      return;
+    }
+    const square = this.dropSquareAt(event.clientX, event.clientY);
+    if (drag.mode === 'board') {
+      if (square && square !== drag.fromSquare) {
+        this.squares.delete(drag.fromSquare);
+        this.squares.set(square, drag.code);
+      } else if (!square) {
+        this.squares.delete(drag.fromSquare);
+      }
+    } else if (square) {
+      if (drag.code === 'erase') this.squares.delete(square);
+      else this.squares.set(square, drag.code);
+    }
+    this.suppressClick = true;
+    window.setTimeout(() => { this.suppressClick = false; }, 0);
+    this.cleanupDrag();
+    this.renderBoard();
+    this.setStatus('');
+  }
+
+  handlePointerCancel(event) {
+    if (!this.dragCandidate || event.pointerId !== this.dragCandidate.pointerId) return;
+    this.suppressClick = true;
+    window.setTimeout(() => { this.suppressClick = false; }, 0);
+    this.cleanupDrag();
+  }
+
+  destroy() {
+    this.cleanupDrag();
+    this.abort?.abort();
+    document.removeEventListener('pointermove', this.onPointerMove);
+    document.removeEventListener('pointerup', this.onPointerUp);
+    document.removeEventListener('pointercancel', this.onPointerCancel);
+    this.board.root.classList.remove('inline-editor-board');
+    this.clearDropTargets();
+    this.container.hidden = true;
+    this.container.replaceChildren();
+    const parent = this.container.closest('.game-inline-tools');
+    if (parent) {
+      parent.hidden = ![...parent.children].some((child) => (
+        child !== this.container && !child.hidden && child.childElementCount > 0
+      ));
+    }
+  }
+}

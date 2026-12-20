@@ -78,6 +78,9 @@ export class StreamView {
     this.paletteAbort = null;
     this.overlay = null;
     this.source = null;
+    this.compactMode = false;
+    this.compactContainer = null;
+    this.compactHint = null;
     this.tool = 'hand';
     this.pendingEffect = null;
     this.drag = null;
@@ -106,8 +109,14 @@ export class StreamView {
     else this.openPalette();
   }
 
-  /** Abre la paleta sobre la partida o el análisis visibles; no cambia de pantalla. */
-  openPalette() {
+  /** Abre la versión simplificada: barra compacta bajo los botones del tablero activo. */
+  openCompact(container) {
+    if (!container) return;
+    this.openPalette({ compact: true, container });
+  }
+
+  /** Abre la paleta (o la barra compacta) sobre la partida/análisis; no cambia de pantalla. */
+  openPalette(options = {}) {
     if (this.active) return;
     const source = this.resolveSource();
     if (!source) {
@@ -130,6 +139,8 @@ export class StreamView {
     this.evalFull = null;
     this.requestedFen = '';
     this.connectionStatus = { state: 'idle' };
+    this.compactMode = Boolean(options.compact && options.container);
+    this.compactContainer = this.compactMode ? options.container : null;
     this.state = normalizeLiveState({
       ...this.syncBoardAppearance(loadLiveState(this.state.baseFen)),
       ghostMoves: [],
@@ -139,10 +150,12 @@ export class StreamView {
     }, this.state.baseFen);
 
     this.paletteAbort = new AbortController();
-    this.buildPalette();
+    if (this.compactMode) this.buildCompact();
+    else this.buildPalette();
     this.attachOverlay(source.boardRoot);
     this.syncSource({ force: true, initial: true });
-    this.renderStateUi();
+    if (this.compactMode) this.renderCompactUi();
+    else this.renderStateUi();
 
     this.publisher = new StreamPublisher({
       room: this.room,
@@ -153,10 +166,15 @@ export class StreamView {
     this.publisher.publish(this.state);
     this.timer = window.setInterval(() => this.syncSource(), 180);
 
-    const button = document.getElementById('stream-button');
-    if (button) {
-      button.classList.add('is-active');
-      button.setAttribute('aria-pressed', 'true');
+    this.setTriggerButtons(true);
+  }
+
+  setTriggerButtons(active) {
+    for (const id of ['stream-button', 'btn-game-stream', 'btn-analysis-stream', 'btn-online-stream']) {
+      const button = document.getElementById(id);
+      if (!button) continue;
+      button.classList.toggle('is-active', Boolean(active));
+      button.setAttribute('aria-pressed', String(Boolean(active)));
     }
   }
 
@@ -177,6 +195,19 @@ export class StreamView {
     this.paletteAbort = null;
     this.palette?.remove();
     this.palette = null;
+    if (this.compactContainer) {
+      this.compactContainer.hidden = true;
+      this.compactContainer.replaceChildren();
+      const parent = this.compactContainer.closest('.game-inline-tools');
+      if (parent) {
+        parent.hidden = ![...parent.children].some((child) => (
+          child !== this.compactContainer && !child.hidden && child.childElementCount > 0
+        ));
+      }
+    }
+    this.compactMode = false;
+    this.compactContainer = null;
+    this.compactHint = null;
     this.publisher?.stop();
     this.publisher = null;
     this.ghostSelected = null;
@@ -192,11 +223,7 @@ export class StreamView {
       eval: null,
     }, this.state.baseFen);
     saveLiveState(this.state);
-    const button = document.getElementById('stream-button');
-    if (button) {
-      button.classList.remove('is-active');
-      button.setAttribute('aria-pressed', 'false');
-    }
+    this.setTriggerButtons(false);
   }
 
   deactivate() {
@@ -536,6 +563,82 @@ export class StreamView {
     `;
   }
 
+  compactTemplate() {
+    const compactColors = ['#e3c56b', '#ff6464', '#57a7ff', '#52d69a'];
+    const colorButtons = compactColors.map((color) => `
+      <button class="stream-color-btn" type="button" data-stream-color="${color}" aria-label="${color}" style="--swatch:${color}"></button>
+    `).join('');
+    return `
+      <div class="stream-compact-bar" id="stream-compact-bar" role="toolbar" aria-label="${e('stream.openButton')}">
+        <span class="stream-compact-title">${icon('video')}<span>${e('stream.openButton')}</span></span>
+        <div class="stream-compact-group">
+          <button class="stream-compact-btn" type="button" data-stream-effect="explosion" title="${e('stream.effectExplosion')}">${icon('burst')}<span>${e('stream.effectExplosion')}</span></button>
+          <button class="stream-compact-btn" type="button" data-stream-effect="lightning" title="${e('stream.effectLightning')}">${icon('zap')}<span>${e('stream.effectLightning')}</span></button>
+        </div>
+        <div class="stream-compact-group">
+          <button class="stream-compact-btn" type="button" data-stream-tool="hand" title="${e('stream.toolHand')}"><span class="stream-tool-glyph stream-glyph-hand"></span><span>${e('stream.toolHand')}</span></button>
+          <button class="stream-compact-btn" type="button" data-stream-tool="arrow" title="${e('stream.toolArrow')}"><span class="stream-tool-glyph stream-glyph-arrow"></span><span>${e('stream.toolArrow')}</span></button>
+          <div class="stream-color-group" role="group" aria-label="${e('stream.colorLabel')}">${colorButtons}</div>
+        </div>
+        <div class="stream-compact-group">
+          <button class="stream-compact-btn" type="button" data-stream-tool="eraser" title="${e('stream.toolEraser')}"><span class="stream-tool-glyph stream-glyph-eraser"></span><span>${e('stream.toolEraser')}</span></button>
+          <button class="stream-compact-btn" type="button" id="stream-undo" title="${e('stream.undo')}">${icon('undo')}<span>${e('stream.undo')}</span></button>
+          <button class="stream-compact-btn stream-compact-close" type="button" id="stream-close" title="${e('common.close')}">${icon('x')}<span>${e('common.close')}</span></button>
+        </div>
+        <span class="stream-compact-hint" id="stream-compact-hint" role="status"></span>
+      </div>
+    `;
+  }
+
+  buildCompact() {
+    if (!this.compactContainer) return;
+    this.palette?.remove();
+    const root = document.createElement('div');
+    root.className = 'stream-compact-root';
+    root.innerHTML = this.compactTemplate();
+    this.palette = root;
+    this.cacheElements();
+    this.compactHint = root.querySelector('#stream-compact-hint');
+    root.addEventListener('click', (event) => this.handleClick(event), { signal: this.paletteAbort.signal });
+    this.compactContainer.replaceChildren(root);
+    this.compactContainer.hidden = false;
+    const parent = this.compactContainer.closest('.game-inline-tools');
+    if (parent) parent.hidden = false;
+    this.renderCompactUi();
+  }
+
+  renderCompactUi() {
+    if (!this.palette || !this.compactMode) return;
+    this.palette.querySelectorAll('[data-stream-tool]').forEach((button) => {
+      const active = button.dataset.streamTool === this.tool && !this.pendingEffect;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    this.palette.querySelectorAll('[data-stream-color]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.streamColor === this.color);
+    });
+    this.palette.querySelectorAll('[data-stream-effect]').forEach((button) => {
+      const active = button.dataset.streamEffect === this.pendingEffect;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    const undo = this.palette.querySelector('#stream-undo');
+    if (undo) undo.disabled = this.history.length === 0;
+    if (!this.compactHint) return;
+    if (this.pendingEffect) {
+      const def = STREAM_EFFECTS.find((item) => item.id === this.pendingEffect);
+      this.compactHint.textContent = t('stream.compactHintEffect', {
+        effect: def ? t(def.labelKey) : this.pendingEffect,
+      });
+    } else if (this.tool === 'arrow') {
+      this.compactHint.textContent = t('stream.compactHintArrow');
+    } else if (this.tool === 'eraser') {
+      this.compactHint.textContent = t('stream.compactHintEraser');
+    } else {
+      this.compactHint.textContent = t('stream.compactHintHand');
+    }
+  }
+
   buildPalette() {
     this.palette?.remove();
     const root = document.createElement('div');
@@ -712,6 +815,10 @@ export class StreamView {
 
   renderStateUi() {
     if (!this.palette) return;
+    if (this.compactMode) {
+      this.renderCompactUi();
+      return;
+    }
     this.palette.querySelectorAll('[data-stream-tool]').forEach((button) => {
       button.classList.toggle('is-active', button.dataset.streamTool === this.tool);
     });
@@ -1619,9 +1726,11 @@ export class StreamView {
 
   refreshLanguage() {
     if (!this.active) return;
-    this.buildPalette();
+    if (this.compactMode) this.buildCompact();
+    else this.buildPalette();
     this.overlay?.setState(this.state, { drawing: this.overlayDrawing() });
-    this.renderStateUi();
+    if (this.compactMode) this.renderCompactUi();
+    else this.renderStateUi();
   }
 
   refreshAppearance() {
@@ -1631,7 +1740,9 @@ export class StreamView {
 
   /** Si el DOM perdió la paleta (cambio de idioma o recarga parcial), la vuelve a crear. */
   ensurePalette() {
-    if (!this.palette || !document.body.contains(this.palette)) {
+    if (this.compactMode) {
+      if (!this.palette || !this.compactContainer?.contains(this.palette)) this.buildCompact();
+    } else if (!this.palette || !document.body.contains(this.palette)) {
       this.buildPalette();
     }
   }

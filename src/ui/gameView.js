@@ -38,6 +38,7 @@ import {
 import { ChessBoard } from './board.js';
 import { GameBookPanel } from './gameBookPanel.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
+import { InlineBoardEditor } from './inlineBoardEditor.js';
 import { TutorAvatar } from './tutorAvatar.js';
 import {
   applyBoardAppearance,
@@ -97,6 +98,7 @@ export class GameView {
     this.evalBar = new EvalBar(document.getElementById('game-evalbar-slot'), { orientation: 'w' });
     this.game = null;
     this.streamVariationFen = null;
+    this.inlineEditor = null;
     this.viewActive = false;
     this.engineBusy = false;
     this.engineThinkingDepth = 0;
@@ -151,6 +153,10 @@ export class GameView {
     this.hintButton = document.getElementById('btn-game-hint');
     this.flipButton = document.getElementById('btn-game-flip');
     this.editorButton = document.getElementById('btn-game-editor');
+    this.streamButton = document.getElementById('btn-game-stream');
+    this.inlineTools = document.getElementById('game-inline-tools');
+    this.inlineStreamHost = document.getElementById('game-inline-stream');
+    this.inlineEditorHost = document.getElementById('game-inline-editor');
     this.tabButtons = [...this.root.querySelectorAll('[data-game-tab]')];
     this.tabPanels = [...this.root.querySelectorAll('[data-game-panel]')];
   }
@@ -161,7 +167,8 @@ export class GameView {
     this.undoButton.addEventListener('click', () => this.undo());
     this.hintButton.addEventListener('click', () => this.showHint());
     this.flipButton.addEventListener('click', () => this.flipBoard());
-    this.editorButton.addEventListener('click', () => this.openBoardEditor());
+    this.editorButton.addEventListener('click', () => this.handleEditorButton());
+    this.streamButton.addEventListener('click', () => this.handleStreamButton());
     this.coachHint.addEventListener('click', () => this.showHint());
     this.coachToggle.addEventListener('click', () => this.toggleAnalysis());
     this.tutorSelect.addEventListener('change', () => {
@@ -183,6 +190,7 @@ export class GameView {
   }
 
   async startNew(options = {}) {
+    this.closeInlineEditor({ restore: false });
     const startFen = options.startFen ?? activeStartFen(getSettings());
     const startIssue = enginePositionIssue(startFen);
     if (startIssue) {
@@ -259,6 +267,7 @@ export class GameView {
   }
 
   async resume(record) {
+    this.closeInlineEditor({ restore: false });
     this.stopTimer();
     this.searchToken += 1;
     this.bookPanel.clear();
@@ -331,6 +340,7 @@ export class GameView {
   }
 
   deactivate() {
+    this.closeInlineEditor({ restore: false });
     this.viewActive = false;
     this.stopTimer();
     this.bookPanel.cancel();
@@ -949,6 +959,10 @@ export class GameView {
 
   handleKey(event) {
     if (!this.game) return false;
+    if (this.inlineEditor) {
+      if (event.key === 'Escape') { this.closeInlineEditor(); return true; }
+      return false;
+    }
     const key = event.key.toLowerCase();
     if (key === 'u') {
       this.undo();
@@ -1039,6 +1053,10 @@ export class GameView {
 
   renderBoard({ animate = false, lastMove = null } = {}) {
     const game = this.game;
+    if (this.inlineEditor) {
+      this.board.setInteractive(false);
+      return;
+    }
     const variationFen = this.streamVariationFen;
     const move = variationFen ? null : (lastMove ?? game.lastMove);
     const checkSquare = variationFen ? null : (game.inCheck() ? game.kingSquare(game.turn) : null);
@@ -1419,6 +1437,117 @@ export class GameView {
     showModal({ title: t('game.menu'), body: '<div class="menu-note"></div>', actions, className: 'modal-menu' });
   }
 
+  isExpandedTools() {
+    return Boolean(getSettings().expandedGameTools);
+  }
+
+  updateInlineToolsVisibility() {
+    if (!this.inlineTools) return;
+    const streamVisible = Boolean(this.inlineStreamHost && !this.inlineStreamHost.hidden && this.inlineStreamHost.childElementCount > 0);
+    const editorVisible = Boolean(this.inlineEditorHost && !this.inlineEditorHost.hidden && this.inlineEditorHost.childElementCount > 0);
+    this.inlineTools.hidden = !(streamVisible || editorVisible);
+  }
+
+  /** Botón «Emitir o grabar»: barra compacta por defecto o paleta flotante ampliada. */
+  handleStreamButton() {
+    const stream = this.app.views.stream;
+    if (stream?.isOpen()) {
+      stream.closePalette();
+      this.updateInlineToolsVisibility();
+      return;
+    }
+    this.closeInlineEditor({ restore: true });
+    if (this.isExpandedTools()) {
+      stream?.openPalette();
+      return;
+    }
+    this.inlineTools.hidden = false;
+    this.inlineEditorHost.hidden = true;
+    this.inlineEditorHost.replaceChildren();
+    this.inlineStreamHost.hidden = false;
+    stream?.openCompact(this.inlineStreamHost);
+    this.updateInlineToolsVisibility();
+  }
+
+  /** Botón «Configurar posición»: paleta arrastrable inline por defecto o editor en ventana. */
+  handleEditorButton() {
+    if (this.inlineEditor) {
+      this.closeInlineEditor();
+      return;
+    }
+    const stream = this.app.views.stream;
+    if (stream?.isOpen()) {
+      stream.closePalette();
+      this.updateInlineToolsVisibility();
+    }
+    if (this.isExpandedTools()) {
+      this.openBoardEditor();
+      return;
+    }
+    this.openInlineEditor();
+  }
+
+  openInlineEditor() {
+    if (!this.game || this.inlineEditor) return;
+    this.inlineTools.hidden = false;
+    this.inlineStreamHost.hidden = true;
+    this.inlineStreamHost.replaceChildren();
+    this.inlineEditorHost.hidden = false;
+    this.inlineEditor = new InlineBoardEditor({
+      container: this.inlineEditorHost,
+      board: this.board,
+      initialFen: this.game.fen,
+      turn: this.game.turn,
+      pieceSet: getSettings().pieceSet,
+      applyLabel: t('boardEditor.play'),
+      onApply: (fen) => this.applyInlineEditor(fen),
+      onCancel: () => this.closeInlineEditor(),
+    });
+    this.editorButton?.classList.add('is-active');
+    this.editorButton?.setAttribute('aria-pressed', 'true');
+    this.updateInlineToolsVisibility();
+  }
+
+  applyInlineEditor(fen) {
+    let chess;
+    try {
+      chess = new Chess();
+      chess.load(fen);
+    } catch {
+      showToast(t('boardEditor.errorInvalid'), 'error', 4200);
+      return false;
+    }
+    const issue = enginePositionIssue(fen);
+    if (issue) {
+      showToast(t(enginePositionErrorMessageKey(issue)), 'error', 6000);
+      return false;
+    }
+    const settings = getSettings();
+    const config = this.gameConfig ?? {};
+    this.closeInlineEditor({ restore: true });
+    this.app.startGame({
+      mode: config.mode === 'tutorial' ? 'tutorial' : 'engine',
+      color: chess.turn(),
+      levelId: config.levelId ?? settings.preferredLevel,
+      timeControlId: config.timeControlId ?? settings.preferredTime ?? 'none',
+      tutorId: config.tutorId ?? settings.preferredTutor,
+      rivalId: config.rivalId ?? settings.preferredRival ?? 'standard',
+      startFen: fen,
+    });
+    return true;
+  }
+
+
+  closeInlineEditor({ restore = true } = {}) {
+    if (!this.inlineEditor) return;
+    this.inlineEditor.destroy();
+    this.inlineEditor = null;
+    this.editorButton?.classList.remove('is-active');
+    this.editorButton?.setAttribute('aria-pressed', 'false');
+    this.updateInlineToolsVisibility();
+    if (restore && this.game) this.renderBoard({ animate: false });
+  }
+
   /** Abre el editor visual desde la posición actual y permite jugar o analizar la posición resultante. */
   openBoardEditor() {
     const settings = getSettings();
@@ -1527,6 +1656,7 @@ export class GameView {
   }
 
   closeCurrent() {
+    this.closeInlineEditor({ restore: false });
     this.stopTimer();
     this.bookPanel.clear();
     this.searchToken += 1;

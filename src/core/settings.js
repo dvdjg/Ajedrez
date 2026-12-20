@@ -67,6 +67,7 @@ export const DEFAULT_SETTINGS = {
   customStartFen: '',
   speechEnabled: true,
   narratePlayerMoves: true,
+  expandedGameTools: false,
   commentaryLevel: 'normal',
   onlineNarrator: 'off',
   checkUpdates: true,
@@ -115,6 +116,7 @@ export function loadSettings() {
   cache.speechVolume = Number.isFinite(speechVolume)
     ? Math.min(1, Math.max(0, speechVolume))
     : DEFAULT_SETTINGS.speechVolume;
+  cache.expandedGameTools = Boolean(cache.expandedGameTools);
   return cache;
 }
 

@@ -60,10 +60,17 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Evaluación Stockfish visible en la paleta y en el panel de análisis, también durante las variaciones; sin chips superpuestos sobre el tablero ni en OBS.
 - [x] Herramientas de dibujo por arrastre libre (flechas, líneas, círculos, recuadros y lápiz), borrador por punto y efectos que se colocan pulsando en el tablero.
 
+## Fase 9 · Herramientas simplificadas por defecto
+
+- [x] «Emitir o grabar» desaparece de la cabecera y se coloca junto a «Configurar posición» en la barra del tablero de partida, análisis y sala online.
+- [x] Por defecto ambas herramientas muestran barras compactas bajo los botones del tablero: emisión con explosión, rayo, flecha con cuatro colores, mano, borrador, deshacer y cierre; configuración con paleta de doce piezas y goma arrastrables directamente sobre el tablero activo, más Jugar/Analizar y Cancelar.
+- [x] El editor simplificado de posición permite sacar piezas fuera del tablero, conserva derechos de enroque válidos y valida el FEN con Stockfish antes de aplicar.
+- [x] Ajustes → Visualización permite activar las versiones ampliadas para recuperar la paleta flotante de emisión y el editor de posición en ventana.
+
 ## Criterios de aceptación
 
 - La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.
 - OBS puede abrir la fuente con `?broadcast=1&room=<código>` y recibir cambios en menos de un segundo.
 - El mando remoto funciona con el Modo emisión abierto y muestra estado de conexión.
-- Los tests unitarios cubren estado (incluida la evaluación normalizada), escenas, validación y protocolo; los E2E cubren pizarra integrada, seguimiento de la partida, variaciones, repetición con PGN desde URL, evaluación Stockfish visible, OBS, mando remoto, escenas y exportación PNG.
+- Los tests unitarios cubren estado (incluida la evaluación normalizada), escenas, validación y protocolo; los E2E cubren pizarra integrada, seguimiento de la partida, variaciones, repetición con PGN desde URL, evaluación Stockfish visible, OBS, mando remoto, escenas, exportación PNG, barras simplificadas de emisión/configuración, paleta de piezas arrastrable y modo ampliado.
 - La app sigue funcionando sin red: en ese caso la sincronización cae al respaldo local del navegador.

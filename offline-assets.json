@@ -1,5 +1,5 @@
 {
-  "version": "9469c18c68ba",
+  "version": "3c77d8904e45",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -189,6 +189,7 @@
     "src/ui/gameView.js",
     "src/ui/historyView.js",
     "src/ui/homeView.js",
+    "src/ui/inlineBoardEditor.js",
     "src/ui/lessonsView.js",
     "src/ui/libraryView.js",
     "src/ui/onlineClient.js",

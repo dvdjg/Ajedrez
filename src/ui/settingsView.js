@@ -89,6 +89,7 @@ export class SettingsView {
       'settings-show-eval': 'showEval',
       'settings-auto-tutor': 'autoTutor',
       'settings-arrows': 'showArrows',
+      'settings-expanded-tools': 'expandedGameTools',
     };
     for (const [id, key] of Object.entries(toggles)) {
       document.getElementById(id).addEventListener('change', (event) => {
@@ -446,6 +447,7 @@ export class SettingsView {
     document.getElementById('settings-last-move').checked = settings.highlightLastMove;
     document.getElementById('settings-animations').checked = settings.animations;
     document.getElementById('settings-sound').checked = settings.sound;
+    document.getElementById('settings-expanded-tools').checked = Boolean(settings.expandedGameTools);
     document.getElementById('settings-show-eval').checked = settings.showEval;
     document.getElementById('settings-auto-tutor').checked = settings.autoTutor;
     document.getElementById('settings-arrows').checked = settings.showArrows;
