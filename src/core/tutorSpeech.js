@@ -2,12 +2,12 @@
  * @file src/core/tutorSpeech.js
  * @summary Construye la narración conversacional del tutor: distingue jugador/respuesta, añade variedad y destaca situaciones.
  * @requires tutorSpeechPhrases, i18n (getLanguage, t, piece).
- * @usedBy GameView.
+ * @usedBy GameView, OnlineView, CatalogView y LessonsView.
  */
 
 import { getLanguage, piece, t } from './i18n/index.js';
 import { TUTOR_SPEECH_PHRASES } from './tutorSpeechPhrases.js';
-import { humanizeSentence } from './tutorSpeechHumanize.js';
+import { humanizeSentence, humanizeTutorText } from './tutorSpeechHumanize.js';
 import { SPEECH_PROFILES } from './tutorSpeechProfiles.js';
 import { getTimeControl } from './levels.js';
 
@@ -181,6 +181,14 @@ export function buildSpokenMove({
   const tempting = temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang, isPlayer, neutral });
   const extended = commentaryLevel !== 'normal' ? pick(lang, 'extended', phrases.extended) : '';
   return [opener, ...extras, spokenCoachText, tempting, extended].filter(Boolean).join(' ');
+}
+
+/** Narra una jugada de estudio (Aprender): canta siempre la jugada y conserva íntegro el comentario. */
+export function buildStudyMoveSpeech({ san, coachText = '' } = {}) {
+  const commentary = humanizeTutorText(String(coachText ?? '').trim(), getLanguage());
+  if (!san) return commentary;
+  const movePhrase = spokenMoveName(san, getLanguage()).replace(/[.!?…]*$/, '.');
+  return [movePhrase, commentary].filter(Boolean).join(' ');
 }
 
 

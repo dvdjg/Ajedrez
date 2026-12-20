@@ -15,6 +15,7 @@ import { getSettings } from '../core/settings.js';
 import { recordActivity } from '../core/profile.js';
 import { getLanguage, t } from '../core/i18n/index.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
+import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -57,6 +58,7 @@ export class LessonsView {
     this.promotionOpen = false;
     this.currentStepText = '';
     this.currentWhyText = '';
+    this.currentSpokenText = '';
     this.board = new ChessBoard(this.boardEl, {
       interactive: true,
       orientation: 'w',
@@ -284,6 +286,20 @@ export class LessonsView {
     if (!branch) this.evaluateFreeMove(item);
   }
 
+  spokenStep(step, commentaryLevel = getSettings().commentaryLevel, text = null) {
+    if (!step) return '';
+    const coachText = text ?? this.describeHistoryItem(step, commentaryLevel);
+    return buildStudyMoveSpeech({
+      san: step.san,
+      move: step.move,
+      coachText,
+      quality: step.quality ?? null,
+      opening: step.opening ?? null,
+      previousOpening: step.previousOpening ?? null,
+      commentaryLevel,
+    });
+  }
+
   async evaluateFreeMove(item) {
     this.lessonAssisted = true;
     this.renderCleanState();
@@ -307,12 +323,13 @@ export class LessonsView {
         fenAfter: item.fenAfter,
       });
       const explanation = this.describeHistoryItem(item, 'extended', quality);
+      item.freeExplanation = explanation;
       item.freeText = `${t('lessons.freeMove', { san: item.san })} ${explanation}`;
       item.quality = quality;
       this.evaluating = false;
       this.freeResultEl.hidden = false;
       this.freeResultEl.textContent = item.freeText;
-      if (this.app.speech) this.app.speak(humanizeTutorText(item.freeText, getLanguage()), { silent: true });
+      if (this.app.speech) this.app.speak(this.spokenStep(item, 'extended', explanation), { silent: true });
       this.renderStep({ animate: false });
     } catch (error) {
       console.error(error);
@@ -349,9 +366,11 @@ export class LessonsView {
     this.renderCleanState();
 
     this.stepEl.innerHTML = '';
+    this.currentSpokenText = '';
     if (!step) {
       this.currentStepText = t('lessons.intro', { name: lessonTitle(lesson) });
       this.currentWhyText = t('lessons.introWhy');
+      this.currentSpokenText = humanizeTutorText(this.currentStepText, getLanguage());
       const intro = document.createElement('p');
       intro.textContent = this.currentStepText;
       this.stepEl.append(intro);
@@ -360,6 +379,7 @@ export class LessonsView {
       const idea = step.idea ? t(`lessons.ideas.${step.idea}`) : '';
       this.currentStepText = idea ? `${text} ${idea}` : text;
       this.currentWhyText = this.describeHistoryItem(step, 'extended');
+      this.currentSpokenText = this.spokenStep(step, getSettings().commentaryLevel, this.currentStepText);
       const badge = document.createElement('span');
       badge.className = 'lesson-move-badge';
       badge.textContent = moveLabel(step.san, step.color, step.ply);
@@ -367,8 +387,10 @@ export class LessonsView {
       body.textContent = this.currentStepText;
       this.stepEl.append(badge, body);
     } else {
-      this.currentStepText = step.freeText || this.describeHistoryItem(step, getSettings().commentaryLevel);
-      this.currentWhyText = step.freeText || this.describeHistoryItem(step, 'extended');
+      const freeExplanation = step.freeExplanation || this.describeHistoryItem(step, getSettings().commentaryLevel);
+      this.currentStepText = step.freeText || freeExplanation;
+      this.currentWhyText = step.freeText || step.freeExplanation || this.describeHistoryItem(step, 'extended');
+      this.currentSpokenText = this.spokenStep(step, getSettings().commentaryLevel, freeExplanation);
       const badge = document.createElement('span');
       badge.className = 'lesson-move-badge is-free';
       badge.textContent = moveLabel(step.san, step.color, step.ply);
@@ -529,7 +551,7 @@ export class LessonsView {
   }
 
   async narrateAndWait(token) {
-    const text = this.currentStepText;
+    const text = this.currentSpokenText || this.currentStepText;
     if (!text) return;
     if (getSettings().speechEnabled) {
       let ok = false;
@@ -573,8 +595,9 @@ export class LessonsView {
   }
 
   speakCurrent() {
-    if (!getSettings().speechEnabled || !this.currentStepText) return;
-    this.app.speak(humanizeTutorText(this.currentStepText, getLanguage()), { silent: true });
+    const text = this.currentSpokenText || this.currentStepText;
+    if (!getSettings().speechEnabled || !text) return;
+    this.app.speak(text, { silent: true });
   }
 
   showWhy() {
@@ -596,11 +619,18 @@ export class LessonsView {
     this.whyEl.hidden = false;
     this.whyButton.setAttribute('aria-expanded', 'true');
     this.whyButton.classList.add('is-active');
-    this.app.speak(humanizeTutorText(this.currentWhyText, getLanguage()), { silent: true });
+    const whyCoachText = step.freeExplanation || this.currentWhyText;
+    this.app.speak(this.spokenStep(step, 'extended', whyCoachText), { silent: true });
   }
 
   listen() {
     this.pause();
+    const step = this.history[this.history.length - 1] ?? null;
+    if (step) {
+      const whyText = humanizeTutorText(step.freeExplanation || this.currentWhyText, getLanguage());
+      this.app.speak(`${this.currentSpokenText} ${whyText}`.trim(), { silent: true });
+      return;
+    }
     const text = `${this.currentStepText} ${this.currentWhyText}`.trim();
     this.app.speak(humanizeTutorText(text, getLanguage()), { silent: true });
   }

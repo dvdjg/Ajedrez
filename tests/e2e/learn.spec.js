@@ -41,3 +41,62 @@ test('Aprender integra las lecciones interactivas dentro del catálogo', async (
   await expect(page.locator('#catalog-lessons-layout')).toBeVisible();
   await expect(page.locator('[data-catalog-category="lecciones"]')).toHaveClass(/is-active/);
 });
+
+test('Aprender canta siempre la jugada antes del comentario en lecciones y fichas', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.__spoken = [];
+    window.ajedrezApp.speak = async (text) => {
+      window.__spoken.push(String(text ?? ''));
+      return true;
+    };
+    if (window.ajedrezApp.speech) window.ajedrezApp.speech.cancel = () => {};
+  });
+  await page.locator('#card-catalog').click();
+  await expect(page.locator('#screen-catalog')).toHaveClass(/is-active/);
+
+  // Lecciones: clic en variante, siguiente, anterior, escuchar y ¿Por qué?
+  await page.locator('[data-catalog-category="lecciones"]').click();
+  await expect(page.locator('#catalog-lessons-layout')).toBeVisible();
+  await page.locator('#lessons-list .lesson-item').first().click();
+  await page.locator('#lessons-branches .lesson-branch').first().click();
+  await expect(page.locator('#lessons-counter')).toContainText('1');
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
+  await page.locator('#lessons-next').click();
+  await expect(page.locator('#lessons-counter')).toContainText('2');
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
+  await page.locator('#lessons-prev').click();
+  await expect(page.locator('#lessons-counter')).toContainText('1');
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
+  await page.locator('#lessons-listen').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
+  await page.locator('#lessons-why').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
+
+  // Reproducción automática de la lección: también anuncia la jugada.
+  await page.locator('#lessons-list .lesson-item').first().click();
+  await page.evaluate(() => { window.__spoken = []; });
+  await page.locator('#lessons-play').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.some((text) => text.includes('Peón a e4.'))), { timeout: 8000 }).toBe(true);
+  await page.locator('#lessons-play').click();
+
+  // Fichas del catálogo: paso a paso, escuchar y reproducción.
+  await page.locator('[data-catalog-category="clasicas"]').click();
+  await expect(page.locator('#catalog-layout')).toBeVisible();
+  await expect(page.locator('#catalog-title')).toContainText('Apertura Española');
+  await page.locator('#catalog-step-start').click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(0);
+  await page.evaluate(() => { window.__spoken = []; });
+  await page.locator('#catalog-step-next').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
+  await page.locator('#catalog-listen').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
+  await page.locator('#catalog-step-next').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
+  await page.evaluate(() => { window.__spoken = []; });
+  await page.locator('#catalog-step-play').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.some((text) => text.includes('Caballo a f3.'))), { timeout: 8000 }).toBe(true);
+  await page.locator('#catalog-step-play').click();
+});

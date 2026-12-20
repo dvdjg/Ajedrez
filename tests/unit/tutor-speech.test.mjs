@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSpokenMove, buildGameIntro, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../../src/core/tutorSpeech.js';
+import { buildSpokenMove, buildStudyMoveSpeech, buildGameIntro, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../../src/core/tutorSpeech.js';
 import { describeMove } from '../../src/core/coach.js';
 import { normalizeSpeechText } from '../../src/ui/speech.js';
 import { splitSpeechChunks } from '../../src/ui/piper.js';
@@ -27,6 +27,16 @@ test('jugada propia arriesgada usa posesivo del que mueve', () => {
   assert.match(tutor, /Es arriesgada: mi caballo en c3 queda expuesta\./);
 });
 
+
+test('Aprender canta siempre la jugada antes del comentario sin perderlo', () => {
+  const pawn = buildStudyMoveSpeech({ san: 'e4', coachText: 'Ocupa el centro con el peón de e4.' });
+  assert.match(pawn, /^Peón a e4\./);
+  assert.match(pawn, /centro con el peón de e4\./);
+  assert.match(buildStudyMoveSpeech({ san: 'exd5' }), /^Peón captura en d5\.$/);
+  assert.match(buildStudyMoveSpeech({ san: 'Nf3' }), /^Caballo a f3\.$/);
+  assert.match(buildStudyMoveSpeech({ san: 'O-O' }), /^Enrocar corto\.$/);
+  assert.equal(buildStudyMoveSpeech({ san: '', coachText: 'Sin jugadas.' }), 'Sin jugadas.');
+});
 
 test('flags de chess.js como string no rompen la narración (jaque mate final)', async () => {
   const { Chess } = await import('../../vendor/chessjs/chess.js');

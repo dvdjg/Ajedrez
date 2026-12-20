@@ -16,6 +16,7 @@ import { getSettings } from '../core/settings.js';
 import { getLanguage, t } from '../core/i18n/index.js';
 import { friendlyMoveName } from '../core/moveText.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
+import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 import { LessonsView } from './lessonsView.js';
@@ -47,6 +48,7 @@ export class CatalogView {
     this.waitResolve = null;
     this.playToken = 0;
     this.currentTutorText = '';
+    this.currentSpokenText = '';
     this.board = new ChessBoard(this.boardEl, {
       interactive: false,
       orientation: 'w',
@@ -76,7 +78,7 @@ export class CatalogView {
     document.getElementById('catalog-analyze').addEventListener('click', () => this.analyze());
     document.getElementById('catalog-play').addEventListener('click', () => this.playFromHere('engine'));
     document.getElementById('catalog-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
-    document.getElementById('catalog-listen').addEventListener('click', () => this.app.speak(humanizeTutorText(this.currentTutorText, getLanguage()), { silent: true }));
+    document.getElementById('catalog-listen').addEventListener('click', () => this.speakCurrent());
     document.getElementById('catalog-solution').addEventListener('click', () => this.showSolution());
     document.getElementById('catalog-step-prev').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex - 1, true); });
     document.getElementById('catalog-step-next').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex + 1, true); });
@@ -270,6 +272,7 @@ export class CatalogView {
         from: move.from,
         to: move.to,
         ply,
+        move: { ...move, before, after },
         before,
         after,
         text,
@@ -305,12 +308,16 @@ export class CatalogView {
 
     if (item.fen) {
       this.currentTutorText = item.description;
+      this.currentSpokenText = humanizeTutorText(this.currentTutorText, getLanguage());
     } else if (!step) {
       this.currentTutorText = t('catalog.startText');
+      this.currentSpokenText = humanizeTutorText(this.currentTutorText, getLanguage());
     } else if (this.stepIndex === this.steps.length) {
       this.currentTutorText = `${step.text} ${item.description}`;
+      this.currentSpokenText = this.spokenStep(step, this.currentTutorText);
     } else {
       this.currentTutorText = step.text;
+      this.currentSpokenText = this.spokenStep(step);
     }
 
     document.getElementById('catalog-title').textContent = item.title;
@@ -357,6 +364,20 @@ export class CatalogView {
         : this.challengeResult === 'wrong'
           ? t('catalog.wrongMove')
           : '';
+  }
+
+  spokenStep(step, text = null) {
+    if (!step) return '';
+    return buildStudyMoveSpeech({
+      san: step.san,
+      move: step.move ?? null,
+      coachText: text ?? step.text ?? '',
+    });
+  }
+
+  speakCurrent() {
+    if (!getSettings().speechEnabled || !this.currentSpokenText) return;
+    this.app.speak(this.currentSpokenText, { silent: true });
   }
 
   handleChallengeSelect(square) {
@@ -434,9 +455,7 @@ export class CatalogView {
     this.stepIndex = target;
     this.maybeRecordCompletion();
     this.renderDetail();
-    if (narrate && getSettings().speechEnabled && this.currentTutorText) {
-      this.app.speak(humanizeTutorText(this.currentTutorText, getLanguage()), { silent: true });
-    }
+    if (narrate) this.speakCurrent();
   }
 
   togglePlay() {
@@ -473,7 +492,7 @@ export class CatalogView {
   }
 
   async narrateAndWait(token) {
-    const text = this.currentTutorText;
+    const text = this.currentSpokenText || this.currentTutorText;
     if (!text) return;
     if (getSettings().speechEnabled) {
       let ok = false;
@@ -562,8 +581,8 @@ export class CatalogView {
       recordActivity({ type: 'challenge', id: item.id, title: item.title, level: item.level, clean: false });
     }
     this.renderDetail();
-    const text = `${friendlyMoveName(item.solution)}. ${item.solutionText}`;
-    if (getSettings().speechEnabled) this.app.speak(humanizeTutorText(text, getLanguage()), { silent: true });
+    const text = buildStudyMoveSpeech({ san: item.solution, coachText: item.solutionText });
+    if (getSettings().speechEnabled) this.app.speak(text, { silent: true });
   }
 }
 
