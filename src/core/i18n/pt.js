@@ -97,7 +97,7 @@ export default {
     "statElo": "Força do motor",
     "statEloValue": "até 2800+",
     "statModes": "Modos",
-    "statModesValue": "Partida e tutor",
+    "statModesValue": "Partida com avaliação e comentários",
     "statAnalysis": "Análise",
     "statAnalysisValue": "Stockfish 19",
     "heroOpening": "Defesa Siciliana",
@@ -111,7 +111,7 @@ export default {
     "tutorLabel": "Tutor",
     "levelStrength": "Força indicativa {elo} · avaliação com Stockfish em força máxima",
     "timeLabel": "Ritmo de jogo",
-    "startEngine": "Jogar contra o motor",
+    "startEngine": "Jogar",
     "startTutor": "Jogar com tutor",
     "tutorialCardTitle": "Aprende jogando",
     "tutorialCardText": "Um tutor comenta cada jogada, sinaliza erros e sugere melhores alternativas com Stockfish.",
@@ -271,7 +271,7 @@ export default {
     "variationTitle": "Variante recomendada",
     "showAnalysis": "Mostrar análise",
     "hideAnalysis": "Ocultar análise",
-    "tabBook": "Base",
+    "tabBook": "Jogadas reais",
     "bookHelp": "Consulte as respostas mais comuns para esta posição. Apenas a posição é enviada ao Lichess."
   },
   "quality": {

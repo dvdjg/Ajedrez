@@ -109,6 +109,7 @@ export class GameView {
     this.analysisRequestId = 0;
     this.annotated = new Set();
     this.adviceSeen = new Set();
+    this.lastCommentaryLevel = null;
     this.searchToken = 0;
     this.timer = null;
     this.clockEls = {};
@@ -147,6 +148,8 @@ export class GameView {
     this.tutorAvatar = null;
     this.coachDot = document.getElementById('game-coach-dot');
     this.coachToggle = document.getElementById('btn-coach-toggle');
+    this.showEvalToggle = document.getElementById('game-show-eval');
+    this.commentarySelect = document.getElementById('game-commentary-level');
     this.coachHint = document.getElementById('btn-coach-hint');
     this.tutorSelect = document.getElementById('game-tutor-select');
     this.undoButton = document.getElementById('btn-game-undo');
@@ -170,7 +173,15 @@ export class GameView {
     this.editorButton.addEventListener('click', () => this.handleEditorButton());
     this.streamButton.addEventListener('click', () => this.handleStreamButton());
     this.coachHint.addEventListener('click', () => this.showHint());
-    this.coachToggle.addEventListener('click', () => this.toggleAnalysis());
+    this.coachToggle?.addEventListener('click', () => this.toggleAnalysis());
+    this.showEvalToggle?.addEventListener('change', () => {
+      updateSettings({ showEval: this.showEvalToggle.checked });
+      this.applyLiveOptions();
+    });
+    this.commentarySelect?.addEventListener('change', () => {
+      updateSettings({ commentaryLevel: this.commentarySelect.value });
+      this.applyLiveOptions({ depthChanged: true });
+    });
     this.tutorSelect.addEventListener('change', () => {
       if (!this.game) return;
       const tutor = getTutor(this.tutorSelect.value);
@@ -232,13 +243,13 @@ export class GameView {
       rivalId: game.rivalId,
       startFen: options.startFen,
     };
-    this.analysisEnabled = game.mode === 'tutorial' || getSettings().showEval;
+    this.analysisEnabled = this.needsAnalysis();
     this.coachDot.hidden = true;
     this.board.setOrientation(this.orientation, { animate: false });
     this.evalBar.setOrientation(this.orientation);
     this.board.clearSelection();
     this.board.setArrows([]);
-    this.setTab(game.mode === 'tutorial' ? 'coach' : 'moves');
+    this.setTab('moves');
     this.renderAll({ animate: false });
     this.app.saveSessionFor(game);
     this.app.playSound('start');
@@ -304,7 +315,7 @@ export class GameView {
       timeControlId: game.timeControl.id,
       tutorId: game.tutorProfile,
     };
-    this.analysisEnabled = game.mode === 'tutorial' || getSettings().showEval;
+    this.analysisEnabled = this.needsAnalysis();
     this.coachDot.hidden = true;
     this.board.setOrientation(this.orientation, { animate: false });
     this.evalBar.setOrientation(this.orientation);
@@ -330,6 +341,8 @@ export class GameView {
   activate() {
     this.viewActive = true;
     if (!this.game) return;
+    this.analysisEnabled = this.needsAnalysis();
+    this.syncLiveOptions();
     this.game.resumeClock();
     this.startTimer();
     this.renderAll({ animate: false });
@@ -487,7 +500,7 @@ export class GameView {
   }
 
   generateCoachEntry(ply, move) {
-    if (!this.game) return;
+    if (!this.game || !this.commentaryEnabled()) return;
     const opening = detectOpening(this.game.chess.history().slice(0, ply + 1));
     const existing = this.game.getCoachEntry(ply);
     const quality = existing?.quality ?? null;
@@ -508,12 +521,8 @@ export class GameView {
     });
     const willAnnotate = this.analysisEnabled && this.shouldAnnotate() && !this.game.isOver;
     const finalText = willAnnotate ? text : this.dedupeAdvice(text);
-    if (this.game.mode === 'tutorial' && ply === this.game.ply - 1) {
-      this.game.annotateLast(finalText, { quality });
-    } else {
-      this.game.setCoachEntry(ply, { san: move.san, color: move.color, text: finalText, quality });
-    }
-    if (this.viewActive && getSettings().speechEnabled && !willAnnotate && this.shouldNarrateMove(move)) {
+    this.game.setCoachEntry(ply, { san: move.san, color: move.color, text: finalText, quality });
+    if (this.viewActive && this.commentaryEnabled() && getSettings().speechEnabled && !willAnnotate && this.shouldNarrateMove(move)) {
       this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText, beforeAnalysis), { silent: true });
     }
   }
@@ -560,7 +569,7 @@ export class GameView {
   }
 
   shouldNarrateMove(move) {
-    if (!this.game || !move) return false;
+    if (!this.game || !move || !this.commentaryEnabled()) return false;
     return move.color !== this.game.playerColor || Boolean(getSettings().narratePlayerMoves);
   }
 
@@ -663,7 +672,7 @@ export class GameView {
 
   updateEvalDisplay() {
     if (!this.game) return;
-    if (!this.analysisEnabled) {
+    if (!getSettings().showEval) {
       this.evalBar.setAnalysis(null);
       this.evalText.textContent = '—';
       this.evalDepth.textContent = '';
@@ -681,8 +690,45 @@ export class GameView {
     this.evalDepth.textContent = t('game.depthBadge', { depth: analysis.depth });
   }
 
+  commentaryEnabled() {
+    return (getSettings().commentaryLevel || 'normal') !== 'off';
+  }
+
+  needsAnalysis() {
+    return Boolean(getSettings().showEval) || this.commentaryEnabled();
+  }
+
+  syncLiveOptions() {
+    const settings = getSettings();
+    if (this.showEvalToggle) this.showEvalToggle.checked = Boolean(settings.showEval);
+    if (this.commentarySelect) this.commentarySelect.value = settings.commentaryLevel || 'normal';
+  }
+
+  /** Aplica en caliente los cambios de evaluación y profundidad de comentarios. */
+  applyLiveOptions({ depthChanged = false } = {}) {
+    if (!this.game) return;
+    const level = getSettings().commentaryLevel || 'normal';
+    const levelChanged = this.lastCommentaryLevel !== null && this.lastCommentaryLevel !== level;
+    this.lastCommentaryLevel = level;
+    const wasEnabled = this.analysisEnabled;
+    this.analysisEnabled = this.needsAnalysis();
+    this.syncLiveOptions();
+    const commentary = this.commentaryEnabled();
+    if (commentary && (depthChanged || levelChanged)) this.regenerateCoachEntries();
+    this.updateEvalDisplay();
+    this.updateCoachToggle();
+    this.renderCoachPanel();
+    if (this.analysisEnabled && (!wasEnabled || depthChanged || levelChanged)) {
+      this.startAnalysisPipeline({ annotateLast: commentary });
+      if (commentary && this.game.ply > 0) this.annotateMove(this.game.ply - 1);
+    } else if (!this.analysisEnabled) {
+      this.currentAnalysis = null;
+      this.updateEvalDisplay();
+    }
+  }
+
   shouldAnnotate() {
-    return this.game?.mode === 'tutorial' || Boolean(getSettings().autoTutor);
+    return this.commentaryEnabled();
   }
 
   async annotateMove(ply) {
@@ -1017,6 +1063,7 @@ export class GameView {
 
   renderAll({ animate = false, lastMove = null } = {}) {
     if (!this.game) return;
+    this.syncLiveOptions();
     this.applyAppearance();
     this.renderHeader();
     this.renderBoard({ animate, lastMove });
@@ -1040,7 +1087,7 @@ export class GameView {
   renderHeader() {
     const game = this.game;
     const level = getLevel(game.levelId);
-    this.modePill.textContent = t(game.mode === 'tutorial' ? 'game.modeTutorial' : 'game.modeEngine');
+    this.modePill.textContent = t('game.modeEngine');
     this.levelPill.textContent = t(`level.${level.id}.name`);
     this.titleEl.textContent = t('game.vsEngine');
     const timeLabel = game.timeControl.initial == null
@@ -1681,6 +1728,8 @@ export class GameView {
   }
 
   refresh() {
+    if (!this.game) return;
+    this.applyLiveOptions();
     this.renderAll({ animate: false });
     this.updateCoachToggle();
     this.updateEvalDisplay();
@@ -1700,7 +1749,7 @@ export class GameView {
   }
 
   regenerateCoachEntries() {
-    if (!this.game) return;
+    if (!this.game || !this.commentaryEnabled()) return;
     const history = this.game.chess.history();
     this.game.moveLog.forEach((move, index) => {
       const existing = this.game.getCoachEntry(index);

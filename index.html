@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.3.0">
+  <meta name="ajedrez-version" content="1.4.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -153,7 +153,6 @@
           <p class="hero-subtitle" data-i18n="home.subtitle">Partidas contra un motor de nivel mundial, un tutor que explica cada jugada, análisis profundo e informe completo de tus partidas.</p>
           <div class="hero-actions">
             <button class="btn btn-primary btn-lg" type="button" id="hero-start"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="home.ctaPlay">Empezar una partida</span></button>
-            <button class="btn btn-ghost btn-lg" type="button" id="hero-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="home.ctaTutor">Probar el tutor</span></button>
           </div>
           <dl class="hero-stats">
             <div><dt data-i18n="home.statElo">Fuerza del motor</dt><dd data-i18n="home.statEloValue">hasta 2800+</dd></div>
@@ -254,8 +253,7 @@
           </div>
 
           <div class="setup-actions">
-            <button class="btn btn-primary" type="button" id="btn-start-engine"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="home.startEngine">Jugar contra el motor</span></button>
-            <button class="btn btn-secondary" type="button" id="btn-start-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="home.startTutor">Jugar con tutor</span></button>
+            <button class="btn btn-primary" type="button" id="btn-start-engine"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="home.startEngine">Jugar</span></button>
             <button class="btn btn-ghost" type="button" id="home-open-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
           </div>
         </section>
@@ -314,15 +312,6 @@
               <span class="feature-text" data-i18n="history.homeCardText">Conoce a los campeones, las ideas que transformaron el juego y las imágenes que conservan su memoria.</span>
             </span>
             <span class="feature-link"><span data-i18n="history.homeCardCta">Abrir historia</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
-          </button>
-          <button class="card feature-card feature-tutor" type="button" id="card-tutorial">
-            <span class="feature-icon"><svg class="ic"><use href="#i-graduation"></use></svg></span>
-            <span class="feature-body">
-              <span class="feature-eyebrow" data-i18n="game.modeTutorial">Modo tutor</span>
-              <strong data-i18n="home.tutorialCardTitle">Aprende jugando</strong>
-              <span class="feature-text" data-i18n="home.tutorialCardText">Un tutor comenta cada jugada, señala errores y te propone mejores alternativas con Stockfish.</span>
-            </span>
-            <span class="feature-link"><span data-i18n="home.tutorialCardCta">Abrir modo tutor</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
           </button>
           <button class="card feature-card feature-analysis" type="button" id="card-analysis">
             <span class="feature-icon"><svg class="ic"><use href="#i-chart"></use></svg></span>
@@ -424,6 +413,22 @@
             </div>
           </div>
 
+          <div class="game-live-options" id="game-live-options">
+            <label class="game-live-option" title="Mostrar evaluación de Stockfish">
+              <span data-i18n="game.showEvalShort">Evaluación Stockfish</span>
+              <input type="checkbox" id="game-show-eval"><span class="switch"></span>
+            </label>
+            <label class="game-live-option">
+              <span data-i18n="game.commentaryDepth">Comentarios</span>
+              <select id="game-commentary-level" aria-label="Profundidad de comentarios">
+                <option value="off" data-i18n="settings.commentaryOff">Desactivados</option>
+                <option value="normal" data-i18n="settings.commentaryNormal">Normal</option>
+                <option value="extended" data-i18n="settings.commentaryExtended">Ampliado</option>
+                <option value="threats" data-i18n="settings.commentaryThreats">Amenazas y debilidades</option>
+              </select>
+            </label>
+          </div>
+
           <div class="tabs" role="tablist">
             <button class="tab is-active" type="button" data-game-tab="moves" role="tab" aria-selected="true"><span data-i18n="game.tabMoves">Jugadas</span><span class="tab-count" id="game-move-count"></span></button>
             <button class="tab" type="button" data-game-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="game.tabCoach">Entrenador</span><span class="tab-dot" id="game-coach-dot" hidden></span></button>
@@ -453,7 +458,6 @@
               <div class="coach-feed" id="coach-feed"></div>
               <div class="coach-actions">
                 <button class="btn btn-secondary btn-sm" type="button" id="btn-coach-hint"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="game.coachAskHint">Pedir una pista</span></button>
-                <button class="btn btn-ghost btn-sm" type="button" id="btn-coach-toggle"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="game.coachDisable">Ocultar evaluación</span></button>
               </div>
             </div>
             <div class="tab-panel" data-game-panel="book" hidden>
@@ -1149,7 +1153,6 @@
           <header class="card-head"><div><h2 data-i18n="settings.engineTitle">Motor y análisis</h2></div><span class="card-icon"><svg class="ic"><use href="#i-cpu"></use></svg></span></header>
           <div class="toggle-list">
             <label class="toggle-row"><span><strong data-i18n="settings.showEval">Evaluación de Stockfish visible</strong></span><input type="checkbox" id="settings-show-eval"><span class="switch"></span></label>
-            <label class="toggle-row"><span><strong data-i18n="settings.autoTutor">Comentarios del tutor automáticos</strong></span><input type="checkbox" id="settings-auto-tutor"><span class="switch"></span></label>
             <label class="toggle-row"><span><strong data-i18n="settings.arrows">Flechas de la mejor jugada</strong></span><input type="checkbox" id="settings-arrows"><span class="switch"></span></label>
             <div class="setting-row compact-row">
               <div class="setting-label"><strong data-i18n="settings.analysisDepth">Profundidad de análisis</strong><small data-i18n="settings.analysisDepthHelp">A mayor profundidad, más precisión y más tiempo de espera.</small></div>
@@ -1158,6 +1161,7 @@
             <div class="setting-row compact-row">
               <div class="setting-label"><strong data-i18n="settings.commentaryLevel">Nivel de comentarios</strong><small data-i18n="settings.commentaryLevelHelp">Normal, ampliado (teoría, transposiciones, riesgos) o centrado en amenazas y debilidades.</small></div>
               <label class="select-field"><select id="settings-commentary-level">
+                <option value="off" data-i18n="settings.commentaryOff">Desactivados</option>
                 <option value="normal" data-i18n="settings.commentaryNormal">Normal</option>
                 <option value="extended" data-i18n="settings.commentaryExtended">Ampliado</option>
                 <option value="threats" data-i18n="settings.commentaryThreats">Amenazas y debilidades</option>
@@ -1246,7 +1250,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.3.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.4.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

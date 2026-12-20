@@ -5143,3 +5143,27 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
 .mini-game-players { flex: 1 1 120px; }
 .mini-game .result-badge { flex: 0 0 auto; }
 .coach-entry-head { flex-wrap: wrap; }
+
+
+/* Opciones en directo de la partida unificada */
+.game-live-options {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  padding: 8px 0 9px; border-bottom: 1px solid var(--line); margin-bottom: 2px;
+}
+.game-live-option {
+  position: relative; display: inline-flex; align-items: center; gap: 7px; min-width: 0;
+  font-size: calc(0.76rem + var(--text-boost, 0rem)); font-weight: 650; color: var(--muted);
+}
+.game-live-option input[type='checkbox'] { position: absolute; opacity: 0; pointer-events: none; }
+.game-live-option input:checked + .switch { background: var(--accent); border-color: var(--accent); }
+.game-live-option input:checked + .switch::after { transform: translateX(17px); background: #fffdf6; }
+.game-live-option input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+.game-live-option select {
+  min-height: 30px; max-width: 100%; padding: 3px 7px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface-2); color: var(--ink); font: inherit; font-size: calc(0.74rem + var(--text-boost, 0rem));
+}
+@media (max-width: 430px) {
+  .game-live-options { gap: 6px 10px; }
+  .game-live-option { flex: 1 1 auto; }
+  .game-live-option select { flex: 1 1 auto; min-width: 0; }
+}

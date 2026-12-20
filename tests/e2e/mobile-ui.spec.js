@@ -118,7 +118,7 @@ test('idioma português (Brasil): se selecciona, traduce la interfaz y persiste'
   await languageSelect.selectOption('pt');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt');
   await expect(page.locator('.bottom-nav [data-nav="home"]')).toContainText('Início');
-  await expect(page.locator('#btn-start-engine')).toContainText('Jogar contra o motor');
+  await expect(page.locator('#btn-start-engine')).toContainText('Jogar');
   await expect(page.locator('#header-font-size-select')).toHaveAttribute('title', 'Tamanho da letra');
   await page.locator('.bottom-nav [data-nav="settings"]').click();
   await expect(page.locator('#settings-font-size')).toBeVisible();

@@ -110,6 +110,7 @@ test('pestaña Base durante la partida consulta respuestas, señala y permite ju
   await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
   await page.locator('#btn-start-engine').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await expect(page.locator('[data-game-tab="book"]')).toContainText('Jugadas reales');
   await page.locator('[data-game-tab="book"]').click();
   await expect(page.locator('#game-book-content .game-book-row')).toHaveCount(2);
   await expect(page.locator('#game-book-content .game-book-row').first()).toContainText('e4');

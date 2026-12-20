@@ -87,10 +87,8 @@ export class HomeView {
       this.deferredInstall = null;
       this.refreshInstall();
     });
-    document.getElementById('hero-start').addEventListener('click', () => this.quickStart(false));
-    document.getElementById('hero-tutor').addEventListener('click', () => this.quickStart(true));
-    document.getElementById('btn-start-engine').addEventListener('click', () => this.quickStart(false));
-    document.getElementById('btn-start-tutor').addEventListener('click', () => this.quickStart(true));
+    document.getElementById('hero-start')?.addEventListener('click', () => this.quickStart());
+    document.getElementById('btn-start-engine')?.addEventListener('click', () => this.quickStart());
     document.getElementById('home-open-editor').addEventListener('click', () => this.openBoardEditor());
     document.getElementById('card-tournaments').addEventListener('click', () => this.app.navigate('tournaments'));
     document.getElementById('card-profile').addEventListener('click', () => this.app.navigate('profile'));
@@ -98,7 +96,6 @@ export class HomeView {
     document.getElementById('card-explorer').addEventListener('click', () => this.app.navigate('explorer'));
     document.getElementById('card-c960').addEventListener('click', () => this.app.navigate('chess960'));
     document.getElementById('card-history').addEventListener('click', () => this.app.navigate('history'));
-    document.getElementById('card-tutorial').addEventListener('click', () => this.quickStart(true));
     document.getElementById('card-analysis').addEventListener('click', () => this.app.openAnalysisCurrent());
     document.getElementById('card-online').addEventListener('click', () => this.app.navigate('online'));
     this.colorGroup.addEventListener('click', (event) => {
@@ -437,10 +434,10 @@ export class HomeView {
     });
   }
 
-  quickStart(tutor) {
+  quickStart() {
     const color = this.color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : this.color;
     this.app.startGame({
-      mode: tutor ? 'tutorial' : 'engine',
+      mode: 'engine',
       color,
       levelId: this.currentLevel.id,
       timeControlId: this.timeControlId,

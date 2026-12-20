@@ -67,6 +67,13 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] El editor simplificado de posición permite sacar piezas fuera del tablero, conserva derechos de enroque válidos y valida el FEN con Stockfish antes de aplicar.
 - [x] Ajustes → Visualización permite activar las versiones ampliadas para recuperar la paleta flotante de emisión y el editor de posición en ventana.
 
+## Fase 10 · Modo único de partida y jugadas reales
+
+- [x] Unificar «Jugar contra el motor» y «Jugar con tutor» en un único modo de partida; Inicio conserva un solo botón «Jugar» y desaparecen los botones/tarjeta de modo tutor.
+- [x] Añadir en el propio panel de partida las opciones en caliente «Evaluación Stockfish» y «Comentarios» (Desactivados, Normal, Ampliado, Amenazas y debilidades), persistentes y aplicables sin reiniciar la partida.
+- [x] Desacoplar evaluación y comentarios: se puede ocultar la evaluación manteniendo los comentarios, o desactivar los comentarios manteniendo la evaluación.
+- [x] Renombrar y destacar la pestaña «Jugadas reales» de la partida, que consulta online la base de maestros de Lichess para mostrar las respuestas más habituales de partidas reales (sin Stockfish), con previsualización y reproducción.
+
 ## Criterios de aceptación
 
 - La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.
