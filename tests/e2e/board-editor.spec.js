@@ -124,10 +124,16 @@ test('Configurar posición: aperturas, FEN y solo para esa partida', async ({ pa
   await page.locator('#home-open-editor').click();
   const modal = page.locator('.modal-board-editor');
   await expect(modal).toBeVisible();
-  await expect(modal.locator('#editor-preset option')).toHaveCount(6);
+  await expect(modal.locator('#editor-preset option')).toHaveCount(7);
   await expect(modal.locator('#editor-fen-input')).toHaveValue(standardFen);
+  await expect(modal.locator('#editor-chess960-generate')).toBeHidden();
+  await modal.locator('#editor-preset').selectOption('chess960');
+  await expect(modal.locator('#editor-preset')).toHaveValue('chess960');
+  await expect(modal.locator('#editor-chess960-generate')).toBeVisible();
+  await expect(modal.locator('#editor-fen-preview')).toHaveText(/^[rnbqk]{8}\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/[RNBQK]{8} w KQkq - 0 1$/);
   const italianFen = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1';
   await modal.locator('#editor-preset').selectOption('italian');
+  await expect(modal.locator('#editor-chess960-generate')).toBeHidden();
   await expect(modal.locator('#editor-fen-preview')).toHaveText(italianFen);
   await expect(modal.locator('#editor-fen-input')).toHaveValue(italianFen);
   await modal.locator('#editor-fen-input').fill('esto no es una FEN');
@@ -158,8 +164,15 @@ test('Configurar posición: aperturas, FEN y solo para esa partida', async ({ pa
   // En Partida, Configurar posición simplificado incluye aperturas y carga de FEN.
   await page.locator('#btn-game-editor').click();
   await expect(page.locator('#inline-editor-bar')).toBeVisible();
-  await expect(page.locator('#inline-editor-preset option')).toHaveCount(6);
+  await expect(page.locator('#inline-editor-preset option')).toHaveCount(7);
+  await expect(page.locator('#inline-editor-chess960-generate')).toBeHidden();
+  await page.locator('#inline-editor-preset').selectOption('chess960');
+  await expect(page.locator('#inline-editor-preset')).toHaveValue('chess960');
+  await expect(page.locator('#inline-editor-chess960-generate')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen()))
+    .toMatch(/^[rnbqk]{8}\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/[RNBQK]{8} w KQkq - 0 1$/);
   await page.locator('#inline-editor-preset').selectOption('qgd');
+  await expect(page.locator('#inline-editor-chess960-generate')).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen()))
     .toBe('rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 1');
   await page.locator('#inline-editor-preset').selectOption('italian');
@@ -195,6 +208,7 @@ test('Configurar posición: aperturas, FEN y solo para esa partida', async ({ pa
   const analysisModal = page.locator('.modal-board-editor');
   await expect(analysisModal).toBeVisible();
   await expect(analysisModal.locator('#editor-preset option')).toHaveCount(6);
+  await expect(analysisModal.locator('#editor-preset option[value="chess960"]')).toHaveCount(0);
   await expect(analysisModal.locator('#editor-fen-input')).toBeVisible();
   await analysisModal.getByRole('button', { name: 'Cancelar' }).click();
   await expect(analysisModal).toBeHidden();
@@ -206,6 +220,7 @@ test('Configurar posición: aperturas, FEN y solo para esa partida', async ({ pa
   await page.locator('#online-open-editor').click();
   const onlineModal = page.locator('.modal-board-editor');
   await expect(onlineModal).toBeVisible();
+  await expect(onlineModal.locator('#editor-preset option')).toHaveCount(6);
   await onlineModal.locator('#editor-preset').selectOption('kings-gambit');
   await onlineModal.getByRole('button', { name: 'Usar esta posición' }).click();
   await expect(onlineModal).toBeHidden();
@@ -257,4 +272,43 @@ test('dama extra: Stockfish avisa sin congelar la partida y admite la posición 
   }));
   expect(state.over).toBe(false);
   expect(state.busy).toBe(false);
+});
+
+test('Chess960: Configurar posición lo integra sin tarjeta en Inicio', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  const chess960Pattern = /^[rnbqk]{8}\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/[RNBQK]{8} w KQkq - 0 1$/;
+  await expect(page.locator('#card-c960')).toHaveCount(0);
+
+  await page.locator('#home-open-editor').click();
+  const modal = page.locator('.modal-board-editor');
+  await expect(modal).toBeVisible();
+  await modal.locator('#editor-preset').selectOption('chess960');
+  await expect(modal.locator('#editor-preset')).toHaveValue('chess960');
+  await expect(modal.locator('#editor-chess960-generate')).toBeVisible();
+  const generatedFen = (await modal.locator('#editor-fen-preview').textContent())?.trim();
+  expect(generatedFen).toMatch(chess960Pattern);
+  await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
+  await expect(modal).toBeHidden();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'chess960' && Boolean(window.ajedrezApp.views.chess960?.pos));
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.chess960.startFen)).toBe(generatedFen);
+  await expect(page.locator('#c960-board .cb-square')).toHaveCount(64);
+
+  await page.locator('[data-nav="home"]').first().click();
+  await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
+  await page.locator('#btn-start-engine').click();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await page.locator('#btn-game-editor').click();
+  await expect(page.locator('#inline-editor-bar')).toBeVisible();
+  await page.locator('#inline-editor-preset').selectOption('chess960');
+  const inlineFen = await page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen());
+  expect(inlineFen).toMatch(chess960Pattern);
+  await page.locator('#inline-editor-chess960-generate').click();
+  await expect(page.locator('#inline-editor-preset')).toHaveValue('chess960');
+  const regeneratedFen = await page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen());
+  expect(regeneratedFen).toMatch(chess960Pattern);
+  await page.locator('#inline-editor-apply').click();
+  await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'chess960' && window.ajedrezApp.views.chess960?.startFen === fen, regeneratedFen);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.chess960.startFen)).toBe(regeneratedFen);
 });

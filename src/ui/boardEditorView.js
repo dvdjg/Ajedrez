@@ -11,6 +11,7 @@ import { piece, t } from '../core/i18n/index.js';
 import { escapeHtml } from '../core/util.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { START_POSITIONS, STANDARD_START_FEN } from '../core/startPositions.js';
+import { generate960Position } from '../core/chess960.js';
 import { icon, showModal } from './components.js';
 
 const FILES = 'abcdefgh';
@@ -68,7 +69,7 @@ function loadFenIntoState(fen, squares, castling) {
  * Stockfish (jugar, analizar o guardar como inicio si `engineApply` está activo) exigen además
  * que la FEN cumpla la validación de Stockfish 19. `chess.js` sigue rechazando las que no puede
  * representar, como reyes ausentes o peones en la fila 1/8.
- * @param {{fen?: string, applyLabel?: string|null, onApply?: Function|null, onPlay?: Function|null, onAnalyze?: Function|null, engineApply?: boolean}} options
+ * @param {{fen?: string, applyLabel?: string|null, onApply?: Function|null, onPlay?: Function|null, onAnalyze?: Function|null, engineApply?: boolean, allowChess960?: boolean}} options
  */
 export function openBoardEditorDialog({
   fen = START_FEN,
@@ -77,6 +78,7 @@ export function openBoardEditorDialog({
   onPlay = null,
   onAnalyze = null,
   engineApply = false,
+  allowChess960 = false,
 } = {}) {
   const settings = getSettings();
   const pieceSet = settings.pieceSet;
@@ -87,21 +89,31 @@ export function openBoardEditorDialog({
   let selectedPiece = null;
   let dragCandidate = null;
   let suppressClick = false;
+  let isChess960 = false;
 
   const body = document.createElement('div');
   body.className = 'board-editor-dialog';
   const presetOptions = START_POSITIONS
     .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(t(item.labelKey))}</option>`)
     .join('');
+  const chess960Option = allowChess960
+    ? `<option value="chess960">${escapeHtml(t('boardEditor.chess960Option'))}</option>`
+    : '';
+  const chess960ButtonHtml = allowChess960
+    ? `<button class="btn btn-secondary btn-xs" type="button" id="editor-chess960-generate" hidden>${escapeHtml(t('boardEditor.chess960Again'))}</button>`
+    : '';
   body.innerHTML = `
     <div class="board-editor-board-wrap">
       <div class="editor-board" id="editor-board" role="grid" aria-label="${escapeHtml(t('boardEditor.boardAria'))}"></div>
     </div>
     <div class="editor-controls">
       <p class="field-help">${escapeHtml(t('boardEditor.help'))}</p>
-      <label class="editor-field" for="editor-preset">${escapeHtml(t('boardEditor.presetLabel'))}
-        <select id="editor-preset">${presetOptions}<option value="custom">${escapeHtml(t('boardEditor.customPosition'))}</option></select>
-      </label>
+      <div class="editor-preset-row">
+        <label class="editor-field" for="editor-preset">${escapeHtml(t('boardEditor.presetLabel'))}
+          <select id="editor-preset">${presetOptions}${chess960Option}<option value="custom">${escapeHtml(t('boardEditor.customPosition'))}</option></select>
+        </label>
+        ${chess960ButtonHtml}
+      </div>
       <div class="editor-field">
         <label for="editor-fen-input">${escapeHtml(t('boardEditor.loadFen'))}</label>
         <div class="editor-load-row">
@@ -140,6 +152,7 @@ export function openBoardEditorDialog({
   const fenPreview = body.querySelector('#editor-fen-preview');
   const presetSelect = body.querySelector('#editor-preset');
   const fenInput = body.querySelector('#editor-fen-input');
+  const chess960Button = body.querySelector('#editor-chess960-generate');
   const castlingInputs = [...body.querySelectorAll('[data-castle]')];
   boardEl.style.setProperty('--editor-light', theme.light);
   boardEl.style.setProperty('--editor-dark', theme.dark);
@@ -217,12 +230,17 @@ export function openBoardEditorDialog({
   };
 
   const matchingPreset = () => {
+    if (isChess960) return 'chess960';
     const key = positionKey(buildFen());
     return START_POSITIONS.find((item) => positionKey(item.fen) === key)?.id ?? 'custom';
   };
 
   const syncFenFields = () => {
-    syncFenFields();
+    const fenValue = buildFen();
+    fenPreview.textContent = fenValue;
+    presetSelect.value = matchingPreset();
+    if (chess960Button) chess960Button.hidden = !isChess960;
+    if (document.activeElement !== fenInput) fenInput.value = fenValue;
   };
 
   const renderBoard = () => {
@@ -257,16 +275,14 @@ export function openBoardEditorDialog({
           }
           if (selectedPiece === 'erase') squares.delete(square);
           else squares.set(square, selectedPiece);
+          isChess960 = false;
           renderBoard();
           setStatus('');
         });
         boardEl.append(button);
       }
     }
-    const fen = buildFen();
-    fenPreview.textContent = fen;
-    presetSelect.value = matchingPreset();
-    if (document.activeElement !== fenInput) fenInput.value = fen;
+    syncFenFields();
   };
 
   const validationError = (fen) => {
@@ -318,8 +334,22 @@ export function openBoardEditorDialog({
     });
   }
 
+  const generateChess960 = () => {
+    if (!allowChess960) return;
+    const generated = generate960Position();
+    isChess960 = true;
+    turn = loadFenIntoState(generated.fen, squares, castling);
+    turnSelect.value = turn;
+    selectedPiece = null;
+    renderPalette();
+    renderBoard();
+    fenInput.value = buildFen();
+    setStatus('');
+  };
+
   const applyPreset = (preset) => {
     if (!preset) return;
+    isChess960 = false;
     turn = loadFenIntoState(preset.fen, squares, castling);
     turnSelect.value = turn;
     selectedPiece = null;
@@ -338,6 +368,7 @@ export function openBoardEditorDialog({
       setStatus(validationError(candidate), true);
       return;
     }
+    isChess960 = false;
     turn = loadFenIntoState(candidate, squares, castling);
     turnSelect.value = turn;
     selectedPiece = null;
@@ -348,8 +379,13 @@ export function openBoardEditorDialog({
   };
 
   presetSelect.addEventListener('change', () => {
+    if (presetSelect.value === 'chess960') {
+      generateChess960();
+      return;
+    }
     applyPreset(START_POSITIONS.find((item) => item.id === presetSelect.value));
   });
+  chess960Button?.addEventListener('click', generateChess960);
   body.querySelector('#editor-load-fen').addEventListener('click', loadFenFromInput);
   fenInput.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
@@ -362,6 +398,7 @@ export function openBoardEditorDialog({
   });
 
   body.querySelector('#editor-clear').addEventListener('click', () => {
+    isChess960 = false;
     squares.clear();
     castling.clear();
     selectedPiece = null;
@@ -453,11 +490,13 @@ export function openBoardEditorDialog({
       } else if (!square) {
         squares.delete(drag.fromSquare);
       }
+      isChess960 = false;
       renderBoard();
       setStatus('');
     } else if (drag.mode === 'palette' && square) {
       squares.set(square, drag.code);
       selectedPiece = drag.code;
+      isChess960 = false;
       renderPalette();
       renderBoard();
       setStatus('');
@@ -512,6 +551,10 @@ export function openBoardEditorDialog({
       variant: 'btn-secondary',
       close: false,
       onClick: () => {
+        if (isChess960) {
+          setStatus(t('boardEditor.chess960NoAnalyze'), true);
+          return;
+        }
         const value = validatedFen(true);
         if (!value) return;
         modal?.close();
@@ -529,7 +572,7 @@ export function openBoardEditorDialog({
         const value = validatedFen(true);
         if (!value) return;
         modal?.close();
-        onPlay(value);
+        onPlay(value, { chess960: isChess960 });
       },
     });
   }
@@ -542,7 +585,7 @@ export function openBoardEditorDialog({
       onClick: () => {
         const value = validatedFen(engineApply);
         if (!value) return;
-        onApply(value);
+        onApply(value, { chess960: isChess960 });
         modal?.close();
       },
     });

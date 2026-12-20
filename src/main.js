@@ -39,6 +39,7 @@ import {
 import { downloadText, escapeHtml, isEditableTarget } from './core/util.js';
 import { isNewerVersion, resolveUpdateUrl } from './core/updateCheck.js';
 import { STANDARD_START_FEN } from './core/startPositions.js';
+import { parseFen as parseChess960Fen } from './core/chess960.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from './core/positionSupport.js';
 import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
@@ -549,6 +550,19 @@ class App {
     }
     this.navigate('game');
     await this.views.game.startNew(options);
+  }
+
+  /** Inicia Chess960 con una FEN concreta, normalmente generada desde Configurar posición. */
+  async startChess960(fen, options = {}) {
+    const startFen = String(fen ?? '').trim();
+    try {
+      parseChess960Fen(startFen).unwrap();
+    } catch {
+      showToast(t('boardEditor.errorInvalid'), 'error', 4200);
+      return false;
+    }
+    await this.navigate('chess960');
+    return this.views.chess960.startFromFen(startFen, options);
   }
 
   async continueSession() {

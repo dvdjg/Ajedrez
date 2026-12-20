@@ -99,7 +99,11 @@ test('Chess960: al mover y al pulsar Escuchar se canta la jugada', async ({ page
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
   await stubSpeech(page);
-  await page.locator('#card-c960').click();
+  await page.locator('#home-open-editor').click();
+  const modal = page.locator('.modal-board-editor');
+  await expect(modal).toBeVisible();
+  await modal.locator('#editor-preset').selectOption('chess960');
+  await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'chess960' && Boolean(window.ajedrezApp.views.chess960?.pos));
   await page.evaluate(() => {
     const view = window.ajedrezApp.views.chess960;
@@ -131,7 +135,7 @@ test('Partida: el botón de voz de una entrada del tutor anuncia la jugada', asy
   await page.locator('#game-board .cb-square[data-square="e4"]').click();
   await page.waitForFunction(() => window.ajedrezApp.views.game.game.coachEntries?.some((entry) => entry.san === 'e4' && entry.text));
   await page.locator('[data-game-tab="coach"]').click();
-  await page.locator('#coach-feed .coach-speak').first().click();
+  await page.locator('#coach-feed .coach-entry.is-player .coach-speak').first().click();
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
   expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).not.toBe('Peón a e4.');
 });

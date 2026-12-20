@@ -6,7 +6,7 @@
  * @see docs/REFERENCIA_CODIGO.md
  */
 
-import { generate960Position, makeFen } from '../core/chess960.js';
+import { Chess, generate960Position, makeFen, parseFen } from '../core/chess960.js';
 import { makeSanAndPlay } from '../../vendor/chessops/chess960.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { describeMove } from '../core/coach.js';
@@ -94,21 +94,45 @@ export class Chess960View {
     applyBoardAppearance(this.boardEl, getSettings(), this.board);
   }
 
-  setColorChoice(choice) {
-    this.colorChoice = choice;
+  syncColorButtons() {
     document.querySelectorAll('#c960-color [data-c960-color]').forEach((button) => {
-      const active = button.dataset.c960Color === choice;
+      const active = button.dataset.c960Color === this.colorChoice;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-checked', String(active));
     });
+  }
+
+  setColorChoice(choice) {
+    this.colorChoice = choice;
+    this.syncColorButtons();
     this.newGame();
   }
 
   newGame() {
-    this.gameToken += 1;
     const generated = generate960Position();
-    this.pos = generated.position;
-    this.startFen = generated.fen;
+    this.startPosition(generated.fen);
+  }
+
+  /** Inicia una partida Chess960 desde una FEN concreta (por ejemplo, generada en Configurar posición). */
+  startFromFen(fen, { color = null } = {}) {
+    if (color === 'w' || color === 'b') {
+      this.colorChoice = color;
+      this.syncColorButtons();
+    }
+    return this.startPosition(fen);
+  }
+
+  startPosition(fen) {
+    let position;
+    try {
+      const setup = parseFen(String(fen ?? '').trim()).unwrap();
+      position = Chess.fromSetup(setup).unwrap();
+    } catch {
+      return false;
+    }
+    this.gameToken += 1;
+    this.pos = position;
+    this.startFen = makeFen(position.toSetup());
     this.moves = [];
     this.lastComment = '';
     this.lastSpoken = '';
@@ -121,6 +145,7 @@ export class Chess960View {
     this.board.setOrientation(this.playerColor);
     this.render();
     if (this.turnColor() !== this.playerColor) this.engineMove();
+    return true;
   }
 
   turnColor() {

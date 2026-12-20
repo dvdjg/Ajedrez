@@ -91,7 +91,6 @@ export class HomeView {
     document.getElementById('card-tournaments').addEventListener('click', () => this.app.navigate('tournaments'));
     document.getElementById('card-profile').addEventListener('click', () => this.app.navigate('profile'));
     document.getElementById('card-catalog').addEventListener('click', () => this.app.navigate('catalog'));
-    document.getElementById('card-c960').addEventListener('click', () => this.app.navigate('chess960'));
     document.getElementById('card-history').addEventListener('click', () => this.app.navigate('history'));
     document.getElementById('card-analysis').addEventListener('click', () => this.app.openAnalysisCurrent());
     document.getElementById('card-online').addEventListener('click', () => this.app.navigate('online'));
@@ -374,8 +373,13 @@ export class HomeView {
     openBoardEditorDialog({
       fen: STANDARD_START_FEN,
       engineApply: true,
-      onPlay: (fen) => {
+      allowChess960: true,
+      onPlay: (fen, meta = {}) => {
         const chess = new Chess(fen);
+        if (meta.chess960) {
+          this.app.startChess960(fen, { color: chess.turn() });
+          return;
+        }
         this.app.startGame({
           mode: 'engine',
           color: chess.turn(),
@@ -386,7 +390,8 @@ export class HomeView {
           rivalId: this.rivalId,
         });
       },
-      onAnalyze: (fen) => {
+      onAnalyze: (fen, meta = {}) => {
+        if (meta.chess960) return;
         const chess = new Chess(fen);
         this.app.openAnalysisPgn(chess.pgn(), t('boardEditor.title'));
       },

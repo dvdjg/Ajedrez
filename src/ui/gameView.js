@@ -1726,7 +1726,8 @@ export class GameView {
       turn: this.game.turn,
       pieceSet: getSettings().pieceSet,
       applyLabel: t('boardEditor.play'),
-      onApply: (fen) => this.applyInlineEditor(fen),
+      allowChess960: true,
+      onApply: (fen, meta) => this.applyInlineEditor(fen, meta),
       onCancel: () => this.closeInlineEditor(),
     });
     this.editorButton?.classList.add('is-active');
@@ -1734,7 +1735,7 @@ export class GameView {
     this.updateInlineToolsVisibility();
   }
 
-  applyInlineEditor(fen) {
+  applyInlineEditor(fen, meta = {}) {
     let chess;
     try {
       chess = new Chess();
@@ -1751,6 +1752,10 @@ export class GameView {
     const settings = getSettings();
     const config = this.gameConfig ?? {};
     this.closeInlineEditor({ restore: true });
+    if (meta.chess960) {
+      this.app.startChess960(fen, { color: chess.turn() });
+      return true;
+    }
     this.app.startGame({
       mode: config.mode === 'tutorial' ? 'tutorial' : 'engine',
       color: chess.turn(),
@@ -1783,8 +1788,13 @@ export class GameView {
     openBoardEditorDialog({
       fen,
       engineApply: true,
-      onPlay: (value) => {
+      allowChess960: true,
+      onPlay: (value, meta = {}) => {
         const chess = new Chess(value);
+        if (meta.chess960) {
+          this.app.startChess960(value, { color: chess.turn() });
+          return;
+        }
         this.app.startGame({
           mode: config.mode === 'tutorial' ? 'tutorial' : 'engine',
           color: chess.turn(),
@@ -1795,7 +1805,8 @@ export class GameView {
           startFen: value,
         });
       },
-      onAnalyze: (value) => {
+      onAnalyze: (value, meta = {}) => {
+        if (meta.chess960) return;
         const chess = new Chess(value);
         this.app.openAnalysisPgn(chess.pgn(), t('boardEditor.title'));
       },

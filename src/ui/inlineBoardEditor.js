@@ -1,7 +1,7 @@
 /**
  * @file src/ui/inlineBoardEditor.js
  * @summary Editor simplificado de posición: paleta de piezas arrastrables directamente sobre el tablero activo.
- * @requires chess.js, START_POSITIONS, i18n, util y componentes.
+ * @requires chess.js, START_POSITIONS, chess960, i18n, util y componentes.
  * @usedBy GameView y AnalysisView.
  */
 
@@ -9,6 +9,7 @@ import { Chess } from '../../vendor/chessjs/chess.js';
 import { piece, t } from '../core/i18n/index.js';
 import { escapeHtml } from '../core/util.js';
 import { START_POSITIONS, STANDARD_START_FEN } from '../core/startPositions.js';
+import { generate960Position } from '../core/chess960.js';
 import { icon } from './components.js';
 
 const FILES = 'abcdefgh';
@@ -85,6 +86,7 @@ export class InlineBoardEditor {
     applyLabel = t('boardEditor.play'),
     onApply = null,
     onCancel = null,
+    allowChess960 = false,
   }) {
     this.container = container;
     this.board = board;
@@ -92,6 +94,8 @@ export class InlineBoardEditor {
     this.applyLabel = applyLabel;
     this.onApply = onApply;
     this.onCancel = onCancel;
+    this.allowChess960 = Boolean(allowChess960);
+    this.isChess960 = false;
     const parsed = parsePlacement(initialFen);
     this.squares = parsed.squares;
     this.turn = turn === 'b' || turn === 'w' ? turn : parsed.turn;
@@ -111,6 +115,12 @@ export class InlineBoardEditor {
     const presetOptions = START_POSITIONS
       .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(t(item.labelKey))}</option>`)
       .join('');
+    const chess960Option = this.allowChess960
+      ? `<option value="chess960">${escapeHtml(t('boardEditor.chess960Option'))}</option>`
+      : '';
+    const chess960Button = this.allowChess960
+      ? `<button class="stream-compact-btn" type="button" id="inline-editor-chess960-generate" title="${escapeHtml(t('boardEditor.chess960Again'))}">${escapeHtml(t('boardEditor.chess960Again'))}</button>`
+      : '';
     this.container.innerHTML = `
       <div class="inline-editor-bar" id="inline-editor-bar" role="group" aria-label="${escapeHtml(t('boardEditor.title'))}">
         <span class="inline-editor-title">${icon('edit')}<span>${escapeHtml(t('boardEditor.title'))}</span></span>
@@ -122,7 +132,8 @@ export class InlineBoardEditor {
         </div>
         <span class="inline-editor-hint">${escapeHtml(t('boardEditor.inlineHint'))}</span>
         <div class="inline-editor-config">
-          <select class="inline-editor-preset" id="inline-editor-preset" aria-label="${escapeHtml(t('boardEditor.presetLabel'))}">${presetOptions}<option value="custom">${escapeHtml(t('boardEditor.customPosition'))}</option></select>
+          <select class="inline-editor-preset" id="inline-editor-preset" aria-label="${escapeHtml(t('boardEditor.presetLabel'))}">${presetOptions}${chess960Option}<option value="custom">${escapeHtml(t('boardEditor.customPosition'))}</option></select>
+          ${chess960Button}
           <div class="inline-editor-fen-row">
             <input class="inline-editor-fen-input" id="inline-editor-fen-input" type="text" spellcheck="false" autocomplete="off" aria-label="${escapeHtml(t('boardEditor.loadFen'))}" placeholder="${escapeHtml(START_FEN)}">
             <button class="stream-compact-btn" type="button" id="inline-editor-load-fen" title="${escapeHtml(t('boardEditor.loadFenAction'))}">${escapeHtml(t('boardEditor.loadFenAction'))}</button>
@@ -135,6 +146,7 @@ export class InlineBoardEditor {
     this.paletteEl = this.container.querySelector('#inline-editor-palette');
     this.statusEl = this.container.querySelector('#inline-editor-status');
     this.presetSelect = this.container.querySelector('#inline-editor-preset');
+    this.chess960Button = this.container.querySelector('#inline-editor-chess960-generate');
     this.fenInput = this.container.querySelector('#inline-editor-fen-input');
     this.renderPalette();
   }
@@ -172,11 +184,14 @@ export class InlineBoardEditor {
 
   currentFen() {
     const placement = buildPlacement(this.squares);
-    const rights = validCastlingRights(this.squares, this.originalRights);
+    const rights = this.isChess960
+      ? (this.originalRights.join('') || '-')
+      : validCastlingRights(this.squares, this.originalRights);
     return `${placement} ${this.turn} ${rights} - 0 1`;
   }
 
   matchingPreset() {
+    if (this.isChess960) return 'chess960';
     const key = positionKey(this.currentFen());
     return START_POSITIONS.find((item) => positionKey(item.fen) === key)?.id ?? 'custom';
   }
@@ -184,6 +199,7 @@ export class InlineBoardEditor {
   syncFenUi() {
     const fen = this.currentFen();
     if (this.presetSelect) this.presetSelect.value = this.matchingPreset();
+    if (this.chess960Button) this.chess960Button.hidden = !this.isChess960;
     if (this.fenInput && document.activeElement !== this.fenInput) this.fenInput.value = fen;
     return fen;
   }
@@ -198,7 +214,7 @@ export class InlineBoardEditor {
     this.syncFenUi();
   }
 
-  loadFen(fen) {
+  loadFen(fen, { chess960 = false } = {}) {
     try {
       const probe = new Chess();
       probe.load(String(fen ?? '').trim());
@@ -206,6 +222,7 @@ export class InlineBoardEditor {
       this.setStatus(t('boardEditor.errorInvalid'));
       return false;
     }
+    this.isChess960 = Boolean(chess960 && this.allowChess960);
     const parsed = parsePlacement(fen);
     this.squares = parsed.squares;
     this.turn = parsed.turn;
@@ -216,6 +233,12 @@ export class InlineBoardEditor {
     if (this.fenInput) this.fenInput.value = this.currentFen();
     this.setStatus('');
     return true;
+  }
+
+  loadChess960() {
+    if (!this.allowChess960) return false;
+    const generated = generate960Position();
+    return this.loadFen(generated.fen, { chess960: true });
   }
 
   setStatus(message = '') {
@@ -231,6 +254,10 @@ export class InlineBoardEditor {
     this.container.addEventListener('click', (event) => this.onBarClick(event), { signal });
     this.container.addEventListener('change', (event) => {
       if (event.target?.id !== 'inline-editor-preset') return;
+      if (event.target.value === 'chess960') {
+        this.loadChess960();
+        return;
+      }
       const preset = START_POSITIONS.find((item) => item.id === event.target.value);
       if (preset) this.loadFen(preset.fen);
     }, { signal });
@@ -254,14 +281,20 @@ export class InlineBoardEditor {
       this.loadFen(this.fenInput?.value);
       return;
     }
+    const chess960 = event.target.closest('#inline-editor-chess960-generate');
+    if (chess960) {
+      this.loadChess960();
+      return;
+    }
     const apply = event.target.closest('#inline-editor-apply');
     if (apply) {
       this.setStatus('');
-      this.onApply?.(this.currentFen());
+      this.onApply?.(this.currentFen(), { chess960: this.isChess960 });
       return;
     }
     const clear = event.target.closest('#inline-editor-clear');
     if (clear) {
+      this.isChess960 = false;
       this.squares.clear();
       this.renderBoard();
       this.setStatus('');
@@ -368,12 +401,15 @@ export class InlineBoardEditor {
       if (square && square !== drag.fromSquare) {
         this.squares.delete(drag.fromSquare);
         this.squares.set(square, drag.code);
+        this.isChess960 = false;
       } else if (!square) {
         this.squares.delete(drag.fromSquare);
+        this.isChess960 = false;
       }
     } else if (square) {
       if (drag.code === 'erase') this.squares.delete(square);
       else this.squares.set(square, drag.code);
+      this.isChess960 = false;
     }
     this.suppressClick = true;
     window.setTimeout(() => { this.suppressClick = false; }, 0);
