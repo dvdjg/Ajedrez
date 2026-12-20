@@ -921,6 +921,10 @@ export class OnlineView {
   }
 
   renderHeader() {
+    const streamLabel = t(getSettings().expandedGameTools ? 'stream.openButton' : 'stream.compactTitle');
+    const streamSpan = this.streamButton?.querySelector('span');
+    if (streamSpan) streamSpan.textContent = streamLabel;
+    this.streamButton?.setAttribute('title', streamLabel);
     this.codePill.hidden = false;
     this.codePill.textContent = this.code ? t('online.roomTitle', { code: this.code }) : '';
     this.connectionPill.hidden = false;

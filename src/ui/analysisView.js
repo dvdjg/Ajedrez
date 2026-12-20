@@ -426,6 +426,9 @@ export class AnalysisView {
 
   renderAll() {
     if (!this.timeline) return;
+    const streamLabel = t(getSettings().expandedGameTools ? 'stream.openButton' : 'stream.compactTitle');
+    this.streamButton?.setAttribute('title', streamLabel);
+    this.streamButton?.setAttribute('aria-label', streamLabel);
     this.applyAppearance();
     this.renderHeader();
     this.renderPlayers();

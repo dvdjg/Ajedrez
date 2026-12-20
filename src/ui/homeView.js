@@ -25,6 +25,7 @@ import { icon, showToast } from './components.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance, recordResultInfo } from './render.js';
+import { diamondBadgeHtml } from './diamondBadge.js';
 
 const HERO_PGN_MOVES = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be7 f3 O-O Qd2 Nbd7 O-O-O b5';
 
@@ -392,11 +393,12 @@ export class HomeView {
       card.className = `mini-game${hasTitle ? ' is-titled' : ''}`;
       card.dataset.gameId = record.id;
       const opening = record.opening ? openingDisplayName(record.opening, getLanguage()) : t('game.openingUnknown');
+      const diamond = diamondBadgeHtml(record, { small: true });
       card.innerHTML = `
         ${hasTitle ? `<span class="mini-game-title">${icon('book')}${this.escape(record.title)}</span>` : ''}
         <div class="mini-game-top">
           <span class="mini-game-players">${this.escape(record.white || t('common.white'))} — ${this.escape(record.black || t('common.black'))}</span>
-          <span class="result-badge ${result.kind}">${t(result.textKey)}</span>
+          <span class="mini-game-badges"><span class="result-badge ${result.kind}">${t(result.textKey)}</span>${diamond}</span>
         </div>
         <span class="mini-game-opening">${this.escape(opening)}</span>
         <div class="mini-game-meta"><span>${moveCountLabel(record.moves ?? 0)}</span><span>·</span><span>${formatDate(record.updatedAt ?? record.createdAt)}</span></div>

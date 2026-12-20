@@ -14,6 +14,7 @@ import { copyText, downloadText, formatDate } from '../core/util.js';
 import { confirmDialog, icon, showToast } from './components.js';
 import { hasCustomGameTitle } from '../core/titles.js';
 import { recordResultInfo } from './render.js';
+import { diamondBadgeHtml } from './diamondBadge.js';
 
 /** Biblioteca: búsqueda, tarjetas de partidas y acciones de reanudar, analizar, exportar, copiar y borrar. */
 export class LibraryView {
@@ -145,12 +146,16 @@ export class LibraryView {
     const opening = record.opening ? openingDisplayName(record.opening, document.documentElement.lang) : t('game.openingUnknown');
     const date = record.updatedAt ?? record.createdAt ?? Date.now();
     const isOpen = result.kind === 'open' && (record.mode === 'engine' || record.mode === 'tutorial');
+    const diamond = diamondBadgeHtml(record, { small: true });
     card.innerHTML = `
       <div class="game-card-top">
         <div class="game-card-title">
           ${hasTitle ? `<strong class="game-title-main">${escape(record.title)}</strong><small>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</small>` : `<strong>${escape(record.white || t('common.white'))} — ${escape(record.black || t('common.black'))}</strong>`}
         </div>
-        <span class="result-badge ${result.kind}">${t(result.textKey)}</span>
+        <div class="game-card-badges">
+          <span class="result-badge ${result.kind}">${t(result.textKey)}</span>
+          ${diamond}
+        </div>
       </div>
       <div class="game-card-opening">${escape(opening)}${record.autoSaved ? `<span class="auto-badge">${t('library.autoSaved')}</span>` : ''}</div>
       <div class="game-card-meta">

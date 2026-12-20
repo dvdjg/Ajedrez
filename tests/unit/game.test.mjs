@@ -98,3 +98,26 @@ test('el reloj no corre hasta el primer movimiento y se congela al deshacer hast
   assert.equal(game.clocks.b, 180000);
   assert.equal(game.tick(9000), 'stopped');
 });
+
+test('Jugada Diamante: empieza en la posición estándar, se pierde con ayudas y persiste en el registro', () => {
+  const standard = new Game({ playerColor: 'w' });
+  assert.equal(standard.diamond, true);
+  assert.equal(standard.diamondLossReason, '');
+  const cleanRecord = standard.toRecord();
+  assert.equal(cleanRecord.diamond, true);
+  assert.equal(cleanRecord.diamondLossReason, '');
+  assert.equal(standard.breakDiamond('hint'), true);
+  assert.equal(standard.diamond, false);
+  assert.equal(standard.diamondLossReason, 'hint');
+  assert.equal(standard.breakDiamond('undo'), false);
+  assert.equal(standard.diamondLossReason, 'hint');
+  const lostRecord = standard.toRecord();
+  assert.equal(lostRecord.diamond, false);
+  assert.equal(lostRecord.diamondLossReason, 'hint');
+  const restored = Game.fromPgn(lostRecord.pgn, { ...lostRecord });
+  assert.equal(restored.diamond, false);
+  assert.equal(restored.diamondLossReason, 'hint');
+  const custom = new Game({ startFen: '7k/8/8/8/8/8/8/K7 w - - 0 1', playerColor: 'w' });
+  assert.equal(custom.diamond, false);
+  assert.equal(custom.diamondLossReason, 'customStart');
+});

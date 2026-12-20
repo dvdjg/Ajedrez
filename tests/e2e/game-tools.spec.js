@@ -59,11 +59,13 @@ test('Emitir o grabar simplificado: barra compacta bajo los botones del tablero'
   await expect(page.locator('#stream-button')).toHaveCount(0);
   await expect(page.locator('#btn-game-editor')).toBeVisible();
   await expect(page.locator('#btn-game-stream')).toBeVisible();
+  await expect(page.locator('#btn-game-stream')).toContainText('Pizarra');
   await expect(page.locator('#game-inline-tools')).toBeHidden();
 
   await page.locator('#btn-game-stream').click();
   await expect(page.locator('#game-inline-tools')).toBeVisible();
   await expect(page.locator('#stream-compact-bar')).toBeVisible();
+  await expect(page.locator('#stream-compact-bar')).toContainText('Pizarra');
   await expect(page.locator('#stream-palette')).toHaveCount(0);
   await expect(page.locator('#game-board .stream-board-overlay')).toHaveCount(1);
   await expect(page.locator('#btn-game-stream')).toHaveClass(/is-active/);
@@ -111,6 +113,7 @@ test('Emitir o grabar simplificado: barra compacta bajo los botones del tablero'
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.settings.v1')).expandedGameTools)).toBe(true);
   await page.locator('#settings-back').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game');
+  await expect(page.locator('#btn-game-stream')).toContainText('Emitir o grabar');
   await page.locator('#btn-game-stream').click();
   await expect(page.locator('#stream-palette')).toBeVisible();
   await page.locator('#stream-palette #stream-close').click();

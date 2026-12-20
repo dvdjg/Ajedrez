@@ -569,8 +569,8 @@ export class StreamView {
       <button class="stream-color-btn" type="button" data-stream-color="${color}" aria-label="${color}" style="--swatch:${color}"></button>
     `).join('');
     return `
-      <div class="stream-compact-bar" id="stream-compact-bar" role="toolbar" aria-label="${e('stream.openButton')}">
-        <span class="stream-compact-title">${icon('video')}<span>${e('stream.openButton')}</span></span>
+      <div class="stream-compact-bar" id="stream-compact-bar" role="toolbar" aria-label="${e('stream.compactTitle')}">
+        <span class="stream-compact-title">${icon('video')}<span>${e('stream.compactTitle')}</span></span>
         <div class="stream-compact-group">
           <button class="stream-compact-btn" type="button" data-stream-effect="explosion" title="${e('stream.effectExplosion')}">${icon('burst')}<span>${e('stream.effectExplosion')}</span></button>
           <button class="stream-compact-btn" type="button" data-stream-effect="lightning" title="${e('stream.effectLightning')}">${icon('zap')}<span>${e('stream.effectLightning')}</span></button>

@@ -15,6 +15,17 @@ import { DEFAULT_TUTOR, getTutor } from './tutors.js';
 
 const RESULT_TEXT = { w: '1-0', b: '0-1', draw: '1/2-1/2' };
 
+/** Comprueba si un FEN corresponde a la posición inicial estándar (sin variantes ni FEN libre). */
+export function isStandardStartFen(fen) {
+  try {
+    const probe = new Chess();
+    if (fen) probe.load(String(fen));
+    return probe.fen() === new Chess().fen();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Partida de ajedrez independiente del DOM. La usan GameView, AnalysisView, App y
  * la biblioteca. Requiere chess.js y que los relojes se gestionen desde la vista.
@@ -41,6 +52,11 @@ export class Game {
     this.clockRunning = false;
     this.lastTick = 0;
     this.loading = false;
+    const standardStart = !options.startFen || isStandardStartFen(options.startFen);
+    this.diamond = options.diamond !== undefined
+      ? Boolean(options.diamond)
+      : (this.mode !== 'analysis' && standardStart);
+    this.diamondLossReason = options.diamondLossReason ?? (this.diamond ? '' : (this.mode === 'analysis' ? 'other' : (standardStart ? '' : 'customStart')));
 
     const base = this.timeControl.initial ?? null;
     this.clocks = {
@@ -98,6 +114,10 @@ export class Game {
     if (options.playerColor) this.playerColor = options.playerColor;
     if (options.tutorProfile) this.tutorProfile = getTutor(options.tutorProfile).id;
     if (options.rivalId) this.rivalId = options.rivalId;
+    if (options.diamond !== undefined) {
+      this.diamond = Boolean(options.diamond);
+      this.diamondLossReason = options.diamondLossReason ?? (this.diamond ? '' : 'other');
+    }
     if (options.timeControl != null) this.timeControl = normalizeTimeControl(options.timeControl);
     const base = this.timeControl.initial ?? null;
     this.clocks = {
@@ -248,6 +268,15 @@ export class Game {
     return undone;
   }
 
+  /** Pierde la insignia Jugada Diamante en cuanto se usa una ayuda; no se recupera en la misma partida. */
+  breakDiamond(reason = 'other') {
+    if (!this.diamond) return false;
+    this.diamond = false;
+    this.diamondLossReason = String(reason || 'other');
+    this.updatedAt = Date.now();
+    return true;
+  }
+
   end(winner, reason = 'resignation') {
     if (this.isOver) return;
     this.termination = {
@@ -347,6 +376,8 @@ export class Game {
       elapsed: { ...this.elapsed },
       coachEntries: this.coachEntries,
       termination: this.termination,
+      diamond: Boolean(this.diamond),
+      diamondLossReason: this.diamondLossReason || '',
       result: this.result.pgn,
       moves: this.ply,
       white: headers.White ?? '',

@@ -8,8 +8,8 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { moveCountLabel, t } from '../core/i18n/index.js';
-import { Game } from '../core/game.js';
-import { getLevel, getTimeControl } from '../core/levels.js';
+import { Game, isStandardStartFen } from '../core/game.js';
+import { LEVELS, getLevel, getTimeControl } from '../core/levels.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
 import { getRival, chooseRivalMove } from '../core/rivals.js';
 import {
@@ -121,6 +121,7 @@ export class GameView {
     this.activeTab = 'moves';
     this.bookPanel = new GameBookPanel(this);
     this.bind();
+    this.populateLevelSelect();
   }
 
   cacheElements() {
@@ -150,6 +151,9 @@ export class GameView {
     this.coachToggle = document.getElementById('btn-coach-toggle');
     this.showEvalToggle = document.getElementById('game-show-eval');
     this.commentarySelect = document.getElementById('game-commentary-level');
+    this.levelSelect = document.getElementById('game-level-select');
+    this.diamondBadge = document.getElementById('game-diamond-badge');
+    this.diamondHelp = document.getElementById('game-diamond-help');
     this.coachHint = document.getElementById('btn-coach-hint');
     this.tutorSelect = document.getElementById('game-tutor-select');
     this.undoButton = document.getElementById('btn-game-undo');
@@ -181,6 +185,9 @@ export class GameView {
     this.commentarySelect?.addEventListener('change', () => {
       updateSettings({ commentaryLevel: this.commentarySelect.value });
       this.applyLiveOptions({ depthChanged: true });
+    });
+    this.levelSelect?.addEventListener('change', () => {
+      this.changeLevel(this.levelSelect.value);
     });
     this.tutorSelect.addEventListener('change', () => {
       if (!this.game) return;
@@ -231,6 +238,8 @@ export class GameView {
       rivalId: options.rivalId ?? getSettings().preferredRival ?? 'standard',
       timeControl,
       startFen,
+      diamond: isStandardStartFen(startFen),
+      diamondLossReason: isStandardStartFen(startFen) ? '' : 'customStart',
     });
     this.game = game;
     this.app.activeGame = game;
@@ -305,6 +314,8 @@ export class GameView {
       elapsed: record.elapsed,
       coachEntries: record.coachEntries,
       termination: record.termination,
+      diamond: Boolean(record.diamond),
+      diamondLossReason: record.diamondLossReason ?? (record.diamond ? '' : 'other'),
     });
     game.title = hasCustomGameTitle(record) ? record.title : '';
     this.game = game;
@@ -425,6 +436,7 @@ export class GameView {
   }
 
   setTab(tab) {
+    if (tab === 'book' && this.game && this.activeTab !== 'book') this.breakDiamond('book');
     this.activeTab = tab;
     this.tabButtons.forEach((button) => {
       const active = button.dataset.gameTab === tab;
@@ -707,6 +719,11 @@ export class GameView {
     const settings = getSettings();
     if (this.showEvalToggle) this.showEvalToggle.checked = Boolean(settings.showEval);
     if (this.commentarySelect) this.commentarySelect.value = settings.commentaryLevel || 'normal';
+    if (this.levelSelect && this.game) this.levelSelect.value = this.game.levelId;
+    const streamLabel = t(settings.expandedGameTools ? 'stream.openButton' : 'stream.compactTitle');
+    const streamSpan = this.streamButton?.querySelector('span');
+    if (streamSpan) streamSpan.textContent = streamLabel;
+    this.streamButton?.setAttribute('title', streamLabel);
   }
 
   /** Aplica en caliente los cambios de evaluación y profundidad de comentarios. */
@@ -913,6 +930,7 @@ export class GameView {
 
   async showHint() {
     if (!this.game || this.game.isOver || !this.game.isHumanTurn) return;
+    this.breakDiamond('hint');
     this.hintButton.disabled = true;
     this.coachHint.disabled = true;
     showToast(t('game.hintSearching'), 'info', 1600);
@@ -967,6 +985,7 @@ export class GameView {
       return;
     }
     this.app.speech?.cancel?.();
+    this.breakDiamond('undo');
     this.searchToken += 1;
     this.analysisToken += 1;
     this.engineBusy = false;
@@ -1002,6 +1021,7 @@ export class GameView {
   }
 
   flipBoard() {
+    this.breakDiamond('flip');
     this.orientation = this.orientation === 'w' ? 'b' : 'w';
     this.board.setOrientation(this.orientation);
     this.evalBar.setOrientation(this.orientation);
@@ -1083,6 +1103,7 @@ export class GameView {
     this.renderClocks();
     this.updateButtons();
     this.renderOpening();
+    this.renderDiamondBadge();
   }
 
   applyAppearance() {
@@ -1337,6 +1358,7 @@ export class GameView {
         <strong>${info.heading}</strong>
         <span class="game-result-banner-reason">${icon(info.reasonIcon)}${info.reason}</span>
         <p>${info.message}</p>
+        ${this.diamondBadgeHtml('result-banner-diamond')}
       </div>
     `;
   }
@@ -1406,6 +1428,7 @@ export class GameView {
         <span>${t('app.name')} · ${formatDate(game.createdAt)}</span>
         <span>${t('game.autoSavedToast')}</span>
       </div>
+      <div class="result-diamond">${this.diamondBadgeHtml('result-dialog-diamond')}</div>
     `;
     const actions = [
       { label: t('common.newGame'), variant: 'btn-ghost', onClick: () => this.startNew(this.gameConfig) },
@@ -1490,6 +1513,68 @@ export class GameView {
     showModal({ title: t('game.menu'), body: '<div class="menu-note"></div>', actions, className: 'modal-menu' });
   }
 
+  populateLevelSelect() {
+    if (!this.levelSelect) return;
+    this.levelSelect.replaceChildren();
+    for (const level of LEVELS) {
+      const option = document.createElement('option');
+      option.value = level.id;
+      option.textContent = t(`level.${level.id}.name`);
+      this.levelSelect.append(option);
+    }
+    if (this.game) this.levelSelect.value = this.game.levelId;
+  }
+
+  diamondReasonLabel(reason) {
+    return t(`diamond.reason.${reason || 'other'}`);
+  }
+
+  diamondBadgeHtml(extraClass = '') {
+    if (!this.game) return '';
+    const active = Boolean(this.game.diamond);
+    const reason = this.diamondReasonLabel(this.game.diamondLossReason);
+    const title = active ? t('diamond.conditions') : t('diamond.lostTitle', { reason });
+    const label = active ? t('diamond.badge') : t('diamond.lostWithReason', { reason });
+    return `<span class="diamond-badge${active ? '' : ' is-lost'}${extraClass ? ` ${extraClass}` : ''}" title="${title}">${icon('diamond')}<span>${label}</span></span>`;
+  }
+
+  renderDiamondBadge() {
+    if (!this.diamondBadge || !this.game) return;
+    const active = Boolean(this.game.diamond);
+    const reason = this.diamondReasonLabel(this.game.diamondLossReason);
+    this.diamondBadge.className = `diamond-badge${active ? '' : ' is-lost'}`;
+    this.diamondBadge.title = active ? t('diamond.conditions') : t('diamond.lostTitle', { reason });
+    this.diamondBadge.innerHTML = `${icon('diamond')}<span>${active ? t('diamond.badge') : t('diamond.lostBadge')}</span>`;
+    if (this.diamondHelp) {
+      this.diamondHelp.textContent = active ? t('diamond.help') : t('diamond.lostHelp', { reason });
+    }
+  }
+
+  /** Retira la Jugada Diamante al usar una ayuda y avisa al jugador. */
+  breakDiamond(reason = 'other') {
+    if (!this.game || !this.game.diamond) return;
+    const changed = this.game.breakDiamond(reason);
+    if (!changed) return;
+    this.app.saveSessionFor(this.game);
+    this.renderDiamondBadge();
+    showToast(t('diamond.lostToast', { reason: this.diamondReasonLabel(reason) }), 'info', 3200);
+  }
+
+  /** Cambia el nivel del rival durante la partida; invalida la Jugada Diamante. */
+  changeLevel(levelId) {
+    if (!this.game || !LEVELS.some((level) => level.id === levelId) || this.game.levelId === levelId) return;
+    this.breakDiamond('level');
+    this.game.levelId = levelId;
+    if (this.gameConfig) this.gameConfig.levelId = levelId;
+    updateSettings({ preferredLevel: levelId }, { silent: true });
+    this.syncLiveOptions();
+    this.renderHeader();
+    this.renderPlayerBars();
+    if (this.game.isEngineTurn && !this.game.isOver && !this.engineBusy) {
+      this.maybeEngineMove();
+    }
+  }
+
   isExpandedTools() {
     return Boolean(getSettings().expandedGameTools);
   }
@@ -1528,6 +1613,7 @@ export class GameView {
       this.closeInlineEditor();
       return;
     }
+    this.breakDiamond('position');
     const stream = this.app.views.stream;
     if (stream?.isOpen()) {
       stream.closePalette();
@@ -1603,6 +1689,7 @@ export class GameView {
 
   /** Abre el editor visual desde la posición actual y permite jugar o analizar la posición resultante. */
   openBoardEditor() {
+    this.breakDiamond('position');
     const settings = getSettings();
     const config = this.gameConfig ?? {};
     const fen = this.game?.fen || activeStartFen(settings);
@@ -1750,6 +1837,7 @@ export class GameView {
 
   refreshLanguage() {
     if (!this.game) return;
+    this.populateLevelSelect();
     this.regenerateCoachEntries();
     this.renderAll({ animate: false });
     if (this.activeTab === 'book') this.bookPanel.load();

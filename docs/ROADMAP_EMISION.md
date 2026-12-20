@@ -81,6 +81,13 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] El reloj de la partida no empieza a contar hasta el primer movimiento de pieza y se congela de nuevo al deshacer hasta el inicio.
 - [x] Cualquier opción online (salas, Jugadas reales, Explorador, chat de Twitch) muestra un mensaje informativo si no está disponible en ese momento.
 
+## Fase 12 · Jugada Diamante, nivel en directo y acabado visual
+
+- [x] Botón compacto de anotaciones renombrado a «Pizarra»; recupera «Emitir o grabar» al activar las versiones ampliadas.
+- [x] Concepto de Jugada Diamante con insignia propia en partida, resultado, biblioteca e Inicio; se pierde al usar pistas, «Jugadas reales», girar, configurar posición, deshacer o cambiar nivel, o al iniciar desde una posición no estándar, indicando siempre el motivo.
+- [x] Selector de nivel de juego durante la partida, con efecto inmediato en las siguientes jugadas del motor y pérdida de la Jugada Diamante.
+- [x] Alineación uniforme de las opciones en directo, la insignia y el contenido de «Jugadas reales» dentro del panel lateral.
+
 ## Criterios de aceptación
 
 - La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.

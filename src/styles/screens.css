@@ -5167,3 +5167,63 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
   .game-live-option { flex: 1 1 auto; }
   .game-live-option select { flex: 1 1 auto; min-width: 0; }
 }
+
+
+/* Alineación de opciones en directo, Jugada Diamante y Jugadas reales */
+.game-live-options {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  padding: 10px 14px 9px; border-bottom: 1px solid var(--line); margin-bottom: 0;
+}
+.game-live-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-width: 0; font-size: calc(0.76rem + var(--text-boost, 0rem)); font-weight: 650; color: var(--muted);
+}
+.game-live-option > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.game-live-option select {
+  flex: 0 0 auto; width: min(190px, 58%); min-height: 30px; max-width: 100%; padding: 3px 7px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink);
+  font: inherit; font-size: calc(0.74rem + var(--text-boost, 0rem)); text-overflow: ellipsis;
+}
+.game-live-option .switch { flex: 0 0 auto; }
+.game-diamond-row {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: 8px 14px 9px; border-bottom: 1px solid var(--line); min-width: 0;
+}
+.diamond-badge {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 4px 9px; border: 1px solid color-mix(in srgb, #38bdf8 55%, var(--line)); border-radius: 999px;
+  background: color-mix(in srgb, #38bdf8 14%, var(--surface-2)); color: var(--ink);
+  font-size: calc(0.76rem + var(--text-boost, 0rem)); font-weight: 750; line-height: 1.25; white-space: normal;
+}
+.diamond-badge .ic { width: 15px; height: 15px; flex: 0 0 auto; color: #0f8fb5; }
+.diamond-badge.is-lost {
+  border-style: dashed; border-color: var(--line-strong); background: var(--surface-3); color: var(--muted); font-weight: 650;
+}
+.diamond-badge.is-lost .ic { color: var(--muted); opacity: 0.75; }
+.diamond-badge-sm { padding: 2px 7px; font-size: calc(0.66rem + var(--text-boost, 0rem)); gap: 4px; }
+.diamond-badge-sm .ic { width: 12px; height: 12px; }
+.diamond-help { display: block; margin: 0; color: var(--muted); font-size: calc(0.68rem + var(--text-boost, 0rem)); line-height: 1.35; overflow-wrap: anywhere; }
+.game-card-badges, .mini-game-badges { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; }
+.result-diamond { display: flex; justify-content: center; margin-top: 8px; }
+.game-result-banner .diamond-badge { margin-top: 6px; }
+.tab-panel[data-game-panel="book"] {
+  padding: 12px 14px 12px; gap: 8px; overflow: hidden; min-width: 0;
+}
+.game-book-head { margin-bottom: 0; min-width: 0; }
+.game-book-head .engine-chip { max-width: 100%; white-space: normal; }
+.tab-panel[data-game-panel="book"] > .field-help { margin: 0; overflow-wrap: anywhere; }
+.game-book-content { min-width: 0; width: 100%; overflow-y: auto; overflow-x: hidden; padding-right: 2px; }
+.game-book-row { display: flex; align-items: stretch; gap: 6px; min-width: 0; width: 100%; }
+.game-book-main { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.game-book-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; min-width: 0; }
+.game-book-top strong { min-width: 0; overflow-wrap: anywhere; }
+.game-book-san { flex: none; }
+.game-book-share { margin-left: auto; flex: none; }
+.game-book-meta, .game-book-opening { overflow-wrap: anywhere; }
+.game-book-play { align-self: center; flex: 0 0 auto; min-width: 52px; }
+@media (max-width: 430px) {
+  .game-live-options { padding: 8px 12px; gap: 7px; }
+  .game-live-option select { width: min(165px, 58%); }
+  .game-diamond-row { padding: 8px 12px; }
+  .tab-panel[data-game-panel="book"] { padding: 10px 12px; }
+}
