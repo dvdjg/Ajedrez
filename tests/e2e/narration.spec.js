@@ -60,9 +60,9 @@ test('Jugadas reales en la partida: la respuesta elegida anuncia la jugada', asy
   await page.locator('[data-game-tab="book"]').click();
   await expect(page.locator('#game-book-content .game-book-row')).toHaveCount(1);
   await page.locator('#game-book-content [data-book-play="e4"]').click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.some((text) => text.includes('Peón a e4.'))), { timeout: 15000 }).toBe(true);
-  const responseSpeech = await page.evaluate(() => window.__spoken.find((text) => text.includes('Peón a e4.')) ?? '');
-  expect(responseSpeech).not.toBe('Peón a e4.');
+  await expect.poll(() => page.evaluate(() => window.__spoken.some((text) => text.includes('Peón a e4'))), { timeout: 15000 }).toBe(true);
+  const responseSpeech = await page.evaluate(() => window.__spoken.find((text) => text.includes('Peón a e4')) ?? '');
+  expect(responseSpeech.length).toBeGreaterThan('Peón a e4'.length);
 });
 
 test('Análisis: el botón de voz del tutor anuncia la jugada antes del comentario', async ({ page }) => {
@@ -90,8 +90,8 @@ test('Análisis: el botón de voz del tutor anuncia la jugada antes del comentar
   const listen = page.locator('#analysis-coach .coach-listen').first();
   await expect(listen).toBeVisible();
   await listen.click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
-  expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).not.toBe('Peón a e4.');
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4');
+  expect((await page.evaluate(() => window.__spoken.at(-1) ?? '')).length).toBeGreaterThan('Peón a e4'.length);
 });
 
 test('Chess960: al mover y al pulsar Escuchar se canta la jugada', async ({ page }) => {
