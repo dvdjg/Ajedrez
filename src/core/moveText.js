@@ -32,13 +32,17 @@ export function friendlyMoveName(san, translate = t) {
 const FIGURINE_PIECES = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' };
 
 /**
- * Convierte una jugada SAN a notación figurina al estilo de Lichess: las letras de pieza
- * se sustituyen por su símbolo Unicode (♚♛♜♝♞) y los peones conservan su notación sin letra.
+ * Convierte una jugada SAN a notación figurina con símbolos de pieza para todas las piezas:
+ * las letras K/Q/R/B/N se sustituyen por ♚/♛/♜/♝/♞, los peones llevan ♟ delante (♟e4, ♟exd5,
+ * ♟e8=♛+) y el enroque se anota con ♚O-O o ♚O-O-O.
  * @param {string} san Notación algebraica; admite capturas, promoción, jaque y mate.
  * @returns {string} SAN con símbolos de pieza.
  */
 export function figurineSan(san) {
-  return String(san ?? '').replace(/[KQRBN]/g, (letter) => FIGURINE_PIECES[letter] ?? letter);
+  const text = String(san ?? '').trim();
+  if (/^O-O(?:-O)?[+#]?$/.test(text)) return `♚${text}`;
+  const mapped = text.replace(/[KQRBN]/g, (letter) => FIGURINE_PIECES[letter] ?? letter);
+  return /^[a-h]/.test(text) ? `♟${mapped}` : mapped;
 }
 
 /**

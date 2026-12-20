@@ -14,12 +14,14 @@ test('moveText genera etiquetas legibles y porcentajes coherentes', () => {
   assert.equal(formatShare(600, 1000), '60%');
 });
 
-test('figurineSan usa símbolos de pieza al estilo de Lichess y conserva peones y enroques', () => {
+test('figurineSan usa símbolos para todas las piezas, incluidos peones y enroque', () => {
   assert.equal(figurineSan('Nf3'), '♞f3');
   assert.equal(figurineSan('Bxc6+'), '♝xc6+');
-  assert.equal(figurineSan('O-O'), 'O-O');
-  assert.equal(figurineSan('exd5'), 'exd5');
-  assert.equal(figurineSan('e8=Q+'), 'e8=♛+');
+  assert.equal(figurineSan('O-O'), '♚O-O');
+  assert.equal(figurineSan('O-O-O+'), '♚O-O-O+');
+  assert.equal(figurineSan('e4'), '♟e4');
+  assert.equal(figurineSan('exd5'), '♟exd5');
+  assert.equal(figurineSan('e8=Q+'), '♟e8=♛+');
   assert.equal(figurineSan('Rxe1#'), '♜xe1#');
 });
 

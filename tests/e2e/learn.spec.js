@@ -30,16 +30,24 @@ test('Aprender integra las lecciones interactivas dentro del catálogo', async (
 
   await page.locator('#lessons-branches .lesson-branch').first().click();
   await expect(page.locator('#lessons-counter')).toContainText('1');
+  await expect(page.locator('#catalog-picker')).toBeHidden();
 
+  await page.locator('#catalog-picker-toggle').click();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
   await page.locator('[data-catalog-category="clasicas"]').click();
   await expect(page.locator('#catalog-layout')).toBeVisible();
   await expect(page.locator('#catalog-lessons-layout')).toBeHidden();
   await expect(page.locator('#catalog-title')).not.toHaveText('');
+  await expect(page.locator('#catalog-picker')).toBeVisible();
+  await page.locator('#catalog-items .catalog-item').first().click();
+  await expect(page.locator('#catalog-picker')).toBeHidden();
+  await expect(page.locator('#catalog-picker-toggle')).toHaveAttribute('aria-expanded', 'false');
 
   await page.evaluate(() => window.ajedrezApp.navigate('lessons'));
   await expect(page.locator('#screen-catalog')).toHaveClass(/is-active/);
   await expect(page.locator('#catalog-lessons-layout')).toBeVisible();
   await expect(page.locator('[data-catalog-category="lecciones"]')).toHaveClass(/is-active/);
+  await expect(page.locator('#catalog-picker')).toBeHidden();
 });
 
 test('Aprender canta siempre la jugada antes del comentario en lecciones y fichas', async ({ page }) => {
@@ -83,6 +91,8 @@ test('Aprender canta siempre la jugada antes del comentario en lecciones y ficha
   await page.locator('#lessons-play').click();
 
   // Fichas del catálogo: paso a paso, escuchar y reproducción.
+  await page.locator('#catalog-picker-toggle').click();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
   await page.locator('[data-catalog-category="clasicas"]').click();
   await expect(page.locator('#catalog-layout')).toBeVisible();
   await expect(page.locator('#catalog-title')).toContainText('Apertura Española');
@@ -114,6 +124,7 @@ test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y 
   await expect(lichessItems.filter({ hasText: 'Carlsen–Ding' })).toContainText('Tata Steel Masters 2023');
 
   await lichessItems.filter({ hasText: 'Carlsen–Ding' }).click();
+  await expect(page.locator('#catalog-picker')).toBeHidden();
   await expect(page.locator('#catalog-title')).toContainText('Carlsen–Ding');
   await expect(page.locator('#catalog-source-link')).toBeVisible();
   await expect(page.locator('#catalog-source-link')).toHaveAttribute('href', 'https://lichess.org/game/cJsGI6A4');
@@ -121,7 +132,7 @@ test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y 
   await expect(page.locator('#catalog-moves-meta')).toContainText('Tata Steel Masters');
   await expect(page.locator('#catalog-moves-list .catalog-move-row')).toHaveCount(37);
   const firstRow = page.locator('#catalog-moves-list .catalog-move-row').first();
-  await expect(firstRow.locator('.catalog-move-btn').nth(0)).toHaveText('d4');
+  await expect(firstRow.locator('.catalog-move-btn').nth(0)).toHaveText('♟d4');
   await expect(firstRow.locator('.catalog-move-btn').nth(1)).toHaveText('♞f6');
   const nf3 = page.locator('#catalog-moves-list .catalog-move-btn[data-catalog-san="Nf3"]').first();
   await expect(nf3).toHaveText('♞f3');

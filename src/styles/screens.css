@@ -5255,3 +5255,23 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
   .game-diamond-row { padding: 8px 12px; }
   .tab-panel[data-game-panel="book"] { padding: 10px 12px; }
 }
+
+/* Aprender: selector lateral derecho colapsable para priorizar el análisis */
+.catalog-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: 16px; align-items: start; }
+.catalog-shell.is-picker-closed { grid-template-columns: minmax(0, 1fr); }
+.catalog-layout { display: block; }
+.catalog-picker { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 24px); overflow-y: auto; min-width: 0; }
+.catalog-picker-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.catalog-picker-head h2 { margin: 0; font-size: calc(0.9rem + var(--text-boost, 0rem)); }
+.catalog-picker .catalog-categories { grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; }
+.catalog-picker .catalog-category { padding: 8px 10px; }
+.catalog-picker-items h3 { margin: 2px 0 6px; color: var(--muted); font-size: calc(0.72rem + var(--text-boost, 0rem)); letter-spacing: 0.06em; text-transform: uppercase; }
+.catalog-picker .catalog-items { gap: 6px; }
+.catalog-picker .catalog-group { gap: 4px; }
+.catalog-picker .catalog-item { padding: 8px 10px; }
+.catalog-picker .catalog-group-items { gap: 5px; }
+@media (max-width: 900px) {
+  .catalog-shell { grid-template-columns: minmax(0, 1fr); }
+  .catalog-shell:not(.is-picker-closed) .catalog-picker { order: -1; position: static; max-height: 62vh; }
+  .catalog-picker .catalog-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

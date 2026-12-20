@@ -103,7 +103,8 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 
 - [x] Integrar el antiguo Explorador en la pestaña «Jugadas reales» de la partida: evaluación Stockfish con veredictos, enlaces a partidas reales, repertorio y retirada de la tarjeta/pantalla general.
 - [x] Añadir cuatro partidas destacadas de Lichess a «Jugadas históricas» de Aprender, con enlace a su página real y reseña.
-- [x] Mostrar en Aprender un panel de jugadas navegable con notación figurina (♞♝♜♛♚) al estilo de Lichess.
+- [x] Mostrar en Aprender un panel de jugadas navegable con notación figurina (♟♞♝♜♛♚ y ♚O-O) al estilo de Lichess.
+- [x] Recolocar el selector de categoría y opciones como panel lateral derecho colapsable al elegir una opción, dejando el detalle a ancho completo.
 
 ## Criterios de aceptación
 

@@ -33,6 +33,13 @@ export class CatalogView {
     this.boardEl = document.getElementById('catalog-board');
     this.catalogLayout = document.getElementById('catalog-layout') ?? document.querySelector('#screen-catalog .catalog-layout');
     this.lessonsLayout = document.getElementById('catalog-lessons-layout');
+    this.shellEl = document.getElementById('catalog-shell');
+    this.pickerEl = document.getElementById('catalog-picker');
+    this.pickerToggle = document.getElementById('catalog-picker-toggle');
+    this.pickerLabel = document.getElementById('catalog-picker-label');
+    this.pickerClose = document.getElementById('catalog-picker-close');
+    this.pickerItems = document.getElementById('catalog-picker-items');
+    this.pickerOpen = true;
     this.sourceLink = document.getElementById('catalog-source-link');
     this.movesPanel = document.getElementById('catalog-moves-panel');
     this.movesList = document.getElementById('catalog-moves-list');
@@ -65,6 +72,7 @@ export class CatalogView {
     this.lessonsView = this.lessonsLayout ? new LessonsView(app) : null;
     this.applyAppearance();
     this.bind();
+    this.setPickerOpen(this.pickerOpen);
   }
 
   bind() {
@@ -77,7 +85,7 @@ export class CatalogView {
     this.itemsEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-catalog-item]');
       if (!button) return;
-      this.selectItem(button.dataset.catalogItem);
+      this.selectItem(button.dataset.catalogItem, { fromUser: true });
     });
     document.getElementById('catalog-analyze').addEventListener('click', () => this.analyze());
     document.getElementById('catalog-play').addEventListener('click', () => this.playFromHere('engine'));
@@ -89,6 +97,8 @@ export class CatalogView {
     document.getElementById('catalog-step-start').addEventListener('click', () => { this.pause(); this.goToStep(0, true); });
     document.getElementById('catalog-step-end').addEventListener('click', () => { this.pause(); this.goToStep(this.steps.length, true); });
     document.getElementById('catalog-step-play').addEventListener('click', () => this.togglePlay());
+    this.pickerToggle?.addEventListener('click', () => this.setPickerOpen(!this.pickerOpen));
+    this.pickerClose?.addEventListener('click', () => this.setPickerOpen(false));
     this.movesList?.addEventListener('click', (event) => {
       const button = event.target.closest('[data-catalog-step]');
       if (!button) return;
@@ -104,12 +114,21 @@ export class CatalogView {
     if (this.categoryId === LESSONS_CATEGORY_ID && this.lessonsView) {
       if (this.catalogLayout) this.catalogLayout.hidden = true;
       this.lessonsLayout.hidden = false;
+      this.setPickerOpen(false);
       this.lessonsView.activate();
       return;
     }
     if (this.catalogLayout) this.catalogLayout.hidden = false;
     if (this.lessonsLayout) this.lessonsLayout.hidden = true;
     this.selectFirstItem();
+  }
+
+  setPickerOpen(open) {
+    this.pickerOpen = Boolean(open);
+    if (this.pickerEl) this.pickerEl.hidden = !this.pickerOpen;
+    if (this.shellEl) this.shellEl.classList.toggle('is-picker-closed', !this.pickerOpen);
+    if (this.pickerToggle) this.pickerToggle.setAttribute('aria-expanded', String(this.pickerOpen));
+    if (this.pickerLabel) this.pickerLabel.textContent = t(this.pickerOpen ? 'catalog.hideOptions' : 'catalog.changeOption');
   }
 
   deactivate() {
@@ -131,6 +150,7 @@ export class CatalogView {
     this.applyAppearance();
     this.lessonsView?.refreshLanguage?.();
     this.renderCategories();
+    this.setPickerOpen(this.pickerOpen);
     if (this.categoryId === LESSONS_CATEGORY_ID) return;
     this.renderItems();
     this.renderDetail();
@@ -157,6 +177,7 @@ export class CatalogView {
     if (this.categoryId === LESSONS_CATEGORY_ID) {
       if (this.catalogLayout) this.catalogLayout.hidden = true;
       this.lessonsLayout.hidden = false;
+      this.setPickerOpen(false);
       this.lessonsView.activate();
       return;
     }
@@ -181,7 +202,7 @@ export class CatalogView {
   }
 
   /** Selecciona una ficha del catálogo y reinicia su recorrido. */
-  selectItem(id) {
+  selectItem(id, options = {}) {
     this.pause();
     this.app.speech?.cancel?.();
     this.itemId = getItem(id).id;
@@ -194,6 +215,7 @@ export class CatalogView {
     this.stepIndex = item.fen ? 0 : this.steps.length;
     this.renderItems();
     this.renderDetail();
+    if (options.fromUser) this.setPickerOpen(false);
   }
 
   renderCategories() {
@@ -214,6 +236,7 @@ export class CatalogView {
   }
 
   renderItems() {
+    if (this.pickerItems) this.pickerItems.hidden = this.categoryId === LESSONS_CATEGORY_ID;
     this.itemsEl.innerHTML = '';
     const groups = new Map();
     for (const item of this.currentItems) {
