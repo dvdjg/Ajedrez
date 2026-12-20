@@ -122,7 +122,7 @@ test('Partida: el botón de voz de una entrada del tutor anuncia la jugada', asy
   await page.addInitScript(() => {
     try {
       localStorage.clear();
-      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({ speechEnabled: false }));
+      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({ version: 4, speechEnabled: false }));
     } catch {}
   });
   await page.goto('/');
