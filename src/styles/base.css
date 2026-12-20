@@ -1755,3 +1755,32 @@ textarea {
   .font-picker { height: 34px; padding: 0 3px 0 4px; }
   .font-picker select { max-width: 38px; }
 }
+
+
+.import-url-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.import-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.import-url-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(0.8rem + var(--text-boost, 0rem));
+}

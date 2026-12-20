@@ -84,6 +84,7 @@ export class AnalysisView {
     this.playTimer = null;
     this.playing = false;
     this.preview = null;
+    this.streamVariation = null;
     this.demoTimer = null;
     this.scan = { running: false, cancelled: false };
     this.scanToken = 0;
@@ -198,6 +199,7 @@ export class AnalysisView {
   deactivate() {
     this.stopPlayback({ request: false });
     this.stopDemoPlayback();
+    this.streamVariation = null;
     this.sceneSeq += 1;
     if (this.scan.running) {
       this.scan.cancelled = true;
@@ -232,6 +234,7 @@ export class AnalysisView {
 
   loadPgn(pgn, options = {}) {
     try {
+      this.app.views.stream?.clearGhostForNavigation?.();
       const timeline = buildTimeline(pgn);
       this.scan.cancelled = true;
       this.scanToken += 1;
@@ -255,6 +258,7 @@ export class AnalysisView {
       this.selectedMoveIndex = null;
       this.currentAnalysis = null;
       this.preview = null;
+      this.streamVariation = null;
       this.engineFailed = false;
       this.analysisLoading = false;
       this.scan = { running: false, cancelled: false };
@@ -288,6 +292,22 @@ export class AnalysisView {
 
   get viewActive() {
     return this.app.currentScreen === 'analysis';
+  }
+
+  /** Muestra una posición de variación emitida desde el estudio sin alterar la partida analizada. */
+  setStreamVariation(preview) {
+    const next = preview?.fen ? preview : null;
+    const previous = this.streamVariation;
+    const sameFen = (previous?.fen ?? null) === (next?.fen ?? null);
+    const sameAnalysis = (previous?.analysis ?? null) === (next?.analysis ?? null);
+    const sameLabel = (previous?.label ?? '') === (next?.label ?? '');
+    if (sameFen && sameAnalysis && sameLabel) return;
+    this.streamVariation = next;
+    if (!this.timeline || !this.viewActive) return;
+    this.renderBoard();
+    this.renderEval();
+    this.renderEnginePanel();
+    this.renderNavigation();
   }
 
   renderAll() {
@@ -389,8 +409,10 @@ export class AnalysisView {
       this.renderPreview();
       return;
     }
+    const variation = this.streamVariation?.fen ? this.streamVariation : null;
     const position = this.timeline.positions[this.currentIndex];
-    const analysis = this.currentAnalysis;
+    const fen = variation ? variation.fen : position.fen;
+    const analysis = variation ? variation.analysis : this.currentAnalysis;
     const arrows = [];
     if (this.showArrows && analysis?.bestMove) {
       arrows.push({
@@ -400,14 +422,15 @@ export class AnalysisView {
         width: 0.18,
       });
     }
-    const checkSquare = new Chess(position.fen).inCheck() ? kingSquareFromFen(position.fen) : null;
+    const checkSquare = new Chess(fen).inCheck() ? kingSquareFromFen(fen) : null;
     const highlightLast = getSettings().highlightLastMove;
+    const lastMove = variation ? null : position.lastMove;
     this.board.setOrientation(this.orientation, { animate: false });
-    this.board.setPosition(position.fen, {
-      move: this.animatedNext ? position.lastMove : null,
-      lastMove: position.lastMove && highlightLast ? { from: position.lastMove.from, to: position.lastMove.to } : null,
+    this.board.setPosition(fen, {
+      move: !variation && this.animatedNext ? lastMove : null,
+      lastMove: lastMove && highlightLast ? { from: lastMove.from, to: lastMove.to } : null,
       check: checkSquare,
-      animate: this.animatedNext,
+      animate: !variation && this.animatedNext,
     });
     this.animatedNext = false;
     this.board.setArrows(arrows);
@@ -419,6 +442,15 @@ export class AnalysisView {
       this.evalBar.setAnalysis(null);
       this.evalText.textContent = '—';
       this.evalDepth.textContent = t('analysis.demoTitle');
+      return;
+    }
+    if (this.streamVariation) {
+      const variationAnalysis = this.streamVariation.analysis ?? null;
+      this.evalBar.setAnalysis(variationAnalysis);
+      this.evalText.textContent = variationAnalysis ? evalTextFromAnalysis(variationAnalysis) : '—';
+      this.evalDepth.textContent = variationAnalysis
+        ? (variationAnalysis.terminal ? '' : t('game.depthBadge', { depth: variationAnalysis.depth }))
+        : t('game.analyzing');
       return;
     }
     const analysis = this.currentAnalysis;
@@ -441,6 +473,13 @@ export class AnalysisView {
       this.moveCounter.textContent = t('analysis.demoStep', {
         step: this.preview.step,
         total: this.preview.moves.length,
+      });
+      return;
+    }
+    if (this.streamVariation) {
+      this.moveCounter.textContent = this.streamVariation.label || t('stream.variationStep', {
+        current: 1,
+        total: 1,
       });
       return;
     }
@@ -474,17 +513,23 @@ export class AnalysisView {
       this.engineDepthMeta.textContent = '';
       return;
     }
-    if (this.analysisLoading && !this.currentAnalysis) {
+    const variation = this.streamVariation?.fen ? this.streamVariation : null;
+    if (variation && !variation.analysis) {
       this.engineLines.innerHTML = `<div class="engine-placeholder"><span class="spinner"></span><p>${t('analysis.engineSearching')}</p></div>`;
       this.engineDepthMeta.textContent = '';
       return;
     }
-    if (this.engineFailed) {
+    if (!variation && this.analysisLoading && !this.currentAnalysis) {
+      this.engineLines.innerHTML = `<div class="engine-placeholder"><span class="spinner"></span><p>${t('analysis.engineSearching')}</p></div>`;
+      this.engineDepthMeta.textContent = '';
+      return;
+    }
+    if (!variation && this.engineFailed) {
       this.engineLines.innerHTML = `<div class="engine-placeholder">${icon('alert')}<p>${t('game.engineErrorText')}</p></div>`;
       this.engineDepthMeta.textContent = '';
       return;
     }
-    const analysis = this.currentAnalysis ?? this.analyses[this.currentIndex];
+    const analysis = variation ? variation.analysis : (this.currentAnalysis ?? this.analyses[this.currentIndex]);
     if (!analysis) {
       this.engineLines.innerHTML = `<div class="engine-placeholder">${icon('cpu')}<p>${t('analysis.engineIdle')}</p></div>`;
       this.engineDepthMeta.textContent = '';
@@ -847,6 +892,7 @@ export class AnalysisView {
 
   goTo(index, options = {}) {
     if (!this.timeline) return;
+    if (this.streamVariation) this.app.views.stream?.clearGhostForNavigation?.();
     if (this.preview) this.exitDemo({ silent: true });
     if (!options.keepPlaying) this.stopPlayback({ request: false });
     const clamped = Math.max(0, Math.min(this.timeline.moves.length, index));
@@ -1304,6 +1350,7 @@ export class AnalysisView {
   }
 
   async startDemo(moveIndex) {
+    this.app.views.stream?.clearGhostForNavigation?.();
     const move = this.timeline?.moves[moveIndex];
     if (!move) return;
     try {

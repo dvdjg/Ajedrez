@@ -96,6 +96,7 @@ export class GameView {
     });
     this.evalBar = new EvalBar(document.getElementById('game-evalbar-slot'), { orientation: 'w' });
     this.game = null;
+    this.streamVariationFen = null;
     this.viewActive = false;
     this.engineBusy = false;
     this.engineThinkingDepth = 0;
@@ -199,6 +200,7 @@ export class GameView {
     this.adviceSeen = new Set();
     this.arrows = [];
     this.analysisErrorShown = false;
+    this.streamVariationFen = null;
     const color = options.color === 'b' ? 'b' : 'w';
     const timeControl = getTimeControl(options.timeControlId ?? 'none');
     const game = new Game({
@@ -268,6 +270,7 @@ export class GameView {
     this.adviceSeen = new Set();
     this.arrows = [];
     this.analysisErrorShown = false;
+    this.streamVariationFen = null;
     const game = Game.fromPgn(record.pgn, {
       id: record.id,
       mode: record.mode === 'tutorial' ? 'tutorial' : 'engine',
@@ -1036,19 +1039,29 @@ export class GameView {
 
   renderBoard({ animate = false, lastMove = null } = {}) {
     const game = this.game;
-    const move = lastMove ?? game.lastMove;
-    const checkSquare = game.inCheck() ? game.kingSquare(game.turn) : null;
+    const variationFen = this.streamVariationFen;
+    const move = variationFen ? null : (lastMove ?? game.lastMove);
+    const checkSquare = variationFen ? null : (game.inCheck() ? game.kingSquare(game.turn) : null);
     const highlightLast = getSettings().highlightLastMove;
-    this.board.setPosition(game.fen, {
-      move: animate ? move : null,
+    this.board.setPosition(variationFen || game.fen, {
+      move: !variationFen && animate ? move : null,
       lastMove: move && highlightLast ? { from: move.from, to: move.to } : null,
       check: checkSquare,
-      animate,
+      animate: !variationFen && animate,
     });
-    this.board.setArrows(this.arrows);
-    const canMove = this.viewActive && game.isHumanTurn && !game.isOver && !this.promotionOpen;
+    this.board.setArrows(variationFen ? [] : this.arrows);
+    const canMove = !variationFen && this.viewActive && game.isHumanTurn && !game.isOver && !this.promotionOpen;
     this.board.setInteractive(canMove);
     this.board.setSelectableColor(canMove ? game.playerColor : null);
+  }
+
+  /** Muestra temporalmente una variación del estudio de emisión sin tocar la partida oficial. */
+  setStreamVariation(preview) {
+    const fen = preview?.fen || null;
+    if (this.streamVariationFen === fen) return;
+    this.streamVariationFen = fen;
+    if (!this.game) return;
+    this.renderBoard({ animate: false });
   }
 
   renderPlayerBars() {
@@ -1522,6 +1535,7 @@ export class GameView {
     this.playEngine?.cancelActive?.();
     if (this.game) this.game.pauseClock();
     this.game = null;
+    this.streamVariationFen = null;
     this.resultHandled = false;
     this.currentAnalysis = null;
     this.analysisEnabled = false;

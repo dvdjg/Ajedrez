@@ -123,8 +123,6 @@ test('idioma português (Brasil): se selecciona, traduce la interfaz y persiste'
   await page.locator('.bottom-nav [data-nav="settings"]').click();
   await expect(page.locator('#settings-font-size')).toBeVisible();
   await page.locator('.bottom-nav [data-nav="home"]').click();
-  await page.locator('#stream-button').click();
-  await expect(page.locator('#screen-stream')).toHaveClass(/is-active/);
   await page.reload();
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt');

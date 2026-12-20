@@ -6,7 +6,7 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 
 ## Fase 1 · Base del Modo emisión
 
-- [x] Pantalla `Modo emisión` accesible desde la cabecera, con vista previa del tablero y controles separados.
+- [x] Pantalla `Modo emisión` accesible desde la cabecera, con vista previa del tablero y controles separados. (Sustituida en 1.2.0 por la paleta flotante integrada descrita en la Fase 7; la fuente OBS y el mando remoto se mantienen.)
 - [x] Fuente de emisión `?broadcast=1` para OBS Browser Source: sin cabecera, fondo transparente o escénico, formatos tablero, 16:9 y 9:16.
 - [x] Posición base independiente de la partida real, con botón para tomar la posición actual y girar el tablero.
 - [x] Bloqueo conceptual: las acciones de la pizarra nunca mueven la partida oficial ni activan el motor.
@@ -50,10 +50,19 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Narración del rótulo o resumen con la voz configurada.
 - [x] Validación y documentación completa de todas las fases.
 
+## Fase 7 · Estudio integrado sobre la jugada actual y repetición
+
+- [x] Paleta flotante abierta desde la cabecera sobre la partida local, la sala online o el análisis, sin cambiar de pantalla ni perder la partida.
+- [x] La posición, orientación y evaluación Stockfish siguen automáticamente la partida o la navegación de la repetición; la fuente OBS recibe la misma posición y evaluación.
+- [x] Pizarra sobre el tablero activo con modo mano para seguir jugando, anotaciones por posición y efectos/escenas/encuesta/chat existentes.
+- [x] Variaciones legales sobre la jugada actual (herramienta Variación) visibles en la vista activa y en OBS, con evaluación Stockfish y sin alterar la partida original.
+- [x] Importación de PGN desde URL de internet además de archivo local, texto pegado y biblioteca; navegación adelante/atrás y salida de la variación al navegar.
+- [x] Evaluación Stockfish visible en la paleta, sobre el tablero activo y en la fuente OBS, también durante las variaciones.
+
 ## Criterios de aceptación
 
 - La partida real, el reloj, el motor y la biblioteca no se modifican al usar la pizarra o las jugadas fantasma.
 - OBS puede abrir la fuente con `?broadcast=1&room=<código>` y recibir cambios en menos de un segundo.
 - El mando remoto funciona con el Modo emisión abierto y muestra estado de conexión.
-- Los tests unitarios cubren estado, escenas, validación y protocolo; los E2E cubren anotaciones, efectos, escenas, sincronización y exportación PNG.
+- Los tests unitarios cubren estado (incluida la evaluación normalizada), escenas, validación y protocolo; los E2E cubren pizarra integrada, seguimiento de la partida, variaciones, repetición con PGN desde URL, evaluación Stockfish visible, OBS, mando remoto, escenas y exportación PNG.
 - La app sigue funcionando sin red: en ese caso la sincronización cae al respaldo local del navegador.

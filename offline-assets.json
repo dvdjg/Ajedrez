@@ -1,5 +1,5 @@
 {
-  "version": "ca0fd284bed0",
+  "version": "7e6d2a9153f4",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -204,6 +204,7 @@
     "src/ui/streamBroadcastView.js",
     "src/ui/streamEffects.js",
     "src/ui/streamExport.js",
+    "src/ui/streamOverlay.js",
     "src/ui/streamRemoteView.js",
     "src/ui/streamStage.js",
     "src/ui/streamView.js",

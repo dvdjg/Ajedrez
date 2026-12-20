@@ -262,7 +262,7 @@ class App {
       });
     });
     document.getElementById('help-button').addEventListener('click', () => this.showHelp());
-    document.getElementById('stream-button')?.addEventListener('click', () => this.navigate('stream'));
+    document.getElementById('stream-button')?.addEventListener('click', () => this.views.stream.toggle());
   }
 
   bindSoundWidget() {
@@ -396,6 +396,7 @@ class App {
     this.views.chess960?.refreshAppearance?.();
     this.views.explorer?.refreshAppearance?.();
     this.views.catalog?.refreshAppearance?.();
+    this.views.stream?.refreshAppearance?.();
     const view = this.views[this.currentScreen];
     view?.refresh?.();
   }
@@ -405,7 +406,8 @@ class App {
     this.populateFontSelects();
     this.applyHeaderState();
     for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'chess960', 'explorer', 'catalog', 'profile', 'tournaments', 'stream']) {
-      this.views[name]?.refreshLanguage?.();
+      if (name === 'stream') this.views.stream?.refreshLanguage?.();
+      else this.views[name]?.refreshLanguage?.();
     }
   }
 
@@ -413,6 +415,10 @@ class App {
     document.addEventListener('keydown', (event) => {
       if (isEditableTarget(event.target) || modalIsOpen()) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (this.views.stream?.isOpen?.() && this.views.stream.handleKey(event)) {
+        event.preventDefault();
+        return;
+      }
       const key = event.key;
       if (this.currentScreen === 'game') {
         if (this.views.game.handleKey(event)) event.preventDefault();
@@ -425,6 +431,10 @@ class App {
   }
 
   async navigate(name, options = {}) {
+    if (name === 'stream') {
+      this.views.stream.toggle();
+      return;
+    }
     if (name === 'lessons') {
       name = 'catalog';
       options = { ...options, category: 'lecciones' };
@@ -446,6 +456,7 @@ class App {
         this.views.online?.deactivate?.();
       }
     }
+    if (name !== this.currentScreen) this.views.stream?.closePalette?.();
     if (name === this.currentScreen) {
       if (options.category) this.views[name].selectCategory?.(options.category);
       if (name === 'home') this.views.home.refresh();
@@ -909,6 +920,15 @@ class App {
         </label>
         <span class="import-error" id="pgn-error" hidden></span>
       </div>
+      <div class="import-url-block">
+        <label class="field-label" for="pgn-url">${t('analysis.importUrlLabel')}</label>
+        <div class="import-url-row">
+          <input type="url" id="pgn-url" placeholder="${escapeHtml(t('analysis.importUrlPlaceholder'))}" autocomplete="off" spellcheck="false">
+          <button class="btn btn-secondary btn-sm" type="button" id="pgn-url-load">${icon('download')}<span>${t('analysis.importUrlButton')}</span></button>
+        </div>
+        <p class="field-help">${t('analysis.importUrlHelp')}</p>
+        <span class="import-error" id="pgn-url-error" hidden></span>
+      </div>
     `;
     let modal;
     modal = showModal({
@@ -963,6 +983,38 @@ class App {
       if (!file) return;
       const text = await file.text();
       body.querySelector('#pgn-textarea').value = text;
+    });
+    const urlInput = body.querySelector('#pgn-url');
+    const urlButton = body.querySelector('#pgn-url-load');
+    const urlError = body.querySelector('#pgn-url-error');
+    urlButton.addEventListener('click', async () => {
+      const raw = urlInput.value.trim();
+      urlError.hidden = true;
+      if (!/^https?:\/\//i.test(raw)) {
+        urlError.textContent = t('analysis.importUrlInvalid');
+        urlError.hidden = false;
+        return;
+      }
+      urlButton.disabled = true;
+      const label = urlButton.querySelector('span');
+      if (label) label.textContent = t('analysis.importUrlLoading');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch(raw, { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const text = (await response.text()).trim();
+        if (!text) throw new Error('empty');
+        body.querySelector('#pgn-textarea').value = text.slice(0, 500000);
+        showToast(t('analysis.importUrlFetched'), 'success', 2200);
+      } catch {
+        urlError.textContent = t('analysis.importUrlError');
+        urlError.hidden = false;
+      } finally {
+        clearTimeout(timer);
+        urlButton.disabled = false;
+        if (label) label.textContent = t('analysis.importUrlButton');
+      }
     });
     setTimeout(() => body.querySelector('#pgn-textarea')?.focus(), 60);
   }

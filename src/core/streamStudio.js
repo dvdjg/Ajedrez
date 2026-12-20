@@ -19,7 +19,7 @@ export const STANDARD_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq 
 export const STREAM_COLORS = ['#e3c56b', '#ff6464', '#57a7ff', '#52d69a', '#c08cff', '#ffffff'];
 export const STREAM_ASPECTS = ['board', '16:9', '9:16'];
 export const STREAM_BACKGROUNDS = ['transparent', 'dark', 'light'];
-export const STREAM_TOOLS = ['arrow', 'line', 'circle', 'box', 'text', 'eraser', 'ghost'];
+export const STREAM_TOOLS = ['hand', 'arrow', 'line', 'circle', 'box', 'text', 'eraser', 'ghost'];
 export const STREAM_EFFECTS = [
   { id: 'explosion', icon: 'burst', labelKey: 'stream.effectExplosion', sound: 'streamExplosion' },
   { id: 'confetti', icon: 'sparkles', labelKey: 'stream.effectConfetti', sound: 'streamSparkle' },
@@ -227,6 +227,23 @@ function normalizeEffect(value) {
   };
 }
 
+function normalizeEval(value) {
+  if (!value || typeof value !== 'object') return null;
+  const fen = validFen(value.fen);
+  if (!fen) return null;
+  const mateRaw = value.mateForWhite;
+  const hasMate = mateRaw != null && Number.isFinite(Number(mateRaw));
+  const scoreRaw = value.scoreWhiteCp;
+  const hasScore = scoreRaw != null && Number.isFinite(Number(scoreRaw));
+  if (!hasMate && !hasScore) return null;
+  return {
+    fen,
+    scoreWhiteCp: hasScore ? Math.max(-100000, Math.min(100000, Number(scoreRaw))) : null,
+    mateForWhite: hasMate ? Math.max(-100, Math.min(100, Math.round(Number(mateRaw)))) : null,
+    depth: Math.max(0, Math.min(99, Math.floor(Number(value.depth) || 0))),
+  };
+}
+
 /** Crea un estado de emisión limpio e independiente de cualquier partida. */
 export function createLiveState(fen = STANDARD_FEN) {
   return {
@@ -243,6 +260,7 @@ export function createLiveState(fen = STANDARD_FEN) {
     chat: normalizeChat(),
     overlayHidden: false,
     effect: null,
+    eval: null,
     updatedAt: Date.now(),
   };
 }
@@ -267,6 +285,7 @@ export function normalizeLiveState(value, fallbackFen = STANDARD_FEN) {
     chat: normalizeChat(raw.chat),
     overlayHidden: Boolean(raw.overlayHidden),
     effect: normalizeEffect(raw.effect),
+    eval: normalizeEval(raw.eval),
     updatedAt: Number(raw.updatedAt) || Date.now(),
   };
 }
@@ -455,6 +474,7 @@ function sceneSnapshot(state) {
     board: state.board,
     poll: state.poll,
     chat: state.chat,
+    eval: state.eval ?? null,
   };
 }
 

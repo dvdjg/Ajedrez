@@ -198,6 +198,7 @@ export class OnlineView {
     this.micMuted = false;
     this.deafened = false;
     this.orientation = 'w';
+    this.streamVariationFen = null;
     this.lastSeat = null;
     this.lastRenderedFen = null;
     this.lastVerbose = null;
@@ -926,24 +927,35 @@ export class OnlineView {
 
   renderPosition(animate) {
     if (!this.game) return;
-    const fen = this.game.fen();
+    const actualFen = this.game.fen();
+    const variationFen = this.streamVariationFen;
+    const fen = variationFen || actualFen;
     if (this.boardRoot) this.boardRoot.setAttribute('aria-label', t('game.board'));
     this.board.setOrientation(this.orientation);
     if (this.lastRenderedFen !== fen) {
       const settings = getSettings();
-      const last = this.gameData?.lastMove;
-      const check = this.game.inCheck() ? kingSquare(this.game, this.game.turn()) : null;
+      const last = variationFen ? null : this.gameData?.lastMove;
+      const check = variationFen ? null : (this.game.inCheck() ? kingSquare(this.game, this.game.turn()) : null);
       this.board.setPosition(fen, {
-        move: animate && settings.animations ? this.lastVerbose : null,
+        move: !variationFen && animate && settings.animations ? this.lastVerbose : null,
         lastMove: last && settings.highlightLastMove ? { from: last.from, to: last.to } : null,
         check,
-        animate: animate && settings.animations,
+        animate: !variationFen && animate && settings.animations,
       });
       this.lastRenderedFen = fen;
     }
-    const canMove = this.canMove();
+    const canMove = !variationFen && this.canMove();
     this.board.setSelectableColor(canMove ? this.selfSeat() : null);
     this.board.setInteractive(canMove);
+  }
+
+  /** Muestra una variación del estudio de emisión sin modificar la partida online. */
+  setStreamVariation(preview) {
+    const fen = preview?.fen || null;
+    if (this.streamVariationFen === fen) return;
+    this.streamVariationFen = fen;
+    this.lastRenderedFen = null;
+    this.renderPosition(false);
   }
 
   renderPlayers() {
@@ -1569,6 +1581,7 @@ export class OnlineView {
     this.gameInitialized = false;
     this.lastRenderedFen = null;
     this.lastSeat = null;
+    this.streamVariationFen = null;
     this.orientation = 'w';
     this.shareLink = '';
     this.lastVerbose = null;

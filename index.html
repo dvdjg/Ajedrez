@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.1.4">
+  <meta name="ajedrez-version" content="1.2.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -140,7 +140,7 @@
           <input class="sound-volume-range" id="sound-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Volumen" data-i18n-aria="nav.soundVolume">
         </div>
       </div>
-      <button class="icon-btn" type="button" id="stream-button" aria-label="Modo emisión" data-i18n-aria="stream.openButton"><svg class="ic"><use href="#i-video"></use></svg></button>
+      <button class="icon-btn" type="button" id="stream-button" aria-label="Emitir o grabar" data-i18n-aria="stream.openButton" data-i18n-title="stream.openButton" aria-pressed="false"><svg class="ic"><use href="#i-video"></use></svg></button>
       <button class="icon-btn" type="button" id="help-button" aria-label="Ayuda" data-i18n-aria="nav.help"><svg class="ic"><use href="#i-help"></use></svg></button>
     </div>
   </header>
@@ -1069,8 +1069,6 @@
       <div id="library-list" class="library-list"></div>
     </section>
 
-    <section id="screen-stream" class="screen"></section>
-
     <section id="screen-settings" class="screen">
       <div class="screen-head">
         <button class="icon-btn" type="button" id="settings-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
@@ -1231,7 +1229,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.1.4</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.2.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

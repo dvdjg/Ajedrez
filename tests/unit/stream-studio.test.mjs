@@ -125,6 +125,18 @@ test('enlaces de escena, preferencias y estado en vivo sobreviven al viaje', () 
   assert.deepEqual(loadStreamPrefs(), { effectDuration: 'long', effectIntensity: 'strong', effectSound: false });
 });
 
+test('la evaluación Stockfish del estado se normaliza y sobrevive en escenas', () => {
+  const state = normalizeLiveState({
+    baseFen: STANDARD_FEN,
+    eval: { fen: STANDARD_FEN, scoreWhiteCp: 42.4, mateForWhite: null, depth: 15.8 },
+  });
+  assert.deepEqual(state.eval, { fen: STANDARD_FEN, scoreWhiteCp: 42.4, mateForWhite: null, depth: 15 });
+  assert.equal(normalizeLiveState({ baseFen: STANDARD_FEN, eval: { fen: 'invalido', scoreWhiteCp: 1 } }).eval, null);
+  const saved = saveScene(state, 'Con evaluación');
+  assert.equal(loadScenes().find((scene) => scene.id === saved.id).state.eval.scoreWhiteCp, 42.4);
+  deleteScene(saved.id);
+});
+
 test('votos de encuesta y creación de efectos', () => {
   let state = setPoll(createLiveState(), 'Elige', 'A\nB');
   state.poll.visible = true;

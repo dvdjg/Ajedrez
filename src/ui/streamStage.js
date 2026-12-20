@@ -10,6 +10,7 @@ import { t } from '../core/i18n/index.js';
 import { STREAM_ASPECTS, displayFen } from '../core/streamStudio.js';
 import { ChessBoard } from './board.js';
 import { clearStreamEffects, playStreamEffect } from './streamEffects.js';
+import { evalTextFromAnalysis } from './render.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const FILES = 'abcdefgh';
@@ -29,6 +30,71 @@ function gridPosition(square, orientation) {
   const rowFromTop = 8 - rank;
   if (orientation === 'b') return { col: 7 - file + 0.5, row: 7 - rowFromTop + 0.5 };
   return { col: file + 0.5, row: rowFromTop + 0.5 };
+}
+
+/** Dibuja flechas, formas y textos de pizarra en las capas indicadas (tablero activo o fuente OBS). */
+export function renderStreamAnnotations({ svg, textLayer, state }) {
+  if (!svg || !textLayer || !state) return;
+  svg.replaceChildren();
+  textLayer.replaceChildren();
+  const orientation = state.orientation === 'b' ? 'b' : 'w';
+  for (const arrow of state.arrows || []) {
+    const from = gridPosition(arrow.from, orientation);
+    const to = gridPosition(arrow.to, orientation);
+    const dx = to.col - from.col;
+    const dy = to.row - from.row;
+    const length = Math.hypot(dx, dy);
+    if (length < 0.1) continue;
+    const ux = dx / length;
+    const uy = dy / length;
+    const startX = from.col + ux * 0.24;
+    const startY = from.row + uy * 0.24;
+    const endX = to.col - ux * 0.24;
+    const endY = to.row - uy * 0.24;
+    const head = 0.26;
+    const headWidth = 0.18;
+    const baseX = endX - ux * head;
+    const baseY = endY - uy * head;
+    const line = svgEl('line', {
+      x1: startX, y1: startY, x2: baseX, y2: baseY,
+      stroke: arrow.color, 'stroke-width': arrow.width, 'stroke-linecap': 'round', opacity: arrow.opacity,
+      ...(arrow.dashed ? { 'stroke-dasharray': '0.16 0.11' } : {}),
+    });
+    const polygon = svgEl('polygon', {
+      points: `${endX},${endY} ${baseX - uy * headWidth},${baseY + ux * headWidth} ${baseX + uy * headWidth},${baseY - ux * headWidth}`,
+      fill: arrow.color, opacity: arrow.opacity,
+    });
+    svg.append(line, polygon);
+  }
+  for (const shape of state.shapes || []) {
+    const point = gridPosition(shape.square, orientation);
+    if (shape.kind === 'circle') {
+      svg.append(svgEl('circle', {
+        cx: point.col, cy: point.row, r: 0.38, fill: shape.color, 'fill-opacity': 0.12,
+        stroke: shape.color, 'stroke-width': shape.width, opacity: shape.opacity,
+      }));
+    } else if (shape.kind === 'box') {
+      svg.append(svgEl('rect', {
+        x: point.col - 0.38, y: point.row - 0.38, width: 0.76, height: 0.76, rx: 0.08,
+        fill: shape.color, 'fill-opacity': 0.1, stroke: shape.color, 'stroke-width': shape.width, opacity: shape.opacity,
+      }));
+    } else if (shape.kind === 'line') {
+      const to = gridPosition(shape.to, orientation);
+      svg.append(svgEl('line', {
+        x1: point.col, y1: point.row, x2: to.col, y2: to.row, stroke: shape.color,
+        'stroke-width': shape.width, 'stroke-linecap': 'round', 'stroke-dasharray': '0.16 0.12', opacity: shape.opacity,
+      }));
+    } else if (shape.kind === 'text') {
+      const label = document.createElement('span');
+      label.className = 'stream-text-mark';
+      label.textContent = shape.text;
+      label.style.left = `${(point.col / 8) * 100}%`;
+      label.style.top = `${(point.row / 8) * 100}%`;
+      label.style.color = shape.color;
+      label.style.opacity = String(shape.opacity);
+      textLayer.append(label);
+    }
+  }
 }
 
 /** Escenario visual reutilizable: tablero no interactivo + capas de pizarra, marca, encuesta y chat. */
@@ -51,6 +117,7 @@ export class StreamStage {
       <div class="stream-lower-third" hidden><strong></strong></div>
       <div class="stream-poll" hidden></div>
       <div class="stream-chat" hidden></div>
+      <div class="stream-eval" hidden><span>Stockfish</span><strong></strong><small></small></div>
       <div class="stream-waiting" hidden></div>
     `;
     container.append(this.root);
@@ -61,6 +128,9 @@ export class StreamStage {
     this.captionEl = this.root.querySelector('.stream-lower-third');
     this.pollEl = this.root.querySelector('.stream-poll');
     this.chatEl = this.root.querySelector('.stream-chat');
+    this.evalEl = this.root.querySelector('.stream-eval');
+    this.evalScore = this.evalEl?.querySelector('strong');
+    this.evalDepthEl = this.evalEl?.querySelector('small');
     this.waitingEl = this.root.querySelector('.stream-waiting');
     const boardHost = this.root.querySelector('.stream-board');
     const initial = state || {};
@@ -119,8 +189,20 @@ export class StreamStage {
     this.root.classList.toggle('is-overlay-hidden', Boolean(state.overlayHidden));
     this.renderBrand(state);
     this.renderPoll(state.poll);
+    this.renderEval(state.eval);
     this.updateChatVisibility();
     this.renderAnnotations(state);
+  }
+
+  renderEval(evaluation) {
+    if (!this.evalEl) return;
+    if (!evaluation) {
+      this.evalEl.hidden = true;
+      return;
+    }
+    this.evalEl.hidden = false;
+    this.evalScore.textContent = evalTextFromAnalysis(evaluation);
+    this.evalDepthEl.textContent = evaluation.depth ? `d${evaluation.depth}` : '';
   }
 
   renderBrand(state) {
@@ -176,94 +258,7 @@ export class StreamStage {
   }
 
   renderAnnotations(state) {
-    this.svg.replaceChildren();
-    this.textLayer.replaceChildren();
-    const orientation = state.orientation === 'b' ? 'b' : 'w';
-    for (const arrow of state.arrows || []) {
-      const from = gridPosition(arrow.from, orientation);
-      const to = gridPosition(arrow.to, orientation);
-      const dx = to.col - from.col;
-      const dy = to.row - from.row;
-      const length = Math.hypot(dx, dy);
-      if (length < 0.1) continue;
-      const ux = dx / length;
-      const uy = dy / length;
-      const startX = from.col + ux * 0.24;
-      const startY = from.row + uy * 0.24;
-      const endX = to.col - ux * 0.24;
-      const endY = to.row - uy * 0.24;
-      const head = 0.26;
-      const headWidth = 0.18;
-      const baseX = endX - ux * head;
-      const baseY = endY - uy * head;
-      const line = svgEl('line', {
-        x1: startX,
-        y1: startY,
-        x2: baseX,
-        y2: baseY,
-        stroke: arrow.color,
-        'stroke-width': arrow.width,
-        'stroke-linecap': 'round',
-        opacity: arrow.opacity,
-        ...(arrow.dashed ? { 'stroke-dasharray': '0.16 0.11' } : {}),
-      });
-      const polygon = svgEl('polygon', {
-        points: `${endX},${endY} ${baseX - uy * headWidth},${baseY + ux * headWidth} ${baseX + uy * headWidth},${baseY - ux * headWidth}`,
-        fill: arrow.color,
-        opacity: arrow.opacity,
-      });
-      this.svg.append(line, polygon);
-    }
-    for (const shape of state.shapes || []) {
-      const point = gridPosition(shape.square, orientation);
-      if (shape.kind === 'circle') {
-        this.svg.append(svgEl('circle', {
-          cx: point.col,
-          cy: point.row,
-          r: 0.38,
-          fill: shape.color,
-          'fill-opacity': 0.12,
-          stroke: shape.color,
-          'stroke-width': shape.width,
-          opacity: shape.opacity,
-        }));
-      } else if (shape.kind === 'box') {
-        this.svg.append(svgEl('rect', {
-          x: point.col - 0.38,
-          y: point.row - 0.38,
-          width: 0.76,
-          height: 0.76,
-          rx: 0.08,
-          fill: shape.color,
-          'fill-opacity': 0.1,
-          stroke: shape.color,
-          'stroke-width': shape.width,
-          opacity: shape.opacity,
-        }));
-      } else if (shape.kind === 'line') {
-        const to = gridPosition(shape.to, orientation);
-        this.svg.append(svgEl('line', {
-          x1: point.col,
-          y1: point.row,
-          x2: to.col,
-          y2: to.row,
-          stroke: shape.color,
-          'stroke-width': shape.width,
-          'stroke-linecap': 'round',
-          'stroke-dasharray': '0.16 0.12',
-          opacity: shape.opacity,
-        }));
-      } else if (shape.kind === 'text') {
-        const label = document.createElement('span');
-        label.className = 'stream-text-mark';
-        label.textContent = shape.text;
-        label.style.left = `${(point.col / 8) * 100}%`;
-        label.style.top = `${(point.row / 8) * 100}%`;
-        label.style.color = shape.color;
-        label.style.opacity = String(shape.opacity);
-        this.textLayer.append(label);
-      }
-    }
+    renderStreamAnnotations({ svg: this.svg, textLayer: this.textLayer, state });
   }
 
   /** Reproduce un efecto de directo en la capa del tablero. */

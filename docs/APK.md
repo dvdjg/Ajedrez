@@ -36,7 +36,7 @@ Debe regenerarse cuando se añadan archivos a `src/`, `assets/`, `vendor/stockfi
 - **Lite**: sin modelos Piper ni runtime de voz. Usa las voces del sistema. Es la variante que se publica en `/downloads/ajedrez.apk` del Worker y ocupa unos 8,6 MB.
 - **Full**: incluye las dos voces Piper y el runtime. Ronda los 157 MB; sirve para tener voz neuronal completamente offline. No se publica en Workers Assets porque supera el límite de 25 MiB por archivo; se distribuye como artefacto de GitHub Actions o release.
 
-La versión publicada 1.1.4 usa `versionCode 4` y `versionName 1.1.4`; el APK lite actualizado ocupa unos 8,6 MiB (8,98 MB) e incluye el Modo emisión, el selector de tamaño de letra y el idioma portugués (Brasil). El APK lite conserva el juego completo, Stockfish, tutor, análisis, PWA embebida y conexión online opcional. El campo `ajedrez-hub-url` se inyecta en el build con `AJEDREZ_HUB_URL`; si queda vacío, la pantalla online intenta el mismo origen y fallará en el APK. La app sigue siendo jugable offline aunque no haya hub.
+La versión publicada 1.2.0 usa `versionCode 5` y `versionName 1.2.0`; el APK lite actualizado ocupa unos 8,6 MiB (8,99 MB) e incluye el estudio de emisión integrado (pizarra y variaciones sobre la partida o repetición, evaluación Stockfish y fuente OBS), la importación de PGN desde URL, el selector de tamaño de letra y el idioma portugués (Brasil). El APK lite conserva el juego completo, Stockfish, tutor, análisis, PWA embebida y conexión online opcional. El campo `ajedrez-hub-url` se inyecta en el build con `AJEDREZ_HUB_URL`; si queda vacío, la pantalla online intenta el mismo origen y fallará en el APK. La app sigue siendo jugable offline aunque no haya hub.
 
 ### Requisitos
 
@@ -126,7 +126,7 @@ Alternativas:
 
 ## Detección de actualizaciones
 
-`version.json` contiene la versión publicada (actualmente `1.1.4`) y el HTML lleva la misma versión en `<meta name="ajedrez-version">`. Al arrancar, cada 30 minutos y al volver a la pestaña, la app consulta `version.json` con `cache: no-store`; si difiere, muestra un diálogo con **Más tarde** y **Actualizar ahora**. Al aceptar, pide al service worker una actualización y recarga. La comprobación se puede desactivar en Ajustes → Acerca de → **Buscar actualizaciones** (ajuste `checkUpdates`). Para publicar una versión nueva hay que actualizar `version.json`, la meta del HTML y la versión del paquete; el workflow de Android usa el tag `v*` para publicar los APK.
+`version.json` contiene la versión publicada (actualmente `1.2.0`) y el HTML lleva la misma versión en `<meta name="ajedrez-version">`. Al arrancar, cada 30 minutos y al volver a la pestaña, la app consulta `version.json` con `cache: no-store`; si difiere, muestra un diálogo con **Más tarde** y **Actualizar ahora**. Al aceptar, pide al service worker una actualización y recarga. La comprobación se puede desactivar en Ajustes → Acerca de → **Buscar actualizaciones** (ajuste `checkUpdates`). Para publicar una versión nueva hay que actualizar `version.json`, la meta del HTML y la versión del paquete; el workflow de Android usa el tag `v*` para publicar los APK.
 
 Esta detección es para la PWA/web. Un APK instalado no se actualiza solo: hay que descargar el APK de la nueva Release e instalarlo.
 
