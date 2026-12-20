@@ -221,7 +221,7 @@ test('actualización automática al arrancar cuando version.json publica una ver
   await expect(modal).toBeVisible();
   await expect(modal).toContainText('Nueva versión disponible');
   await expect(modal).toContainText('9.9.9');
-  await expect(modal).toContainText('1.2.2');
+  await expect(modal).toContainText('1.2.3');
 });
 
 test('una partida sin título propio no muestra insignia ni título inventado', async ({ page }) => {
@@ -258,6 +258,29 @@ test('volumen del narrador: slider en Ajustes, aplicado a la voz y persistente',
   await expect(page.locator('#settings-speech-volume-value')).toHaveText('40%');
   expect(await page.evaluate(() => window.ajedrezApp.speech.volume)).toBeCloseTo(0.4, 5);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.settings.v1')).speechVolume)).toBeCloseTo(0.4, 5);
+  const piperGain = await page.evaluate(async () => {
+    const piper = window.ajedrezApp.speech.piper;
+    const previousContext = piper.audioContext;
+    piper.audioContext = {
+      state: 'running',
+      destination: {},
+      resume: async () => {},
+      decodeAudioData: async () => ({}),
+      createBufferSource: () => ({ connect() {}, start() {}, stop() {} }),
+      createGain: () => ({ gain: { value: 1 }, connect() {} }),
+      createAnalyser: () => ({ fftSize: 0, connect() {}, getByteTimeDomainData() {} }),
+    };
+    await piper.play(new ArrayBuffer(8), 0.4);
+    const initial = piper.gainNode?.gain.value;
+    piper.setVolume(0.1);
+    const live = piper.gainNode?.gain.value;
+    piper.finishSpeaking();
+    piper.source = null;
+    piper.analyser = null;
+    piper.audioContext = previousContext;
+    return { initial, live };
+  });
+  expect(piperGain).toEqual({ initial: 0.4, live: 0.1 });
   await page.reload();
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
   await page.locator('[data-nav="settings"]').first().click();

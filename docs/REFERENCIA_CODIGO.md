@@ -385,7 +385,7 @@ Funciones de render compartidas; no mantienen estado.
 
 ### `src/ui/piper.js`
 
-- `PIPER_VOICES`: catálogo de voces Piper (español/inglés). `PiperProvider` aplica `this.volume` o `options.volume` mediante un nodo `GainNode` entre la fuente y el analizador; el volumen 0 silencia sin detener la locución ni el avatar.
+- `PIPER_VOICES`: catálogo de voces Piper (español/inglés). `PiperProvider` aplica `this.volume` o `options.volume` mediante un nodo `GainNode` entre la fuente y el analizador; `setVolume` actualiza también el `gainNode` de una locución Piper ya en curso, y el volumen 0 silencia sin detener la locución ni el avatar.
 - `PiperProvider`: worker Piper, carga de ONNX, progreso y reproducción WAV; campos `supported`, `bundled` (meta `ajedrez-piper-bundled`), `worker`, `pending`, `counter`, `latestId`, `loaded`, `loading`, `onStatus`, `audioContext`, `source`, `voiceBase` (meta `ajedrez-piper-voice-base`); métodos `getVoices`, `hasVoiceForLanguage`, `isLoaded`, `voiceAssetUrls`, `hasRemoteBase`, `isVoiceCached`, `downloadVoice`, `ensureWorker`, `unlockAudio`, `speak`, `preload`, `handleMessage`, `emitStatus`, `play`, `cancel`, `voiceForLanguage`. `downloadVoice` guarda `.onnx` y `.onnx.json` en Cache Storage (`ajedrez-piper-voices-v1`).
 - Requiere `vendor/piper` y `assets/piper`; en el build Cloudflare se excluyen.
 

@@ -32,6 +32,7 @@ export class PiperProvider {
     this.audioContext = null;
     this.source = null;
     this.analyser = null;
+    this.gainNode = null;
     this.amplitudeFrame = null;
     this.ended = true;
     this.onStart = null;
@@ -51,6 +52,10 @@ export class PiperProvider {
   setVolume(value) {
     const number = Number(value);
     this.volume = Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : 1;
+    // Si una locución Piper ya está sonando, aplica el nuevo volumen al instante.
+    if (this.gainNode?.gain) {
+      try { this.gainNode.gain.value = this.volume; } catch {}
+    }
   }
 
   hasVoiceForLanguage(language) {
@@ -266,6 +271,7 @@ export class PiperProvider {
     const gain = this.audioContext.createGain();
     const level = Number(volume);
     gain.gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1;
+    this.gainNode = gain;
     source.connect(gain);
     gain.connect(analyser);
     analyser.connect(this.audioContext.destination);
@@ -297,6 +303,7 @@ export class PiperProvider {
     if (this.amplitudeFrame) cancelAnimationFrame(this.amplitudeFrame);
     this.amplitudeFrame = null;
     this.analyser = null;
+    this.gainNode = null;
     this.onAmplitude?.(0);
     this.onEnd?.();
   }

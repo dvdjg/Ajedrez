@@ -17,7 +17,7 @@ test('ayuda ofrece enviar sugerencia con nick y ver la respuesta en Mis mensajes
             category: 'suggestion',
             message: 'Estaría bien poder ordenar los torneos.',
             page: 'home',
-            version: '1.2.2',
+            version: '1.2.3',
             language: 'es',
             status: 'answered',
             adminReply: 'Gracias, lo tendré en cuenta para la próxima versión.',
@@ -52,7 +52,7 @@ test('ayuda ofrece enviar sugerencia con nick y ver la respuesta en Mis mensajes
   expect(posts[0].nickname).toBe('Lucía');
   expect(posts[0].category).toBe('bug');
   expect(posts[0].message).toBe('Estaría bien poder ordenar los torneos.');
-  expect(posts[0].version).toBe('1.2.2');
+  expect(posts[0].version).toBe('1.2.3');
   expect(posts[0].page).toBe('home');
   expect(posts[0].website).toBe('');
   expect(authHeaders[0]).toMatch(/^Bearer [a-f0-9]{48}$/);
