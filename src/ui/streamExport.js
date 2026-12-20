@@ -64,37 +64,54 @@ function parsePieces(fen) {
   return pieces;
 }
 
-function arrowGeometry(from, to, orientation, cell) {
-  const a = visualCell(from, orientation);
-  const b = visualCell(to, orientation);
-  const x1 = (a.col + 0.5) * cell;
-  const y1 = (a.row + 0.5) * cell;
-  const x2 = (b.col + 0.5) * cell;
-  const y2 = (b.row + 0.5) * cell;
-  const dx = x2 - x1;
-  const dy = y2 - y1;
+function screenPoint(x, y, orientation, cell) {
+  const px = orientation === 'b' ? 8 - Number(x) : Number(x);
+  const py = orientation === 'b' ? 8 - Number(y) : Number(y);
+  return { x: px * cell, y: py * cell };
+}
+
+function itemScreenPoint(item, fallbackSquare, orientation, cell, xKey = 'x1', yKey = 'y1') {
+  if (Number.isFinite(Number(item?.[xKey])) && Number.isFinite(Number(item?.[yKey]))) {
+    return screenPoint(item[xKey], item[yKey], orientation, cell);
+  }
+  const point = visualCell(fallbackSquare, orientation);
+  return { x: (point.col + 0.5) * cell, y: (point.row + 0.5) * cell };
+}
+
+function arrowGeometry(from, to, cell) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
   const length = Math.hypot(dx, dy);
-  if (length < 1) return null;
+  if (length < cell * 0.1) return null;
   const ux = dx / length;
   const uy = dy / length;
+  const margin = Math.min(cell * 0.24, length * 0.18);
+  const head = Math.min(cell * 0.26, length * 0.35);
+  const headWidth = Math.min(cell * 0.18, head * 0.7);
+  const endX = to.x - ux * margin;
+  const endY = to.y - uy * margin;
+  const baseX = endX - ux * head;
+  const baseY = endY - uy * head;
   return {
-    startX: x1 + ux * cell * 0.24,
-    startY: y1 + uy * cell * 0.24,
-    endX: x2 - ux * cell * 0.24,
-    endY: y2 - uy * cell * 0.24,
-    baseX: x2 - ux * cell * 0.24 - ux * cell * 0.26,
-    baseY: y2 - uy * cell * 0.24 - uy * cell * 0.26,
-    leftX: x2 - ux * cell * 0.24 - ux * cell * 0.26 - uy * cell * 0.18,
-    leftY: y2 - uy * cell * 0.24 - uy * cell * 0.26 + ux * cell * 0.18,
-    rightX: x2 - ux * cell * 0.24 - ux * cell * 0.26 + uy * cell * 0.18,
-    rightY: y2 - uy * cell * 0.24 - uy * cell * 0.26 - ux * cell * 0.18,
+    startX: from.x + ux * margin,
+    startY: from.y + uy * margin,
+    endX,
+    endY,
+    baseX,
+    baseY,
+    leftX: baseX - uy * headWidth,
+    leftY: baseY + ux * headWidth,
+    rightX: baseX + uy * headWidth,
+    rightY: baseY - ux * headWidth,
     ux,
     uy,
   };
 }
 
 function drawArrow(ctx, arrow, orientation, cell) {
-  const geo = arrowGeometry(arrow.from, arrow.to, orientation, cell);
+  const from = itemScreenPoint(arrow, arrow.from, orientation, cell);
+  const to = itemScreenPoint(arrow, arrow.to, orientation, cell, 'x2', 'y2');
+  const geo = arrowGeometry(from, to, cell);
   if (!geo) return;
   ctx.save();
   ctx.globalAlpha = arrow.opacity ?? 0.68;
@@ -121,37 +138,58 @@ function drawShapes(ctx, state, cell) {
   const orientation = state.orientation === 'b' ? 'b' : 'w';
   for (const arrow of state.arrows ?? []) drawArrow(ctx, arrow, orientation, cell);
   for (const shape of state.shapes ?? []) {
-    const point = visualCell(shape.square, orientation);
-    const cx = (point.col + 0.5) * cell;
-    const cy = (point.row + 0.5) * cell;
     ctx.save();
     ctx.globalAlpha = shape.opacity ?? 0.82;
     ctx.strokeStyle = shape.color;
     ctx.fillStyle = shape.color;
     ctx.lineWidth = Math.max(2, (shape.width ?? 0.065) * cell);
     if (shape.kind === 'circle') {
+      const a = itemScreenPoint(shape, shape.square, orientation, cell);
+      const b = itemScreenPoint(shape, shape.square, orientation, cell, 'x2', 'y2');
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const rx = Math.abs(b.x - a.x) / 2;
+      const ry = Math.abs(b.y - a.y) / 2;
+      if (rx < 1 || ry < 1) { ctx.restore(); continue; }
       ctx.beginPath();
-      ctx.arc(cx, cy, cell * 0.38, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
       ctx.fillStyle = `${shape.color}22`;
       ctx.fill();
       ctx.stroke();
     } else if (shape.kind === 'box') {
-      const size = cell * 0.76;
-      const radius = cell * 0.08;
+      const a = itemScreenPoint(shape, shape.square, orientation, cell);
+      const b = itemScreenPoint(shape, shape.square, orientation, cell, 'x2', 'y2');
+      const x = Math.min(a.x, b.x);
+      const y = Math.min(a.y, b.y);
+      const width = Math.abs(b.x - a.x);
+      const height = Math.abs(b.y - a.y);
+      if (width < 1 || height < 1) { ctx.restore(); continue; }
+      const radius = Math.min(cell * 0.08, Math.min(width, height) * 0.18);
       ctx.beginPath();
-      ctx.roundRect(cx - size / 2, cy - size / 2, size, size, radius);
+      ctx.roundRect(x, y, width, height, radius);
       ctx.fillStyle = `${shape.color}1f`;
       ctx.fill();
       ctx.stroke();
     } else if (shape.kind === 'line') {
-      const to = visualCell(shape.to, orientation);
+      const a = itemScreenPoint(shape, shape.square, orientation, cell);
+      const b = itemScreenPoint(shape, shape.to, orientation, cell, 'x2', 'y2');
       ctx.setLineDash([cell * 0.16, cell * 0.12]);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo((to.col + 0.5) * cell, (to.row + 0.5) * cell);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    } else if (shape.kind === 'stroke') {
+      const points = (shape.points ?? []).map((point) => screenPoint(point.x, point.y, orientation, cell));
+      if (points.length < 2) { ctx.restore(); continue; }
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let index = 1; index < points.length; index += 1) ctx.lineTo(points[index].x, points[index].y);
       ctx.stroke();
     } else if (shape.kind === 'text') {
+      const center = itemScreenPoint(shape, shape.square, orientation, cell);
       ctx.font = `700 ${Math.round(cell * 0.17)}px Inter, "Segoe UI", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -159,8 +197,8 @@ function drawShapes(ctx, state, cell) {
       const metrics = ctx.measureText(text);
       const width = Math.min(cell * 2.2, metrics.width + cell * 0.24);
       const height = cell * 0.36;
-      const left = Math.min(cell * 7.92 - width, Math.max(cell * 0.08, cx - width / 2));
-      const top = Math.min(cell * 7.92 - height, Math.max(cell * 0.08, cy - height / 2));
+      const left = Math.min(cell * 7.92 - width, Math.max(cell * 0.08, center.x - width / 2));
+      const top = Math.min(cell * 7.92 - height, Math.max(cell * 0.08, center.y - height / 2));
       ctx.fillStyle = 'rgba(10, 16, 12, 0.78)';
       ctx.beginPath();
       ctx.roundRect(left, top, width, height, cell * 0.08);

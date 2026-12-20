@@ -43,7 +43,7 @@ test('flags de chess.js como string no rompen la narración (jaque mate final)',
 
 test('el narrador no lee las aclaraciones entre paréntesis', () => {
   const spoken = normalizeSpeechText('Avanza el caballo a d7. Más sólida era dxe4 capturando el peón de e4 (+0,5).');
-  assert.equal(spoken, 'Avanza el caballo a, d7. Más sólida era dxe4 capturando el peón de, e4.');
+  assert.equal(spoken, 'Avanza el caballo a d7. Más sólida era dxe4 capturando el peón de, e4.');
   assert.equal(normalizeSpeechText('Jugada sólida (mejor que la anterior) y activa.'), 'Jugada sólida y activa.');
 });
 
@@ -71,10 +71,12 @@ test('el narrador anuncia el ritmo de juego al iniciar la partida', () => {
   assert.match(intro, /Voy a ser tu tutor/);
 });
 
-test('el narrador hace una pausa antes de nombrar una casilla para no unir preposición y casilla', () => {
+test('el narrador solo pausa ante una casilla si la letra anterior coincide con la de la casilla', () => {
   assert.equal(normalizeSpeechText('El peón de e4 es pasado.'), 'El peón de, e4 es pasado.');
-  assert.equal(normalizeSpeechText('Desarrolla el caballo a d7 y captura dxe4.'), 'Desarrolla el caballo a, d7 y captura dxe4.');
-  assert.equal(normalizeSpeechText('Casilla e4, peón de e4.'), 'Casilla, e4, peón de, e4.');
+  assert.equal(normalizeSpeechText('Lleva el peón a a4.'), 'Lleva el peón a, a4.');
+  assert.equal(normalizeSpeechText('Lleva el peón a e4.'), 'Lleva el peón a e4.');
+  assert.equal(normalizeSpeechText('Desarrolla el caballo a d7 y captura dxe4.'), 'Desarrolla el caballo a d7 y captura dxe4.');
+  assert.equal(normalizeSpeechText('Casilla e4, peón de e4.'), 'Casilla e4, peón de, e4.');
 });
 
 test('el narrador presenta tipo de partida, modalidad, color, rival, nivel y ritmo al iniciar', () => {

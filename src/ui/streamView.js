@@ -30,7 +30,7 @@ import {
   displayFen,
   effectDefinition,
   encodeSceneParam,
-  eraseAnnotationsAt,
+  eraseAnnotationsAtPoint,
   loadLiveState,
   loadScenes,
   loadStreamPrefs,
@@ -52,10 +52,16 @@ import { evalTextFromAnalysis } from './render.js';
 import { exportScenePng, exportSceneWebM } from './streamExport.js';
 
 const WIDTHS = { thin: 0.06, medium: 0.095, thick: 0.14 };
-const DRAW_TOOLS = ['arrow', 'line', 'circle', 'box', 'text', 'eraser', 'ghost'];
+const DRAW_TOOLS = ['arrow', 'line', 'circle', 'box', 'pen', 'text', 'eraser', 'ghost'];
 
 function e(key) {
   return escapeHtml(t(key));
+}
+
+function pointSquare(point) {
+  const x = Math.min(7.999, Math.max(0, Number(point?.x) || 0));
+  const y = Math.min(7.999, Math.max(0, Number(point?.y) || 0));
+  return `${'abcdefgh'[Math.floor(x)]}${8 - Math.floor(y)}`;
 }
 
 /** Controlador del estudio de emisión superpuesto a la partida o repetición activa. */
@@ -73,6 +79,8 @@ export class StreamView {
     this.overlay = null;
     this.source = null;
     this.tool = 'hand';
+    this.pendingEffect = null;
+    this.drag = null;
     this.color = STREAM_COLORS[0];
     this.width = 'medium';
     this.pendingSquare = null;
@@ -112,6 +120,8 @@ export class StreamView {
     this.room = loadStreamRoom();
     this.scenes = loadScenes();
     this.tool = 'hand';
+    this.pendingEffect = null;
+    this.drag = null;
     this.pendingSquare = null;
     this.ghostSelected = null;
     this.history = [];
@@ -153,6 +163,8 @@ export class StreamView {
   closePalette() {
     if (!this.active) return;
     this.active = false;
+    this.drag = null;
+    this.pendingEffect = null;
     window.clearInterval(this.timer);
     this.timer = null;
     this.evalSeq += 1;
@@ -257,6 +269,8 @@ export class StreamView {
     const baseChanged = source.baseFen !== this.state.baseFen;
     const orientation = source.orientation;
     if (baseChanged) {
+      this.cancelDrag(false);
+      this.pendingEffect = null;
       this.marksByFen.set(this.state.baseFen, {
         arrows: this.state.arrows.map((item) => ({ ...item })),
         shapes: this.state.shapes.map((item) => ({ ...item })),
@@ -300,8 +314,21 @@ export class StreamView {
   attachOverlay(boardRoot) {
     this.overlay?.destroy();
     this.overlay = new StreamBoardOverlay(boardRoot);
-    this.overlay.hit.addEventListener('click', (event) => this.handleOverlayClick(event), { signal: this.paletteAbort.signal });
-    this.overlay.setState(this.state, { drawing: this.tool !== 'hand' });
+    const signal = this.paletteAbort.signal;
+    const hit = this.overlay.hit;
+    hit.addEventListener('pointerdown', (event) => this.handleOverlayPointerDown(event), { signal });
+    hit.addEventListener('pointermove', (event) => this.handleOverlayPointerMove(event), { signal });
+    hit.addEventListener('pointerup', (event) => this.handleOverlayPointerUp(event), { signal });
+    hit.addEventListener('pointercancel', () => this.cancelDrag(), { signal });
+    this.overlay.setState(this.state, { drawing: this.overlayDrawing() });
+  }
+
+  overlayDrawing() {
+    return this.tool !== 'hand' || Boolean(this.pendingEffect);
+  }
+
+  syncOverlayInteraction() {
+    this.overlay?.setDrawing(this.overlayDrawing());
   }
 
   syncBoardAppearance(state) {
@@ -326,6 +353,7 @@ export class StreamView {
       ['line', 'stream.toolLine', 'L'],
       ['circle', 'stream.toolCircle', 'C'],
       ['box', 'stream.toolBox', 'B'],
+      ['pen', 'stream.toolPen', 'P'],
       ['text', 'stream.toolText', 'T'],
       ['eraser', 'stream.toolEraser', 'E'],
       ['ghost', 'stream.toolGhost', 'G'],
@@ -553,7 +581,7 @@ export class StreamView {
     const tool = target.dataset.streamTool;
     if (tool) { this.setTool(tool); return; }
     const effect = target.dataset.streamEffect;
-    if (effect) { this.triggerEffect(effect); return; }
+    if (effect) { this.armEffect(effect); return; }
     const color = target.dataset.streamColor;
     if (color) { this.color = color; this.renderStateUi(); return; }
     const vote = target.dataset.pollVote;
@@ -676,7 +704,7 @@ export class StreamView {
 
   afterStateChange(evaluate = true) {
     if (!this.active) return;
-    this.overlay?.setState(this.state, { drawing: this.tool !== 'hand' });
+    this.overlay?.setState(this.state, { drawing: this.overlayDrawing() });
     this.applySourceVariation();
     this.renderStateUi();
     if (evaluate) this.scheduleEvaluation(displayFen(this.state));
@@ -689,6 +717,11 @@ export class StreamView {
     });
     this.palette.querySelectorAll('[data-stream-color]').forEach((button) => {
       button.classList.toggle('is-active', button.dataset.streamColor === this.color);
+    });
+    this.palette.querySelectorAll('[data-stream-effect]').forEach((button) => {
+      const active = button.dataset.streamEffect === this.pendingEffect;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
     });
     const width = this.palette.querySelector('#stream-width');
     if (width && width.value !== this.width) width.value = this.width;
@@ -865,12 +898,29 @@ export class StreamView {
 
   setTool(tool) {
     if (tool !== 'hand' && !DRAW_TOOLS.includes(tool)) return;
+    this.cancelDrag(false);
+    this.pendingEffect = null;
     this.tool = tool;
     this.pendingSquare = null;
     this.ghostSelected = null;
     this.clearPendingHighlight();
     this.source?.board?.clearSelection?.();
-    this.overlay?.setDrawing(tool !== 'hand');
+    this.syncOverlayInteraction();
+    this.renderStateUi();
+  }
+
+  armEffect(type) {
+    if (!effectDefinition(type)) return;
+    this.cancelDrag(false);
+    this.pendingEffect = this.pendingEffect === type ? null : type;
+    if (this.pendingEffect) {
+      this.tool = 'hand';
+      this.pendingSquare = null;
+      this.ghostSelected = null;
+      this.clearPendingHighlight();
+      this.source?.board?.clearSelection?.();
+    }
+    this.syncOverlayInteraction();
     this.renderStateUi();
   }
 
@@ -887,80 +937,225 @@ export class StreamView {
     if (el) el.classList.add('stream-pending-source');
   }
 
-  squareFromPointer(event) {
-    const rect = this.overlay.hit.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    const x = Math.max(0, Math.min(0.9999, (event.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(0.9999, (event.clientY - rect.top) / rect.height));
-    const col = Math.floor(x * 8);
-    const row = Math.floor(y * 8);
+  /** Punto libre en coordenadas 0..8 orientadas como el tablero blanco. */
+  pointFromPointer(event) {
+    const rect = this.overlay?.hit.getBoundingClientRect();
+    if (!rect?.width || !rect?.height) return null;
+    const sx = Math.max(0, Math.min(0.9999, (event.clientX - rect.left) / rect.width)) * 8;
+    const sy = Math.max(0, Math.min(0.9999, (event.clientY - rect.top) / rect.height)) * 8;
     const orientation = this.source?.board?.orientation === 'b' ? 'b' : 'w';
-    const file = orientation === 'b' ? 7 - col : col;
-    const rank = orientation === 'b' ? row + 1 : 8 - row;
-    return `${'abcdefgh'[file]}${rank}`;
+    return orientation === 'b' ? { x: 8 - sx, y: 8 - sy } : { x: sx, y: sy };
   }
 
-  handleOverlayClick(event) {
-    if (!this.active || this.tool === 'hand') return;
-    const square = this.squareFromPointer(event);
-    if (!square) return;
+  updateTargetFromPoint(point) {
+    const square = pointSquare(point);
+    if (square === this.targetSquare) return;
     this.targetSquare = square;
-    this.renderStateUi();
-    if (this.tool === 'arrow' || this.tool === 'line') {
-      if (!this.pendingSquare) {
-        this.highlightPending(square);
-        return;
-      }
-      if (this.pendingSquare === square) {
-        this.clearPendingHighlight();
-        return;
-      }
-      const from = this.pendingSquare;
-      this.clearPendingHighlight();
-      this.pushHistory();
-      const payload = {
-        from,
-        to: square,
-        color: this.color,
-        opacity: this.tool === 'arrow' ? 0.68 : 0.72,
-        width: this.tool === 'arrow'
-          ? (WIDTHS[this.width] ?? 0.095)
-          : Math.min(0.1, WIDTHS[this.width] ?? 0.08),
-      };
-      this.updateState(this.tool === 'arrow'
-        ? addArrow(this.state, payload)
-        : addShape(this.state, { ...payload, kind: 'line' }), { evaluate: false });
+    if (this.targetLabel) this.targetLabel.textContent = t('stream.targetSquare', { square });
+  }
+
+  handleOverlayPointerDown(event) {
+    if (!this.active) return;
+    if (typeof event.button === 'number' && event.button !== 0) return;
+    const point = this.pointFromPointer(event);
+    if (!point) return;
+    this.updateTargetFromPoint(point);
+    if (this.pendingEffect) {
+      event.preventDefault();
+      const type = this.pendingEffect;
+      this.pendingEffect = null;
+      this.cancelDrag(false);
+      this.triggerEffect(type, { square: this.targetSquare });
       return;
     }
-    if (this.tool === 'circle' || this.tool === 'box') {
-      this.pushHistory();
-      this.updateState(addShape(this.state, {
-        kind: this.tool,
-        square,
-        color: this.color,
-        width: Math.max(0.05, (WIDTHS[this.width] ?? 0.085) * 0.9),
-        opacity: 0.82,
-      }), { evaluate: false });
+    if (this.tool === 'hand') return;
+    event.preventDefault();
+    if (this.tool === 'ghost') {
+      this.handleGhostSquare(this.targetSquare);
       return;
     }
     if (this.tool === 'text') {
-      const input = this.palette.querySelector('#stream-text-value');
-      const text = input.value.trim().slice(0, 60) || t('stream.defaultText');
-      this.pushHistory();
-      this.updateState(addShape(this.state, {
-        kind: 'text', square, text, color: this.color, opacity: 0.95,
-      }), { evaluate: false });
+      this.placeText(point);
       return;
     }
     if (this.tool === 'eraser') {
-      const next = eraseAnnotationsAt(this.state, square);
-      if (next !== this.state) {
-        this.pushHistory();
-        this.updateState(next, { evaluate: false });
-      }
+      this.startErase(point, event);
       return;
     }
-    if (this.tool === 'ghost') this.handleGhostSquare(square);
+    if (['arrow', 'line', 'circle', 'box', 'pen'].includes(this.tool)) {
+      this.startDrag(point, event);
+    }
+  }
+
+  startDrag(point, event) {
+    this.cancelDrag(false);
+    this.drag = {
+      type: this.tool,
+      pointerId: event.pointerId,
+      start: { ...point },
+      current: { ...point },
+      points: [{ ...point }],
+      erased: false,
+    };
+    try { this.overlay.hit.setPointerCapture(event.pointerId); } catch {}
+  }
+
+  startErase(point, event) {
+    this.cancelDrag(false);
+    this.drag = {
+      type: 'eraser',
+      pointerId: event.pointerId,
+      start: { ...point },
+      current: { ...point },
+      points: [],
+      erased: false,
+    };
+    try { this.overlay.hit.setPointerCapture(event.pointerId); } catch {}
+    this.eraseDragPoint(point);
+  }
+
+  eraseDragPoint(point) {
+    if (!this.drag) return;
+    const next = eraseAnnotationsAtPoint(this.state, point);
+    if (next === this.state) return;
+    if (!this.drag.erased) {
+      this.pushHistory();
+      this.drag.erased = true;
+    }
+    this.updateState(next, { evaluate: false });
+  }
+
+  handleOverlayPointerMove(event) {
+    if (!this.active || !this.drag) return;
+    const point = this.pointFromPointer(event);
+    if (!point) return;
+    event.preventDefault();
+    this.updateTargetFromPoint(point);
+    this.drag.current = point;
+    if (this.drag.type === 'eraser') {
+      this.eraseDragPoint(point);
+      return;
+    }
+    if (this.drag.type === 'pen') {
+      const points = this.drag.points;
+      const last = points[points.length - 1];
+      if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= 0.035) {
+        points.push({ ...point });
+        if (points.length > 320) points.shift();
+      }
+    }
+    this.renderDragPreview();
+  }
+
+  handleOverlayPointerUp(event) {
+    if (!this.drag) return;
+    const drag = this.drag;
+    const point = this.pointFromPointer(event);
+    if (point) {
+      drag.current = point;
+      if (drag.type === 'pen') {
+        const last = drag.points[drag.points.length - 1];
+        if (!last || Math.hypot(point.x - last.x, point.y - last.y) >= 0.015) drag.points.push({ ...point });
+      }
+    }
+    this.drag = null;
+    try { this.overlay?.hit.releasePointerCapture?.(drag.pointerId); } catch {}
+    if (drag.type === 'eraser') {
+      if (!drag.erased) this.overlay?.setState(this.state, { drawing: this.overlayDrawing() });
+      return;
+    }
+    const draft = this.buildDraft(drag);
+    if (!draft) {
+      this.overlay?.setState(this.state, { drawing: this.overlayDrawing() });
+      return;
+    }
+    this.pushHistory();
+    if (drag.type === 'arrow') this.updateState(addArrow(this.state, draft), { evaluate: false });
+    else this.updateState(addShape(this.state, draft), { evaluate: false });
+  }
+
+  cancelDrag(render = true) {
+    if (!this.drag) return;
+    const pointerId = this.drag.pointerId;
+    this.drag = null;
+    try { this.overlay?.hit.releasePointerCapture?.(pointerId); } catch {}
+    if (render && this.active) this.overlay?.setState(this.state, { drawing: this.overlayDrawing() });
+  }
+
+  placeText(point) {
+    const input = this.palette.querySelector('#stream-text-value');
+    const text = input.value.trim().slice(0, 60) || t('stream.defaultText');
+    this.pushHistory();
+    this.updateState(addShape(this.state, {
+      kind: 'text',
+      square: pointSquare(point),
+      x1: point.x,
+      y1: point.y,
+      text,
+      color: this.color,
+      opacity: 0.95,
+    }), { evaluate: false });
+  }
+
+  buildDraft(drag) {
+    const start = drag.start;
+    const end = drag.current;
+    const base = { color: this.color };
+    if (drag.type === 'arrow' || drag.type === 'line') {
+      if (Math.hypot(end.x - start.x, end.y - start.y) < 0.12) return null;
+      const from = pointSquare(start);
+      const to = pointSquare(end);
+      if (drag.type === 'arrow') {
+        return {
+          ...base, from, to,
+          x1: start.x, y1: start.y, x2: end.x, y2: end.y,
+          width: WIDTHS[this.width] ?? 0.095, opacity: 0.68, dashed: false,
+        };
+      }
+      return {
+        ...base, kind: 'line', square: from, to,
+        x1: start.x, y1: start.y, x2: end.x, y2: end.y,
+        width: Math.min(0.1, WIDTHS[this.width] ?? 0.08), opacity: 0.72, dashed: true,
+      };
+    }
+    if (drag.type === 'circle' || drag.type === 'box') {
+      const x1 = Math.min(start.x, end.x);
+      const y1 = Math.min(start.y, end.y);
+      const x2 = Math.max(start.x, end.x);
+      const y2 = Math.max(start.y, end.y);
+      if (x2 - x1 < 0.08 || y2 - y1 < 0.08) return null;
+      return {
+        ...base, kind: drag.type,
+        square: pointSquare({ x: (x1 + x2) / 2, y: (y1 + y2) / 2 }),
+        x1, y1, x2, y2,
+        width: Math.max(0.05, (WIDTHS[this.width] ?? 0.085) * 0.9), opacity: 0.82,
+      };
+    }
+    if (drag.type === 'pen') {
+      if (drag.points.length < 2) return null;
+      const points = drag.points.map((point) => ({ ...point }));
+      return {
+        ...base, kind: 'stroke', square: pointSquare(points[0]),
+        points,
+        x1: points[0].x, y1: points[0].y,
+        x2: points[points.length - 1].x, y2: points[points.length - 1].y,
+        width: Math.max(0.035, (WIDTHS[this.width] ?? 0.095) * 0.8), opacity: 0.9,
+      };
+    }
+    return null;
+  }
+
+  renderDragPreview() {
+    if (!this.overlay || !this.drag) return;
+    const draft = this.buildDraft(this.drag);
+    if (!draft) {
+      this.overlay.setState(this.state, { drawing: true });
+      return;
+    }
+    const preview = this.drag.type === 'arrow'
+      ? { ...this.state, arrows: [...this.state.arrows, { ...draft, id: 'stream-drag-preview' }] }
+      : { ...this.state, shapes: [...this.state.shapes, { ...draft, id: 'stream-drag-preview' }] };
+    this.overlay.setState(preview, { drawing: true });
   }
 
   handleGhostSquare(square) {
@@ -1091,11 +1286,15 @@ export class StreamView {
     }, this.state.baseFen), { evaluate: false });
   }
 
-  triggerEffect(type) {
+  triggerEffect(type, options = {}) {
     const def = effectDefinition(type);
     if (!def) return;
+    const square = options.square || this.targetSquare;
+    if (options.square) this.targetSquare = square;
+    this.pendingEffect = null;
+    this.syncOverlayInteraction();
     const effect = createEffect(type, {
-      square: this.targetSquare,
+      square,
       duration: EFFECT_DURATIONS[this.prefs.effectDuration] ?? EFFECT_DURATIONS.normal,
       intensity: EFFECT_INTENSITIES[this.prefs.effectIntensity] ?? EFFECT_INTENSITIES.normal,
       sound: this.prefs.effectSound,
@@ -1104,6 +1303,7 @@ export class StreamView {
     this.updateState({ ...this.state, effect }, { evaluate: false });
     this.overlay?.playEffect(effect);
     if (this.prefs.effectSound && def.sound) this.app.playSound(def.sound);
+    this.renderStateUi();
   }
 
   handleLogoFile(input) {
@@ -1394,10 +1594,10 @@ export class StreamView {
     const key = event.key.toLowerCase();
     const effectIndex = Number(event.key) - 1;
     if (Number.isInteger(effectIndex) && effectIndex >= 0 && effectIndex < STREAM_EFFECTS.length) {
-      this.triggerEffect(STREAM_EFFECTS[effectIndex].id);
+      this.armEffect(STREAM_EFFECTS[effectIndex].id);
       return true;
     }
-    const tools = { v: 'hand', a: 'arrow', l: 'line', c: 'circle', b: 'box', t: 'text', e: 'eraser', g: 'ghost' };
+    const tools = { v: 'hand', a: 'arrow', l: 'line', c: 'circle', b: 'box', p: 'pen', t: 'text', e: 'eraser', g: 'ghost' };
     if (tools[key]) { this.setTool(tools[key]); return true; }
     if (key === 'u') { this.undo(); return true; }
     if (key === 'y') { this.redo(); return true; }
@@ -1420,7 +1620,7 @@ export class StreamView {
   refreshLanguage() {
     if (!this.active) return;
     this.buildPalette();
-    this.overlay?.setState(this.state, { drawing: this.tool !== 'hand' });
+    this.overlay?.setState(this.state, { drawing: this.overlayDrawing() });
     this.renderStateUi();
   }
 

@@ -57,7 +57,8 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Pizarra sobre el tablero activo con modo mano para seguir jugando, anotaciones por posición y efectos/escenas/encuesta/chat existentes.
 - [x] Variaciones legales sobre la jugada actual (herramienta Variación) visibles en la vista activa y en OBS, con evaluación Stockfish y sin alterar la partida original.
 - [x] Importación de PGN desde URL de internet además de archivo local, texto pegado y biblioteca; navegación adelante/atrás y salida de la variación al navegar.
-- [x] Evaluación Stockfish visible en la paleta, sobre el tablero activo y en la fuente OBS, también durante las variaciones.
+- [x] Evaluación Stockfish visible en la paleta y en el panel de análisis, también durante las variaciones; sin chips superpuestos sobre el tablero ni en OBS.
+- [x] Herramientas de dibujo por arrastre libre (flechas, líneas, círculos, recuadros y lápiz), borrador por punto y efectos que se colocan pulsando en el tablero.
 
 ## Criterios de aceptación
 

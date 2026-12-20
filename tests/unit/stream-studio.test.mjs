@@ -14,6 +14,7 @@ import {
   displayFen,
   encodeSceneParam,
   eraseAnnotationsAt,
+  eraseAnnotationsAtPoint,
   loadLiveState,
   loadScenes,
   normalizeLiveState,
@@ -123,6 +124,32 @@ test('enlaces de escena, preferencias y estado en vivo sobreviven al viaje', () 
   assert.equal(loadLiveState().arrows.length, 1);
   saveStreamPrefs({ effectDuration: 'long', effectIntensity: 'strong', effectSound: false });
   assert.deepEqual(loadStreamPrefs(), { effectDuration: 'long', effectIntensity: 'strong', effectSound: false });
+});
+
+test('trazos libres: flechas y formas por coordenadas, lápiz y borrado por punto', () => {
+  let state = createLiveState();
+  state = addArrow(state, { x1: 1.25, y1: 2.5, x2: 5.75, y2: 6.25, color: '#ff6464' });
+  assert.equal(state.arrows.length, 1);
+  assert.equal(state.arrows[0].from, 'b6');
+  assert.equal(state.arrows[0].to, 'f2');
+  assert.equal(state.arrows[0].x1, 1.25);
+  state = addShape(state, {
+    kind: 'stroke',
+    points: [{ x: 1, y: 1 }, { x: 1.5, y: 1.8 }, { x: 2, y: 2 }],
+    color: '#57a7ff',
+    width: 0.08,
+  });
+  state = addShape(state, { kind: 'circle', x1: 2, y1: 2, x2: 4, y2: 5, color: '#52d69a' });
+  assert.equal(state.shapes.length, 2);
+  assert.equal(state.shapes[0].kind, 'stroke');
+  assert.equal(state.shapes[0].points.length, 3);
+  assert.equal(state.shapes[1].kind, 'circle');
+  assert.equal(state.shapes[1].x2, 4);
+  const erased = eraseAnnotationsAtPoint(state, { x: 1.5, y: 1.8 });
+  assert.equal(erased.shapes.some((shape) => shape.kind === 'stroke'), false);
+  assert.equal(erased.shapes.some((shape) => shape.kind === 'circle'), true);
+  assert.equal(erased.arrows.length, 1);
+  assert.equal(normalizeLiveState({ baseFen: STANDARD_FEN, shapes: [{ kind: 'stroke', points: [{ x: 1, y: 1 }] }] }).shapes.length, 0);
 });
 
 test('la evaluación Stockfish del estado se normaliza y sobrevive en escenas', () => {

@@ -19,7 +19,7 @@ export const STANDARD_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq 
 export const STREAM_COLORS = ['#e3c56b', '#ff6464', '#57a7ff', '#52d69a', '#c08cff', '#ffffff'];
 export const STREAM_ASPECTS = ['board', '16:9', '9:16'];
 export const STREAM_BACKGROUNDS = ['transparent', 'dark', 'light'];
-export const STREAM_TOOLS = ['hand', 'arrow', 'line', 'circle', 'box', 'text', 'eraser', 'ghost'];
+export const STREAM_TOOLS = ['hand', 'arrow', 'line', 'circle', 'box', 'pen', 'text', 'eraser', 'ghost'];
 export const STREAM_EFFECTS = [
   { id: 'explosion', icon: 'burst', labelKey: 'stream.effectExplosion', sound: 'streamExplosion' },
   { id: 'confetti', icon: 'sparkles', labelKey: 'stream.effectConfetti', sound: 'streamSparkle' },
@@ -100,15 +100,73 @@ function normalizeMove(value) {
   };
 }
 
+const FILES = 'abcdefgh';
+const MAX_ARROWS = 60;
+const MAX_SHAPES = 80;
+const MAX_STROKE_POINTS = 320;
+
+function roundCoord(value) {
+  return Math.round(value * 1000) / 1000;
+}
+
+function clampCoord(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0;
+  return Math.min(8, Math.max(0, number));
+}
+
+function centerOfSquare(square) {
+  if (!SQUARE_RE.test(square)) return null;
+  return { x: FILES.indexOf(square[0]) + 0.5, y: 8 - Number(square[1]) + 0.5 };
+}
+
+function squareAtPoint(x, y) {
+  const file = Math.min(7, Math.max(0, Math.floor(clampCoord(x))));
+  const row = Math.min(7, Math.max(0, Math.floor(clampCoord(y))));
+  return `${FILES[file]}${8 - row}`;
+}
+
+function hasPointCoords(item) {
+  return ['x1', 'y1', 'x2', 'y2'].every((key) => Number.isFinite(Number(item?.[key])));
+}
+
 function normalizeArrows(list) {
   if (!Array.isArray(list)) return [];
   const arrows = [];
-  for (const item of list.slice(0, 40)) {
-    if (!item || !SQUARE_RE.test(item.from) || !SQUARE_RE.test(item.to) || item.from === item.to) continue;
+  for (const item of list.slice(0, MAX_ARROWS)) {
+    if (!item || typeof item !== 'object') continue;
+    let from = SQUARE_RE.test(item.from) ? item.from : '';
+    let to = SQUARE_RE.test(item.to) ? item.to : '';
+    let x1;
+    let y1;
+    let x2;
+    let y2;
+    if (hasPointCoords(item)) {
+      x1 = clampCoord(item.x1);
+      y1 = clampCoord(item.y1);
+      x2 = clampCoord(item.x2);
+      y2 = clampCoord(item.y2);
+      if (!from) from = squareAtPoint(x1, y1);
+      if (!to) to = squareAtPoint(x2, y2);
+    } else if (from && to) {
+      const a = centerOfSquare(from);
+      const z = centerOfSquare(to);
+      x1 = a.x;
+      y1 = a.y;
+      x2 = z.x;
+      y2 = z.y;
+    } else {
+      continue;
+    }
+    if (Math.hypot(x2 - x1, y2 - y1) < 0.08) continue;
     arrows.push({
       id: clip(item.id, 40) || uid('arrow'),
-      from: item.from,
-      to: item.to,
+      from,
+      to,
+      x1: roundCoord(x1),
+      y1: roundCoord(y1),
+      x2: roundCoord(x2),
+      y2: roundCoord(y2),
       color: color(item.color),
       width: Math.min(0.24, Math.max(0.04, Number(item.width) || 0.09)),
       opacity: Math.min(1, Math.max(0.2, Number(item.opacity) || 0.68)),
@@ -121,25 +179,127 @@ function normalizeArrows(list) {
 function normalizeShapes(list) {
   if (!Array.isArray(list)) return [];
   const shapes = [];
-  for (const item of list.slice(0, 60)) {
-    if (!item || !['circle', 'box', 'line', 'text'].includes(item.kind)) continue;
-    if (!SQUARE_RE.test(item.square)) continue;
-    if (item.kind === 'line' && !SQUARE_RE.test(item.to)) continue;
-    const shape = {
-      id: clip(item.id, 40) || uid('shape'),
-      kind: item.kind,
-      square: item.square,
-      color: color(item.color),
-      opacity: Math.min(1, Math.max(0.2, Number(item.opacity) || 0.82)),
-      width: Math.min(0.16, Math.max(0.03, Number(item.width) || 0.065)),
-    };
-    if (item.kind === 'line') {
-      shape.to = item.to;
-      shape.dashed = item.dashed !== false;
+  for (const item of list.slice(0, MAX_SHAPES)) {
+    if (!item || typeof item !== 'object') continue;
+    const kind = item.kind;
+    if (!['circle', 'box', 'line', 'text', 'stroke'].includes(kind)) continue;
+    const id = clip(item.id, 40) || uid('shape');
+    const shapeColor = color(item.color);
+    const opacity = Math.min(1, Math.max(0.2, Number(item.opacity) || 0.82));
+    const width = Math.min(0.16, Math.max(0.03, Number(item.width) || 0.065));
+
+    if (kind === 'stroke') {
+      const rawPoints = Array.isArray(item.points) ? item.points : [];
+      const points = rawPoints.slice(0, MAX_STROKE_POINTS)
+        .map((point) => {
+          const x = Number(point?.x);
+          const y = Number(point?.y);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+          return { x: roundCoord(clampCoord(x)), y: roundCoord(clampCoord(y)) };
+        })
+        .filter(Boolean);
+      if (points.length < 2) continue;
+      const square = SQUARE_RE.test(item.square) ? item.square : squareAtPoint(points[0].x, points[0].y);
+      const first = points[0];
+      const last = points[points.length - 1];
+      shapes.push({
+        id,
+        kind,
+        square,
+        points,
+        x1: first.x,
+        y1: first.y,
+        x2: last.x,
+        y2: last.y,
+        color: shapeColor,
+        opacity,
+        width: Math.min(0.12, Math.max(0.02, width * 0.85)),
+      });
+      continue;
     }
-    if (item.kind === 'text') {
-      shape.text = clip(item.text, 80);
-      if (!shape.text) continue;
+
+    if (kind === 'text') {
+      let x1;
+      let y1;
+      if (Number.isFinite(Number(item.x1)) && Number.isFinite(Number(item.y1))) {
+        x1 = clampCoord(item.x1);
+        y1 = clampCoord(item.y1);
+      } else if (SQUARE_RE.test(item.square)) {
+        const center = centerOfSquare(item.square);
+        x1 = center.x;
+        y1 = center.y;
+      } else {
+        continue;
+      }
+      const text = clip(item.text, 80);
+      if (!text) continue;
+      const square = SQUARE_RE.test(item.square) ? item.square : squareAtPoint(x1, y1);
+      shapes.push({
+        id,
+        kind,
+        square,
+        x1: roundCoord(x1),
+        y1: roundCoord(y1),
+        text,
+        color: shapeColor,
+        opacity,
+        width,
+      });
+      continue;
+    }
+
+    const square = SQUARE_RE.test(item.square) ? item.square : '';
+    const targetSquare = SQUARE_RE.test(item.to) ? item.to : '';
+    let x1;
+    let y1;
+    let x2;
+    let y2;
+    if (hasPointCoords(item)) {
+      x1 = clampCoord(item.x1);
+      y1 = clampCoord(item.y1);
+      x2 = clampCoord(item.x2);
+      y2 = clampCoord(item.y2);
+    } else if (square) {
+      const center = centerOfSquare(square);
+      if (kind === 'line') {
+        if (!targetSquare) continue;
+        const target = centerOfSquare(targetSquare);
+        x1 = center.x;
+        y1 = center.y;
+        x2 = target.x;
+        y2 = target.y;
+      } else {
+        x1 = center.x - 0.38;
+        y1 = center.y - 0.38;
+        x2 = center.x + 0.38;
+        y2 = center.y + 0.38;
+      }
+    } else {
+      continue;
+    }
+    if (kind === 'line') {
+      if (Math.hypot(x2 - x1, y2 - y1) < 0.08) continue;
+    } else {
+      if (x1 > x2) [x1, x2] = [x2, x1];
+      if (y1 > y2) [y1, y2] = [y2, y1];
+      if (Math.max(x2 - x1, y2 - y1) < 0.08) continue;
+    }
+    const normalizedSquare = square || squareAtPoint(x1, y1);
+    const shape = {
+      id,
+      kind,
+      square: normalizedSquare,
+      x1: roundCoord(x1),
+      y1: roundCoord(y1),
+      x2: roundCoord(x2),
+      y2: roundCoord(y2),
+      color: shapeColor,
+      opacity,
+      width,
+    };
+    if (kind === 'line') {
+      shape.to = targetSquare || squareAtPoint(x2, y2);
+      shape.dashed = item.dashed !== false;
     }
     shapes.push(shape);
   }
@@ -343,10 +503,58 @@ export function addShape(state, shape) {
   return { ...state, shapes: [...state.shapes, normalized[0]], updatedAt: Date.now() };
 }
 
+function segmentDistance(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSq = dx * dx + dy * dy;
+  if (lengthSq < 1e-9) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSq));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function pointNearBox(x, y, x1, y1, x2, y2, margin = 0.14) {
+  return x >= Math.min(x1, x2) - margin && x <= Math.max(x1, x2) + margin
+    && y >= Math.min(y1, y2) - margin && y <= Math.max(y1, y2) + margin;
+}
+
+function shapeHitAt(shape, x, y) {
+  if (shape.kind === 'stroke') {
+    const points = shape.points ?? [];
+    const limit = Math.max(0.26, (shape.width ?? 0.06) * 2.5);
+    for (let index = 1; index < points.length; index += 1) {
+      if (segmentDistance(x, y, points[index - 1].x, points[index - 1].y, points[index].x, points[index].y) <= limit) return true;
+    }
+    return false;
+  }
+  if (shape.kind === 'line') {
+    const limit = Math.max(0.24, (shape.width ?? 0.07) * 2.5);
+    return segmentDistance(x, y, shape.x1, shape.y1, shape.x2, shape.y2) <= limit;
+  }
+  if (shape.kind === 'text') {
+    return Math.abs(x - shape.x1) <= 0.85 && Math.abs(y - shape.y1) <= 0.32;
+  }
+  return pointNearBox(x, y, shape.x1, shape.y1, shape.x2, shape.y2);
+}
+
 export function eraseAnnotationsAt(state, square) {
   if (!SQUARE_RE.test(square)) return state;
   const arrows = state.arrows.filter((arrow) => arrow.from !== square && arrow.to !== square);
   const shapes = state.shapes.filter((shape) => shape.square !== square && shape.to !== square);
+  if (arrows.length === state.arrows.length && shapes.length === state.shapes.length) return state;
+  return { ...state, arrows, shapes, updatedAt: Date.now() };
+}
+
+/** Borra las anotaciones que pasan por un punto libre del tablero (coordenadas 0..8). */
+export function eraseAnnotationsAtPoint(state, point) {
+  const x = Number(point?.x);
+  const y = Number(point?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return state;
+  const px = clampCoord(x);
+  const py = clampCoord(y);
+  const arrows = state.arrows.filter((arrow) => (
+    segmentDistance(px, py, arrow.x1, arrow.y1, arrow.x2, arrow.y2) > Math.max(0.24, (arrow.width ?? 0.09) * 2.5)
+  ));
+  const shapes = state.shapes.filter((shape) => !shapeHitAt(shape, px, py));
   if (arrows.length === state.arrows.length && shapes.length === state.shapes.length) return state;
   return { ...state, arrows, shapes, updatedAt: Date.now() };
 }
@@ -358,7 +566,10 @@ export function clearAnnotations(state) {
 export function annotationSnapshot(state) {
   return {
     arrows: state.arrows.map((item) => ({ ...item })),
-    shapes: state.shapes.map((item) => ({ ...item })),
+    shapes: state.shapes.map((item) => ({
+      ...item,
+      ...(Array.isArray(item.points) ? { points: item.points.map((point) => ({ ...point })) } : {}),
+    })),
     ghostMoves: state.ghostMoves.map((item) => ({ ...item })),
     ghostIndex: state.ghostIndex,
   };

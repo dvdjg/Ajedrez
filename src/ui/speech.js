@@ -303,8 +303,11 @@ function normalizeSpeechText(text) {
   }
   return value
     .replace(/\s+([.,;:!?…])/g, '$1')
-    // Pausa breve entre la palabra y la casilla (p. ej. «peón de e4» -> «peón de, e4»).
-    .replace(/(\p{L}+)\s+([a-h][1-8])\b/giu, '$1, $2')
+    // Pausa breve solo si la última letra de la palabra coincide con la letra de la casilla:
+    // «de e4» -> «de, e4» y «a a4» -> «a, a4», pero «a e4» se queda igual.
+    .replace(/(\p{L})\s+([a-h][1-8])\b/giu, (match, before, square) => (
+      before.toLocaleLowerCase() === square[0].toLocaleLowerCase() ? `${before}, ${square}` : match
+    ))
     .replace(/[{}]/g, '')
     .replace(/\s+/g, ' ')
     .trim()

@@ -29,6 +29,26 @@ async function clickBoardSquare(page, boardSelector, square) {
   );
 }
 
+async function dragBoardPoints(page, boardSelector, from, to, steps = 8) {
+  const box = await page.locator(boardSelector).boundingBox();
+  const sx = box.x + (from.x / 8) * box.width;
+  const sy = box.y + (from.y / 8) * box.height;
+  const ex = box.x + (to.x / 8) * box.width;
+  const ey = box.y + (to.y / 8) * box.height;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.mouse.move(ex, ey, { steps });
+  await page.mouse.up();
+}
+
+async function dragBoardSquares(page, boardSelector, fromSquare, toSquare, steps = 8) {
+  const center = (square) => ({
+    x: 'abcdefgh'.indexOf(square[0]) + 0.5,
+    y: 8 - Number(square[1]) + 0.5,
+  });
+  await dragBoardPoints(page, boardSelector, center(fromSquare), center(toSquare), steps);
+}
+
 async function openDetails(page, id) {
   const details = page.locator(`#${id}`);
   if (!(await details.evaluate((el) => el.open))) {
@@ -61,11 +81,10 @@ test('estudio integrado sobre la partida: sigue la jugada, dibuja, varía, guard
 
   const overlay = page.locator('#game-board .stream-board-overlay');
   await page.locator('[data-stream-tool="arrow"]').click();
-  await clickBoardSquare(page, '#game-board', 'e2');
-  await clickBoardSquare(page, '#game-board', 'e4');
+  await dragBoardSquares(page, '#game-board', 'e2', 'e4');
   await expect(overlay.locator('.stream-ann-svg line')).toHaveCount(1);
-  await clickBoardSquare(page, '#game-board', 'd2');
-  await clickBoardSquare(page, '#game-board', 'd4');
+  await expect(overlay.locator('.stream-ann-svg polygon')).toHaveCount(1);
+  await dragBoardSquares(page, '#game-board', 'd2', 'd4');
   await expect(overlay.locator('.stream-ann-svg line')).toHaveCount(2);
   await page.locator('#stream-undo').click();
   await expect(overlay.locator('.stream-ann-svg line')).toHaveCount(1);
@@ -73,16 +92,29 @@ test('estudio integrado sobre la partida: sigue la jugada, dibuja, varía, guard
   await expect(overlay.locator('.stream-ann-svg line')).toHaveCount(2);
 
   await page.locator('[data-stream-tool="circle"]').click();
-  await clickBoardSquare(page, '#game-board', 'e4');
-  await expect(overlay.locator('.stream-ann-svg circle')).toHaveCount(1);
+  await dragBoardPoints(page, '#game-board', { x: 3.2, y: 2.2 }, { x: 5.4, y: 4.6 });
+  await expect(overlay.locator('.stream-ann-svg ellipse')).toHaveCount(1);
+  await page.locator('[data-stream-tool="box"]').click();
+  await dragBoardPoints(page, '#game-board', { x: 4.2, y: 0.6 }, { x: 6.2, y: 2.0 });
+  await expect(overlay.locator('.stream-ann-svg rect')).toHaveCount(1);
+  await page.locator('[data-stream-tool="line"]').click();
+  await dragBoardPoints(page, '#game-board', { x: 1.2, y: 5.4 }, { x: 3.8, y: 6.6 });
+  await expect(overlay.locator('.stream-ann-svg line[stroke-dasharray]')).toHaveCount(1);
+  await page.locator('[data-stream-tool="pen"]').click();
+  await dragBoardPoints(page, '#game-board', { x: 6.5, y: 5.2 }, { x: 7.4, y: 6.9 }, 12);
+  await expect(overlay.locator('.stream-ann-svg polyline')).toHaveCount(1);
   await page.locator('[data-stream-tool="text"]').click();
   await page.locator('#stream-text-value').fill('¡Bomba!');
-  await clickBoardSquare(page, '#game-board', 'd5');
+  await dragBoardPoints(page, '#game-board', { x: 3.5, y: 3.5 }, { x: 3.5, y: 3.5 }, 1);
   await expect(overlay.locator('.stream-text-mark')).toHaveText('¡Bomba!');
 
   await openDetails(page, 'stream-effects-details');
   await page.locator('[data-stream-effect="explosion"]').click();
+  await expect(page.locator('[data-stream-effect="explosion"]')).toHaveClass(/is-active/);
+  await expect(overlay.locator('.fx-explosion')).toHaveCount(0);
+  await clickBoardSquare(page, '#game-board', 'e4');
   await expect(overlay.locator('.fx-explosion')).toHaveCount(1);
+  await expect(page.locator('[data-stream-effect="explosion"]')).not.toHaveClass(/is-active/);
   await page.locator('#stream-hide').click();
   await expect(overlay).toHaveClass(/is-overlay-hidden/);
   await page.locator('#stream-hide').click();
@@ -123,8 +155,13 @@ test('estudio integrado sobre la partida: sigue la jugada, dibuja, varía, guard
   await expect(page.locator('.stream-scene-item')).toHaveCount(1);
   await page.locator('#stream-clear').click();
   await expect(overlay.locator('.stream-ann-svg line')).toHaveCount(0);
+  await expect(overlay.locator('.stream-ann-svg ellipse')).toHaveCount(0);
+  await expect(overlay.locator('.stream-ann-svg polyline')).toHaveCount(0);
   await page.locator('[data-scene-load]').click();
-  await expect(overlay.locator('.stream-ann-svg line')).toHaveCount(2);
+  await expect(overlay.locator('.stream-ann-svg line')).toHaveCount(3);
+  await expect(overlay.locator('.stream-ann-svg ellipse')).toHaveCount(1);
+  await expect(overlay.locator('.stream-ann-svg rect')).toHaveCount(1);
+  await expect(overlay.locator('.stream-ann-svg polyline')).toHaveCount(1);
   await expect(overlay.locator('.stream-text-mark')).toHaveText('¡Bomba!');
 
   await openDetails(page, 'stream-export-details');
@@ -140,7 +177,10 @@ test('estudio integrado sobre la partida: sigue la jugada, dibuja, varía, guard
   const shared = await context.newPage();
   await shared.goto(shareUrl);
   await shared.waitForSelector('#stream-broadcast-root .cb-square');
-  await expect.poll(() => shared.locator('#stream-broadcast-root .stream-ann-svg line').count()).toBe(2);
+  await expect.poll(() => shared.locator('#stream-broadcast-root .stream-ann-svg line').count()).toBe(3);
+  await expect(shared.locator('#stream-broadcast-root .stream-ann-svg ellipse')).toHaveCount(1);
+  await expect(shared.locator('#stream-broadcast-root .stream-ann-svg rect')).toHaveCount(1);
+  await expect(shared.locator('#stream-broadcast-root .stream-ann-svg polyline')).toHaveCount(1);
   await expect(shared.locator('#stream-broadcast-root .stream-text-mark')).toHaveText('¡Bomba!');
   await shared.close();
 
@@ -158,8 +198,7 @@ test('estudio integrado: OBS, mando remoto y evaluación Stockfish siguen la par
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
   await page.locator('#stream-button').click();
   await page.locator('[data-stream-tool="arrow"]').click();
-  await clickBoardSquare(page, '#game-board', 'e2');
-  await clickBoardSquare(page, '#game-board', 'e4');
+  await dragBoardSquares(page, '#game-board', 'e2', 'e4');
 
   await openDetails(page, 'stream-room-details');
   const obsUrl = await page.locator('#stream-obs-url').inputValue();
@@ -172,13 +211,15 @@ test('estudio integrado: OBS, mando remoto y evaluación Stockfish siguen la par
   await obsPage.waitForSelector('#stream-broadcast-root .cb-square');
   await expect.poll(() => obsPage.locator('#stream-broadcast-root .stream-ann-svg line').count(), { timeout: 6000 }).toBeGreaterThan(0);
   await page.locator('[data-stream-effect="confetti"]').click();
+  await expect(obsPage.locator('#stream-broadcast-root .fx-confetti')).toHaveCount(0);
+  await clickBoardSquare(page, '#game-board', 'd4');
   await expect(obsPage.locator('#stream-broadcast-root .fx-confetti')).toHaveCount(1, { timeout: 5000 });
   await page.waitForFunction(() => {
     const el = document.querySelector('#stream-eval-pill strong');
     return el && el.textContent.trim() !== '—';
   }, null, { timeout: 20000 });
-  await expect(obsPage.locator('#stream-broadcast-root .stream-eval')).toBeVisible({ timeout: 10000 });
-  await expect(obsPage.locator('#stream-broadcast-root .stream-eval strong')).not.toHaveText('—');
+  await expect(page.locator('#game-board .stream-eval, #game-board .stream-eval-local')).toHaveCount(0);
+  await expect(obsPage.locator('#stream-broadcast-root .stream-eval')).toHaveCount(0);
 
   const remoteContext = await browser.newContext();
   const remotePage = await remoteContext.newPage();
@@ -244,10 +285,9 @@ test('repetición para grabar: importa PGN desde URL, navega, crea variaciones y
     const el = document.querySelector('#stream-eval-pill strong');
     return el && el.textContent.trim() !== '—';
   }, null, { timeout: 20000 });
-  await expect(page.locator('#analysis-board .stream-eval-local')).toBeVisible();
+  await expect(page.locator('#analysis-board .stream-eval, #analysis-board .stream-eval-local')).toHaveCount(0);
   await expect(page.locator('#analysis-eval-text')).not.toHaveText('—');
-  await expect(obsPage.locator('#stream-broadcast-root .stream-eval')).toBeVisible({ timeout: 10000 });
-  await expect(obsPage.locator('#stream-broadcast-root .stream-eval strong')).not.toHaveText('—');
+  await expect(obsPage.locator('#stream-broadcast-root .stream-eval')).toHaveCount(0);
 
   await page.locator('#stream-ghost-prev').click();
   await expect(page.locator('#stream-ghost-label')).toContainText('Variación · jugada 0 de 1');

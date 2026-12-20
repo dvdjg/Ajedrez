@@ -402,3 +402,8 @@ body.stream-remote-page { background: var(--bg); }
   .stream-palette-toolbar .stream-tool-btn { justify-content: flex-start; }
   .stream-palette-toolbar .stream-history-actions { width: 100%; }
 }
+
+
+.stream-tool-glyph.stream-glyph-pen { border: 0; height: 2px; background: currentColor; transform: rotate(-35deg); border-radius: 99px; }
+.stream-effect-btn.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.stream-ann-svg ellipse, .stream-ann-svg polyline { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
