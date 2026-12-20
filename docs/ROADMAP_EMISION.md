@@ -121,3 +121,8 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - El mando remoto funciona con el Modo emisión abierto y muestra estado de conexión.
 - Los tests unitarios cubren estado (incluida la evaluación normalizada), escenas, validación y protocolo; los E2E cubren pizarra integrada, seguimiento de la partida, variaciones, repetición con PGN desde URL, evaluación Stockfish visible, OBS, mando remoto, escenas, exportación PNG, barras simplificadas de emisión/configuración, paleta de piezas arrastrable y modo ampliado.
 - La app sigue funcionando sin red: en ese caso la sincronización cae al respaldo local del navegador.
+
+## Fase 16 · Chess960 integrado en Configurar posición
+
+- [x] Incorporar la opción «Chess960 (posición aleatoria)» y el botón «Otra Chess960» en el editor de posición (ventana de Inicio y Partida, e inline de Partida), conservando reglas y enroque Chess960 al iniciar la partida.
+- [x] Retirar la tarjeta general de Chess960 del menú principal y mantener Chess960 disponible únicamente desde Configurar posición y la casilla propia de la sala online.
