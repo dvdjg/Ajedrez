@@ -1025,7 +1025,14 @@ class App {
         if (label) label.textContent = t('analysis.importUrlButton');
       }
     });
-    setTimeout(() => body.querySelector('#pgn-textarea')?.focus(), 60);
+    // No robar el foco si el usuario ya ha empezado a escribir en la URL u otro campo.
+    setTimeout(() => {
+      const textarea = body.querySelector('#pgn-textarea');
+      if (!textarea) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && body.contains(active) && active !== textarea) return;
+      textarea.focus();
+    }, 60);
   }
 
   clearSavedGames() {
