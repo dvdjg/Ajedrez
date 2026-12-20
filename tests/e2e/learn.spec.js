@@ -100,3 +100,36 @@ test('Aprender canta siempre la jugada antes del comentario en lecciones y ficha
   await expect.poll(() => page.evaluate(() => window.__spoken.some((text) => text.includes('Caballo a f3.'))), { timeout: 8000 }).toBe(true);
   await page.locator('#catalog-step-play').click();
 });
+
+test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y enlace', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.locator('#card-catalog').click();
+  await expect(page.locator('#screen-catalog')).toHaveClass(/is-active/);
+  await page.locator('[data-catalog-category="historicas"]').click();
+  await expect(page.locator('#catalog-layout')).toBeVisible();
+  await expect(page.locator('.catalog-group', { hasText: 'Partidas destacadas de Lichess' }).locator('.catalog-item')).toHaveCount(4);
+  const lichessItems = page.locator('.catalog-group', { hasText: 'Partidas destacadas de Lichess' }).locator('.catalog-item');
+  await expect(lichessItems.filter({ hasText: 'Carlsen–Ding' })).toContainText('Tata Steel Masters 2023');
+
+  await lichessItems.filter({ hasText: 'Carlsen–Ding' }).click();
+  await expect(page.locator('#catalog-title')).toContainText('Carlsen–Ding');
+  await expect(page.locator('#catalog-source-link')).toBeVisible();
+  await expect(page.locator('#catalog-source-link')).toHaveAttribute('href', 'https://lichess.org/game/cJsGI6A4');
+  await expect(page.locator('#catalog-moves-panel')).toBeVisible();
+  await expect(page.locator('#catalog-moves-meta')).toContainText('Tata Steel Masters');
+  await expect(page.locator('#catalog-moves-list .catalog-move-row')).toHaveCount(37);
+  const firstRow = page.locator('#catalog-moves-list .catalog-move-row').first();
+  await expect(firstRow.locator('.catalog-move-btn').nth(0)).toHaveText('d4');
+  await expect(firstRow.locator('.catalog-move-btn').nth(1)).toHaveText('♞f6');
+  const nf3 = page.locator('#catalog-moves-list .catalog-move-btn[data-catalog-san="Nf3"]').first();
+  await expect(nf3).toHaveText('♞f3');
+  await nf3.click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(3);
+  await expect(nf3).toHaveClass(/is-active/);
+  await expect(page.locator('#catalog-step-move')).toContainText('Caballo a f3');
+  await page.locator('#catalog-step-end').click();
+  await expect(page.locator('#catalog-review-section')).toBeVisible();
+  await expect(page.locator('#catalog-review-text')).toContainText('Carlsen');
+});

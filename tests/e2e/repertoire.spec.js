@@ -19,11 +19,16 @@ test('guardar una línea, practicarla con errores y programar el repaso', async 
   });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
-  await page.locator('#card-explorer').click();
-  await expect(page.locator('#explorer-moves .explorer-node')).toHaveCount(1);
-  await page.locator('#explorer-moves .explorer-node').first().click();
-  await expect(page.locator('#explorer-path .explorer-path-node.is-active')).toContainText('e4');
-  await page.locator('#explorer-save-line').click();
+  await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
+  await page.locator('#btn-start-engine').click();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await page.evaluate(() => { window.ajedrezApp.views.game.maybeEngineMove = () => {}; });
+  await page.locator('[data-game-tab="book"]').click();
+  await expect(page.locator('#game-book-content .game-book-row')).toHaveCount(1);
+  await page.locator('#game-book-content [data-book-play="e4"]').click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.moveLog[0]?.san)).toBe('e4');
+  await expect(page.locator('#game-book-save-line')).toBeEnabled();
+  await page.locator('#game-book-save-line').click();
   const saveModal = page.locator('.modal-repertoire-save');
   await expect(saveModal).toBeVisible();
   await saveModal.locator('#repertoire-name').fill('Mi apertura italiana');
@@ -34,10 +39,10 @@ test('guardar una línea, practicarla con errores y programar el repaso', async 
   expect(stored).toHaveLength(1);
   expect(stored[0].name).toBe('Mi apertura italiana');
   expect(stored[0].moves).toEqual(['e4']);
-  await expect(page.locator('#explorer-repertoire-due')).toBeVisible();
-  await expect(page.locator('#explorer-repertoire-due')).toHaveText('1');
+  await expect(page.locator('#game-book-repertoire-due')).toBeVisible();
+  await expect(page.locator('#game-book-repertoire-due')).toHaveText('1');
 
-  await page.locator('#explorer-open-repertoire').click();
+  await page.locator('#game-book-open-repertoire').click();
   const modal = page.locator('.modal-repertoire');
   await expect(modal).toBeVisible();
   await expect(modal.locator('.repertoire-item')).toHaveCount(1);

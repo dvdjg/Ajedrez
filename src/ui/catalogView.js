@@ -14,7 +14,7 @@ import { describeMove } from '../core/coach.js';
 import { detectOpening } from '../core/openings.js';
 import { getSettings } from '../core/settings.js';
 import { getLanguage, t } from '../core/i18n/index.js';
-import { friendlyMoveName } from '../core/moveText.js';
+import { friendlyMoveName, figurineSan } from '../core/moveText.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
 import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { ChessBoard } from './board.js';
@@ -33,6 +33,10 @@ export class CatalogView {
     this.boardEl = document.getElementById('catalog-board');
     this.catalogLayout = document.getElementById('catalog-layout') ?? document.querySelector('#screen-catalog .catalog-layout');
     this.lessonsLayout = document.getElementById('catalog-lessons-layout');
+    this.sourceLink = document.getElementById('catalog-source-link');
+    this.movesPanel = document.getElementById('catalog-moves-panel');
+    this.movesList = document.getElementById('catalog-moves-list');
+    this.movesMeta = document.getElementById('catalog-moves-meta');
     this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
     this.solutionShown = false;
@@ -85,6 +89,12 @@ export class CatalogView {
     document.getElementById('catalog-step-start').addEventListener('click', () => { this.pause(); this.goToStep(0, true); });
     document.getElementById('catalog-step-end').addEventListener('click', () => { this.pause(); this.goToStep(this.steps.length, true); });
     document.getElementById('catalog-step-play').addEventListener('click', () => this.togglePlay());
+    this.movesList?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-catalog-step]');
+      if (!button) return;
+      this.pause();
+      this.goToStep(Number(button.dataset.catalogStep), true);
+    });
   }
 
   activate() {
@@ -322,6 +332,7 @@ export class CatalogView {
 
     document.getElementById('catalog-title').textContent = item.title;
     document.getElementById('catalog-subtitle').textContent = item.subtitle;
+    this.renderSource(item);
     document.getElementById('catalog-level').textContent = item.level;
     document.getElementById('catalog-description').textContent = item.description;
     document.getElementById('catalog-tutor-text').textContent = this.currentTutorText;
@@ -334,10 +345,11 @@ export class CatalogView {
       stepMove.textContent = `${number}${step.color === 'w' ? '.' : '...'} ${side}: ${friendlyMoveName(step.san)}`;
     }
     this.renderStepBar();
+    this.renderMovePanel(item);
 
     const note = CATALOG_NOTES[item.id];
     const atTargetPosition = Boolean(item.fen) || this.stepIndex >= this.steps.length;
-    const contextualNote = atTargetPosition && item.category !== 'historicas' ? note : null;
+    const contextualNote = atTargetPosition ? note : null;
     const reviewSection = document.getElementById('catalog-review-section');
     reviewSection.hidden = !contextualNote?.review;
     document.getElementById('catalog-review-text').textContent = contextualNote?.review ?? '';
@@ -438,6 +450,73 @@ export class CatalogView {
     const play = document.getElementById('catalog-step-play');
     play.innerHTML = `<svg class="ic"><use href="#${this.playing ? 'i-pause' : 'i-play'}"></use></svg><span>${t(this.playing ? 'catalog.pause' : 'catalog.playSteps')}</span>`;
     play.setAttribute('aria-pressed', String(this.playing));
+  }
+
+  renderSource(item) {
+    if (!this.sourceLink) return;
+    if (item.sourceUrl) {
+      this.sourceLink.hidden = false;
+      this.sourceLink.href = item.sourceUrl;
+      this.sourceLink.textContent = `${t('catalog.viewSource')}${item.gameId ? ` · ${item.gameId}` : ''}`;
+    } else {
+      this.sourceLink.hidden = true;
+      this.sourceLink.removeAttribute('href');
+      this.sourceLink.textContent = '';
+    }
+  }
+
+  renderMovePanel(item) {
+    if (!this.movesPanel || !this.movesList) return;
+    if (!this.steps.length) {
+      this.movesPanel.hidden = true;
+      this.movesList.replaceChildren();
+      if (this.movesMeta) this.movesMeta.textContent = '';
+      return;
+    }
+    this.movesPanel.hidden = false;
+    if (this.movesMeta) {
+      this.movesMeta.textContent = [item.event, item.result].filter(Boolean).join(' · ');
+    }
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < this.steps.length; index += 2) {
+      const row = document.createElement('div');
+      row.className = 'catalog-move-row';
+      row.setAttribute('role', 'listitem');
+      const number = document.createElement('span');
+      number.className = 'catalog-move-number';
+      number.textContent = `${index / 2 + 1}.`;
+      row.append(number);
+      for (const stepIndex of [index, index + 1]) {
+        const step = this.steps[stepIndex];
+        if (!step) {
+          const empty = document.createElement('span');
+          empty.className = 'catalog-move-empty';
+          row.append(empty);
+          continue;
+        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        const active = this.stepIndex === stepIndex + 1;
+        button.className = `catalog-move-btn${active ? ' is-active' : ''}`;
+        button.dataset.catalogStep = String(stepIndex + 1);
+        button.dataset.catalogSan = step.san;
+        button.textContent = figurineSan(step.san);
+        const label = `${Math.floor(step.ply / 2) + 1}${step.color === 'w' ? '.' : '...'} ${friendlyMoveName(step.san)} (${step.san})`;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-current', active ? 'step' : 'false');
+        row.append(button);
+      }
+      fragment.append(row);
+    }
+    this.movesList.replaceChildren(fragment);
+    const active = this.movesList.querySelector('.catalog-move-btn.is-active');
+    if (active) {
+      const listRect = this.movesList.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      if (activeRect.top < listRect.top) this.movesList.scrollTop -= listRect.top - activeRect.top;
+      else if (activeRect.bottom > listRect.bottom) this.movesList.scrollTop += activeRect.bottom - listRect.bottom;
+    }
   }
 
   defaultContinuation(item, chess, step) {

@@ -1,5 +1,5 @@
 {
-  "version": "7c2d07a6a4ed",
+  "version": "a99dafe24b24",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -121,6 +121,7 @@
     "src/core/analyst.js",
     "src/core/catalog.js",
     "src/core/catalogExtra.js",
+    "src/core/catalogLichess.js",
     "src/core/catalogNotes.js",
     "src/core/chess960.js",
     "src/core/coach.js",
@@ -184,7 +185,6 @@
     "src/ui/components.js",
     "src/ui/diamondBadge.js",
     "src/ui/errorReportView.js",
-    "src/ui/explorerView.js",
     "src/ui/feedbackView.js",
     "src/ui/gameBookPanel.js",
     "src/ui/gameView.js",

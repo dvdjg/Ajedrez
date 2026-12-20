@@ -2,7 +2,7 @@
  * @file src/core/startPositions.js
  * @summary Biblioteca de posiciones de apertura para configurar cada partida y validación de FEN.
  * @requires chess.js.
- * @usedBy boardEditorView, InlineBoardEditor, GameView, HomeView, OnlineView, AnalysisView y ExplorerView.
+ * @usedBy boardEditorView, InlineBoardEditor, GameView, HomeView, OnlineView y AnalysisView.
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';

@@ -2,7 +2,7 @@
  * @file src/ui/repertoireView.js
  * @summary Diálogo para guardar líneas y practicar el repertorio con repetición espaciada.
  * @requires repertoire, ChessBoard, settings, i18n, util y componentes.
- * @usedBy ExplorerView y App.
+ * @usedBy GameBookPanel y App.
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';

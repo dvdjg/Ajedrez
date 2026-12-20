@@ -984,6 +984,8 @@ export default {
     choose: "Choose a category or option",
     tutorTitle: "Tutor explanation",
     listen: "Listen",
+    movesPanelTitle: "Moves",
+    viewSource: "View game on Lichess",
     showSolution: "Show solution",
     hideSolution: "Hide solution",
     analyze: "Analyse with Stockfish",

@@ -30,7 +30,7 @@ async function stubSpeech(page) {
   });
 }
 
-test('Explorador de jugadas: la respuesta elegida y Escuchar anuncian la jugada', async ({ page }) => {
+test('Jugadas reales en la partida: la respuesta elegida anuncia la jugada', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.route('**/explorer.lichess.ovh/**', async (route) => {
     const fen = new URL(route.request().url()).searchParams.get('fen') ?? '';
@@ -38,18 +38,31 @@ test('Explorador de jugadas: la respuesta elegida y Escuchar anuncian la jugada'
   });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
-  await page.locator('#card-explorer').click();
-  await expect(page.locator('#screen-explorer')).toHaveClass(/is-active/);
   await stubSpeech(page);
-
-  await page.locator('#explorer-moves .explorer-node').first().click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
-  expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).not.toBe('Peón a e4.');
-  await page.locator('#explorer-listen').click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
-  await expect(page.locator('#explorer-moves .explorer-node').first()).toContainText('e5');
-  await page.locator('#explorer-moves .explorer-node').first().click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
+  await page.evaluate(() => {
+    const analyst = {
+      analyze: async (fen) => ({
+        fen,
+        depth: 16,
+        scoreWhiteCp: 20,
+        mateForWhite: null,
+        bestSan: 'e4',
+        bestMove: { from: 'e2', to: 'e4' },
+        lines: [{ pvSan: ['e4', 'e5'], scoreWhiteCp: 20, mateForWhite: null, depth: 16 }],
+      }),
+    };
+    window.ajedrezApp.views.game.ensureAnalyst = async () => analyst;
+  });
+  await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
+  await page.locator('#btn-start-engine').click();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await page.evaluate(() => { window.ajedrezApp.views.game.maybeEngineMove = () => {}; });
+  await page.locator('[data-game-tab="book"]').click();
+  await expect(page.locator('#game-book-content .game-book-row')).toHaveCount(1);
+  await page.locator('#game-book-content [data-book-play="e4"]').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.some((text) => text.includes('Peón a e4.'))), { timeout: 15000 }).toBe(true);
+  const responseSpeech = await page.evaluate(() => window.__spoken.find((text) => text.includes('Peón a e4.')) ?? '');
+  expect(responseSpeech).not.toBe('Peón a e4.');
 });
 
 test('Análisis: el botón de voz del tutor anuncia la jugada antes del comentario', async ({ page }) => {

@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.7.2">
+  <meta name="ajedrez-version" content="1.8.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -278,15 +278,6 @@
             </span>
             <span class="feature-link"><span data-i18n="catalog.homeCta">Entrar en Aprender</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
           </button>
-          <button class="card feature-card feature-explorer" type="button" id="card-explorer">
-            <span class="feature-icon"><svg class="ic"><use href="#i-globe"></use></svg></span>
-            <span class="feature-body">
-              <span class="feature-eyebrow" data-i18n="explorer.eyebrow">Explorador de jugadas</span>
-              <strong data-i18n="explorer.homeTitle">Mueve piezas y consulta la base y Stockfish</strong>
-              <span class="feature-text" data-i18n="explorer.homeText">Juega libremente en el tablero, descubre las respuestas más habituales de la base de maestros, evalúa con Stockfish, analiza la línea o empieza una partida desde esa posición.</span>
-            </span>
-            <span class="feature-link"><span data-i18n="explorer.homeCta">Abrir explorador</span><svg class="ic"><use href="#i-arrow-left"></use></svg></span>
-          </button>
           <button class="card feature-card feature-c960" type="button" id="card-c960">
             <span class="feature-icon"><svg class="ic"><use href="#i-sparkles"></use></svg></span>
             <span class="feature-body">
@@ -463,9 +454,19 @@
             <div class="tab-panel" data-game-panel="book" hidden>
               <div class="game-book-head">
                 <span class="engine-chip"><span class="status-dot"></span><span data-i18n="game.bookEyebrow">Base de maestros · Lichess</span></span>
+                <button class="btn btn-secondary btn-sm" type="button" id="game-book-evaluate" disabled><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="explorer.evaluate">Evaluar posición</span></button>
               </div>
-              <p class="field-help" data-i18n="game.bookHelp">Consulta las respuestas más habituales para esta posición. Solo se envía la posición a Lichess.</p>
+              <p class="game-book-opening-name" id="game-book-opening"></p>
+              <p class="field-help" data-i18n="game.bookHelp">Consulta las respuestas más habituales para esta posición, evalúalas con Stockfish y abre partidas reales en Lichess. Solo se envía la posición a Lichess.</p>
+              <p class="explorer-engine-status" id="game-book-engine-status" role="status" hidden></p>
+              <p class="explorer-eval-summary" id="game-book-eval-summary" hidden></p>
+              <div class="explorer-engine-lines" id="game-book-engine-lines" hidden></div>
               <div id="game-book-content" class="game-book-content"></div>
+              <div id="game-book-games" class="explorer-games" hidden></div>
+              <div class="game-book-actions explorer-repertoire-actions">
+                <button class="btn btn-secondary btn-sm" type="button" id="game-book-save-line" disabled><svg class="ic"><use href="#i-save"></use></svg><span data-i18n="repertoire.saveLine">Guardar línea</span></button>
+                <button class="btn btn-ghost btn-sm" type="button" id="game-book-open-repertoire"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="repertoire.myRepertoire">Mi repertorio</span><span class="count-pill" id="game-book-repertoire-due" hidden>0</span></button>
+              </div>
             </div>
           </div>
         </aside>
@@ -799,74 +800,6 @@
       </div>
     </section>
 
-    <section id="screen-explorer" class="screen">
-      <div class="screen-head">
-        <button class="icon-btn" type="button" id="explorer-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
-        <div class="screen-head-title">
-          <h1 data-i18n="explorer.title">Explorador de jugadas</h1>
-          <p data-i18n="explorer.subtitle">Mueve piezas libremente, consulta la base de maestros y evalúa con Stockfish</p>
-        </div>
-        <div class="head-actions">
-          <button class="btn btn-secondary btn-sm" type="button" id="explorer-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="explorer.editor">Configurar posición</span></button>
-          <button class="btn btn-ghost btn-sm" type="button" id="explorer-back-move"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="explorer.backMove">Atrás</span></button>
-          <button class="btn btn-ghost btn-sm" type="button" id="explorer-reset"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="explorer.reset">Reiniciar</span></button>
-        </div>
-      </div>
-      <div class="explorer-layout">
-        <section class="card explorer-board-card">
-          <div class="explorer-board-wrap">
-            <div class="board-stage">
-              <div class="evalbar-slot" id="explorer-evalbar-slot"></div>
-              <div id="explorer-board"></div>
-            </div>
-          </div>
-          <p class="explorer-status" id="explorer-status"></p>
-          <p class="explorer-eval-summary" id="explorer-eval-summary" hidden></p>
-        </section>
-        <div class="explorer-side">
-          <section class="card explorer-panel explorer-tree-panel">
-            <div class="explorer-panel-head">
-              <div>
-                <span class="lesson-kind" data-i18n="explorer.onlineEyebrow">Base de maestros · Lichess</span>
-                <h2 id="explorer-opening"></h2>
-              </div>
-            </div>
-            <p class="field-help" id="explorer-stats"></p>
-            <nav id="explorer-path" class="explorer-path" aria-label="Línea explorada"></nav>
-            <div class="explorer-branch-head">
-              <h3 data-i18n="explorer.movesTitle">Respuestas más habituales</h3>
-              <button class="btn btn-secondary btn-sm" type="button" id="explorer-evaluate"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="explorer.evaluate">Evaluar posición</span></button>
-            </div>
-            <p class="field-help" data-i18n="explorer.movesHelp">Elige una rama para avanzar en el tablero. Las barras muestran la frecuencia, el resultado de las partidas y, tras evaluar, el veredicto de Stockfish.</p>
-            <p class="explorer-engine-status" id="explorer-engine-status" role="status" hidden></p>
-            <div class="explorer-moves explorer-tree" id="explorer-moves"></div>
-            <div class="explorer-engine-lines" id="explorer-engine-lines" hidden></div>
-            <div id="explorer-games" class="explorer-games" hidden></div>
-            <div class="explorer-repertoire-actions">
-              <button class="btn btn-secondary btn-sm" type="button" id="explorer-save-line" disabled><svg class="ic"><use href="#i-save"></use></svg><span data-i18n="repertoire.saveLine">Guardar línea</span></button>
-              <button class="btn btn-ghost btn-sm" type="button" id="explorer-open-repertoire"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="repertoire.myRepertoire">Mi repertorio</span><span class="count-pill" id="explorer-repertoire-due" hidden>0</span></button>
-            </div>
-          </section>
-          <section class="card explorer-panel">
-            <h3 data-i18n="explorer.tutorTitle">Tutor</h3>
-            <p id="explorer-tutor" class="explorer-tutor"></p>
-            <p class="field-help" data-i18n="explorer.actionsHelp">Desde esta posición puedes analizarla con Stockfish, jugar contra el motor o jugar con el tutor. Elige una acción:</p>
-            <div class="lessons-actions">
-              <button class="btn btn-secondary btn-sm" type="button" id="explorer-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="explorer.listen">Escuchar</span></button>
-              <button class="btn btn-ghost btn-sm" type="button" id="explorer-analyze"><svg class="ic"><use href="#i-chart"></use></svg><span data-i18n="explorer.analyzeLong">Analizar esta línea con Stockfish</span></button>
-              <button class="btn btn-primary btn-sm" type="button" id="explorer-play"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="explorer.playLong">Jugar contra Stockfish desde aquí</span></button>
-              <button class="btn btn-secondary btn-sm" type="button" id="explorer-play-tutor"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="explorer.playTutorLong">Jugar con el tutor desde aquí</span></button>
-            </div>
-          </section>
-          <section class="card explorer-panel">
-            <h3 data-i18n="explorer.catalogTitle">¿Buscas una lección, una partida histórica o una apertura concreta?</h3>
-            <p class="field-help" data-i18n="explorer.catalogHelp">Abre Aprender para elegir entre lecciones interactivas, aperturas, gambitos, finales, partidas históricas y desafíos, sin escribir códigos ni posiciones.</p>
-            <button class="btn btn-secondary btn-sm" type="button" data-nav="catalog"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="explorer.catalogCta">Ir a Aprender</span></button>
-          </section>
-        </div>
-      </div>
-    </section>
-
     <section id="screen-catalog" class="screen">
       <div class="screen-head">
         <button class="icon-btn" type="button" id="catalog-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
@@ -887,6 +820,7 @@
               <span class="lesson-kind" id="catalog-level"></span>
               <h2 id="catalog-title"></h2>
               <p id="catalog-subtitle" class="field-help"></p>
+              <a id="catalog-source-link" class="catalog-source-link" target="_blank" rel="noopener noreferrer" hidden></a>
             </div>
           </div>
           <div class="catalog-board-wrap"><div id="catalog-board"></div></div>
@@ -899,6 +833,13 @@
               <button class="btn btn-ghost btn-sm" type="button" id="catalog-step-next"><span data-i18n="catalog.stepNext">Siguiente</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
               <button class="btn btn-ghost btn-sm" type="button" id="catalog-step-end"><span data-i18n="catalog.stepEnd">Final</span></button>
             </div>
+          </div>
+          <div id="catalog-moves-panel" class="catalog-moves-panel" hidden>
+            <div class="catalog-moves-head">
+              <h3 data-i18n="catalog.movesPanelTitle">Jugadas</h3>
+              <span id="catalog-moves-meta" class="catalog-moves-meta"></span>
+            </div>
+            <div id="catalog-moves-list" class="catalog-moves-list" role="list" aria-label="Jugadas"></div>
           </div>
           <p id="catalog-description" class="catalog-description"></p>
           <p id="catalog-challenge-status" class="field-help" hidden></p>
@@ -1235,7 +1176,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.7.2</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.8.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

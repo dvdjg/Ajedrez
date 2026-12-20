@@ -2,7 +2,7 @@
  * @file src/core/repertoire.js
  * @summary Repertorio local de líneas guardadas y programación de repetición espaciada.
  * @requires localStorage y Date.
- * @usedBy repertoireView, explorerView y pruebas.
+ * @usedBy repertoireView, GameBookPanel y pruebas.
  */
 
 const STORAGE_KEY = 'ajedrez.repertoire.v1';

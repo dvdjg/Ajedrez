@@ -62,4 +62,20 @@ export const CATALOG_NOTES = {
     review: 'El Contragambito Traxler fue analizado por el sacerdote y maestro checo Karel Traxler a finales del siglo XIX. En lugar de defender f7, las negras juegan ...Bc5 y ...Bxf2+, sacrificando material para sacar al rey blanco de su refugio; es una de las respuestas más afiladas contra el ataque Fried Liver.',
     continuation: 'Si las blancas aceptan el sacrificio con Kxf2, las negras siguen con ...Nxe4+ y ...Qh4, buscando jaques continuos y la recuperación del material. Si las blancas rechazan con d4 o Be2, conviene ...exd4 o ...Nxe5 y conformarse con una posición sólida; la clave es no entrar en el ataque sin calcular todos los jaques.',
   },
+  'lichess-carlsen-ding-2023': {
+    review: 'Partida del Tata Steel Masters 2023 entre Magnus Carlsen y Ding Liren, dos campeones del mundo. El Sistema Londres deriva en una estructura simétrica con columna c abierta; las negras cambian piezas y neutralizan la iniciativa blanca hasta firmar tablas.',
+    continuation: 'Si las blancas evitan los cambios y juegan Rc1 y Qa4, las negras responden ...Rb8 y ...Ne8 para defender la séptima fila y buscar ...Nd6. En finales de caballos y peones, la precisión en las rupturas de peones importa más que la velocidad.',
+  },
+  'lichess-carlsen-nakamura-2025-dragon': {
+    review: 'Carlsen castiga la Dragón hiperacelerada de Nakamura en el Clutch Chess Champions 2025. El avance e5-e6 desequilibra la estructura negra y el peón pasado blanco decide el final.',
+    continuation: 'Cuando las negras repliegan el caballo a g8 tras e5, las blancas ganan espacio con f4 y Bd4. Si las negras reaccionan con ...f5, conviene cambiar en d8 y activar la torre en la columna abierta antes de empujar el peón de e.',
+  },
+  'lichess-nakamura-carlsen-2025-cuatro-caballos': {
+    review: 'La Variante Naroditsky de los Cuatro Caballos condujo a un centro abierto en el Clutch Chess Champions 2025. Tras las simplificaciones, la repetición de jaques con la dama sella unas tablas precisas.',
+    continuation: 'Si las blancas evitan la repetición con Qd3, las negras pueden oponer ...Qc6 o ...Rd8 para cambiar la única pieza activa. En este tipo de finales, la seguridad del rey y la coordinación de torres valen tanto como el material.',
+  },
+  'lichess-carlsen-nakamura-2025-rapport': {
+    review: 'Nakamura sorprende con el Sistema Rapport-Jobava en el Clutch Chess Champions 2025. El avance de peones blancos en el flanco de rey deja debilidades y las piezas negras, bien coordinadas, aprovechan la columna abierta.',
+    continuation: 'Si las blancas frenan g4 y consolidan con Ng3, conviene ...Qf7 y ...Be7 antes de abrir líneas con ...b4. Las negras no deben precipitar el ataque: primero terminan el desarrollo y cambian el alfil bueno por el caballo activo.',
+  },
 };

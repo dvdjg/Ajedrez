@@ -53,7 +53,6 @@ import { SettingsView } from './ui/settingsView.js';
 import { OnlineView } from './ui/onlineView.js';
 import { HistoryView } from './ui/historyView.js';
 import { Chess960View } from './ui/chess960View.js';
-import { ExplorerView } from './ui/explorerView.js';
 import { CatalogView } from './ui/catalogView.js';
 import { ProfileView } from './ui/profileView.js';
 import { TournamentsView } from './ui/tournamentsView.js';
@@ -247,7 +246,6 @@ class App {
     this.views.online = new OnlineView(this);
     this.views.history = new HistoryView(this);
     this.views.chess960 = new Chess960View(this);
-    this.views.explorer = new ExplorerView(this);
     this.views.catalog = new CatalogView(this);
     this.views.profile = new ProfileView(this);
     this.views.tournaments = new TournamentsView(this);
@@ -395,7 +393,6 @@ class App {
     this.views.analysis?.refreshAppearance();
     this.views.online?.refreshAppearance?.();
     this.views.chess960?.refreshAppearance?.();
-    this.views.explorer?.refreshAppearance?.();
     this.views.catalog?.refreshAppearance?.();
     this.views.stream?.refreshAppearance?.();
     const view = this.views[this.currentScreen];
@@ -406,7 +403,7 @@ class App {
     applyStaticTranslations(document);
     this.populateFontSelects();
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'chess960', 'explorer', 'catalog', 'profile', 'tournaments', 'stream']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'chess960', 'catalog', 'profile', 'tournaments', 'stream']) {
       if (name === 'stream') this.views.stream?.refreshLanguage?.();
       else this.views[name]?.refreshLanguage?.();
     }
@@ -467,7 +464,6 @@ class App {
       if (name === 'online') this.views.online.refresh();
       if (name === 'history') this.views.history.refresh();
       if (name === 'chess960') this.views.chess960.refresh();
-      if (name === 'explorer') this.views.explorer.refresh();
       if (name === 'catalog') this.views.catalog.refresh();
       if (name === 'profile') this.views.profile.refresh();
       if (name === 'tournaments') this.views.tournaments.refresh();
@@ -499,9 +495,6 @@ class App {
     if (this.currentScreen === 'chess960' && name !== 'chess960') {
       this.views.chess960.deactivate();
     }
-    if (this.currentScreen === 'explorer' && name !== 'explorer') {
-      this.views.explorer.deactivate();
-    }
     if (this.currentScreen === 'stream' && name !== 'stream') {
       this.views.stream.deactivate();
     }
@@ -522,7 +515,7 @@ class App {
 
   updateBackButtons() {
     const canGoBack = this.navStack.length > 0;
-    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'history-back', 'c960-back', 'explorer-back', 'catalog-back', 'profile-back', 'tournaments-back', 'stream-back']) {
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'history-back', 'c960-back', 'catalog-back', 'profile-back', 'tournaments-back', 'stream-back']) {
       const button = document.getElementById(id);
       if (button) button.hidden = !canGoBack;
     }

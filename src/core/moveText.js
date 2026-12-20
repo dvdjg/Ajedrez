@@ -2,7 +2,7 @@
  * @file src/core/moveText.js
  * @summary Texto legible de jugadas y porcentajes compartido por catálogo, explorador y base en partida.
  * @requires i18n (t, piece).
- * @usedBy CatalogView, ExplorerView, GameBookPanel y pruebas.
+ * @usedBy CatalogView, GameBookPanel y pruebas.
  */
 
 import { piece, t } from './i18n/index.js';
@@ -27,6 +27,18 @@ export function friendlyMoveName(san, translate = t) {
   return capture
     ? translate('explorer.moveCapture', { piece: name, square: target })
     : translate('explorer.moveTo', { piece: name, square: target });
+}
+
+const FIGURINE_PIECES = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' };
+
+/**
+ * Convierte una jugada SAN a notación figurina al estilo de Lichess: las letras de pieza
+ * se sustituyen por su símbolo Unicode (♚♛♜♝♞) y los peones conservan su notación sin letra.
+ * @param {string} san Notación algebraica; admite capturas, promoción, jaque y mate.
+ * @returns {string} SAN con símbolos de pieza.
+ */
+export function figurineSan(san) {
+  return String(san ?? '').replace(/[KQRBN]/g, (letter) => FIGURINE_PIECES[letter] ?? letter);
 }
 
 /**

@@ -6,6 +6,7 @@
  */
 
 import { EXTRA_CATALOG_ITEMS } from './catalogExtra.js';
+import { LICHESS_HISTORY_ITEMS } from './catalogLichess.js';
 
 export const CATALOG_CATEGORIES = [
   { id: 'clasicas', icon: 'book', title: 'Aperturas clásicas', subtitle: 'Ideas fundamentales de las aperturas de siempre' },
@@ -44,4 +45,4 @@ const CORE_CATALOG_ITEMS = [
   { id: 'mate-3', category: 'desafios', title: 'Mate en una: dos torres', subtitle: 'Juegan las blancas', level: 'Intermedio', fen: '7k/7p/8/8/8/8/6R1/1R4K1 w - - 0 1', solution: 'Rb8#', solutionText: 'La torre de b1 sube a b8 y da jaque en la octava fila. La torre de g2 cubre g8 y g7, de modo que el rey de h8 no tiene escapatoria.' },
 ];
 
-export const CATALOG_ITEMS = [...CORE_CATALOG_ITEMS, ...EXTRA_CATALOG_ITEMS];
+export const CATALOG_ITEMS = [...CORE_CATALOG_ITEMS, ...EXTRA_CATALOG_ITEMS, ...LICHESS_HISTORY_ITEMS];

@@ -4430,6 +4430,23 @@
 .explorer-move-san { font-size: calc(0.7rem + var(--text-boost, 0rem)) !important; }
 
 .catalog-step-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 10px 0; }
+.catalog-source-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--accent-ink); font-size: calc(0.76rem + var(--text-boost, 0rem)); font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
+.catalog-moves-panel { margin: 10px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); overflow: hidden; }
+.catalog-moves-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.catalog-moves-head h3 { margin: 0; font-size: calc(0.8rem + var(--text-boost, 0rem)); }
+.catalog-moves-meta { color: var(--muted); font-size: calc(0.68rem + var(--text-boost, 0rem)); text-align: right; overflow-wrap: anywhere; }
+.catalog-moves-list { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; padding: 4px; }
+.catalog-move-row { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 4px; }
+.catalog-move-number { display: flex; align-items: center; justify-content: flex-end; padding: 4px 2px; color: var(--muted); font-size: calc(0.72rem + var(--text-boost, 0rem)); font-variant-numeric: tabular-nums; }
+.catalog-move-btn { min-width: 0; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; font-family: var(--font-ui), 'Segoe UI Symbol', 'Noto Sans Symbols 2', sans-serif; font-size: calc(0.82rem + var(--text-boost, 0rem)); line-height: 1.25; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.catalog-move-btn:hover { border-color: var(--line); background: var(--surface); }
+.catalog-move-btn.is-active { border-color: var(--accent); background: var(--accent-soft); font-weight: 750; }
+.catalog-move-empty { min-width: 0; }
+@media (max-width: 430px) {
+  .catalog-moves-list { max-height: 210px; }
+  .catalog-move-row { grid-template-columns: 1.8em minmax(0, 1fr) minmax(0, 1fr); }
+  .catalog-move-btn { padding: 6px; }
+}
 .catalog-continuation-box, .catalog-review-box { padding: 12px; border-radius: 10px; margin: 12px 0; background: var(--surface-2); border: 1px solid var(--line); }
 .catalog-review-box { border-left: 3px solid var(--gold); background: var(--gold-soft); }
 .catalog-continuation-box h3, .catalog-review-box h3 { margin: 0 0 6px; font-size: calc(0.86rem + var(--text-boost, 0rem)); }
@@ -5034,7 +5051,11 @@ html[data-clock-design='minimal'] .clock-pill.is-low { color: var(--danger); }
 .explorer-eval-summary { margin: 8px auto 0; color: var(--ink-soft); font-size: calc(0.78rem + var(--text-boost, 0rem)); text-align: center; }
 
 /* Pestaña Base durante la partida */
-.game-book-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.game-book-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.game-book-opening-name { margin: 0 0 4px; color: var(--ink); font-size: calc(0.84rem + var(--text-boost, 0rem)); font-weight: 700; overflow-wrap: anywhere; }
+.game-book-opening-name:empty { display: none; }
+.game-book-actions { margin-top: 10px; padding-top: 10px; }
+.game-book-main .explorer-node-verdicts { margin-top: 2px; }
 .game-book-content { display: flex; flex-direction: column; gap: 7px; overflow: auto; min-height: 0; padding-bottom: 4px; }
 .game-book-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .game-book-row.is-selected .game-book-main { border-color: var(--gold); background: var(--gold-soft); }

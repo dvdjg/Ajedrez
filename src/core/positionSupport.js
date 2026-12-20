@@ -2,7 +2,7 @@
  * @file src/core/positionSupport.js
  * @summary Valida si una FEN puede enviarse a Stockfish 19 sin provocar su cierre por posición no admitida.
  * @requires chess.js.
- * @usedBy boardEditorView, EngineClient, GameView, ExplorerView y App.
+ * @usedBy boardEditorView, EngineClient, GameView, GameBookPanel y App.
  * @see docs/REFERENCIA_CODIGO.md
  */
 

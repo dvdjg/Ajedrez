@@ -3,16 +3,13 @@ import { test, expect } from '@playwright/test';
 test.use({ serviceWorkers: 'block' });
 
 async function openEditor(page) {
-  await page.route('**/explorer.lichess.ovh/**', async (route) => {
-    await route.fulfill({ json: { white: 0, draws: 0, black: 0, moves: [], topGames: [] } });
-  });
   await page.addInitScript(() => {
     try { localStorage.clear(); } catch {}
   });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
-  await page.locator('#card-explorer').click();
-  await page.locator('#explorer-editor').click();
+  await page.locator('#home-open-editor').scrollIntoViewIfNeeded();
+  await page.locator('#home-open-editor').click();
   const modal = page.locator('.modal-board-editor');
   await expect(modal).toBeVisible();
   return modal;
@@ -52,10 +49,15 @@ test('editor visual: casillas cuadradas, posiciones imposibles y aplicación', a
   const impossible = '8/8/8/8/8/8/3Qk3/2QQK3 w - - 0 1';
   await expect(modal.locator('#editor-fen-preview')).toHaveText(impossible);
   await modal.locator('.btn-primary').click();
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('#editor-status')).toContainText('Stockfish no admite esta posición');
+  await expect(modal.locator('#editor-fen-preview')).toHaveText(impossible);
+  await modal.getByRole('button', { name: 'Cancelar' }).click();
   await expect(modal).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.explorer.chess.fen())).toBe(impossible);
 
   await expect(page.locator('#start-position-card')).toHaveCount(0);
+  await expect(page.locator('#card-explorer')).toHaveCount(0);
+  await expect(page.locator('#screen-explorer')).toHaveCount(0);
 });
 
 test('editor visual: arrastrar dentro, borrar fuera y crear desde la paleta', async ({ page }) => {

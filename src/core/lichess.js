@@ -2,7 +2,7 @@
  * @file src/core/lichess.js
  * @summary Cliente HTTP de datos abiertos de Lichess: explorador de aperturas y exportación de partidas PGN.
  * @requires fetch y red; no usa claves.
- * @usedBy ExplorerView.
+ * @usedBy GameBookPanel y App.
  */
 
 const EXPLORER_BASE = 'https://explorer.lichess.ovh/masters';

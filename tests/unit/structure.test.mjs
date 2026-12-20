@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPercent, formatShare, friendlyMoveName } from '../../src/core/moveText.js';
+import { formatPercent, formatShare, friendlyMoveName, figurineSan } from '../../src/core/moveText.js';
 import { normalizeHubBase } from '../../src/core/hub.js';
 
 test('moveText genera etiquetas legibles y porcentajes coherentes', () => {
@@ -12,6 +12,15 @@ test('moveText genera etiquetas legibles y porcentajes coherentes', () => {
   assert.equal(formatPercent(0, 0), '0%');
   assert.equal(formatShare(1, 1000), '<1%');
   assert.equal(formatShare(600, 1000), '60%');
+});
+
+test('figurineSan usa símbolos de pieza al estilo de Lichess y conserva peones y enroques', () => {
+  assert.equal(figurineSan('Nf3'), '♞f3');
+  assert.equal(figurineSan('Bxc6+'), '♝xc6+');
+  assert.equal(figurineSan('O-O'), 'O-O');
+  assert.equal(figurineSan('exd5'), 'exd5');
+  assert.equal(figurineSan('e8=Q+'), 'e8=♛+');
+  assert.equal(figurineSan('Rxe1#'), '♜xe1#');
 });
 
 test('normalizeHubBase unifica orígenes HTTP y WebSocket', () => {

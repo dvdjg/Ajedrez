@@ -980,6 +980,8 @@ export default {
     choose: "Elige una categoría u opción",
     tutorTitle: "Explicación del tutor",
     listen: "Escuchar",
+    movesPanelTitle: "Jugadas",
+    viewSource: "Ver partida en Lichess",
     showSolution: "Mostrar solución",
     hideSolution: "Ocultar solución",
     analyze: "Analizar con Stockfish",

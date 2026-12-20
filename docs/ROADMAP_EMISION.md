@@ -79,7 +79,7 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Dividir la locución Piper en fragmentos breves y sintetizarlos en su Web Worker: primer fragmento listo antes de sonar y siguientes preparados mientras habla el actual.
 - [x] Cancelar audio y fragmentos pendientes cuando una jugada nueva, navegación o cierre invalida la locución anterior; el Worker de Piper no bloquea el hilo principal ni el Worker de Stockfish.
 - [x] El reloj de la partida no empieza a contar hasta el primer movimiento de pieza y se congela de nuevo al deshacer hasta el inicio.
-- [x] Cualquier opción online (salas, Jugadas reales, Explorador, chat de Twitch) muestra un mensaje informativo si no está disponible en ese momento.
+- [x] Cualquier opción online (salas, Jugadas reales, chat de Twitch) muestra un mensaje informativo si no está disponible en ese momento.
 
 ## Fase 12 · Jugada Diamante, nivel en directo y acabado visual
 
@@ -98,6 +98,12 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Retirar la Posición inicial global de Ajustes y migrar las claves antiguas (`startPositionId`/`customStartFen`); «Jugar» en Nueva partida parte siempre del ajedrez estándar.
 - [x] Añadir al editor «Configurar posición» (ventana e inline) un listado de posiciones de apertura, la FEN generada editable y la carga de FEN con validación.
 - [x] Aplicar la posición elegida solo a la partida en curso («Jugar desde aquí», «Analizar con Stockfish») o a la próxima sala online; «Reiniciar partida» conserva la posición inicial de esa partida y «Empezar otra partida» vuelve a la estándar.
+
+## Fase 15 · Jugadas reales integradas y partidas históricas de Lichess
+
+- [x] Integrar el antiguo Explorador en la pestaña «Jugadas reales» de la partida: evaluación Stockfish con veredictos, enlaces a partidas reales, repertorio y retirada de la tarjeta/pantalla general.
+- [x] Añadir cuatro partidas destacadas de Lichess a «Jugadas históricas» de Aprender, con enlace a su página real y reseña.
+- [x] Mostrar en Aprender un panel de jugadas navegable con notación figurina (♞♝♜♛♚) al estilo de Lichess.
 
 ## Criterios de aceptación
 

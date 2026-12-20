@@ -2,7 +2,7 @@
  * @file src/ui/boardEditorView.js
  * @summary Editor visual de posiciones: paleta de piezas, turno, enroques y FEN validado.
  * @requires Chess, settings, START_POSITIONS, i18n, componentes y util.
- * @usedBy HomeView, GameView, AnalysisView, ExplorerView y OnlineView.
+ * @usedBy HomeView, GameView, AnalysisView y OnlineView.
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
