@@ -70,7 +70,9 @@ test('Partida Diamante: se conserva limpia, se pierde con ayudas y se distingue 
   await page.locator('#game-board .cb-square[data-square="e2"]').click();
   await page.locator('#game-board .cb-square[data-square="e4"]').click();
   await page.locator('#btn-game-undo').click();
-  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.diamondLossReason)).toBe('undo');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.ply)).toBe(0);
+  expect(await diamondState(page)).toEqual({ diamond: true, reason: '' });
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
 
   await freshGame(page, { mode: 'engine', color: 'w', startFen: '7k/8/8/8/8/8/8/K7 w - - 0 1' });
   expect(await diamondState(page)).toEqual({ diamond: false, reason: 'customStart' });

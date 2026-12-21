@@ -301,6 +301,21 @@ export class Game {
     return undone;
   }
 
+  /** Indica si la posición inicial de esta partida permite optar a la Partida Diamante. */
+  isDiamondStartEligible() {
+    return this.chess960 || isStandardStartFen(this.startFen);
+  }
+
+  /** Al volver a la posición inicial se considera una partida nueva y se recupera la Partida Diamante. */
+  restoreDiamondAtStart() {
+    if (this.mode === 'analysis' || this.ply !== 0 || !this.isDiamondStartEligible()) return false;
+    if (this.diamond && !this.diamondLossReason) return false;
+    this.diamond = true;
+    this.diamondLossReason = '';
+    this.updatedAt = Date.now();
+    return true;
+  }
+
   /** Pierde la insignia Partida Diamante en cuanto se usa una ayuda; no se recupera en la misma partida. */
   breakDiamond(reason = 'other') {
     if (!this.diamond) return false;

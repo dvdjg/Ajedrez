@@ -12,6 +12,8 @@ import { scoreToWhiteCp } from './util.js';
 
 const PROFILES = {
   game: { depth: 12, movetime: 650, multipv: 3 },
+  gameQuick: { depth: 10, movetime: 120, multipv: 1 },
+  gameRefine: { depth: 18, movetime: 1800, multipv: 1 },
   scan: { depth: 12, movetime: 400, multipv: 2 },
   quick: { depth: 14, movetime: 900, multipv: 3 },
   normal: { depth: 18, movetime: 2200, multipv: 3 },

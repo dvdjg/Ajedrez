@@ -369,10 +369,10 @@ test('Chess960: enroque con rey y torre en columnas 960 dentro de la partida nor
   await page.locator('[data-nav="library"]').first().click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'library');
   await expect(page.locator('.game-card').first()).toContainText('Chess960');
-  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Sin Partida Diamante · deshacer');
+  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Partida Diamante');
   await page.locator('.game-card [data-action="continue"]').first().click();
   await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.fen === fen, afterFen);
   expect(await page.evaluate(() => window.ajedrezApp.views.game.game.startFen)).toBe(startFen);
-  expect(await page.evaluate(() => window.ajedrezApp.views.game.game.diamond)).toBe(false);
-  expect(await page.evaluate(() => window.ajedrezApp.views.game.game.diamondLossReason)).toBe('undo');
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.game.diamond)).toBe(true);
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.game.diamondLossReason)).toBe('');
 });

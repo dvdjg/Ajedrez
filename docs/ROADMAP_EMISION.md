@@ -145,3 +145,10 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Las listas de jugadas de partida, análisis y online usan símbolos de pieza (`♞`, `♟`, `♚`, etc.) en lugar de letras.
 - [x] Renombrar la insignia «Jugada Diamante» a «Partida Diamante» en todos los textos.
 - [x] Añadir el tamaño de letra «Gigante» (`A+++`) junto a los cuatro existentes, con adaptación móvil sin desbordes.
+
+
+## Fase 20 · Análisis visible en la partida y recuperación de Partida Diamante
+
+- [x] Mostrar al final de la partida normal la gráfica de evaluación y la precisión cuando la evaluación Stockfish está activa.
+- [x] Al cargar o reanudar una partida completa, ejecutar en workers una pasada rápida de todas las posiciones y refinarla después en segundo plano con Stockfish 19.
+- [x] Recuperar la Partida Diamante al deshacer hasta una posición inicial válida, como si empezara una partida nueva.

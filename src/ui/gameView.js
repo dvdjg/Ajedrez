@@ -26,6 +26,8 @@ import { hasCustomGameTitle } from '../core/titles.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { STANDARD_START_FEN } from '../core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
+import { buildReport, formatAccuracy } from '../core/report.js';
+import { GameAnalysisRunner, GAME_ANALYSIS_QUICK, GAME_ANALYSIS_REFINE } from '../core/gameAnalysisRunner.js';
 import { formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
   confirmDialog,
@@ -40,6 +42,7 @@ import { GameBookPanel } from './gameBookPanel.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
 import { InlineBoardEditor } from './inlineBoardEditor.js';
 import { TutorAvatar } from './tutorAvatar.js';
+import { drawEvaluationGraph } from './evalGraph.js';
 import {
   applyBoardAppearance,
   endgameCard,
@@ -120,6 +123,15 @@ export class GameView {
     this.promotionOpen = false;
     this.activeTab = 'moves';
     this.bookPanel = new GameBookPanel(this);
+    this.gameAnalyses = [];
+    this.gameQualities = [];
+    this.gameAnalysisRunner = new GameAnalysisRunner(() => this.app.ensureGameAnalyst());
+    this.gameAnalysisPhase = 'idle';
+    this.gameAnalysisProgress = { done: 0, total: 0 };
+    this.gameAnalysisRunId = 0;
+    this.loadedGame = false;
+    this.analysisResizeObserver = new ResizeObserver(() => this.drawGameAnalysisGraph());
+    if (this.analysisGraph?.parentElement) this.analysisResizeObserver.observe(this.analysisGraph.parentElement);
     this.bind();
     this.populateLevelSelect();
   }
@@ -166,6 +178,11 @@ export class GameView {
     this.inlineEditorHost = document.getElementById('game-inline-editor');
     this.tabButtons = [...this.root.querySelectorAll('[data-game-tab]')];
     this.tabPanels = [...this.root.querySelectorAll('[data-game-panel]')];
+    this.analysisPanel = document.getElementById('game-analysis-panel');
+    this.analysisGraph = document.getElementById('game-analysis-graph');
+    this.analysisGraphEmpty = document.getElementById('game-analysis-graph-empty');
+    this.analysisStatus = document.getElementById('game-analysis-status');
+    this.analysisStats = document.getElementById('game-analysis-stats');
   }
 
   bind() {
@@ -257,6 +274,8 @@ export class GameView {
       chess960,
     };
     this.analysisEnabled = this.needsAnalysis();
+    this.loadedGame = false;
+    this.resetGameAnalysis();
     this.coachDot.hidden = true;
     this.board.setOrientation(this.orientation, { animate: false });
     this.evalBar.setOrientation(this.orientation);
@@ -338,6 +357,8 @@ export class GameView {
       chess960: Boolean(game.chess960),
     };
     this.analysisEnabled = this.needsAnalysis();
+    this.loadedGame = true;
+    this.resetGameAnalysis();
     this.coachDot.hidden = true;
     this.board.setOrientation(this.orientation, { animate: false });
     this.evalBar.setOrientation(this.orientation);
@@ -345,6 +366,7 @@ export class GameView {
     this.regenerateCoachEntries();
     this.renderAll({ animate: false });
     this.app.saveSessionFor(game);
+    if (this.analysisEnabled && game.ply > 0) this.startBackgroundGameAnalysis();
     await this.initializeEngine();
     if (this.viewActive) {
       this.game.resumeClock();
@@ -372,6 +394,9 @@ export class GameView {
     if (this.activeTab === 'book') this.bookPanel.load();
     if (this.game.isEngineTurn && this.engineBusy === false) this.maybeEngineMove();
     else if (!this.game.isOver) this.startAnalysisPipeline({ annotateLast: false });
+    if (this.loadedGame && this.analysisEnabled && this.game.ply > 0 && this.gameAnalysisPhase === 'idle') {
+      this.startBackgroundGameAnalysis();
+    }
   }
 
   deactivate() {
@@ -380,6 +405,7 @@ export class GameView {
     this.viewActive = false;
     this.stopTimer();
     this.bookPanel.cancel();
+    this.stopBackgroundGameAnalysis();
     if (this.game) {
       this.game.pauseClock();
       this.app.flushSession();
@@ -498,6 +524,7 @@ export class GameView {
     if (!this.game) return;
     // Cualquier jugada nueva invalida la locución anterior: se corta de inmediato.
     this.app.speech?.cancel?.();
+    this.ensureGameAnalysisArrays();
     const check = this.game.inCheck();
     const over = this.game.isOver;
     if (over) this.app.playSound('gameEnd');
@@ -508,9 +535,11 @@ export class GameView {
     else this.app.playSound('move');
 
     this.currentAnalysis = this.app.getAnalystCached(this.game.fen, Boolean(this.game.chess960));
+    if (this.currentAnalysis) this.storeGameAnalysis(this.game.ply, this.currentAnalysis);
     this.generateCoachEntry(this.game.ply - 1, move);
     this.renderAll({ animate: true, lastMove: move });
     this.app.saveSessionFor(this.game);
+    if (this.analysisEnabled && this.game.ply > 0) this.startBackgroundGameAnalysis({ restart: true });
     if (this.activeTab !== 'coach') this.coachDot.hidden = false;
     if (this.activeTab === 'book' && !over) this.bookPanel.load();
 
@@ -721,6 +750,7 @@ export class GameView {
         },
       });
       if (this.game?.fen === fen) this.applyCurrentAnalysis(analysis);
+      else this.storeGameAnalysisByFen(fen, analysis);
       return analysis;
     } catch {
       return null;
@@ -729,6 +759,7 @@ export class GameView {
 
   applyCurrentAnalysis(analysis) {
     this.currentAnalysis = analysis;
+    if (this.game && analysis?.fen === this.game.fen) this.storeGameAnalysis(this.game.ply, analysis);
     this.updateEvalDisplay();
   }
 
@@ -792,6 +823,8 @@ export class GameView {
       this.currentAnalysis = null;
       this.updateEvalDisplay();
     }
+    this.handleGameAnalysisState();
+    this.renderGameAnalysis();
   }
 
   shouldAnnotate() {
@@ -811,6 +844,8 @@ export class GameView {
         analyst.analyze(move.after, { profile: 'game', priority: 6, chess960: Boolean(gameRef.chess960) }),
       ]);
       if (this.game !== gameRef) return;
+      this.storeGameAnalysis(ply, before);
+      this.storeGameAnalysis(ply + 1, after);
       const quality = classifyMove({
         before,
         after,
@@ -1063,8 +1098,13 @@ export class GameView {
     this.arrows = [];
     this.board.setArrows([]);
     this.currentAnalysis = null;
+    this.stopBackgroundGameAnalysis();
     this.game.coachEntries = this.game.coachEntries.filter((entry) => entry.ply < this.game.ply);
     this.annotated = new Set([...this.annotated].filter((ply) => ply < this.game.ply));
+    this.gameAnalyses = this.gameAnalyses.slice(0, this.game.ply + 1);
+    this.gameQualities = this.gameQualities.slice(0, this.game.ply);
+    this.ensureGameAnalysisArrays();
+    if (this.game.ply === 0) this.game.restoreDiamondAtStart();
     this.renderAll({ animate: false });
     this.updateEvalDisplay();
     this.app.saveSessionFor(this.game);
@@ -1077,6 +1117,7 @@ export class GameView {
     } else {
       this.startAnalysisPipeline();
     }
+    if (this.analysisEnabled && this.game.ply > 0) this.startBackgroundGameAnalysis({ restart: true });
   }
 
   flipBoard() {
@@ -1146,6 +1187,181 @@ export class GameView {
     }
   }
 
+  /** Devuelve las jugadas y las FEN de la partida actual para la gráfica y el informe. */
+  gameAnalysisTimeline() {
+    const moves = this.game?.moveLog ?? [];
+    const startFen = moves[0]?.before ?? this.game?.startFen ?? STANDARD_START_FEN;
+    return {
+      moves,
+      positions: [startFen, ...moves.map((move) => move.after ?? startFen)],
+    };
+  }
+
+  ensureGameAnalysisArrays() {
+    if (!this.game) {
+      this.gameAnalyses = [];
+      this.gameQualities = [];
+      return;
+    }
+    const positionCount = this.game.ply + 1;
+    const moveCount = this.game.ply;
+    if (this.gameAnalyses.length > positionCount) this.gameAnalyses.length = positionCount;
+    while (this.gameAnalyses.length < positionCount) this.gameAnalyses.push(null);
+    if (this.gameQualities.length > moveCount) this.gameQualities.length = moveCount;
+    while (this.gameQualities.length < moveCount) this.gameQualities.push(null);
+  }
+
+  resetGameAnalysis() {
+    this.gameAnalysisRunner?.stop();
+    this.gameAnalysisRunId += 1;
+    this.gameAnalyses = [];
+    this.gameQualities = [];
+    this.gameAnalysisPhase = 'idle';
+    this.gameAnalysisProgress = { done: 0, total: 0 };
+    this.ensureGameAnalysisArrays();
+    this.renderGameAnalysis();
+  }
+
+  recomputeGameQualities(centerIndex) {
+    if (!this.game) return;
+    for (const moveIndex of [centerIndex - 1, centerIndex]) {
+      if (moveIndex < 0 || moveIndex >= this.game.moveLog.length) continue;
+      const before = this.gameAnalyses[moveIndex];
+      const after = this.gameAnalyses[moveIndex + 1];
+      if (!before || !after) continue;
+      const depth = Math.min(before.depth ?? 0, after.depth ?? 0);
+      const existing = this.gameQualities[moveIndex];
+      if (existing && (existing.depthUsed ?? 0) >= depth) continue;
+      const move = this.game.moveLog[moveIndex];
+      const quality = classifyMove({
+        before,
+        after,
+        move,
+        fenBefore: move.before,
+        fenAfter: move.after,
+      });
+      if (!quality) continue;
+      quality.depthUsed = depth;
+      this.gameQualities[moveIndex] = quality;
+    }
+  }
+
+  storeGameAnalysis(index, analysis) {
+    if (!this.game || !analysis) return;
+    this.ensureGameAnalysisArrays();
+    if (index < 0 || index >= this.gameAnalyses.length) return;
+    const previous = this.gameAnalyses[index];
+    if (previous && !analysis.terminal && (previous.depth ?? 0) > (analysis.depth ?? 0)) return;
+    this.gameAnalyses[index] = analysis;
+    this.recomputeGameQualities(index);
+    this.renderGameAnalysis();
+  }
+
+  storeGameAnalysisByFen(fen, analysis) {
+    if (!this.game || !analysis) return;
+    const { positions } = this.gameAnalysisTimeline();
+    const index = positions.indexOf(fen);
+    if (index >= 0) this.storeGameAnalysis(index, analysis);
+  }
+
+  drawGameAnalysisGraph() {
+    drawEvaluationGraph(this.analysisGraph, {
+      analyses: this.gameAnalyses,
+      qualities: this.gameQualities,
+      activeIndex: this.game?.ply ?? -1,
+      emptyEl: this.analysisGraphEmpty,
+      height: 120,
+    });
+  }
+
+  renderGameAnalysis() {
+    if (!this.analysisPanel) return;
+    const visible = Boolean(this.game && this.analysisEnabled);
+    this.analysisPanel.hidden = !visible;
+    if (!visible) return;
+    const { done, total } = this.gameAnalysisProgress;
+    let status = '';
+    if (this.gameAnalysisPhase === 'quick') status = t('game.analysisStatusQuick', { done, total });
+    else if (this.gameAnalysisPhase === 'refine') status = t('game.analysisStatusRefine', { done, total });
+    else if (this.gameAnalysisPhase === 'done') status = t('game.analysisStatusDone');
+    else if (this.gameAnalysisPhase === 'error') status = t('game.analysisStatusError');
+    else status = t('game.analysisStatusLive');
+    if (this.analysisStatus) this.analysisStatus.textContent = status;
+    const { moves } = this.gameAnalysisTimeline();
+    const report = moves.length ? buildReport({ moves }, this.gameAnalyses, this.gameQualities) : null;
+    if (this.analysisStats) {
+      this.analysisStats.textContent = report && report.analyzedMoves > 0
+        ? t('game.analysisStats', {
+          white: formatAccuracy(report.stats.w.accuracy),
+          black: formatAccuracy(report.stats.b.accuracy),
+          done: report.analyzedMoves,
+          total: report.totalMoves,
+        })
+        : '';
+    }
+    this.drawGameAnalysisGraph();
+  }
+
+  startBackgroundGameAnalysis({ restart = false } = {}) {
+    if (!this.game || !this.analysisEnabled || this.game.ply === 0) return;
+    if (!restart && (this.gameAnalysisPhase === 'quick' || this.gameAnalysisPhase === 'refine')) return;
+    if (restart) this.gameAnalysisRunner.stop();
+    const gameRef = this.game;
+    const runId = ++this.gameAnalysisRunId;
+    const { positions } = this.gameAnalysisTimeline();
+    if (!positions.length) return;
+    this.gameAnalysisPhase = 'quick';
+    this.gameAnalysisProgress = { done: 0, total: positions.length };
+    this.renderGameAnalysis();
+    this.gameAnalysisRunner.start({
+      positions,
+      chess960: Boolean(gameRef.chess960),
+      quick: GAME_ANALYSIS_QUICK,
+      refine: GAME_ANALYSIS_REFINE,
+      getAnalysis: (index) => (this.game === gameRef ? this.gameAnalyses[index] ?? null : null),
+      onUpdate: (index, analysis) => {
+        if (this.game !== gameRef || runId !== this.gameAnalysisRunId) return;
+        this.storeGameAnalysis(index, analysis);
+        if (this.viewActive && index === gameRef.ply) {
+          this.currentAnalysis = analysis;
+          this.updateEvalDisplay();
+        }
+      },
+      onPhase: (state) => {
+        if (this.game !== gameRef || runId !== this.gameAnalysisRunId) return;
+        this.gameAnalysisPhase = state.phase;
+        this.gameAnalysisProgress = { done: state.done, total: state.total };
+        this.renderGameAnalysis();
+      },
+      onError: () => {
+        if (this.game !== gameRef || runId !== this.gameAnalysisRunId) return;
+        this.gameAnalysisPhase = 'error';
+        this.renderGameAnalysis();
+      },
+    });
+  }
+
+  stopBackgroundGameAnalysis() {
+    const running = this.gameAnalysisPhase === 'quick' || this.gameAnalysisPhase === 'refine';
+    this.gameAnalysisRunner?.stop();
+    this.gameAnalysisRunId += 1;
+    if (running) {
+      this.gameAnalysisPhase = 'idle';
+      this.renderGameAnalysis();
+    }
+  }
+
+  handleGameAnalysisState() {
+    if (!this.game) return;
+    if (!this.analysisEnabled) {
+      this.stopBackgroundGameAnalysis();
+      return;
+    }
+    if (this.game.ply > 0 && (this.gameAnalysisPhase === 'idle' || this.gameAnalysisPhase === 'error')) {
+      this.startBackgroundGameAnalysis();
+    }
+  }
+
   renderAll({ animate = false, lastMove = null } = {}) {
     if (!this.game) return;
     this.syncLiveOptions();
@@ -1163,6 +1379,7 @@ export class GameView {
     this.updateButtons();
     this.renderOpening();
     this.renderDiamondBadge();
+    this.renderGameAnalysis();
   }
 
   applyAppearance() {
@@ -1915,6 +2132,8 @@ export class GameView {
     this.resultHandled = false;
     this.currentAnalysis = null;
     this.analysisEnabled = false;
+    this.loadedGame = false;
+    this.resetGameAnalysis();
     this.arrows = [];
     this.board.clearSelection();
     this.board.setArrows([]);

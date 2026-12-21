@@ -87,6 +87,9 @@ class App {
     this.analysisEnginePromise = null;
     this.analyst = null;
     this.analystPromise = null;
+    this.gameAnalysisEngine = null;
+    this.gameAnalyst = null;
+    this.gameAnalystPromise = null;
     this.sessionTimer = null;
     this.streamController = null;
   }
@@ -788,6 +791,31 @@ class App {
       if (this.analystPromise === promise) this.analystPromise = null;
     });
     this.analystPromise = promise;
+    return promise;
+  }
+
+  /** Analyst en un Worker propio para el análisis rápido y de fondo de partidas completas. */
+  async ensureGameAnalyst() {
+    if (this.gameAnalyst?.engine?.ready) return this.gameAnalyst;
+    if (this.gameAnalyst) this.gameAnalyst = null;
+    if (this.gameAnalysisEngine && !this.gameAnalysisEngine.ready) this.gameAnalysisEngine = null;
+    if (this.gameAnalystPromise) return this.gameAnalystPromise;
+    const promise = (async () => {
+      if (!this.gameAnalysisEngine || !this.gameAnalysisEngine.ready) {
+        this.gameAnalysisEngine = await this.createEngine('game-analysis');
+      }
+      const analyst = new Analyst(this.gameAnalysisEngine);
+      await analyst.init();
+      this.gameAnalyst = analyst;
+      return analyst;
+    })().catch((error) => {
+      this.gameAnalyst = null;
+      this.gameAnalysisEngine = null;
+      throw error;
+    }).finally(() => {
+      if (this.gameAnalystPromise === promise) this.gameAnalystPromise = null;
+    });
+    this.gameAnalystPromise = promise;
     return promise;
   }
 

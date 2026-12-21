@@ -1,5 +1,5 @@
 {
-  "version": "698514f73230",
+  "version": "323b89a03c63",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -131,6 +131,7 @@
     "src/core/errorReport.js",
     "src/core/feedback.js",
     "src/core/game.js",
+    "src/core/gameAnalysisRunner.js",
     "src/core/history.js",
     "src/core/hub.js",
     "src/core/i18n/ca.js",
@@ -185,6 +186,7 @@
     "src/ui/components.js",
     "src/ui/diamondBadge.js",
     "src/ui/errorReportView.js",
+    "src/ui/evalGraph.js",
     "src/ui/feedbackView.js",
     "src/ui/gameBookPanel.js",
     "src/ui/gameView.js",

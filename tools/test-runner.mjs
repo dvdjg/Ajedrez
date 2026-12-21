@@ -24,6 +24,7 @@ export function runCommand(command, args = [], { cwd = process.cwd(), env = proc
 const UNIT_FILES = [
   'tests/unit/game.test.mjs',
   'tests/unit/chess960-game.test.mjs',
+  'tests/unit/game-analysis.test.mjs',
   'tests/unit/catalog.test.mjs',
   'tests/unit/catalog-notes.test.mjs',
   'tests/unit/rivals.test.mjs',

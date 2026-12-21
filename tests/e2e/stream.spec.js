@@ -30,6 +30,7 @@ async function clickBoardSquare(page, boardSelector, square) {
 }
 
 async function dragBoardPoints(page, boardSelector, from, to, steps = 8) {
+  await page.locator(boardSelector).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
   const box = await page.locator(boardSelector).boundingBox();
   const sx = box.x + (from.x / 8) * box.width;
   const sy = box.y + (from.y / 8) * box.height;
@@ -98,6 +99,7 @@ test('estudio integrado sobre la partida: sigue la jugada, dibuja, varía, guard
   await expect(overlay.locator('.stream-ann-svg line')).toHaveCount(2);
 
   await page.locator('[data-stream-tool="circle"]').click();
+  await expect(page.locator('[data-stream-tool="circle"]')).toHaveClass(/is-active/);
   await dragBoardPoints(page, '#game-board', { x: 3.2, y: 2.2 }, { x: 5.4, y: 4.6 });
   await expect(overlay.locator('.stream-ann-svg ellipse')).toHaveCount(1);
   await page.locator('[data-stream-tool="box"]').click();

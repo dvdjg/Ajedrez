@@ -9,6 +9,7 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { moveCountLabel, t } from '../core/i18n/index.js';
 import { DEPTH_PROFILES } from '../core/analyst.js';
+import { GameAnalysisRunner, GAME_ANALYSIS_QUICK } from '../core/gameAnalysisRunner.js';
 import { buildTimeline, buildReport, formatAccuracy, resultLabelParts } from '../core/report.js';
 import { buildAnalysisSnapshot, restoreAnalysisSnapshot } from '../core/analysisSnapshot.js';
 import { classifyMove } from '../core/quality.js';
@@ -40,6 +41,7 @@ import {
   showToast,
 } from './components.js';
 import { ChessBoard } from './board.js';
+import { drawEvaluationGraph } from './evalGraph.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
 import { InlineBoardEditor } from './inlineBoardEditor.js';
 import {
@@ -92,6 +94,9 @@ export class AnalysisView {
     this.demoTimer = null;
     this.scan = { running: false, cancelled: false };
     this.scanToken = 0;
+    this.autoAnalysisRunner = new GameAnalysisRunner(() => this.app.ensureGameAnalyst());
+    this.autoAnalysisPhase = 'idle';
+    this.autoAnalysisProgress = { done: 0, total: 0 };
     this.activeTab = 'report';
     this.animatedNext = false;
     this.reportThrottle = 0;
@@ -248,6 +253,9 @@ export class AnalysisView {
     try {
       this.app.views.stream?.clearGhostForNavigation?.();
       const timeline = buildTimeline(pgn);
+      this.autoAnalysisRunner.stop();
+      this.autoAnalysisPhase = 'idle';
+      this.autoAnalysisProgress = { done: 0, total: 0 };
       this.scan.cancelled = true;
       this.scanToken += 1;
       this.sceneSeq += 1;
@@ -292,6 +300,7 @@ export class AnalysisView {
       this.drawGraph();
       this.updateSaveAnalysisButton();
       if (this.viewActive) this.requestScene({ immediate: true });
+      if (timeline.moves.length > 0) this.startAutoGameAnalysis(timeline);
     } catch (error) {
       console.error(error);
       showToast(t('analysis.invalidPgn'), 'error');
@@ -1287,8 +1296,52 @@ export class AnalysisView {
     this.renderEnginePanel();
   }
 
+  /** Al cargar una partida completa: análisis rápido de todas las posiciones y refinado en segundo plano. */
+  startAutoGameAnalysis(timelineRef) {
+    if (!timelineRef || timelineRef !== this.timeline || !timelineRef.positions.length) return;
+    const meta = this.depthMeta();
+    this.autoAnalysisPhase = 'quick';
+    this.autoAnalysisProgress = { done: 0, total: timelineRef.positions.length };
+    this.autoAnalysisRunner.start({
+      positions: timelineRef.positions.map((position) => position.fen),
+      chess960: false,
+      quick: GAME_ANALYSIS_QUICK,
+      refine: { profile: meta.profile, depth: meta.depth, movetime: meta.movetime, multipv: 1 },
+      getAnalysis: (index) => (timelineRef === this.timeline ? this.analyses[index] ?? null : null),
+      onUpdate: (index, analysis) => {
+        if (timelineRef !== this.timeline) return;
+        this.analyses[index] = analysis;
+        if (index === this.currentIndex && !this.preview) {
+          this.currentAnalysis = analysis;
+          this.renderEval();
+          this.renderEnginePanel();
+          this.renderBoard();
+        }
+        this.tryClassify(index - 1);
+        this.tryClassify(index);
+        this.drawGraph();
+        this.updateSaveAnalysisButton();
+        this.renderMoveList();
+        if (this.activeTab === 'report') this.renderReport();
+        if (this.activeTab === 'coach') this.renderCoach();
+      },
+      onPhase: (state) => {
+        if (timelineRef !== this.timeline) return;
+        this.autoAnalysisPhase = state.phase;
+        this.autoAnalysisProgress = { done: state.done, total: state.total };
+      },
+      onError: () => {
+        if (timelineRef !== this.timeline) return;
+        this.autoAnalysisPhase = 'error';
+      },
+    });
+  }
+
   async startFullAnalysis() {
     if (!this.timeline || this.scan.running) return;
+    this.autoAnalysisRunner.stop();
+    this.autoAnalysisPhase = 'idle';
+    this.autoAnalysisProgress = { done: 0, total: 0 };
     this.stopPlayback({ request: false });
     const timelineRef = this.timeline;
     const token = ++this.scanToken;
@@ -1383,92 +1436,13 @@ export class AnalysisView {
   }
 
   drawGraph() {
-    if (!this.graph) return;
-    const parent = this.graph.parentElement;
-    const width = Math.max(0, parent.clientWidth - 28);
-    const height = 104;
-    if (!width) return;
-    const dpr = window.devicePixelRatio || 1;
-    this.graph.width = Math.round(width * dpr);
-    this.graph.height = Math.round(height * dpr);
-    this.graph.style.width = `${width}px`;
-    this.graph.style.height = `${height}px`;
-    const ctx = this.graph.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    const styles = getComputedStyle(document.documentElement);
-    const accent = styles.getPropertyValue('--accent').trim() || '#2e5b40';
-    const danger = styles.getPropertyValue('--danger').trim() || '#b14838';
-    const line = styles.getPropertyValue('--line').trim() || '#e5ded0';
-    const muted = styles.getPropertyValue('--muted').trim() || '#78837c';
-    const mid = height / 2;
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let i = 1; i < 4; i += 1) {
-      const y = (height / 4) * i;
-      ctx.moveTo(0, y + 0.5);
-      ctx.lineTo(width, y + 0.5);
-    }
-    ctx.stroke();
-    const points = [];
-    const total = this.timeline?.positions.length ?? 0;
-    for (let index = 0; index < total; index += 1) {
-      const analysis = this.analyses[index];
-      if (!analysis) continue;
-      const cp = clampEval(analysis.scoreWhiteCp, analysis.mateForWhite);
-      const x = total > 1 ? (index / (total - 1)) * width : width / 2;
-      const y = mid - (cp / 700) * (mid - 8);
-      points.push({ index, x, y: Math.max(4, Math.min(height - 4, y)) });
-    }
-    if (!points.length) {
-      this.graphEmpty.hidden = false;
-      return;
-    }
-    this.graphEmpty.hidden = true;
-    const gradient = ctx.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, 'rgba(46, 91, 64, 0.2)');
-    gradient.addColorStop(0.5, 'rgba(46, 91, 64, 0.04)');
-    gradient.addColorStop(1, 'rgba(46, 91, 64, 0)');
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, mid);
-    for (const point of points) ctx.lineTo(point.x, point.y);
-    ctx.lineTo(points[points.length - 1].x, mid);
-    ctx.closePath();
-    ctx.fillStyle = gradient;
-    ctx.fill();
-    ctx.beginPath();
-    points.forEach((point, index) => {
-      if (index === 0) ctx.moveTo(point.x, point.y);
-      else ctx.lineTo(point.x, point.y);
+    drawEvaluationGraph(this.graph, {
+      analyses: this.analyses,
+      qualities: this.qualities,
+      activeIndex: this.currentIndex,
+      emptyEl: this.graphEmpty,
+      height: 104,
     });
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    for (let index = 0; index < this.qualities.length; index += 1) {
-      const quality = this.qualities[index];
-      if (!quality || !['mistake', 'blunder'].includes(quality.key)) continue;
-      const x = total > 1 ? ((index + 1) / (total - 1)) * width : width / 2;
-      ctx.fillStyle = danger;
-      ctx.beginPath();
-      ctx.arc(x, height - 6, quality.key === 'blunder' ? 3.2 : 2.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const currentPoint = points.find((point) => point.index === this.currentIndex);
-    if (currentPoint) {
-      ctx.strokeStyle = muted;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(currentPoint.x + 0.5, 0);
-      ctx.lineTo(currentPoint.x + 0.5, height);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = accent;
-      ctx.beginPath();
-      ctx.arc(currentPoint.x, currentPoint.y, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
   }
 
   handleGraphClick(event) {
@@ -1767,11 +1741,6 @@ function kingSquareFromFen(fen) {
     }
   }
   return null;
-}
-
-function clampEval(cp, mate) {
-  if (Number.isFinite(mate)) return mate > 0 ? 700 : -700;
-  return Math.max(-700, Math.min(700, cp ?? 0));
 }
 
 function analysisDepth(analysis) {

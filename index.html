@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.12.0">
+  <meta name="ajedrez-version" content="1.13.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -462,6 +462,21 @@
           </div>
         </aside>
       </div>
+
+      <section class="card game-analysis-card" id="game-analysis-panel" hidden>
+        <div class="game-analysis-head">
+          <div>
+            <span class="eyebrow" data-i18n="game.analysisEyebrow">Stockfish 19 · Web Workers</span>
+            <h2 data-i18n="game.analysisTitle">Análisis de la partida</h2>
+          </div>
+          <span class="game-analysis-status" id="game-analysis-status" role="status"></span>
+        </div>
+        <p class="game-analysis-stats" id="game-analysis-stats"></p>
+        <div class="eval-graph-wrap game-analysis-graph-wrap">
+          <canvas id="game-analysis-graph" height="120"></canvas>
+          <div class="graph-empty" id="game-analysis-graph-empty" data-i18n="game.analysisGraphEmpty">La gráfica aparecerá cuando Stockfish evalúe las posiciones.</div>
+        </div>
+      </section>
     </section>
 
     <section id="screen-analysis" class="screen">
@@ -1139,7 +1154,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.12.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.13.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>
