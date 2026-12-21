@@ -209,6 +209,8 @@ export function buildGameIntro({
   levelId = 'intermedio',
   timeControl = null,
   customStart = false,
+  chess960 = false,
+  commentaryLevel = 'normal',
 } = {}) {
   const lang = getLanguage();
   const rivalKey = rivalId || 'standard';
@@ -224,9 +226,11 @@ export function buildGameIntro({
       ? 'game.introModeRival'
       : 'game.introModeEngine';
   const tutorial = mode === 'tutorial';
-  const gameKey = tutorial
-    ? (customStart ? 'game.introGameCustomTogether' : 'game.introGameStandardTogether')
-    : (customStart ? 'game.introGameCustom' : 'game.introGameStandard');
+  const gameKey = chess960
+    ? (tutorial ? 'game.introGameChess960Together' : 'game.introGameChess960')
+    : tutorial
+      ? (customStart ? 'game.introGameCustomTogether' : 'game.introGameStandardTogether')
+      : (customStart ? 'game.introGameCustom' : 'game.introGameStandard');
   const pieces = [
     t(gameKey),
     t('game.introSetup', {
@@ -234,6 +238,9 @@ export function buildGameIntro({
       color: t(playerColor === 'b' ? 'game.introColorBlack' : 'game.introColorWhite'),
     }),
   ];
+  if (chess960 && ['extended', 'threats'].includes(commentaryLevel)) {
+    pieces.push(t('game.introChess960Extended'));
+  }
   if (tutorial) {
     pieces.push(t('game.introTutorLead', { tutor: tutorName, tutorDescription }));
   }

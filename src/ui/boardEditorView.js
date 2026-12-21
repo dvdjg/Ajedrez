@@ -322,12 +322,14 @@ export function openBoardEditorDialog({
   });
 
   turnSelect.addEventListener('change', () => {
+    isChess960 = false;
     turn = turnSelect.value === 'b' ? 'b' : 'w';
     syncFenFields();
   });
 
   for (const input of castlingInputs) {
     input.addEventListener('change', () => {
+      isChess960 = false;
       if (input.checked) castling.add(input.dataset.castle);
       else castling.delete(input.dataset.castle);
       syncFenFields();

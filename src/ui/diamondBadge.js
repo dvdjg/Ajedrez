@@ -19,7 +19,7 @@ export function diamondBadgeHtml(record, { small = false, showLost = true } = {}
   const active = record.diamond === true;
   if (!active && (!showLost || record.mode === 'analysis')) return '';
   const reason = diamondReasonLabel(record.diamondLossReason);
-  const title = active ? t('diamond.conditions') : t('diamond.lostTitle', { reason });
+  const title = active ? t(record.chess960 ? 'diamond.conditionsChess960' : 'diamond.conditions') : t('diamond.lostTitle', { reason });
   const label = active ? t('diamond.badge') : t('diamond.lostWithReason', { reason });
   return `<span class="diamond-badge${active ? '' : ' is-lost'}${small ? ' diamond-badge-sm' : ''}" title="${escapeHtml(title)}">${icon('diamond')}<span>${escapeHtml(label)}</span></span>`;
 }

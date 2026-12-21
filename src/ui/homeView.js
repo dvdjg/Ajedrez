@@ -320,7 +320,7 @@ export class HomeView {
       <span class="continue-icon">${icon(finished ? 'chart' : 'play')}</span>
       <div class="continue-info">
         <strong>${this.escape(hasCustomGameTitle(record) ? record.title : t('home.continueTitle'))}</strong>
-        <small>${moveCountLabel(moves)} · ${t(result.textKey)}${record.updatedAt ? ` · ${formatDate(record.updatedAt, true)}` : ''}</small>
+        <small>${record.chess960 ? 'Chess960 · ' : ''}${moveCountLabel(moves)} · ${t(result.textKey)}${record.updatedAt ? ` · ${formatDate(record.updatedAt, true)}` : ''}</small>
       </div>
       <div class="continue-actions">
         <span class="result-badge ${result.kind}">${t(result.textKey)}</span>
@@ -353,7 +353,9 @@ export class HomeView {
       const hasTitle = hasCustomGameTitle(record);
       card.className = `mini-game${hasTitle ? ' is-titled' : ''}`;
       card.dataset.gameId = record.id;
-      const opening = record.opening ? openingDisplayName(record.opening, getLanguage()) : t('game.openingUnknown');
+      const opening = record.opening
+        ? openingDisplayName(record.opening, getLanguage())
+        : record.chess960 ? t('library.chess960Start') : t('game.openingUnknown');
       const diamond = diamondBadgeHtml(record, { small: true });
       card.innerHTML = `
         ${hasTitle ? `<span class="mini-game-title">${icon('book')}${this.escape(record.title)}</span>` : ''}
@@ -370,6 +372,7 @@ export class HomeView {
 
   /** Abre el editor visual para iniciar una partida con una apertura o FEN concreto. */
   openBoardEditor() {
+    this.app.speech?.cancel?.();
     openBoardEditorDialog({
       fen: STANDARD_START_FEN,
       engineApply: true,

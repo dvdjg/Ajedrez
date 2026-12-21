@@ -98,16 +98,28 @@ test('Chess960: la interfaz normal de partida anuncia la jugada', async ({ page 
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.__spoken = [];
+    window.ajedrezApp.speak = async (text) => { window.__spoken.push(String(text ?? '')); return true; };
+  });
   await page.locator('#home-open-editor').click();
   const modal = page.locator('.modal-board-editor');
   await expect(modal).toBeVisible();
   await modal.locator('#editor-preset').selectOption('chess960');
+  await page.waitForTimeout(350);
+  expect(await page.evaluate(() => window.__spoken.length)).toBe(0);
   await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.ply === 0);
+  await expect.poll(() => page.evaluate(() => window.__spoken.find((text) => text.includes('Chess960')) ?? '')).toContain('Chess960');
+  const intro = await page.evaluate(() => window.__spoken.find((text) => text.includes('Chess960')) ?? '');
+  expect(intro).not.toContain('posición personalizada');
+  expect(intro).not.toContain('enroque');
+  await expect(page.locator('#game-mode-pill')).toHaveText('Chess960');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Jugada Diamante');
   await page.evaluate(() => {
     window.ajedrezApp.views.game.maybeEngineMove = async () => {};
+    window.__spoken = [];
   });
-  await stubSpeech(page);
   const move = await page.evaluate(() => {
     const game = window.ajedrezApp.views.game.game;
     for (const file of 'abcdefgh') {
@@ -145,4 +157,29 @@ test('Partida: el botón de voz de una entrada del tutor anuncia la jugada', asy
   await page.locator('#coach-feed .coach-entry.is-player .coach-speak').first().click();
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4');
   expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).not.toBe('Peón a e4.');
+});
+
+
+test('Chess960: el narrador amplía la explicación del enroque en nivel ampliado', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({ version: 4, language: 'es', commentaryLevel: 'extended' }));
+    } catch {}
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.__spoken = [];
+    window.ajedrezApp.speak = async (text) => { window.__spoken.push(String(text ?? '')); return true; };
+  });
+  await page.locator('#home-open-editor').click();
+  const modal = page.locator('.modal-board-editor');
+  await modal.locator('#editor-preset').selectOption('chess960');
+  await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960);
+  await expect.poll(() => page.evaluate(() => window.__spoken.find((text) => text.includes('Chess960')) ?? '')).toContain('enroque');
+  const intro = await page.evaluate(() => window.__spoken.find((text) => text.includes('Chess960')) ?? '');
+  expect(intro).toContain('rey a g1 o c1');
+  expect(intro).toContain('torre a f1 o d1');
 });

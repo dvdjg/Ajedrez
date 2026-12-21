@@ -72,10 +72,11 @@ export class Game {
     this.lastTick = 0;
     this.loading = false;
     const standardStart = !options.startFen || isStandardStartFen(options.startFen);
+    const diamondStart = standardStart || this.chess960;
     this.diamond = options.diamond !== undefined
       ? Boolean(options.diamond)
-      : (this.mode !== 'analysis' && standardStart);
-    this.diamondLossReason = options.diamondLossReason ?? (this.diamond ? '' : (this.mode === 'analysis' ? 'other' : (standardStart ? '' : 'customStart')));
+      : (this.mode !== 'analysis' && diamondStart);
+    this.diamondLossReason = options.diamondLossReason ?? (this.diamond ? '' : (this.mode === 'analysis' ? 'other' : (diamondStart ? '' : 'customStart')));
 
     const base = this.timeControl.initial ?? null;
     this.clocks = {

@@ -37,18 +37,22 @@ test('VariantChess enroca desde el rey en d1 a g1/c1 con torres b1/g1', () => {
 test('Game Chess960 conserva reglas, PGN, etiquetas y restauración', () => {
   const startFen = '4k3/8/8/8/8/8/8/1R1K2R1 w KQ - 0 1';
   const game = new Game({ chess960: true, startFen, playerColor: 'w' });
+  assert.equal(game.diamond, true);
+  assert.equal(game.diamondLossReason, '');
   game.applyHeaders();
   const move = game.move({ from: 'd1', to: 'g1' });
   assert.equal(move.san, 'O-O');
   assert.equal(move.flags.includes('k'), true);
   const record = game.toRecord();
   assert.equal(record.chess960, true);
+  assert.equal(record.diamond, true);
   assert.equal(record.startFen, startFen);
   assert.equal(isChess960Pgn(record.pgn), true);
   assert.match(record.pgn, /\[Variant "Chess960"\]/);
   assert.match(record.pgn, /\[FEN "4k3\/8\/8\/8\/8\/8\/8\/1R1K2R1 w KQ - 0 1"\]/);
   const restored = Game.fromPgn(record.pgn, record);
   assert.equal(restored.chess960, true);
+  assert.equal(restored.diamond, true);
   assert.equal(restored.startFen, startFen);
   assert.equal(restored.fen, game.fen);
   assert.equal(restored.moveLog[0].san, 'O-O');

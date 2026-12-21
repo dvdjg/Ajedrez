@@ -132,3 +132,9 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Jugar Chess960 dentro de `GameView` con `VariantChess`/chessops, relojes, evaluación Stockfish con `UCI_Chess960`, tutor, narración, pistas, deshacer, guardado, PGN y estudio de emisión.
 - [x] Retirar `Chess960View` y `#screen-chess960`; mantener el acceso desde «Configurar posición» y la casilla propia de la sala online.
 - [x] Avisar en Jugadas reales y en el análisis cuando la función no cubre posiciones Chess960.
+
+
+## Fase 18 · Chess960: narrador, diamante y clasificación
+
+- [x] El narrador solo presenta la partida al pulsar «Jugar desde aquí»: en Normal anuncia Chess960 y en Ampliado explica el enroque 960.
+- [x] Las partidas Chess960 generadas conservan la Jugada Diamante como las estándar y se clasifican como Chess960 en partida, biblioteca, Inicio, resultado y PGN.

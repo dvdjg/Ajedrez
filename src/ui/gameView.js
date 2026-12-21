@@ -240,8 +240,8 @@ export class GameView {
       timeControl,
       startFen,
       chess960,
-      diamond: !chess960 && isStandardStartFen(startFen),
-      diamondLossReason: !chess960 && isStandardStartFen(startFen) ? '' : 'customStart',
+      diamond: chess960 || isStandardStartFen(startFen),
+      diamondLossReason: chess960 || isStandardStartFen(startFen) ? '' : 'customStart',
     });
     this.game = game;
     this.app.activeGame = game;
@@ -275,6 +275,8 @@ export class GameView {
         levelId: game.levelId,
         timeControl: game.timeControl,
         customStart: chess960 || startFen !== new Chess().fen(),
+        chess960,
+        commentaryLevel: getSettings().commentaryLevel,
       });
       if (intro) this.app.speak(intro, { silent: true });
     }
@@ -1482,7 +1484,7 @@ export class GameView {
       <span class="game-result-reason">${icon(info.reasonIcon)}${info.reason}</span>
       <p class="game-result-message">${info.message}</p>
       <div class="result-meta">
-        <span>${moveCountLabel(game.ply)}</span>
+        <span>${game.chess960 ? 'Chess960 · ' : ''}${moveCountLabel(game.ply)}</span>
         <span>${t('app.name')} · ${formatDate(game.createdAt)}</span>
         <span>${t('game.autoSavedToast')}</span>
       </div>
@@ -1625,11 +1627,15 @@ export class GameView {
     return t(`diamond.reason.${reason || 'other'}`);
   }
 
+  diamondConditionsTitle() {
+    return t(this.game?.chess960 ? 'diamond.conditionsChess960' : 'diamond.conditions');
+  }
+
   diamondBadgeHtml(extraClass = '') {
     if (!this.game) return '';
     const active = Boolean(this.game.diamond);
     const reason = this.diamondReasonLabel(this.game.diamondLossReason);
-    const title = active ? t('diamond.conditions') : t('diamond.lostTitle', { reason });
+    const title = active ? this.diamondConditionsTitle() : t('diamond.lostTitle', { reason });
     const label = active ? t('diamond.badge') : t('diamond.lostWithReason', { reason });
     return `<span class="diamond-badge${active ? '' : ' is-lost'}${extraClass ? ` ${extraClass}` : ''}" title="${title}">${icon('diamond')}<span>${label}</span></span>`;
   }
@@ -1639,7 +1645,7 @@ export class GameView {
     const active = Boolean(this.game.diamond);
     const reason = this.diamondReasonLabel(this.game.diamondLossReason);
     this.diamondBadge.className = `diamond-badge${active ? '' : ' is-lost'}`;
-    this.diamondBadge.title = active ? t('diamond.conditions') : t('diamond.lostTitle', { reason });
+    this.diamondBadge.title = active ? this.diamondConditionsTitle() : t('diamond.lostTitle', { reason });
     this.diamondBadge.innerHTML = `${icon('diamond')}<span>${active ? t('diamond.badge') : t('diamond.lostBadge')}</span>`;
     if (this.diamondHelp) {
       this.diamondHelp.textContent = active ? t('diamond.help') : t('diamond.lostHelp', { reason });
@@ -1724,6 +1730,7 @@ export class GameView {
 
   openInlineEditor() {
     if (!this.game || this.inlineEditor) return;
+    this.app.speech?.cancel?.();
     this.inlineTools.hidden = false;
     this.inlineStreamHost.hidden = true;
     this.inlineStreamHost.replaceChildren();
@@ -1789,6 +1796,7 @@ export class GameView {
   /** Abre el editor visual desde la posición actual y permite jugar o analizar la posición resultante. */
   openBoardEditor() {
     this.breakDiamond('position');
+    this.app.speech?.cancel?.();
     const settings = getSettings();
     const config = this.gameConfig ?? {};
     const fen = this.game?.fen || STANDARD_START_FEN;

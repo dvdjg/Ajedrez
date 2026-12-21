@@ -142,8 +142,12 @@ export class LibraryView {
       ? t('library.modeTutorial')
       : record.mode === 'analysis'
         ? t('library.modeImported')
-        : t('library.modeEngine');
-    const opening = record.opening ? openingDisplayName(record.opening, document.documentElement.lang) : t('game.openingUnknown');
+        : record.chess960
+          ? t('library.modeChess960')
+          : t('library.modeEngine');
+    const opening = record.opening
+      ? openingDisplayName(record.opening, document.documentElement.lang)
+      : record.chess960 ? t('library.chess960Start') : t('game.openingUnknown');
     const date = record.updatedAt ?? record.createdAt ?? Date.now();
     const isOpen = result.kind === 'open' && (record.mode === 'engine' || record.mode === 'tutorial');
     const diamond = diamondBadgeHtml(record, { small: true });

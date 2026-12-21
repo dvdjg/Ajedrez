@@ -117,6 +117,18 @@ test('el narrador presenta tipo de partida, modalidad, color, rival, nivel y rit
   assert.match(custom, /Modalidad: contra un rival humano simulado\. Jugarás con las negras\./);
   assert.match(custom, /Te enfrentarás a El Bruto\./);
   assert.match(custom, /El ritmo de juego es sin límite\./);
+  const chess960Normal = buildGameIntro({
+    mode: 'engine', playerColor: 'w', rivalId: 'standard', levelId: 'intermedio', chess960: true,
+  });
+  assert.match(chess960Normal, /^Vas a jugar una partida de Chess960, el ajedrez aleatorio de Fischer/);
+  assert.match(chess960Normal, /Modalidad: contra el motor\. Jugarás con las blancas\./);
+  assert.doesNotMatch(chess960Normal, /enroque|g1 o c1/);
+  const chess960Extended = buildGameIntro({
+    mode: 'engine', playerColor: 'w', rivalId: 'standard', levelId: 'intermedio', chess960: true, commentaryLevel: 'extended',
+  });
+  assert.match(chess960Extended, /partida de Chess960/);
+  assert.match(chess960Extended, /enroque/);
+  assert.match(chess960Extended, /rey a g1 o c1 y la torre a f1 o d1/);
 });
 
 test('la explicación no nombra otra jugada mejor cuando mueve el rival, pero sí cuando mueve el jugador', async () => {

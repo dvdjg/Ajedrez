@@ -295,6 +295,8 @@ test('Chess960: Configurar posición lo integra sin tarjeta en Inicio', async ({
   await expect(page.locator('#screen-game')).toBeVisible();
   await expect(page.locator('#game-board .cb-square')).toHaveCount(64);
   await expect(page.locator('#game-mode-pill')).toHaveText('Chess960');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Jugada Diamante');
+  await expect(page.locator('#game-diamond-badge')).toHaveAttribute('title', /Chess960/);
   expect(await page.evaluate(() => window.ajedrezApp.views.game.gameConfig.chess960)).toBe(true);
 
   // Una jugada de peón en la interfaz normal y la respuesta de Stockfish con UCI_Chess960.
@@ -364,7 +366,11 @@ test('Chess960: enroque con rey y torre en columnas 960 dentro de la partida nor
   await page.evaluate(() => window.ajedrezApp.saveGame(window.ajedrezApp.activeGame, 'Chess960 guardada'));
   await page.locator('[data-nav="library"]').first().click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'library');
+  await expect(page.locator('.game-card').first()).toContainText('Chess960');
+  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Sin diamante · deshacer');
   await page.locator('.game-card [data-action="continue"]').first().click();
   await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.fen === fen, afterFen);
   expect(await page.evaluate(() => window.ajedrezApp.views.game.game.startFen)).toBe(startFen);
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.game.diamond)).toBe(false);
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.game.diamondLossReason)).toBe('undo');
 });
