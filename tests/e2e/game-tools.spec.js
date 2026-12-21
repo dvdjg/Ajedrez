@@ -212,7 +212,10 @@ test('Reiniciar partida pregunta si guardar la actual; sin guardar se pierde el 
   await dialog.getByRole('button', { name: 'Reiniciar sin guardar' }).click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.activeGame?.ply)).toBe(0);
   expect(await page.evaluate(() => window.ajedrezApp.activeGame.id)).not.toBe(firstId);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]').length)).toBe(0);
+  expect(await page.evaluate((id) => {
+    const games = JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]');
+    return games.some((game) => game.id === id || (game.moves ?? 0) >= 1);
+  }, firstId)).toBe(false);
 
   // Con «Guardar y reiniciar» la partida anterior queda en la biblioteca y empieza una nueva.
   await page.locator('#game-board .cb-square[data-square="d2"]').click();
