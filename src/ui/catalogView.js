@@ -539,7 +539,7 @@ export class CatalogView {
       const optionsIntro = narrationOptions.length >= 2
         ? t('lessons.tourOptionsIntro', {
           count: narrationOptions.length,
-          options: narrationOptions.map((entry) => formatBranchNarration(entry)).join('; '),
+          options: narrationOptions.map((entry) => formatBranchNarration(entry)).join(' '),
         })
         : '';
       this.currentSpeechAlternatives = optionsIntro ? narrationOptions : [];
@@ -880,7 +880,7 @@ export class CatalogView {
     if (!branches?.length) return '';
     return this.branchNarrationOptions(branches)
       .map((entry) => formatBranchNarration(entry))
-      .join('; ');
+      .join(' ');
   }
 
   branchOptionsIntro(branches = []) {
@@ -888,7 +888,7 @@ export class CatalogView {
     if (options.length < 2) return '';
     return t('lessons.tourOptionsIntro', {
       count: options.length,
-      options: options.map((entry) => formatBranchNarration(entry)).join('; '),
+      options: options.map((entry) => formatBranchNarration(entry)).join(' '),
     });
   }
 

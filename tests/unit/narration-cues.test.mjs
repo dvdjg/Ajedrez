@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../../vendor/chessjs/chess.js';
+import { describeMove } from '../../src/core/coach.js';
+import { detectOpening } from '../../src/core/openings.js';
 import {
   detectMajorSacrifice,
   narrationCuesForMove,
@@ -42,4 +44,42 @@ test('cues de narración: combina amenazas y bombazo en el mismo paso', () => {
   });
   assert.deepEqual(cues.threatSquares, ['d8']);
   assert.equal(cues.majorSacrifice, null);
+});
+
+test('coach: una apertura normal como Bb5 no se anuncia como transposición', () => {
+  const chess = new Chess();
+  let move = null;
+  for (const san of ['e4', 'e5', 'Nf3', 'Nc6']) move = chess.move(san);
+  const previousOpening = detectOpening(chess.history());
+  const fenBefore = chess.fen();
+  move = chess.move('Bb5');
+  const opening = detectOpening(chess.history());
+  const text = describeMove({
+    move,
+    fenBefore,
+    fenAfter: move.after,
+    ply: 4,
+    quality: null,
+    beforeAnalysis: null,
+    opening,
+    previousOpening,
+    playerColor: null,
+    commentaryLevel: 'extended',
+  });
+  assert.ok(text.includes('Apertura Española'));
+  assert.ok(!text.includes('transpone'));
+  const withTransposition = describeMove({
+    move,
+    fenBefore,
+    fenAfter: move.after,
+    ply: 4,
+    quality: null,
+    beforeAnalysis: null,
+    opening,
+    previousOpening,
+    transposition: { name: 'Apertura Italiana' },
+    playerColor: null,
+    commentaryLevel: 'extended',
+  });
+  assert.ok(withTransposition.includes('transpone a otra variante: Apertura Italiana'));
 });

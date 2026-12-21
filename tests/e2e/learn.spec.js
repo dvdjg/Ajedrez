@@ -342,9 +342,10 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
   }));
   expect(depth.spoken[0]).toContain('En profundidad');
   expect(depth.spoken[0]).toContain('alternativas');
-  expect(depth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 % (seguiría con');
+  expect(depth.spoken[0]).toContain('hay 3 alternativas');
+  expect(depth.spoken[0]).toContain('Lo más jugado en esta posición es Peón a e4, que seguiría con');
   expect(depth.spoken.slice(0, 2).some((text) => text.includes('Peón a e4.'))).toBe(true);
-  expect(depth.spoken[0]).not.toContain('Peón a c4, aproximadamente un 10 %');
+  expect(depth.spoken[0]).not.toContain('aproximadamente un');
   expect(depth.spoken[0]).toContain("transpone a Queen's Pawn Game: Symmetrical Variation");
   expect(depth.transitions).toBe(25);
   expect(depth.spoken.some((text) => text.includes('Volvemos a la posición inicial') && text.includes('Ahora probamos'))).toBe(true);
@@ -365,7 +366,8 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
   }));
   expect(breadth.spoken[0]).toContain('En anchura');
   expect(breadth.spoken[0]).toContain('alternativas');
-  expect(breadth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 %');
+  expect(breadth.spoken[0]).toContain('Lo más jugado en esta posición es Peón a e4, que seguiría con');
+  expect(breadth.spoken[0]).not.toContain('aproximadamente un');
   expect(breadth.spoken[0]).not.toBe(depth.spoken[0]);
   expect(breadth.transitions).toBe(25);
   expect(breadth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');

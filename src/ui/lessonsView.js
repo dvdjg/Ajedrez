@@ -778,7 +778,7 @@ export class LessonsView {
     if (!branches?.length) return '';
     return this.branchNarrationOptions(branches)
       .map((entry) => formatBranchNarration(entry))
-      .join('; ');
+      .join(' ');
   }
 
   branchOptionsIntro(branches = []) {
@@ -786,7 +786,7 @@ export class LessonsView {
     if (options.length < 2) return '';
     return t('lessons.tourOptionsIntro', {
       count: options.length,
-      options: options.map((entry) => formatBranchNarration(entry)).join('; '),
+      options: options.map((entry) => formatBranchNarration(entry)).join(' '),
     });
   }
 
@@ -881,7 +881,7 @@ export class LessonsView {
       this.pause();
       return;
     }
-    const formatOptions = (options) => options.map((entry) => formatBranchNarration(entry)).join('; ');
+    const formatOptions = (options) => options.map((entry) => formatBranchNarration(entry)).join(' ');
     const optionsIntro = (options) => (options.length >= 2
       ? t('lessons.tourOptionsIntro', { count: options.length, options: formatOptions(options) })
       : '');

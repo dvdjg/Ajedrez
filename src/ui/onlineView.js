@@ -14,6 +14,7 @@ import { generate960Position } from '../core/chess960.js';
 import { t } from '../core/i18n/index.js';
 import { getSettings, updateSettings } from '../core/settings.js';
 import { describeMove } from '../core/coach.js';
+import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { classifyMove } from '../core/quality.js';
 import { detectOpening } from '../core/openings.js';
 import { buildSpokenMove } from '../core/tutorSpeech.js';
@@ -653,6 +654,7 @@ export class OnlineView {
       const moveObj = { ...this.lastVerbose, before: fenBefore, after: fenAfter };
       const opening = isVariant ? null : detectOpening(sans);
       const previousOpening = !isVariant && sans.length > 1 ? detectOpening(sans.slice(0, -1)) : null;
+      const transposition = isVariant ? null : findOpeningTransposition(sans, fenAfter, { previousOpening });
       const analyst = await this.app.ensureAnalyst();
       const [beforeAnalysis, afterAnalysis] = await Promise.all([
         analyst.analyze(fenBefore, { profile: 'game', priority: 7 }),
@@ -663,7 +665,7 @@ export class OnlineView {
       const coachLevel = level === 'normal' ? 'normal' : level;
       const coachText = describeMove({
         move: moveObj, fenBefore, fenAfter, ply: Math.max(0, sans.length - 1), quality,
-        beforeAnalysis, opening, previousOpening, playerColor: null, commentaryLevel: coachLevel,
+        beforeAnalysis, opening, previousOpening, transposition, playerColor: null, commentaryLevel: coachLevel,
       });
       const spoken = buildSpokenMove({
         san: lastSan, neutral: true, quality, opening, previousOpening,

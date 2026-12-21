@@ -14,6 +14,7 @@ import { buildTimeline, buildReport, formatAccuracy, resultLabelParts } from '..
 import { buildAnalysisSnapshot, restoreAnalysisSnapshot } from '../core/analysisSnapshot.js';
 import { classifyMove } from '../core/quality.js';
 import { describeMove, describePositionSummary, describeAlternativeLine } from '../core/coach.js';
+import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { analyzeEndgame } from '../core/endgames.js';
@@ -743,7 +744,10 @@ export class AnalysisView {
 
       const before = this.analyses[selected];
       const after = this.analyses[selected + 1];
-      const opening = detectOpening(this.timeline.moves.slice(0, selected + 1).map((item) => item.san));
+      const historySans = this.timeline.moves.slice(0, selected + 1).map((item) => item.san);
+      const opening = detectOpening(historySans);
+      const previousOpening = selected > 0 ? detectOpening(historySans.slice(0, -1)) : null;
+      const transposition = findOpeningTransposition(historySans, move.after, { previousOpening });
       let coachText = '';
       let coachSpoken = '';
       if (before) {
@@ -755,6 +759,8 @@ export class AnalysisView {
           quality,
           beforeAnalysis: before,
           opening,
+          previousOpening,
+          transposition,
           playerColor: this.record?.playerColor ?? null,
           tutorId: this.tutorProfile,
         });

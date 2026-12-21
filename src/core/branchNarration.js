@@ -59,7 +59,9 @@ export function relevantBranchNarration({
   max = NARRATION_MAX_BRANCHES,
   previewPlies = BRANCH_PREVIEW_PLIES,
 } = {}) {
-  return selectRelevantBranches(branches, { threshold, max }).map((entry) => {
+  const selected = selectRelevantBranches(branches, { threshold, max })
+    .sort((a, b) => b.probability - a.probability || a.index - b.index);
+  return selected.map((entry, rank) => {
     const branch = entry.branch;
     const continuation = [];
     let transposition = null;
@@ -103,32 +105,30 @@ export function relevantBranchNarration({
         }
       }
     }
-    return { ...entry, move: firstMove, continuation, transposition };
+    return { ...entry, rank, move: firstMove, continuation, transposition };
   });
 }
 
 export function formatBranchNarration(entry, language = getLanguage()) {
   const lang = typeof language === 'string' ? language : getLanguage();
-  const base = {
-    move: spokenMoveName(entry.branch.san, lang),
-    percent: entry.probability,
-  };
+  const rank = Number.isInteger(entry.rank) ? entry.rank : 0;
+  const leadKey = rank === 0
+    ? 'lessons.tourMostPlayed'
+    : rank === 1
+      ? 'lessons.tourAlsoPlayed'
+      : 'lessons.tourLessFrequent';
+  let sentence = t(leadKey, { move: spokenMoveName(entry.branch.san, lang) });
   const continuation = entry.continuation
     .map((san) => spokenMoveName(san, lang))
     .join(', ');
   const transpositionName = entry.transposition?.name ?? '';
-  if (continuation && transpositionName) {
-    return t('lessons.tourOptionContinuationTransposition', {
-      ...base,
-      moves: continuation,
-      name: transpositionName,
-    });
-  }
   if (continuation) {
-    return t('lessons.tourOptionContinuation', { ...base, moves: continuation });
+    sentence += t('lessons.tourBranchContinues', { moves: continuation });
   }
   if (transpositionName) {
-    return t('lessons.tourOptionTranspose', { ...base, name: transpositionName });
+    sentence += continuation
+      ? t('lessons.tourBranchTransposesAfter', { name: transpositionName })
+      : t('lessons.tourBranchTransposes', { name: transpositionName });
   }
-  return t('lessons.tourOption', base);
+  return `${sentence}.`;
 }

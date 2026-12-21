@@ -34,7 +34,10 @@ test('narración de variantes: muestra continuación breve y transposición rele
   assert.equal(narration[2].continuation.length, 3);
   assert.equal(narration[2].transposition?.name, "Queen's Pawn Game: Symmetrical Variation");
   const spoken = narration.map((entry) => formatBranchNarration(entry)).join(' ');
-  assert.ok(spoken.includes('Peón a e4, aproximadamente un 40 % (seguiría con Peón a e5, Caballo a f3, Caballo a c6)'));
+  assert.ok(spoken.includes('Lo más jugado en esta posición es Peón a e4, que seguiría con Peón a e5, Caballo a f3, Caballo a c6.'));
+  assert.ok(spoken.includes('También se suele jugar Peón a d4, que seguiría con Peón a d5, Peón a c4, Peón a e6.'));
+  assert.ok(spoken.includes('Otra variante habitual pero menos frecuente es Caballo a f3'));
   assert.ok(spoken.includes("transpone a Queen's Pawn Game: Symmetrical Variation"));
-  assert.ok(!spoken.includes('Peón a c4, aproximadamente un 10 %'));
+  assert.ok(!spoken.includes('aproximadamente un'));
+  assert.ok(!spoken.includes('10 %'));
 });

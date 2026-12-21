@@ -20,6 +20,7 @@ import {
 } from '../core/openings.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
+import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { buildSpokenMove, buildGameIntro, buildResultSpeech } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
 import { hasCustomGameTitle } from '../core/titles.js';
@@ -566,6 +567,9 @@ export class GameView {
     const quality = existing?.quality ?? null;
     const beforeAnalysis = this.app.getAnalystCached(move.before, Boolean(this.game?.chess960));
     const previousOpening = this.game.chess960 || ply === 0 ? null : detectOpening(this.game.chess.history().slice(0, ply));
+    const transposition = this.game.chess960
+      ? null
+      : findOpeningTransposition(this.game.chess.history().slice(0, ply + 1), move.after, { previousOpening });
     const text = describeMove({
       move,
       fenBefore: move.before,
@@ -575,6 +579,7 @@ export class GameView {
       beforeAnalysis,
       opening,
       previousOpening,
+      transposition,
       commentaryLevel: getSettings().commentaryLevel,
       playerColor: this.game.playerColor,
       tutorId: this.game.tutorProfile,
@@ -899,6 +904,9 @@ export class GameView {
       const historySan = gameRef.chess.history();
       const opening = gameRef.chess960 ? null : detectOpening(historySan.slice(0, ply + 1));
       const previousOpening = gameRef.chess960 || ply === 0 ? null : detectOpening(historySan.slice(0, ply));
+      const transposition = gameRef.chess960
+        ? null
+        : findOpeningTransposition(historySan.slice(0, ply + 1), move.after, { previousOpening });
       const text = describeMove({
         move,
         fenBefore: move.before,
@@ -908,6 +916,7 @@ export class GameView {
         beforeAnalysis: before,
         opening,
         previousOpening,
+        transposition,
         commentaryLevel: getSettings().commentaryLevel,
         playerColor: gameRef.playerColor,
         tutorId: gameRef.tutorProfile,

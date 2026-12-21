@@ -196,3 +196,8 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Mostrar en el tablero las alternativas relevantes con flechas violetas mientras el narrador las explica.
 - [x] Marcar en naranja las casillas amenazadas mientras el narrador habla de ellas.
 - [x] Detectar sacrificios de dama o torre sin compensación inmediata y reproducir el bombazo en la casilla donde ocurre.
+
+## Fase 28 · Transposiciones precisas y narración sin porcentajes
+
+- [x] Eliminar el falso aviso de transposición al entrar en la Apertura Española con Bb5 u otras aperturas normales; la nota ampliada solo se emite con una transposición verificada por posición.
+- [x] Sustituir en la voz las cifras de porcentaje por fórmulas naturales: «Lo más jugado en esta posición es…», «También se suele jugar…» y «Otra variante habitual pero menos frecuente es…», manteniendo los porcentajes solo en la interfaz.

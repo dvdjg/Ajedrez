@@ -25,6 +25,7 @@ export function describeMove({
   tutorId = 'balanced',
   commentaryLevel = 'normal',
   previousOpening = null,
+  transposition = null,
 }) {
   if (!move) return '';
   const chessAfter = safeChess(fenAfter);
@@ -49,7 +50,7 @@ export function describeMove({
   const extended = commentaryLevel !== 'normal';
   if (extended) {
     const extra = extendedCommentary({
-      move, chessAfter, fenBefore, ply, quality, opening, previousOpening, commentaryLevel,
+      move, chessAfter, fenBefore, ply, quality, opening, previousOpening, commentaryLevel, transposition,
     });
     sentences.push(...extra);
   }
@@ -79,7 +80,7 @@ export function describeMove({
 }
 
 
-function extendedCommentary({ move, chessAfter, fenBefore, ply, quality, opening, previousOpening, commentaryLevel }) {
+function extendedCommentary({ move, chessAfter, fenBefore, ply, quality, opening, previousOpening, commentaryLevel, transposition }) {
   const notes = [];
   const openName = opening ? openingDisplayName(opening, getLanguage()) : '';
   const previousName = previousOpening ? openingDisplayName(previousOpening, getLanguage()) : '';
@@ -91,8 +92,8 @@ function extendedCommentary({ move, chessAfter, fenBefore, ply, quality, opening
   } else if (isGambit && !gambitResolved && !inBook && ply < 24) {
     notes.push(t('coach.extendedGambitDeclined'));
   }
-  if (previousOpening && opening && previousName && previousName !== openName && previousOpening.eco !== opening.eco && ply > 0) {
-    notes.push(t('coach.extendedTransposition', { name: openName }));
+  if (transposition?.name) {
+    notes.push(t('coach.extendedTransposition', { name: transposition.name }));
   }
   if (!chessAfter) return notes;
   const enemy = move.color === 'w' ? 'b' : 'w';
