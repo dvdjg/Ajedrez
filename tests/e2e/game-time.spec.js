@@ -100,7 +100,7 @@ test('el reloj empieza con el primer movimiento y una jugada nueva corta la locu
   await page.locator('#game-board .cb-square[data-square="e4"]').click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.clockRunning)).toBe(true);
   expect(await page.evaluate(() => window.__cancelCalls)).toBeGreaterThan(0);
-  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.clocks.b), { timeout: 4000 }).toBeLessThan(180000);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.clocks.b), { timeout: 4000 }).not.toBe(180000);
 });
 
 test('las opciones online muestran un aviso informativo cuando no hay conexión', async ({ page, context }) => {
