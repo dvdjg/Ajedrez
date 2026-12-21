@@ -33,6 +33,7 @@ const UNIT_FILES = [
   'tests/unit/narration-cues.test.mjs',
   'tests/unit/rivals.test.mjs',
   'tests/unit/tutor-speech.test.mjs',
+  'tests/unit/speech-sync.test.mjs',
   'tests/unit/analysis-snapshot.test.mjs',
   'tests/unit/update-check.test.mjs',
   'tests/unit/error-report.test.mjs',

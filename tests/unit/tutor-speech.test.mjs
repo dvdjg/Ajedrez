@@ -28,13 +28,21 @@ test('jugada propia arriesgada usa posesivo del que mueve', () => {
 });
 
 
-test('Aprender canta siempre la jugada antes del comentario sin perderlo', () => {
-  const pawn = buildStudyMoveSpeech({ san: 'e4', coachText: 'Ocupa el centro con el peón de e4.' });
-  assert.match(pawn, /^Peón a e4\./);
-  assert.match(pawn, /centro con el peón de e4\./);
+test('Aprender canta siempre la jugada y su color antes del comentario natural', () => {
+  const pawn = buildStudyMoveSpeech({ san: 'e4', color: 'w', coachText: 'Ocupa el centro con el peón de e4.' });
+  assert.match(pawn, /^Juegan las blancas: Peón a e4\./);
+  assert.match(pawn, /El peón ocupa el centro y abre líneas para las piezas\./);
+  assert.doesNotMatch(pawn, /peón de e4/);
   assert.match(buildStudyMoveSpeech({ san: 'exd5' }), /^Peón captura en d5\.$/);
   assert.match(buildStudyMoveSpeech({ san: 'Nf3' }), /^Caballo a f3\.$/);
   assert.match(buildStudyMoveSpeech({ san: 'O-O' }), /^Enrocar corto\.$/);
+  assert.match(buildStudyMoveSpeech({ san: 'Nf3', color: 'w', coachText: 'Desarrolla el caballo a f3, una casilla natural que apunta al centro.' }), /^Juegan las blancas: Caballo a f3\. El caballo queda en una casilla natural que apunta al centro\.$/);
+  const continued = buildStudyMoveSpeech({ color: 'b', omitMove: true, coachText: 'Ocupa el centro con el peón de e5.' });
+  assert.match(continued, /^Juegan las negras\. El peón ocupa el centro/);
+  const duplicated = buildStudyMoveSpeech({ san: 'a6', color: 'b', coachText: 'Amenaza el alfil en b5. Avanza el peón a a6. Amenaza el alfil de b5.' });
+  assert.match(duplicated, /^Juegan las negras: Peón a a6\./);
+  assert.equal((duplicated.match(/amenaza el alfil/gi) ?? []).length, 1);
+  assert.doesNotMatch(duplicated, /avanza el peón a a6/i);
   assert.equal(buildStudyMoveSpeech({ san: '', coachText: 'Sin jugadas.' }), 'Sin jugadas.');
 });
 

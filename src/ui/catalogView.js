@@ -16,7 +16,7 @@ import { getSettings } from '../core/settings.js';
 import { getLanguage, t } from '../core/i18n/index.js';
 import { friendlyMoveName, figurineSan } from '../core/moveText.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
-import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
+import { buildStudyMoveSpeech, spokenMoveName, studySpeechWithoutMove } from '../core/tutorSpeech.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 import { LessonsView } from './lessonsView.js';
@@ -25,6 +25,7 @@ import { loadOpeningDatabase, searchCatalog } from '../core/catalogSearch.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
 import { animateBoardStep, clearBoardNarrationCues, previewBoardLine, showBoardNarrationCues } from './narrationMarks.js';
+import { createSpeechSync, findSpeechCueIndices } from './speechSync.js';
 import { branchProbabilities } from '../core/lessonTraversal.js';
 import { moveLabel } from '../core/lessons.js';
 
@@ -592,6 +593,7 @@ export class CatalogView {
     if (!step) return '';
     return buildStudyMoveSpeech({
       san: step.san,
+      color: step.color ?? step.move?.color ?? null,
       move: step.move ?? null,
       coachText: text ?? step.text ?? '',
     });
@@ -800,7 +802,7 @@ export class CatalogView {
         if (sans.length) {
           const line = document.createElement('small');
           line.className = 'catalog-search-line';
-          line.textContent = `${sans.slice(0, 12).map((san) => figurineSan(san)).join(' ')}${sans.length > 12 ? ' …' : ''}`;
+          line.textContent = `${sans.slice(0, 12).map((san, index) => figurineSan(san, index % 2 === 0 ? 'w' : 'b')).join(' ')}${sans.length > 12 ? ' …' : ''}`;
           button.append(line);
         }
         list.append(button);
@@ -868,7 +870,7 @@ export class CatalogView {
     await this.narrateAndWait(token, { step: null });
   }
 
-  async narrateStepWithMove(step, text, token) {
+  async narrateStepWithMove(step, text, token, { moveAnnounced = false } = {}) {
     if (!step?.move?.from || !step.before || !step.after) {
       this.currentSpokenText = text;
       this.currentSpeechAlternatives = [];
@@ -876,11 +878,18 @@ export class CatalogView {
       return;
     }
     const active = () => this.playing && token === this.playToken;
-    this.currentSpokenText = text;
+    const speechEnabled = getSettings().speechEnabled;
+    const spokenText = moveAnnounced ? studySpeechWithoutMove(text, step.color) : text;
+    this.currentSpokenText = spokenText;
     this.currentSpeechAlternatives = [];
-    const speechPromise = getSettings().speechEnabled
-      ? Promise.resolve(this.app.speak(text, { silent: true })).catch(() => false)
-      : null;
+    const cuePhrase = moveAnnounced
+      ? t(step.color === 'b' ? 'lessons.colorBlack' : 'lessons.colorWhite')
+      : spokenMoveName(step.san);
+    const cueIndex = findSpeechCueIndices(spokenText, [cuePhrase])[0];
+    const sync = createSpeechSync(this.app, spokenText, {
+      enabled: speechEnabled,
+      wait: (ms) => this.wait(ms),
+    });
     try {
       const landed = await animateBoardStep(this.board, {
         beforeFen: step.before,
@@ -888,22 +897,23 @@ export class CatalogView {
         move: step.move,
         wait: (ms) => this.wait(ms),
         isActive: active,
+        beforeMove: () => sync.waitForCue(cueIndex, { fallbackDelay: 160 }),
       });
       if (!landed || !active()) {
         this.restoreBoardAtCurrentStep();
         return;
       }
       showBoardNarrationCues(this.board, {
-        text,
+        text: spokenText,
         move: step.move,
         fenAfter: step.after,
         alternatives: [],
       });
       this.board.setNarrationArrows([{ from: step.move.from, to: step.move.to }]);
-      if (speechPromise) {
+      if (speechEnabled) {
         let ok = false;
         try {
-          ok = await speechPromise;
+          ok = await sync.speech;
         } catch {
           ok = false;
         }
@@ -920,31 +930,34 @@ export class CatalogView {
   async narrateAlternatives(entries, token) {
     if (!entries?.length) return;
     const active = () => this.playing && token === this.playToken;
-    if (entries.length >= 2) {
-      await this.narratePlain(t('lessons.tourAlternativesIntro', { count: entries.length }), token);
-      if (!active()) return;
-    }
+    const speechEnabled = getSettings().speechEnabled;
     for (const entry of entries) {
       if (!active()) return;
       const baseFen = (this.currentPosition ?? this.chessAtStep(this.currentItem))?.fen() ?? null;
       if (!baseFen) return;
       const text = formatBranchNarration(entry);
+      const sans = [entry.branch.san, ...(entry.continuation ?? [])];
+      const cueIndices = findSpeechCueIndices(text, sans.map((san) => spokenMoveName(san)));
       this.currentSpokenText = text;
       this.currentSpeechAlternatives = [];
-      const speechPromise = getSettings().speechEnabled
-        ? Promise.resolve(this.app.speak(text, { silent: true })).catch(() => false)
-        : null;
+      const sync = createSpeechSync(this.app, text, {
+        enabled: speechEnabled,
+        wait: (ms) => this.wait(ms),
+      });
       try {
         const previewPromise = previewBoardLine(this.board, {
           startFen: baseFen,
-          sans: [entry.branch.san, ...(entry.continuation ?? [])],
+          sans,
           initialMove: entry.move,
           wait: (ms) => this.wait(ms),
           isActive: active,
+          beforeMove: (index) => sync.waitForCue(cueIndices[index], {
+            fallbackDelay: index === 0 ? 160 : 520,
+          }),
         });
-        await Promise.all([previewPromise, speechPromise ?? Promise.resolve(false)]);
+        await Promise.all([previewPromise, sync.speech]);
         if (!active()) return;
-        if (!speechPromise) await this.wait(350);
+        if (!speechEnabled) await this.wait(350);
       } finally {
         this.clearNarrationMarks();
         this.restoreBoardAtCurrentStep();
@@ -1167,7 +1180,7 @@ export class CatalogView {
         button.className = `catalog-move-btn${active ? ' is-active' : ''}`;
         button.dataset.catalogStep = String(stepIndex + 1);
         button.dataset.catalogSan = step.san;
-        button.textContent = figurineSan(step.san);
+        button.textContent = figurineSan(step.san, step.color);
         const label = `${Math.floor(step.ply / 2) + 1}${step.color === 'w' ? '.' : '...'} ${friendlyMoveName(step.san)} (${step.san})`;
         button.title = label;
         button.setAttribute('aria-label', label);
@@ -1224,27 +1237,34 @@ export class CatalogView {
 
   async runPlayback(token) {
     const active = () => this.playing && token === this.playToken;
-    if (!this.path.length) {
-      await this.narratePlain(this.currentSpokenText || this.currentTutorText, token);
+    let moveAnnounced = false;
+    const previewNext = async () => {
+      moveAnnounced = false;
+      if (!(this.tree?.length > 1)) return;
+      const options = this.branchNarrationOptions(this.tree);
+      if (options.length < 2) return;
+      await this.narratePlain(t('lessons.tourAlternativesIntro', { count: options.length }), token);
       if (!active()) return;
-      if (this.tree?.length > 1) {
-        const options = this.branchNarrationOptions(this.tree);
-        if (options.length >= 2) {
-          await this.narrateAlternatives(options, token);
-          if (!active()) return;
-        }
-      }
+      await this.narrateAlternatives(options, token);
+      if (!active()) return;
+      const nextNode = this.previewNodes[this.stepIndex] ?? null;
+      moveAnnounced = Boolean(nextNode && options.some((entry) => entry.branch.san === nextNode.san));
+    };
+    if (!this.path.length) {
+      const item = this.currentItem;
+      const intro = item?.description
+        ? `${t('catalog.playbackIntro', { title: item.title })} ${item.description}`
+        : (this.currentSpokenText || this.currentTutorText);
+      await this.narratePlain(intro, token);
+      if (!active()) return;
+      await previewNext();
+      if (!active()) return;
     } else if (this.stepIndex < this.steps.length) {
       const currentStep = this.steps[this.stepIndex - 1];
       await this.narrateStepWithMove(currentStep, this.currentSpokenText, token);
       if (!active()) return;
-      if (this.tree?.length > 1) {
-        const options = this.branchNarrationOptions(this.tree);
-        if (options.length >= 2) {
-          await this.narrateAlternatives(options, token);
-          if (!active()) return;
-        }
-      }
+      await previewNext();
+      if (!active()) return;
     }
     while (active()) {
       if (this.stepIndex >= this.steps.length) {
@@ -1264,14 +1284,12 @@ export class CatalogView {
       this.maybeRecordCompletion();
       this.renderDetail();
       const step = this.steps[this.stepIndex - 1];
-      await this.narrateStepWithMove(step, this.currentSpokenText, token);
+      await this.narrateStepWithMove(step, this.currentSpokenText, token, { moveAnnounced });
+      moveAnnounced = false;
       if (!active()) return;
-      if (this.tree?.length > 1 && this.stepIndex < this.steps.length) {
-        const options = this.branchNarrationOptions(this.tree);
-        if (options.length >= 2) {
-          await this.narrateAlternatives(options, token);
-          if (!active()) return;
-        }
+      if (this.stepIndex < this.steps.length) {
+        await previewNext();
+        if (!active()) return;
       }
     }
   }
@@ -1373,7 +1391,7 @@ export class CatalogView {
       recordActivity({ type: 'challenge', id: item.id, title: item.title, level: item.level, clean: false });
     }
     this.renderDetail();
-    const text = buildStudyMoveSpeech({ san: item.solution, coachText: item.solutionText });
+    const text = buildStudyMoveSpeech({ san: item.solution, color: this.currentPosition?.turn() ?? null, coachText: item.solutionText });
     if (getSettings().speechEnabled) this.app.speak(text, { silent: true });
   }
 }

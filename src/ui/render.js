@@ -150,7 +150,7 @@ export function renderMoveList(container, options) {
       button.title = quality ? t(`quality.${quality.key}`) : move.san;
       const san = document.createElement('span');
       san.className = 'san';
-      san.textContent = figurineSan(move.san);
+      san.textContent = figurineSan(move.san, move.color ?? (moveIndex % 2 === 0 ? 'w' : 'b'));
       button.append(san);
       if (quality) {
         const badge = document.createElement('span');

@@ -66,8 +66,10 @@ export function relevantBranchNarration({
     const continuation = [];
     let transposition = null;
     let firstMove = null;
+    let startColor = branch.color ?? 'w';
     if (currentFen) {
       let probe = new Chess(currentFen);
+      startColor = probe.turn();
       const path = [...currentSans];
       let lastTransposition = previousTransposition ?? null;
       let node = branch;
@@ -105,8 +107,38 @@ export function relevantBranchNarration({
         }
       }
     }
-    return { ...entry, rank, move: firstMove, continuation, transposition };
+    return {
+      ...entry,
+      rank,
+      color: firstMove?.color ?? startColor,
+      move: firstMove,
+      continuation,
+      transposition,
+    };
   });
+}
+
+function sideName(color) {
+  return t(color === 'b' ? 'lessons.colorBlack' : 'lessons.colorWhite');
+}
+
+function formatContinuation(continuation, color, lang) {
+  const moves = (continuation ?? []).filter(Boolean);
+  if (!moves.length) return '';
+  let nextColor = color === 'b' ? 'w' : 'b';
+  const parts = moves.map((san) => {
+    const part = { side: sideName(nextColor), move: spokenMoveName(san, lang) };
+    nextColor = nextColor === 'w' ? 'b' : 'w';
+    return part;
+  });
+  let text = t('lessons.tourBranchContinuesFirst', parts[0]);
+  for (let index = 1; index < parts.length; index += 1) {
+    const key = index === parts.length - 1
+      ? 'lessons.tourBranchContinuesLast'
+      : 'lessons.tourBranchContinuesNext';
+    text += t(key, parts[index]);
+  }
+  return text;
 }
 
 export function formatBranchNarration(entry, language = getLanguage()) {
@@ -117,18 +149,13 @@ export function formatBranchNarration(entry, language = getLanguage()) {
     : rank === 1
       ? 'lessons.tourAlsoPlayed'
       : 'lessons.tourLessFrequent';
-  let sentence = t(leadKey, { move: spokenMoveName(entry.branch.san, lang) });
-  const continuation = entry.continuation
-    .map((san) => spokenMoveName(san, lang))
-    .join(', ');
+  const color = entry.move?.color ?? entry.color ?? entry.branch?.color ?? 'w';
+  let sentence = `${t(leadKey, { side: sideName(color), move: spokenMoveName(entry.branch.san, lang) })}.`;
+  const continuation = formatContinuation(entry.continuation, color, lang);
+  if (continuation) sentence += ` ${continuation}.`;
   const transpositionName = entry.transposition?.name ?? '';
-  if (continuation) {
-    sentence += t('lessons.tourBranchContinues', { moves: continuation });
-  }
   if (transpositionName) {
-    sentence += continuation
-      ? t('lessons.tourBranchTransposesAfter', { name: transpositionName })
-      : t('lessons.tourBranchTransposes', { name: transpositionName });
+    sentence += ` ${t('lessons.tourBranchTransposes', { name: transpositionName })}`;
   }
-  return `${sentence}.`;
+  return sentence.replace(/\s+/g, ' ').trim();
 }

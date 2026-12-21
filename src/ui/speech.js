@@ -71,6 +71,15 @@ export class WebSpeechProvider {
       utterance.onstart = () => {
         this.speaking = true;
         this.onStart?.();
+        options.onStart?.();
+      };
+      utterance.onboundary = (event) => {
+        if (event?.name && event.name !== 'word') return;
+        options.onBoundary?.({
+          charIndex: Number.isFinite(event?.charIndex) ? event.charIndex : 0,
+          charLength: Number.isFinite(event?.charLength) ? event.charLength : 0,
+          name: event?.name ?? 'word',
+        });
       };
       utterance.onend = () => this.finishSpeaking();
       utterance.onerror = () => this.finishSpeaking();
@@ -228,6 +237,8 @@ export class SpeechPlayer {
       language,
       voiceId: this.webVoiceURI,
       onStatus: options.onStatus,
+      onStart: options.onStart,
+      onBoundary: options.onBoundary,
       volume: effectiveVolume,
     };
     const speakWithWeb = () => {
@@ -251,6 +262,8 @@ export class SpeechPlayer {
       voiceId,
       onStatus: options.onStatus,
       onProgress: options.onProgress,
+      onStart: options.onStart,
+      onBoundary: options.onBoundary,
       rate: options.rate,
       volume: effectiveVolume,
     })).catch((error) => {

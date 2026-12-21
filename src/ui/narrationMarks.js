@@ -45,6 +45,7 @@ export async function animateBoardStep(board, {
   wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
   isActive = () => true,
   delay = 160,
+  beforeMove = null,
 } = {}) {
   if (!board || !beforeFen || !afterFen || !move) return false;
   let before;
@@ -59,7 +60,8 @@ export async function animateBoardStep(board, {
     check: checkSquareFor(before),
   });
   if (move.from && move.to) board.setNarrationArrows?.([{ from: move.from, to: move.to }]);
-  await wait(delay);
+  if (beforeMove) await beforeMove();
+  else await wait(delay);
   if (!isActive()) return false;
   let after;
   try {
@@ -86,6 +88,7 @@ export async function previewBoardLine(board, {
   isActive = () => true,
   firstDelay = 160,
   stepDelay = 520,
+  beforeMove = null,
 } = {}) {
   if (!board || !startFen || !sans.length) return null;
   let chess;
@@ -102,10 +105,15 @@ export async function previewBoardLine(board, {
   if (initialMove?.from && initialMove?.to) {
     board.setNarrationArrows?.([{ from: initialMove.from, to: initialMove.to }]);
   }
-  await wait(firstDelay);
+  if (beforeMove) await beforeMove(0);
+  else await wait(firstDelay);
   if (!isActive()) return null;
   for (let index = 0; index < sans.length; index += 1) {
-    if (!isActive()) return null;
+    if (index > 0) {
+      if (beforeMove) await beforeMove(index);
+      else await wait(stepDelay);
+      if (!isActive()) return null;
+    }
     let move;
     try {
       move = chess.move(sans[index]);
@@ -120,7 +128,6 @@ export async function previewBoardLine(board, {
       animate: true,
     });
     board.setNarrationArrows?.([{ from: move.from, to: move.to }]);
-    if (index < sans.length - 1) await wait(stepDelay);
   }
   return chess;
 }

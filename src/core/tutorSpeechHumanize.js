@@ -47,9 +47,9 @@ export const LEVEL_SPOKEN = {
 
 const REWRITES = {
   es: [
-    [/^Sigue la teoría de esta apertura: (.+)\.$/, 'Vamos a seguir la teoría de esta línea: $1.'],
-    [/^Dentro de la teoría: (.+), una línea con ideas claras\.$/, 'Estamos dentro de la teoría: $1, una línea con ideas claras.'],
-    [/^Jugada de libro: (.+)\.$/, 'Esto es jugada de libro: $1.'],
+    [/^Sigue la teoría de esta apertura: (.+)\.$/, 'Estamos en la teoría: $1.'],
+    [/^Dentro de la teoría: (.+), una línea con ideas claras\.$/, 'Estamos en la teoría: $1, una línea con ideas claras.'],
+    [/^Jugada de libro: (.+)\.$/, 'Es una jugada de libro: $1.'],
     [/^Desarrolla (.+)\.$/, 'Esta jugada desarrolla $1.'],
     [/^Ocupa el centro con (.+)\.$/, 'Esta jugada ocupa el centro con $1.'],
     [/^Avanza el peón a (.+)\.$/, 'Esta jugada avanza el peón a $1.'],
@@ -67,8 +67,8 @@ const REWRITES = {
     [/^Idea: (.+)\.$/, 'La idea es sencilla: $1.'],
   ],
   en: [
-    [/^Follow the theory of this opening: (.+)\.$/, 'We will follow the theory of this line: $1.'],
-    [/^Within theory: (.+), a line with clear ideas\.$/, 'We are within theory: $1, a line with clear ideas.'],
+    [/^Follow the theory of this opening: (.+)\.$/, 'This is still opening theory: $1.'],
+    [/^Within theory: (.+), a line with clear ideas\.$/, 'This is still theory: $1, a line with clear ideas.'],
     [/^Book move: (.+)\.$/, 'This is a book move: $1.'],
     [/^Develop (.+)\.$/, 'This move develops $1.'],
     [/^Occupy the centre with (.+)\.$/, 'This move occupies the centre with $1.'],

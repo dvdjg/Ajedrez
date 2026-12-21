@@ -765,7 +765,7 @@ export class AnalysisView {
           tutorId: this.tutorProfile,
         });
         coachText = text;
-        coachSpoken = buildStudyMoveSpeech({ san: move.san, coachText: text });
+        coachSpoken = buildStudyMoveSpeech({ san: move.san, color: move.color ?? null, coachText: text });
         const paragraph = document.createElement('p');
         paragraph.className = 'analysis-coach-text';
         paragraph.textContent = text;

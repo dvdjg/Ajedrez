@@ -236,6 +236,14 @@ export class PiperProvider {
     if (!voice) throw new Error('No hay una voz Piper para este idioma');
     const chunks = splitSpeechChunks(text);
     if (!chunks.length) return false;
+    const chunkMeta = [];
+    let cursor = 0;
+    for (const chunk of chunks) {
+      const at = text.indexOf(chunk, cursor);
+      const start = at >= 0 ? at : cursor;
+      chunkMeta.push({ text: chunk, start });
+      cursor = start + chunk.length;
+    }
     const voiceId = voice.id;
     const generation = this.generation;
     const requestedVolume = options.volume == null ? this.volume : Number(options.volume);
@@ -253,7 +261,11 @@ export class PiperProvider {
         const following = index + 1 < chunks.length
           ? this.requestChunk(chunks[index + 1], voiceId)
           : null;
-        const playback = await this.startChunk(wav, volume, generation);
+        const playback = await this.startChunk(wav, volume, generation, {
+          text: chunkMeta[index].text,
+          charStart: chunkMeta[index].start,
+          onBoundary: options.onBoundary,
+        });
         if (generation !== this.generation) {
           playback?.stop?.();
           return false;
@@ -266,6 +278,7 @@ export class PiperProvider {
           started = true;
           this.ended = false;
           this.onStart?.();
+          options.onStart?.();
         }
         await playback.done;
         if (generation !== this.generation) return false;
@@ -282,7 +295,7 @@ export class PiperProvider {
     }
   }
 
-  async startChunk(wav, volume, generation) {
+  async startChunk(wav, volume, generation, { text = '', charStart = 0, onBoundary = null } = {}) {
     const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
     if (!AudioContextClass) throw new Error('AudioContext no disponible');
     this.audioContext = this.audioContext ?? new AudioContextClass();
@@ -314,8 +327,30 @@ export class PiperProvider {
     const done = new Promise((resolve) => { resolveDone = resolve; });
     this.chunkDone = resolveDone;
     const data = new Uint8Array(analyser.fftSize);
+    const words = [];
+    const wordPattern = /\S+/g;
+    let wordMatch = null;
+    while ((wordMatch = wordPattern.exec(text))) {
+      words.push({ index: wordMatch.index, length: wordMatch[0].length });
+    }
+    let emittedWords = 0;
+    let startedAt = 0;
+    const duration = Number.isFinite(buffer.duration) && buffer.duration > 0 ? buffer.duration : 1;
     const tickAmplitude = () => {
       if (this.analyser !== analyser) return;
+      if (startedAt && onBoundary) {
+        const elapsed = Math.max(0, this.audioContext.currentTime - startedAt);
+        const charPosition = Math.min(text.length, (elapsed / duration) * Math.max(1, text.length));
+        while (emittedWords < words.length && words[emittedWords].index <= charPosition) {
+          const word = words[emittedWords];
+          onBoundary({
+            charIndex: charStart + word.index,
+            charLength: word.length,
+            word: text.slice(word.index, word.index + word.length),
+          });
+          emittedWords += 1;
+        }
+      }
       analyser.getByteTimeDomainData(data);
       let sum = 0;
       for (let i = 0; i < data.length; i += 1) {
@@ -339,6 +374,7 @@ export class PiperProvider {
     };
     this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
     source.start();
+    startedAt = this.audioContext.currentTime;
     return {
       started: true,
       done,

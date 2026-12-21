@@ -1,5 +1,5 @@
 {
-  "version": "3761cd7547f2",
+  "version": "8a89eb0ce4d4",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -217,6 +217,7 @@
     "src/ui/settingsView.js",
     "src/ui/sounds.js",
     "src/ui/speech.js",
+    "src/ui/speechSync.js",
     "src/ui/streamBroadcastView.js",
     "src/ui/streamEffects.js",
     "src/ui/streamExport.js",

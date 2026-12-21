@@ -183,12 +183,100 @@ export function buildSpokenMove({
   return [opener, ...extras, spokenCoachText, tempting, extended].filter(Boolean).join(' ');
 }
 
-/** Narra una jugada de estudio (Aprender): canta siempre la jugada y conserva íntegro el comentario. */
-export function buildStudyMoveSpeech({ san, coachText = '' } = {}) {
-  const commentary = humanizeTutorText(String(coachText ?? '').trim(), getLanguage());
+const STUDY_REWRITES = {
+  es: [
+    [/^(?:Esta jugada ocupa|Ocupa) el centro con el peón de [a-h][1-8]\.$/, 'El peón ocupa el centro y abre líneas para las piezas.'],
+    [/^(?:Esta jugada desarrolla|Desarrolla) el caballo a [a-h][1-8], una casilla natural que apunta al centro\.$/, 'El caballo queda en una casilla natural que apunta al centro.'],
+    [/^(?:Esta jugada desarrolla|Desarrolla) el alfil a [a-h][1-8] y lo dirige hacia el centro\.$/, 'El alfil queda desarrollado y apunta al centro.'],
+    [/^(?:Esta jugada avanza|Avanza) el peón a [a-h][1-8]\.$/, 'El peón gana espacio.'],
+    [/^(?:Esta jugada avanza|Avanza) el alfil a [a-h][1-8]\.$/, 'El alfil se recoloca en una diagonal activa.'],
+    [/^(?:Esta jugada avanza|Avanza) el caballo a [a-h][1-8]\.$/, 'El caballo busca una casilla más activa.'],
+    [/^(?:Esta jugada avanza|Avanza) la torre a [a-h][1-8]\.$/, 'La torre busca una columna más activa.'],
+    [/^(?:Esta jugada avanza|Avanza) la dama a [a-h][1-8]\.$/, 'La dama busca una posición más activa.'],
+    [/^(?:Esta jugada avanza|Avanza) el rey a [a-h][1-8]\.$/, 'El rey busca una casilla más segura.'],
+    [/^Coloca la torre en [a-h][1-8] para dominar la columna ([a-h])\.$/, 'La torre domina la columna $1.'],
+    [/^La dama se instala en [a-h][1-8] y controla el centro\.$/, 'La dama se instala en el centro y lo controla.'],
+    [/^Mueve el rey a [a-h][1-8] buscando una casilla más segura\.$/, 'El rey busca una casilla más segura.'],
+    [/^Enroca corto: (.+)$/, '$1'],
+    [/^Enroca largo: (.+)$/, '$1'],
+  ],
+  en: [
+    [/^(?:This move occupies|Occupies) the centre with the pawn on [a-h][1-8]\.$/, 'The pawn occupies the centre and opens lines for the pieces.'],
+    [/^(?:This move develops|Develops) the knight to [a-h][1-8], a natural square pointing at the centre\.$/, 'The knight lands on a natural square pointing at the centre.'],
+    [/^(?:This move develops|Develops) the bishop to [a-h][1-8], aiming at the centre\.$/, 'The bishop is developed and aims at the centre.'],
+    [/^(?:This move advances|Advances) the pawn to [a-h][1-8]\.$/, 'The pawn gains space.'],
+    [/^(?:This move advances|Advances) the bishop to [a-h][1-8]\.$/, 'The bishop moves to a more active diagonal.'],
+    [/^(?:This move advances|Advances) the knight to [a-h][1-8]\.$/, 'The knight looks for a more active square.'],
+    [/^(?:This move advances|Advances) the rook to [a-h][1-8]\.$/, 'The rook looks for a more active file.'],
+    [/^(?:This move advances|Advances) the queen to [a-h][1-8]\.$/, 'The queen looks for a more active square.'],
+    [/^(?:This move advances|Advances) the king to [a-h][1-8]\.$/, 'The king looks for a safer square.'],
+    [/^Places the rook on [a-h][1-8] to control the ([a-h])-file\.$/, 'The rook controls the $1-file.'],
+    [/^Moves the king to [a-h][1-8] looking for a safer square\.$/, 'The king looks for a safer square.'],
+    [/^Castles short: (.+)$/, '$1'],
+    [/^Castles long: (.+)$/, '$1'],
+  ],
+};
+
+function naturalStudyCommentary(coachText, lang) {
+  const base = humanizeTutorText(String(coachText ?? '').trim(), lang);
+  if (!base) return '';
+  const rules = STUDY_REWRITES[lang] ?? [];
+  const seen = new Set();
+  const threatSquares = new Set();
+  const output = [];
+  for (const raw of base.split(/(?<=[.!?…])\s+/)) {
+    let sentence = raw.trim();
+    if (!sentence) continue;
+    for (const [pattern, replacement] of rules) {
+      if (pattern.test(sentence)) {
+        sentence = sentence.replace(pattern, replacement);
+        break;
+      }
+    }
+    if (sentence) sentence = sentence.charAt(0).toUpperCase() + sentence.slice(1);
+    const key = sentence
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .replace(/[^a-z0-9 ]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!key || seen.has(key)) continue;
+    if (/amenaz|threat/i.test(sentence)) {
+      const squares = (sentence.match(/\b[a-h][1-8]\b/gi) ?? []).map((square) => square.toLowerCase());
+      if (squares.length && squares.some((square) => threatSquares.has(square))) continue;
+      for (const square of squares) threatSquares.add(square);
+    }
+    seen.add(key);
+    output.push(sentence);
+  }
+  return output.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Narra una jugada de estudio (Aprender): canta la jugada con su color y un comentario natural. */
+export function buildStudyMoveSpeech({ san, color = null, coachText = '', omitMove = false } = {}) {
+  const lang = getLanguage();
+  const commentary = naturalStudyCommentary(coachText, lang);
+  const side = color ? t(color === 'b' ? 'lessons.colorBlack' : 'lessons.colorWhite') : '';
+  if (omitMove) {
+    const lead = side ? t('lessons.sideToMove', { side }) : '';
+    return [lead, commentary].filter(Boolean).join(' ');
+  }
   if (!san) return commentary;
-  const movePhrase = spokenMoveName(san, getLanguage()).replace(/[.!?…]*$/, '.');
-  return [movePhrase, commentary].filter(Boolean).join(' ');
+  const movePhrase = spokenMoveName(san, lang).replace(/[.!?…]*$/, '');
+  const moveSentence = side
+    ? t('lessons.moveWithColor', { side, move: movePhrase })
+    : `${movePhrase}.`;
+  return [moveSentence, commentary].filter(Boolean).join(' ');
+}
+
+/** Sustituye la jugada inicial por el turno de color para no repetir la jugada recién anunciada. */
+export function studySpeechWithoutMove(text, color) {
+  const raw = String(text ?? '');
+  const rest = raw.replace(/^[^.]*\.\s*/, '').trim();
+  const side = color ? t(color === 'b' ? 'lessons.colorBlack' : 'lessons.colorWhite') : '';
+  const lead = side ? t('lessons.sideToMove', { side }) : '';
+  return [lead, rest].filter(Boolean).join(' ');
 }
 
 

@@ -212,7 +212,7 @@ test('Aprender avisa de transposiciones en la rama escrita y en la narración', 
     };
   });
   expect(catalogRootNarration.count).toBeLessThanOrEqual(3);
-  expect(catalogRootNarration.text).toContain('seguiría con');
+  expect(catalogRootNarration.text).toContain('Después, las negras seguirían con');
   await page.evaluate(() => {
     const view = window.ajedrezApp.views.catalog;
     ['e4', 'e5', 'Bc4', 'Nf6'].forEach((san) => view.playBranch(san));
@@ -242,7 +242,7 @@ test('Aprender: buscador por nombre en catálogo local y base ampliada de Liches
   const halloween = page.locator('#catalog-search-results .catalog-search-result', { hasText: 'Four Knights Game: Halloween Gambit' }).first();
   await expect(halloween).toBeVisible();
   await expect(halloween).toContainText('Lichess');
-  await expect(halloween).toContainText('♟e4');
+  await expect(halloween).toContainText('♙e4');
   await halloween.click();
   await expect(page.locator('#catalog-title')).toHaveText('Four Knights Game: Halloween Gambit');
   await expect(page.locator('#catalog-layout')).toBeVisible();
@@ -299,10 +299,10 @@ test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y 
   await expect(page.locator('#catalog-moves-meta')).toContainText('Tata Steel Masters');
   await expect(page.locator('#catalog-moves-list .catalog-move-row')).toHaveCount(37);
   const firstRow = page.locator('#catalog-moves-list .catalog-move-row').first();
-  await expect(firstRow.locator('.catalog-move-btn').nth(0)).toHaveText('♟d4');
+  await expect(firstRow.locator('.catalog-move-btn').nth(0)).toHaveText('♙d4');
   await expect(firstRow.locator('.catalog-move-btn').nth(1)).toHaveText('♞f6');
   const nf3 = page.locator('#catalog-moves-list .catalog-move-btn[data-catalog-san="Nf3"]').first();
-  await expect(nf3).toHaveText('♞f3');
+  await expect(nf3).toHaveText('♘f3');
   await nf3.click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(3);
   await expect(nf3).toHaveClass(/is-active/);
@@ -340,15 +340,15 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
     spoken: window.__spoken,
     transitions: window.__spoken.filter((text) => text.includes('Hasta aquí llega esta variante.')).length,
   }));
-  expect(depth.spoken[0]).toContain('En profundidad');
+  expect(depth.spoken[0]).toContain('Vamos a repasar');
+  expect(depth.spoken[0]).toContain('en profundidad');
   expect(depth.spoken.some((text) => text.includes('hay 3 alternativas'))).toBe(true);
-  expect(depth.spoken.some((text) => text.includes('Lo más jugado en esta posición es Peón a e4, que seguiría con'))).toBe(true);
+  expect(depth.spoken.some((text) => text.includes('Con las blancas, lo más jugado es Peón a e4. Después, las negras seguirían con Peón a e5'))).toBe(true);
   expect(depth.spoken.some((text) => text.includes('Peón a e4.'))).toBe(true);
   expect(depth.spoken.every((text) => !text.includes('aproximadamente un'))).toBe(true);
   expect(depth.spoken.some((text) => text.includes("transpone a Queen's Pawn Game: Symmetrical Variation"))).toBe(true);
   expect(depth.transitions).toBe(25);
-  expect(depth.spoken.some((text) => text.includes('Volvemos a la posición inicial') && text.includes('alternativas'))).toBe(true);
-  expect(depth.spoken.some((text) => text.includes('Ahora probamos'))).toBe(true);
+  expect(depth.spoken.some((text) => text.includes('Volvemos a la posición inicial') && text.includes('probar otra alternativa'))).toBe(true);
   expect(depth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');
 
   // En anchura: primero las líneas más cortas y todas las alternativas de cada nivel.
@@ -364,9 +364,10 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
     spoken: window.__spoken,
     transitions: window.__spoken.filter((text) => text.includes('Hasta aquí llega esta variante.')).length,
   }));
-  expect(breadth.spoken[0]).toContain('En anchura');
+  expect(breadth.spoken[0]).toContain('Vamos a repasar');
+  expect(breadth.spoken[0]).toContain('en anchura');
   expect(breadth.spoken.some((text) => text.includes('hay 3 alternativas'))).toBe(true);
-  expect(breadth.spoken.some((text) => text.includes('Lo más jugado en esta posición es Peón a e4, que seguiría con'))).toBe(true);
+  expect(breadth.spoken.some((text) => text.includes('Con las blancas, lo más jugado es Peón a e4. Después, las negras seguirían con Peón a e5'))).toBe(true);
   expect(breadth.spoken.every((text) => !text.includes('aproximadamente un'))).toBe(true);
   expect(breadth.spoken[0]).not.toBe(depth.spoken[0]);
   expect(breadth.transitions).toBe(25);
@@ -501,26 +502,77 @@ test('Aprender: alternativas en color, casillas amenazadas y bombazo se muestran
   await expect(page.locator('#lessons-board .cb-bombazo[data-square="f7"]')).toHaveCount(1);
 });
 
-test('Aprender: las piezas se mueven y las flechas/amenazas acompañan a la narración', async ({ page }) => {
+test('Apertura Española: narración natural, con colores y sin repetir lo recién anunciado', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({ version: 4, speechEnabled: true, speechEngine: 'system' }));
+    } catch {}
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  const texts = await page.evaluate(async () => {
+    window.__texts = [];
+    window.ajedrezApp.speak = async (text, options = {}) => {
+      window.__texts.push(String(text ?? ''));
+      options.onStart?.();
+      return true;
+    };
+    const view = window.ajedrezApp.views.catalog;
+    view.wait = () => Promise.resolve();
+    view.selectItem('espanola');
+    view.playing = true;
+    view.playToken += 1;
+    await view.runPlayback(view.playToken);
+    return window.__texts;
+  });
+  expect(texts[0]).toContain('Vamos a repasar Apertura Española o Ruy López.');
+  expect(texts[0]).not.toContain('Pulsa Siguiente');
+  expect(texts.some((text) => text === 'Con las blancas, lo más jugado es Peón a e4. Después, las negras seguirían con Peón a e5, luego las blancas con Caballo a f3 y las negras con Caballo a c6.')).toBe(true);
+  expect(texts.some((text) => text.startsWith('Con las negras, lo más jugado es Peón a e5.'))).toBe(true);
+  expect(texts.some((text) => text.includes('Juegan las blancas. El peón ocupa el centro y abre líneas para las piezas.'))).toBe(true);
+  expect(texts.some((text) => text.includes('Juegan las negras. Estamos en la teoría: Apertura de peón rey.'))).toBe(true);
+  expect(texts.some((text) => text === 'Juegan las negras. Esta jugada amenaza el alfil en b5. El peón gana espacio.')).toBe(true);
+  const coloredTexts = texts.filter((text) => text.includes('Juegan las negras') || text.startsWith('Con las'));
+  expect(coloredTexts.every((text) => /blancas|negras/.test(text))).toBe(true);
+  expect(texts.some((text) => /habitual en la teoría/.test(text))).toBe(false);
+  expect(texts.some((text) => (text.match(/amenaza el alfil/gi) ?? []).length > 1)).toBe(false);
+});
+
+test('Aprender: las piezas se mueven sincronizadas con la voz y el narrador dice el color', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
   await page.evaluate(() => {
-    window.__speechResolvers = [];
-    window.ajedrezApp.speak = () => new Promise((resolve) => { window.__speechResolvers.push(resolve); });
+    window.__speechCalls = [];
+    window.ajedrezApp.speak = (text, options = {}) => new Promise((resolve) => {
+      window.__speechCalls.push({ text: String(text ?? ''), options, resolve });
+      options.onStart?.();
+    });
     if (window.ajedrezApp.speech) window.ajedrezApp.speech.cancel = () => {};
   });
   await page.locator('#card-catalog').click();
   await page.locator('[data-catalog-category="clasicas"]').click();
 
-  // Paso narrado: la pieza viaja de e2 a e4 mientras habla, con flecha y casilla amenazada.
+  // El tablero permanece en la posición anterior hasta que la voz llega a la jugada.
   await page.evaluate(() => {
     const view = window.ajedrezApp.views.catalog;
     view.selectItem('espanola');
     view.playing = true;
     view.playToken += 1;
     window.__token = view.playToken;
-    view.narrateStepWithMove(view.steps[0], 'Peón a e4. Amenaza el peón en e5.', window.__token);
+    const stepSpeech = 'Juegan las blancas: Peón a e4. Esta jugada amenaza el peón en e5.';
+    window.__stepSpeech = stepSpeech;
+    view.narrateStepWithMove(view.steps[0], stepSpeech, view.playToken);
+  });
+  await expect(page.locator('#catalog-board .cb-square[data-square="e2"]')).toHaveClass(/has-piece/);
+  await expect.poll(() => page.evaluate(() => window.__speechCalls.at(-1)?.text ?? '')).toContain('Juegan las blancas: Peón a e4.');
+  expect(await page.evaluate(() => window.__speechCalls.at(-1).text)).toContain('Juegan las blancas');
+  await page.evaluate(() => window.__speechCalls.at(-1).options.onBoundary?.({ charIndex: 0 }));
+  await expect(page.locator('#catalog-board .cb-square[data-square="e2"]')).toHaveClass(/has-piece/);
+  await page.evaluate(() => {
+    const call = window.__speechCalls.at(-1);
+    call.options.onBoundary?.({ charIndex: call.text.indexOf('Peón a e4') });
   });
   await expect.poll(() => page.evaluate(() => ({
     e2: document.querySelector('#catalog-board .cb-square[data-square="e2"]').classList.contains('has-piece'),
@@ -528,29 +580,43 @@ test('Aprender: las piezas se mueven y las flechas/amenazas acompañan a la narr
   })), { timeout: 3000 }).toEqual({ e2: false, e4: true });
   await expect(page.locator('#catalog-board .cb-narration-arrows line[data-from="e2"][data-to="e4"]')).toHaveCount(1);
   await expect(page.locator('#catalog-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
-  await page.evaluate(() => { window.ajedrezApp.views.catalog.playing = false; window.__speechResolvers.shift()?.(true); });
+  await page.evaluate(() => {
+    window.ajedrezApp.views.catalog.playing = false;
+    window.__speechCalls.shift()?.resolve(true);
+  });
   await expect(page.locator('#catalog-board .cb-threat-mark')).toHaveCount(0);
 
-  // Alternativas: cada rama mueve piezas y actualiza la flecha mientras el narrador la describe.
+  // En las alternativas cada jugada se mueve al alcanzar su frase en la locución.
   await page.evaluate(() => {
     const view = window.ajedrezApp.views.catalog;
     view.playing = true;
     view.playToken += 1;
     window.__altToken = view.playToken;
     const entry = view.branchNarrationOptions(view.tree)[0];
-    view.narrateAlternatives([entry], window.__altToken);
+    view.narrateAlternatives([entry], view.playToken);
   });
-  await expect(page.locator('#catalog-board .cb-narration-arrows line')).toHaveAttribute('data-from', 'e2');
-  await expect(page.locator('#catalog-board .cb-narration-arrows line')).toHaveAttribute('data-to', 'e4');
+  await expect.poll(() => page.evaluate(() => window.__speechCalls.at(-1)?.text ?? '')).toContain('Con las blancas, lo más jugado es Peón a e4.');
+  await expect(page.locator('#catalog-board .cb-square[data-square="e2"]')).toHaveClass(/has-piece/);
+  await page.evaluate(() => {
+    const call = window.__speechCalls.at(-1);
+    call.options.onBoundary?.({ charIndex: call.text.indexOf('Peón a e4') });
+  });
   await expect.poll(() => page.evaluate(() => ({
     e2: document.querySelector('#catalog-board .cb-square[data-square="e2"]').classList.contains('has-piece'),
     e4: document.querySelector('#catalog-board .cb-square[data-square="e4"]').classList.contains('has-piece'),
   })), { timeout: 3000 }).toEqual({ e2: false, e4: true });
+  await expect(page.locator('#catalog-board .cb-narration-arrows line[data-from="e2"][data-to="e4"]')).toHaveCount(1);
+  // Todavía no se ha dicho la continuación: el peón negro sigue en e7.
+  expect(await page.evaluate(() => document.querySelector('#catalog-board .cb-square[data-square="e7"]').classList.contains('has-piece'))).toBe(true);
+  await page.evaluate(() => {
+    const call = window.__speechCalls.at(-1);
+    call.options.onBoundary?.({ charIndex: call.text.indexOf('Peón a e5') });
+  });
   await expect.poll(() => page.evaluate(() => {
     const line = document.querySelector('#catalog-board .cb-narration-arrows line');
-    return line?.dataset.from ?? '';
-  }), { timeout: 4000 }).not.toBe('e2');
-  await page.evaluate(() => { window.__speechResolvers.shift()?.(true); });
+    return line ? `${line.dataset.from}-${line.dataset.to}` : '';
+  }), { timeout: 3000 }).toBe('e7-e5');
+  await page.evaluate(() => { window.__speechCalls.shift()?.resolve(true); });
   await expect.poll(() => page.evaluate(() => {
     const square = document.querySelector('#catalog-board .cb-square[data-square="e2"]');
     return Boolean(square?.classList.contains('has-piece')) && !document.querySelector('#catalog-board .cb-narration-arrows line[data-from]');

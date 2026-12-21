@@ -33,7 +33,8 @@ export function describeMove({
   const seed = `${fenBefore}:${move.san}:${ply}`;
   const sentences = [];
 
-  if (opening && opening.matchedPlies >= ply + 1 && ply < 24) {
+  const openingAnnounced = Boolean(opening && opening.matchedPlies >= ply + 1 && ply < 24);
+  if (openingAnnounced) {
     const name = openingDisplayName(opening, getLanguage());
     sentences.push(
       seededPick(
@@ -70,7 +71,7 @@ export function describeMove({
 
   if (!isMate) {
     const tactical = tacticalSentence(move, chessAfter, seed);
-    if (tactical) sentences.push(tactical);
+    if (tactical && !duplicatesThreat(tactical, sentences)) sentences.push(tactical);
 
     const strategic = strategicSentence(move, chessAfter);
     if (strategic) sentences.push(strategic);
@@ -87,9 +88,7 @@ function extendedCommentary({ move, chessAfter, fenBefore, ply, quality, opening
   const inBook = openingsInBook(fenBefore, move.san);
   const isGambit = /gambit|gambito/i.test(openName) || /gambit|gambito/i.test(previousName);
   const gambitResolved = /accepted|declined|aceptado|rehusado|accepté|refusé|angenommen|abgelehnt|accettato|rifiutato|принят|отклон/i.test(`${previousOpening?.name ?? ''} ${openName}`);
-  if (inBook && opening && opening.matchedPlies >= ply + 1 && ply < 24) {
-    notes.push(t('coach.extendedBook'));
-  } else if (isGambit && !gambitResolved && !inBook && ply < 24) {
+  if (isGambit && !gambitResolved && !inBook && ply < 24) {
     notes.push(t('coach.extendedGambitDeclined'));
   }
   if (transposition?.name) {
@@ -391,6 +390,20 @@ function safeChess(fen) {
 
 function dedupe(sentences) {
   return [...new Set(sentences.filter(Boolean))];
+}
+
+function threatSquaresInSentence(sentence) {
+  if (!/amenaz|threat|menac|droh|minacc|угрож|угроз|amenin/i.test(String(sentence ?? ''))) return [];
+  return String(sentence ?? '').match(/\b[a-h][1-8]\b/gi) ?? [];
+}
+
+function duplicatesThreat(candidate, sentences) {
+  const squares = threatSquaresInSentence(candidate);
+  if (!squares.length) return false;
+  return sentences.some((sentence) => {
+    const existing = threatSquaresInSentence(sentence);
+    return existing.some((square) => squares.some((other) => other.toLowerCase() === square.toLowerCase()));
+  });
 }
 
 export function describeAlternativeLine(analysis, fenBefore, maxPlies = 5) {

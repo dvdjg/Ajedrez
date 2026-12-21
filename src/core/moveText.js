@@ -29,20 +29,26 @@ export function friendlyMoveName(san, translate = t) {
     : translate('explorer.moveTo', { piece: name, square: target });
 }
 
-const FIGURINE_PIECES = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' };
+const FIGURINE_PIECES = {
+  w: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', p: '♙' },
+  b: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', p: '♟' },
+};
 
 /**
- * Convierte una jugada SAN a notación figurina con símbolos de pieza para todas las piezas:
- * las letras K/Q/R/B/N se sustituyen por ♚/♛/♜/♝/♞, los peones llevan ♟ delante (♟e4, ♟exd5,
- * ♟e8=♛+) y el enroque se anota con ♚O-O o ♚O-O-O.
+ * Convierte una jugada SAN a notación figurina con el color de la pieza que mueve:
+ * las blancas usan ♔♕♖♗♘♙ (U+2654–U+2659) y las negras ♚♛♜♝♞♟ (U+265A–U+265F).
+ * Las letras K/Q/R/B/N se sustituyen por la figura correspondiente, los peones llevan
+ * su peón delante (♙e4, ♟exd5, ♙e8=♕+) y el enroque se anota con ♔O-O / ♚O-O-O.
  * @param {string} san Notación algebraica; admite capturas, promoción, jaque y mate.
- * @returns {string} SAN con símbolos de pieza.
+ * @param {'w'|'b'|null} [color='b'] Color de la pieza que mueve; por defecto negras por compatibilidad.
+ * @returns {string} SAN con símbolos de pieza del color indicado.
  */
-export function figurineSan(san) {
+export function figurineSan(san, color = 'b') {
+  const palette = FIGURINE_PIECES[color === 'w' ? 'w' : 'b'];
   const text = String(san ?? '').trim();
-  if (/^O-O(?:-O)?[+#]?$/.test(text)) return `♚${text}`;
-  const mapped = text.replace(/[KQRBN]/g, (letter) => FIGURINE_PIECES[letter] ?? letter);
-  return /^[a-h]/.test(text) ? `♟${mapped}` : mapped;
+  if (/^O-O(?:-O)?[+#]?$/.test(text)) return `${palette.K}${text}`;
+  const mapped = text.replace(/[KQRBN]/g, (letter) => palette[letter] ?? letter);
+  return /^[a-h]/.test(text) ? `${palette.p}${mapped}` : mapped;
 }
 
 /**

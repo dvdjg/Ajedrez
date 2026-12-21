@@ -14,13 +14,14 @@ import { detectOpening } from '../core/openings.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
 import { animateBoardStep, clearBoardNarrationCues, previewBoardLine, showBoardNarrationCues } from './narrationMarks.js';
+import { createSpeechSync, findSpeechCueIndices } from './speechSync.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { escapeHtml } from '../core/util.js';
 import { recordActivity } from '../core/profile.js';
 import { getLanguage, t } from '../core/i18n/index.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
-import { buildStudyMoveSpeech, spokenMoveName } from '../core/tutorSpeech.js';
+import { buildStudyMoveSpeech, spokenMoveName, studySpeechWithoutMove } from '../core/tutorSpeech.js';
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -317,7 +318,7 @@ export class LessonsView {
     await this.narrateAndWait(token, { step: null });
   }
 
-  async narrateStepWithMove(step, text, token) {
+  async narrateStepWithMove(step, text, token, { moveAnnounced = false } = {}) {
     if (!step?.move?.from || !step.fenBefore || !step.fenAfter) {
       this.currentSpokenText = text;
       this.currentSpeechAlternatives = [];
@@ -325,11 +326,18 @@ export class LessonsView {
       return;
     }
     const active = () => this.playing && token === this.playToken;
-    this.currentSpokenText = text;
+    const speechEnabled = getSettings().speechEnabled;
+    const spokenText = moveAnnounced ? studySpeechWithoutMove(text, step.color) : text;
+    this.currentSpokenText = spokenText;
     this.currentSpeechAlternatives = [];
-    const speechPromise = getSettings().speechEnabled
-      ? Promise.resolve(this.app.speak(text, { silent: true })).catch(() => false)
-      : null;
+    const cuePhrase = moveAnnounced
+      ? t(step.color === 'b' ? 'lessons.colorBlack' : 'lessons.colorWhite')
+      : spokenMoveName(step.san);
+    const cueIndex = findSpeechCueIndices(spokenText, [cuePhrase])[0];
+    const sync = createSpeechSync(this.app, spokenText, {
+      enabled: speechEnabled,
+      wait: (ms) => this.wait(ms),
+    });
     try {
       const landed = await animateBoardStep(this.board, {
         beforeFen: step.fenBefore,
@@ -337,22 +345,23 @@ export class LessonsView {
         move: step.move,
         wait: (ms) => this.wait(ms),
         isActive: active,
+        beforeMove: () => sync.waitForCue(cueIndex, { fallbackDelay: 160 }),
       });
       if (!landed || !active()) {
         this.restoreBoardAtCurrentStep();
         return;
       }
       showBoardNarrationCues(this.board, {
-        text,
+        text: spokenText,
         move: step.move,
         fenAfter: step.fenAfter,
         alternatives: [],
       });
       this.board.setNarrationArrows([{ from: step.move.from, to: step.move.to }]);
-      if (speechPromise) {
+      if (speechEnabled) {
         let ok = false;
         try {
-          ok = await speechPromise;
+          ok = await sync.speech;
         } catch {
           ok = false;
         }
@@ -369,30 +378,33 @@ export class LessonsView {
   async narrateAlternatives(entries, token) {
     if (!entries?.length) return;
     const active = () => this.playing && token === this.playToken;
-    if (entries.length >= 2) {
-      await this.narratePlain(t('lessons.tourAlternativesIntro', { count: entries.length }), token);
-      if (!active()) return;
-    }
+    const speechEnabled = getSettings().speechEnabled;
     for (const entry of entries) {
       if (!active()) return;
       const baseFen = this.currentFen();
       const text = formatBranchNarration(entry);
+      const sans = [entry.branch.san, ...(entry.continuation ?? [])];
+      const cueIndices = findSpeechCueIndices(text, sans.map((san) => spokenMoveName(san)));
       this.currentSpokenText = text;
       this.currentSpeechAlternatives = [];
-      const speechPromise = getSettings().speechEnabled
-        ? Promise.resolve(this.app.speak(text, { silent: true })).catch(() => false)
-        : null;
+      const sync = createSpeechSync(this.app, text, {
+        enabled: speechEnabled,
+        wait: (ms) => this.wait(ms),
+      });
       try {
         const previewPromise = previewBoardLine(this.board, {
           startFen: baseFen,
-          sans: [entry.branch.san, ...(entry.continuation ?? [])],
+          sans,
           initialMove: entry.move,
           wait: (ms) => this.wait(ms),
           isActive: active,
+          beforeMove: (index) => sync.waitForCue(cueIndices[index], {
+            fallbackDelay: index === 0 ? 160 : 520,
+          }),
         });
-        await Promise.all([previewPromise, speechPromise ?? Promise.resolve(false)]);
+        await Promise.all([previewPromise, sync.speech]);
         if (!active()) return;
-        if (!speechPromise) await this.wait(350);
+        if (!speechEnabled) await this.wait(350);
       } finally {
         this.clearNarrationMarks();
         this.restoreBoardAtCurrentStep();
@@ -509,6 +521,7 @@ export class LessonsView {
     const coachText = text ?? this.describeHistoryItem(step, commentaryLevel);
     return buildStudyMoveSpeech({
       san: step.san,
+      color: step.color ?? step.move?.color ?? null,
       move: step.move,
       coachText,
       quality: step.quality ?? null,
@@ -981,6 +994,7 @@ export class LessonsView {
       return;
     }
     const active = () => this.playing && token === this.playToken;
+    const announcedBranches = new Set();
     let previous = [];
     for (let index = 0; index < routes.length; index += 1) {
       if (!active()) return;
@@ -993,40 +1007,33 @@ export class LessonsView {
         if (!active()) return;
         const node = route[stepIndex];
         const siblings = this.tree ?? [];
-        if (stepIndex === prefix) {
-          if (mode === 'main') {
-            if (index === 0 && this.history.length === 0) {
-              const intro = this.currentSpokenText || this.currentStepText;
-              await this.narratePlain(intro, token);
-              if (!active()) return;
-            }
-          } else {
-            const narrationOptions = siblings.length > 1 ? this.branchNarrationOptions(siblings) : [];
-            if (index === 0) {
-              const startKey = mode === 'breadth' ? 'lessons.tourStartBreadth' : 'lessons.tourStartDepth';
-              await this.narratePlain(t(startKey, { total: routes.length }), token);
-              if (!active()) return;
-              if (narrationOptions.length >= 2) {
-                await this.narrateAlternatives(narrationOptions, token);
+        let moveAnnounced = false;
+        if (mode === 'main') {
+          if (index === 0 && stepIndex === 0 && this.history.length === 0) {
+            const intro = this.currentSpokenText || this.currentStepText;
+            await this.narratePlain(intro, token);
+            if (!active()) return;
+          }
+        } else {
+          if (index === 0 && stepIndex === 0 && this.history.length === 0) {
+            const startKey = mode === 'breadth' ? 'lessons.tourStartBreadth' : 'lessons.tourStartDepth';
+            await this.narratePlain(t(startKey, { name: lessonTitle(this.lesson), total: routes.length }), token);
+            if (!active()) return;
+          }
+          if (siblings.length > 1) {
+            const branchKey = `${this.currentFen()}|${siblings.length}`;
+            const visited = announcedBranches.has(branchKey);
+            const options = this.branchNarrationOptions(siblings);
+            if (options.length >= 2) {
+              if (!visited) {
+                announcedBranches.add(branchKey);
+                await this.narratePlain(t('lessons.tourAlternativesIntro', { count: options.length }), token);
                 if (!active()) return;
-              }
-              await this.narratePlain(this.branchChoice(siblings, node, 'lessons.tourStartChoice'), token);
-              if (!active()) return;
-            } else {
-              const position = this.positionPhrase(prefix);
-              if (narrationOptions.length > 1) {
-                await this.narratePlain(t('lessons.tourBacktrackIntro', { position, count: narrationOptions.length }), token);
+                await this.narrateAlternatives(options, token);
                 if (!active()) return;
-                await this.narrateAlternatives(narrationOptions, token);
-                if (!active()) return;
-                const choice = this.branchChoiceData(siblings, node);
-                await this.narratePlain(t('lessons.tourNowTry', { move: choice.move }), token);
-                if (!active()) return;
+                moveAnnounced = options.some((entry) => entry.branch.san === node.san);
               } else {
-                await this.narratePlain(t('lessons.tourBacktrackUnique', {
-                  position,
-                  ...this.branchChoiceData(siblings, node),
-                }), token);
+                await this.narratePlain(t('lessons.tourBacktrackAnother', { position: this.positionPhrase(stepIndex) }), token);
                 if (!active()) return;
               }
             }
@@ -1042,20 +1049,8 @@ export class LessonsView {
         if (index === routes.length - 1 && stepIndex === route.length - 1) {
           stepText = `${stepText} ${t('lessons.tourComplete', { count: routes.length })}`.trim();
         }
-        await this.narrateStepWithMove(step, stepText, token);
+        await this.narrateStepWithMove(step, stepText, token, { moveAnnounced });
         if (!active()) return;
-        if (mode !== 'main' && this.tree?.length > 1) {
-          const nextOptions = this.branchNarrationOptions(this.tree);
-          if (nextOptions.length >= 2) {
-            await this.narrateAlternatives(nextOptions, token);
-            if (!active()) return;
-          }
-          const nextNode = stepIndex + 1 < route.length ? route[stepIndex + 1] : null;
-          if (nextNode && this.tree.includes(nextNode)) {
-            await this.narratePlain(this.branchChoice(this.tree, nextNode, 'lessons.tourChoose'), token);
-            if (!active()) return;
-          }
-        }
       }
       previous = route;
     }

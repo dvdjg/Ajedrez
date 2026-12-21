@@ -207,3 +207,9 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Animar cada jugada en el tablero mientras el narrador la menciona, en lugar de mostrar solo la posición ya alcanzada.
 - [x] Previsualizar cada alternativa relevante moviendo sus piezas y continuación paso a paso con su flecha violeta, restaurando la posición base al terminar.
 - [x] Mantener las marcas naranjas de amenazas y el bombazo de sacrificios mayores sincronizados con la locución.
+
+## Fase 30 · Voz sincronizada, color de las piezas y explicaciones naturales
+
+- [x] Sincronizar el movimiento de las piezas con los límites de palabra de la voz del sistema y con la estimación temporal de Piper o de motores sin límites.
+- [x] Anunciar el color de las piezas en cada jugada y en cada alternativa («Juegan las blancas: …», «Con las negras, …») y alternar el color en las continuaciones.
+- [x] Revisar los textos de la Apertura Española y de las lecciones para eliminar repeticiones: no reanunciar la jugada recién enumerada, no repetir alternativas al volver a una bifurcación y quitar frases mecánicas y amenazas duplicadas.

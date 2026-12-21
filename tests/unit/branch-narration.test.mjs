@@ -33,11 +33,24 @@ test('narración de variantes: muestra continuación breve y transposición rele
   assert.equal(narration[1].continuation.length, 3);
   assert.equal(narration[2].continuation.length, 3);
   assert.equal(narration[2].transposition?.name, "Queen's Pawn Game: Symmetrical Variation");
+  assert.equal(narration[0].color, 'w');
   const spoken = narration.map((entry) => formatBranchNarration(entry)).join(' ');
-  assert.ok(spoken.includes('Lo más jugado en esta posición es Peón a e4, que seguiría con Peón a e5, Caballo a f3, Caballo a c6.'));
-  assert.ok(spoken.includes('También se suele jugar Peón a d4, que seguiría con Peón a d5, Peón a c4, Peón a e6.'));
-  assert.ok(spoken.includes('Otra variante habitual pero menos frecuente es Caballo a f3'));
-  assert.ok(spoken.includes("transpone a Queen's Pawn Game: Symmetrical Variation"));
+  assert.ok(spoken.includes('Con las blancas, lo más jugado es Peón a e4. Después, las negras seguirían con Peón a e5, luego las blancas con Caballo a f3 y las negras con Caballo a c6.'));
+  assert.ok(spoken.includes('Con las blancas, también se suele jugar Peón a d4. Después, las negras seguirían con Peón a d5, luego las blancas con Peón a c4 y las negras con Peón a e6.'));
+  assert.ok(spoken.includes('Con las blancas, otra variante menos frecuente es Caballo a f3'));
+  assert.ok(spoken.includes("La línea transpone a Queen's Pawn Game: Symmetrical Variation."));
   assert.ok(!spoken.includes('aproximadamente un'));
   assert.ok(!spoken.includes('10 %'));
+
+  const afterE4 = relevantBranchNarration({
+    branches: [
+      { san: 'e5', probability: 60, children: [] },
+      { san: 'c5', probability: 25, children: [] },
+    ],
+    currentFen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    currentSans: ['e4'],
+  });
+  assert.equal(afterE4[0].color, 'b');
+  const blackSpeech = formatBranchNarration(afterE4[0]);
+  assert.ok(blackSpeech.startsWith('Con las negras, lo más jugado es Peón a e5.'));
 });
