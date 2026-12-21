@@ -4328,6 +4328,40 @@
   font-size: calc(0.68rem + var(--text-boost, 0rem));
 }
 
+.lesson-branch-transposition {
+  color: var(--accent-ink);
+  font-size: calc(0.68rem + var(--text-boost, 0rem));
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.lessons-transposition-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--info);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.lessons-transposition-box h3 {
+  margin: 0;
+  color: var(--info);
+  font-size: calc(0.76rem + var(--text-boost, 0rem));
+}
+
+.lessons-transposition-box p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: calc(0.74rem + var(--text-boost, 0rem));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .lesson-move-badge.is-free {
   background: var(--gold);
   color: #2f2414;

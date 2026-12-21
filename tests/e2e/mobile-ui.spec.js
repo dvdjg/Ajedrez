@@ -56,9 +56,12 @@ test('tamaño de letra desde cabecera y ajustes, persiste y agranda más los tex
   await expect(headerSelect.locator('option')).toHaveCount(5);
   const normal = await page.evaluate(() => ({
     html: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    body: parseFloat(getComputedStyle(document.body).fontSize),
     small: parseFloat(getComputedStyle(document.querySelector('.field-help')).fontSize),
     heading: parseFloat(getComputedStyle(document.querySelector('.hero-copy h1')).fontSize),
   }));
+  expect(normal.html).toBeCloseTo(19.2, 1);
+  expect(normal.body).toBeCloseTo(18, 1);
   await headerSelect.selectOption('xlarge');
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.textSize)).toBe('xlarge');
   const xlarge = await page.evaluate(() => ({

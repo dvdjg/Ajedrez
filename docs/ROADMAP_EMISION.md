@@ -178,3 +178,9 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Reconocer consultas en español como «gambito de rey» y nombres como Halloween o Alien, agrupar resultados por procedencia y abrir la ficha elegida en el árbol de variantes.
 - [x] Mantener abierto el panel de Aprender hasta que el usuario pulse explícitamente Ocultar opciones o la X; no cerrarlo al entrar, cambiar de categoría, elegir ficha o abrir lecciones.
 - [x] En móvil eliminar el scroll interno del selector y de la lista de jugadas para que la página pueda desplazarse hasta el tablero.
+
+## Fase 25 · Avisos de transposición y tamaños de letra un 20 % mayores
+
+- [x] Detectar por posición FEN cuándo una jugada de Aprender alcanza una apertura conocida por otro orden de jugadas, sin avisar en la línea canónica ni repetir el mismo destino.
+- [x] Mostrar «Transpone a {nombre}» en la tarjeta de la rama y un recuadro escrito de transposición; añadir el aviso al texto del tutor y a la voz del narrador (también en el recorrido automático).
+- [x] Aumentar un 20 % todos los tamaños de letra (base Normal: raíz 19,2 px y cuerpo 18 px), manteniendo los cinco niveles A−/A/A+/A++/A+++ y la adaptación móvil.

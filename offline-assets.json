@@ -1,5 +1,5 @@
 {
-  "version": "d227857020cd",
+  "version": "bc78a744d16e",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -158,6 +158,8 @@
     "src/core/levels.js",
     "src/core/lichess.js",
     "src/core/moveText.js",
+    "src/core/openingTranspositions.js",
+    "src/core/openingTranspositionsData.js",
     "src/core/openings.js",
     "src/core/positionSupport.js",
     "src/core/profile.js",

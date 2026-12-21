@@ -172,6 +172,52 @@ test('Catálogo de aperturas: Siguiente ofrece alternativas con probabilidad y u
   await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('Línea principal');
 });
 
+test('Aprender avisa de transposiciones en la rama escrita y en la narración', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.__spoken = [];
+    window.ajedrezApp.speak = async (text) => { window.__spoken.push(String(text ?? '')); return true; };
+    if (window.ajedrezApp.speech) window.ajedrezApp.speech.cancel = () => {};
+  });
+  await page.locator('#card-catalog').click();
+  await page.locator('[data-catalog-category="lecciones"]').click();
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.catalog.lessonsView;
+    view.selectLesson('queens-gambit');
+    ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5', 'Be7', 'e3', 'O-O', 'Nf3']
+      .forEach((san) => view.playBranch(san, { narrate: false }));
+  });
+  await page.locator('#lessons-next').click();
+  const h6 = page.locator('#lessons-branches [data-branch-san="h6"]');
+  await expect(h6).toContainText("Transpone a Queen's Gambit Declined: Neo-Orthodox Variation");
+  await page.evaluate(() => { window.__spoken = []; });
+  await h6.click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? ''))
+    .toContain("Transposición a Queen's Gambit Declined: Neo-Orthodox Variation");
+  await expect(page.locator('#lessons-step-text')).toContainText("Transposición a Queen's Gambit Declined: Neo-Orthodox Variation");
+  await expect(page.locator('#lessons-branches .lessons-transposition-box')).toContainText('Transposición');
+  await expect(page.locator('#lessons-branches .lessons-transposition-box')).toContainText("misma posición por otro orden de jugadas");
+
+  // La ficha del catálogo usa la misma detección en sus alternativas y en el tutor.
+  await page.locator('[data-catalog-category="clasicas"]').click();
+  await page.evaluate(async () => {
+    const view = window.ajedrezApp.views.catalog;
+    await view.loadSearchDatabase();
+    view.selectItem('espanola');
+    ['e4', 'e5', 'Bc4', 'Nf6'].forEach((san) => view.playBranch(san));
+  });
+  await page.locator('#catalog-step-next').click();
+  const nc3 = page.locator('#catalog-branches [data-catalog-branch="Nc3"]');
+  await expect(nc3).toContainText('Transpone a Vienna Game: Stanley Variation');
+  await page.evaluate(() => { window.__spoken = []; });
+  await nc3.click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Transposición a Vienna Game: Stanley Variation');
+  await expect(page.locator('#catalog-tutor-text')).toContainText('Transposición a Vienna Game: Stanley Variation');
+  await expect(page.locator('#catalog-branches .lessons-transposition-box')).toContainText('misma posición por otro orden de jugadas');
+});
+
 test('Aprender: buscador por nombre en catálogo local y base ampliada de Lichess', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');

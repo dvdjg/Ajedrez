@@ -22,6 +22,7 @@ import { applyBoardAppearance } from './render.js';
 import { LessonsView } from './lessonsView.js';
 import { buildVariationTree, isVariationItem, registerVariationLines } from '../core/catalogVariations.js';
 import { loadOpeningDatabase, searchCatalog } from '../core/catalogSearch.js';
+import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { branchProbabilities } from '../core/lessonTraversal.js';
 import { moveLabel } from '../core/lessons.js';
 import { spokenMoveName } from '../core/tutorSpeech.js';
@@ -74,6 +75,8 @@ export class CatalogView {
     this.stepCache = new Map();
     this.hasBranching = false;
     this.branchMenuOpen = false;
+    this.currentTransposition = null;
+    this.lastTransposition = null;
     this.searchQuery = '';
     this.searchActive = false;
     this.searchTimer = null;
@@ -272,6 +275,8 @@ export class CatalogView {
     this.challengeFinal = null;
     this.challengeRecorded = false;
     this.itemRecorded = false;
+    this.currentTransposition = null;
+    this.lastTransposition = null;
     const item = this.currentItem;
     this.hasBranching = isVariationItem(item);
     this.authoredSans = item?.moves && !item.fen ? String(item.moves).split(/\s+/).filter(Boolean) : [];
@@ -425,6 +430,54 @@ export class CatalogView {
     return step;
   }
 
+  pathTranspositionState() {
+    if (!this.path?.length || !this.steps?.length) return { current: null, last: null };
+    let last = null;
+    let current = null;
+    for (let index = 0; index < this.path.length; index += 1) {
+      const step = this.steps[index];
+      if (!step) break;
+      const sans = this.path.slice(0, index + 1).map((node) => node.san);
+      const previousSans = sans.slice(0, -1);
+      const transposition = findOpeningTransposition(sans, step.after, {
+        previousOpening: previousSans.length ? detectOpening(previousSans) : null,
+        previousTransposition: last,
+      });
+      if (transposition) last = transposition;
+      current = transposition;
+    }
+    return { current, last };
+  }
+
+  branchTransposition(branch, chess = null) {
+    const position = chess ?? this.currentPosition ?? this.chessAtStep(this.currentItem);
+    if (!position || !branch?.san) return null;
+    const probe = new Chess(position.fen());
+    let moved;
+    try {
+      moved = probe.move(branch.san);
+    } catch {
+      moved = null;
+    }
+    if (!moved) return null;
+    const prefixSans = this.path.map((node) => node.san);
+    return findOpeningTransposition([...prefixSans, branch.san], probe.fen(), {
+      previousOpening: prefixSans.length ? detectOpening(prefixSans) : null,
+      previousTransposition: this.lastTransposition ?? null,
+    });
+  }
+
+  transpositionNoticeBox(transposition) {
+    const box = document.createElement('div');
+    box.className = 'lessons-transposition-box';
+    const heading = document.createElement('h3');
+    heading.textContent = t('lessons.transpositionTitle');
+    const text = document.createElement('p');
+    text.textContent = t('lessons.transpositionNotice', { name: transposition.name });
+    box.append(heading, text);
+    return box;
+  }
+
   chessAtStep(item) {
     if (item.fen) {
       const chess = new Chess();
@@ -468,6 +521,16 @@ export class CatalogView {
     } else {
       this.currentTutorText = step.text;
       this.currentSpokenText = this.spokenStep(step);
+    }
+    const transpositionState = this.pathTranspositionState();
+    this.currentTransposition = transpositionState.current;
+    this.lastTransposition = transpositionState.last;
+    if (transpositionState.current) {
+      const notice = t('lessons.transpositionNotice', { name: transpositionState.current.name });
+      this.currentTutorText = `${this.currentTutorText} ${notice}`.trim();
+      this.currentSpokenText = step
+        ? this.spokenStep(step, this.currentTutorText)
+        : `${this.currentSpokenText} ${humanizeTutorText(notice, getLanguage())}`.trim();
     }
     if (this.playing && this.tree?.length > 1) {
       const optionsIntro = this.branchOptionsIntro(this.tree);
@@ -769,10 +832,16 @@ export class CatalogView {
     if (!branches?.length) return '';
     const probabilities = branchProbabilities(branches);
     const language = getLanguage();
-    return branches.map((branch, index) => t('lessons.tourOption', {
-      move: spokenMoveName(branch.san, language),
-      percent: probabilities[index],
-    })).join('; ');
+    return branches.map((branch, index) => {
+      const base = {
+        move: spokenMoveName(branch.san, language),
+        percent: probabilities[index],
+      };
+      const transposition = this.branchTransposition(branch);
+      return transposition
+        ? t('lessons.tourOptionTranspose', { ...base, name: transposition.name })
+        : t('lessons.tourOption', base);
+    }).join('; ');
   }
 
   branchOptionsIntro(branches = []) {
@@ -786,6 +855,9 @@ export class CatalogView {
   renderBranches(chess) {
     if (!this.branchesEl) return;
     this.branchesEl.replaceChildren();
+    if (this.currentTransposition) {
+      this.branchesEl.append(this.transpositionNoticeBox(this.currentTransposition));
+    }
     if (!this.tree?.length) {
       this.branchMenuOpen = false;
       if (!this.hasBranching || !this.path.length) return;
@@ -846,6 +918,13 @@ export class CatalogView {
       const isMain = authoredNext ? branch.san === authoredNext : index === 0;
       note.textContent = t(isMain ? 'lessons.mainLine' : 'lessons.sideLine');
       button.append(head, meter, note);
+      const transposition = this.branchTransposition(branch, chess);
+      if (transposition) {
+        const notice = document.createElement('span');
+        notice.className = 'lesson-branch-transposition';
+        notice.textContent = t('lessons.transpositionBranch', { name: transposition.name });
+        button.append(notice);
+      }
       list.append(button);
     });
     this.branchesEl.append(list);

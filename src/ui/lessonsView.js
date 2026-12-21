@@ -11,6 +11,7 @@ import { describeMove } from '../core/coach.js';
 import { findBranch, getLesson, getMainLine, LESSONS, lessonTitle, moveLabel, START_FEN } from '../core/lessons.js';
 import { branchProbabilities, collectLeafRoutes, commonPrefixLength, routesForMode } from '../core/lessonTraversal.js';
 import { detectOpening } from '../core/openings.js';
+import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { escapeHtml } from '../core/util.js';
@@ -68,6 +69,8 @@ export class LessonsView {
     this.leafRoutes = [];
     this.tour = null;
     this.branchMenuOpen = false;
+    this.currentTransposition = null;
+    this.lastHistoryTransposition = null;
     this.board = new ChessBoard(this.boardEl, {
       interactive: true,
       orientation: 'w',
@@ -217,6 +220,54 @@ export class LessonsView {
     this.tree = branches;
   }
 
+  transpositionStatement(transposition) {
+    return transposition
+      ? t('lessons.transpositionNotice', { name: transposition.name })
+      : '';
+  }
+
+  withTransposition(text, transposition) {
+    const notice = this.transpositionStatement(transposition);
+    if (!notice) return text ?? '';
+    return `${text ?? ''} ${notice}`.trim();
+  }
+
+  lastTranspositionInHistory() {
+    for (let index = this.history.length - 1; index >= 0; index -= 1) {
+      if (this.history[index].transposition) return this.history[index].transposition;
+    }
+    return null;
+  }
+
+  branchTransposition(branch, chess = null) {
+    if (!branch?.san) return null;
+    const position = chess ?? new Chess(this.currentFen());
+    const probe = new Chess(position.fen());
+    let moved;
+    try {
+      moved = probe.move(branch.san);
+    } catch {
+      moved = null;
+    }
+    if (!moved) return null;
+    const previousSans = this.history.map((item) => item.san);
+    return findOpeningTransposition([...previousSans, branch.san], probe.fen(), {
+      previousOpening: previousSans.length ? detectOpening(previousSans) : null,
+      previousTransposition: this.lastTranspositionInHistory(),
+    });
+  }
+
+  transpositionNoticeBox(transposition) {
+    const box = document.createElement('div');
+    box.className = 'lessons-transposition-box';
+    const heading = document.createElement('h3');
+    heading.textContent = t('lessons.transpositionTitle');
+    const text = document.createElement('p');
+    text.textContent = this.transpositionStatement(transposition);
+    box.append(heading, text);
+    return box;
+  }
+
   describeHistoryItem(item, level, quality = null) {
     return describeMove({
       move: item.move,
@@ -305,6 +356,10 @@ export class LessonsView {
       idea: branch?.idea ?? null,
       freeText: null,
     };
+    item.transposition = findOpeningTransposition([...previousSan, move.san], fenAfter, {
+      previousOpening,
+      previousTransposition: this.lastTranspositionInHistory(),
+    });
     this.history.push(item);
     this.tree = branch ? branch.children : null;
     if (!this.tree?.length && !this.lessonRecorded) {
@@ -360,7 +415,7 @@ export class LessonsView {
       this.evaluating = false;
       this.freeResultEl.hidden = false;
       this.freeResultEl.textContent = item.freeText;
-      if (this.app.speech) this.app.speak(this.spokenStep(item, 'extended', explanation), { silent: true });
+      if (this.app.speech) this.app.speak(this.spokenStep(item, 'extended', this.withTransposition(explanation, item.transposition)), { silent: true });
       this.renderStep({ animate: false });
     } catch (error) {
       console.error(error);
@@ -377,6 +432,7 @@ export class LessonsView {
   renderStep({ animate = false, narrate = false } = {}) {
     const lesson = this.lesson;
     const step = this.history[this.history.length - 1] ?? null;
+    this.currentTransposition = step?.transposition ?? null;
     const chess = new Chess(this.currentFen());
     this.board.setPosition(chess.fen(), { animate });
     if (step) {
@@ -408,8 +464,8 @@ export class LessonsView {
     } else if (step.inTree) {
       const text = this.describeHistoryItem(step, getSettings().commentaryLevel);
       const idea = step.idea ? t(`lessons.ideas.${step.idea}`) : '';
-      this.currentStepText = idea ? `${text} ${idea}` : text;
-      this.currentWhyText = this.describeHistoryItem(step, 'extended');
+      this.currentStepText = this.withTransposition(idea ? `${text} ${idea}` : text, step.transposition);
+      this.currentWhyText = this.withTransposition(this.describeHistoryItem(step, 'extended'), step.transposition);
       this.currentSpokenText = this.spokenStep(step, getSettings().commentaryLevel, this.currentStepText);
       const badge = document.createElement('span');
       badge.className = 'lesson-move-badge';
@@ -419,9 +475,9 @@ export class LessonsView {
       this.stepEl.append(badge, body);
     } else {
       const freeExplanation = step.freeExplanation || this.describeHistoryItem(step, getSettings().commentaryLevel);
-      this.currentStepText = step.freeText || freeExplanation;
-      this.currentWhyText = step.freeText || step.freeExplanation || this.describeHistoryItem(step, 'extended');
-      this.currentSpokenText = this.spokenStep(step, getSettings().commentaryLevel, freeExplanation);
+      this.currentStepText = this.withTransposition(step.freeText || freeExplanation, step.transposition);
+      this.currentWhyText = this.withTransposition(step.freeText || step.freeExplanation || this.describeHistoryItem(step, 'extended'), step.transposition);
+      this.currentSpokenText = this.spokenStep(step, getSettings().commentaryLevel, this.withTransposition(freeExplanation, step.transposition));
       const badge = document.createElement('span');
       badge.className = 'lesson-move-badge is-free';
       badge.textContent = moveLabel(step.san, step.color, step.ply);
@@ -472,9 +528,12 @@ export class LessonsView {
 
   renderBranches(chess) {
     this.branchesEl.innerHTML = '';
+    const step = this.history[this.history.length - 1];
+    if (step?.transposition) {
+      this.branchesEl.append(this.transpositionNoticeBox(step.transposition));
+    }
     if (!this.tree?.length) {
       this.branchMenuOpen = false;
-      const step = this.history[this.history.length - 1];
       if (!step?.inTree) return;
       const box = document.createElement('div');
       box.className = 'lessons-end-of-line';
@@ -529,6 +588,13 @@ export class LessonsView {
       const idea = branch.idea ? t(`lessons.ideas.${branch.idea}`) : '';
       note.textContent = idea ? `${kind} · ${idea}` : kind;
       button.append(head, meter, note);
+      const transposition = this.branchTransposition(branch, chess);
+      if (transposition) {
+        const notice = document.createElement('span');
+        notice.className = 'lesson-branch-transposition';
+        notice.textContent = t('lessons.transpositionBranch', { name: transposition.name });
+        button.append(notice);
+      }
       list.append(button);
     });
     this.branchesEl.append(list);
@@ -670,10 +736,16 @@ export class LessonsView {
     if (!branches?.length) return '';
     const probabilities = branchProbabilities(branches);
     const language = getLanguage();
-    return branches.map((branch, index) => t('lessons.tourOption', {
-      move: spokenMoveName(branch.san, language),
-      percent: probabilities[index],
-    })).join('; ');
+    return branches.map((branch, index) => {
+      const base = {
+        move: spokenMoveName(branch.san, language),
+        percent: probabilities[index],
+      };
+      const transposition = this.branchTransposition(branch);
+      return transposition
+        ? t('lessons.tourOptionTranspose', { ...base, name: transposition.name })
+        : t('lessons.tourOption', base);
+    }).join('; ');
   }
 
   branchOptionsIntro(branches = []) {
@@ -928,7 +1000,9 @@ export class LessonsView {
     this.whyEl.hidden = false;
     this.whyButton.setAttribute('aria-expanded', 'true');
     this.whyButton.classList.add('is-active');
-    const whyCoachText = step.freeExplanation || this.currentWhyText;
+    const whyCoachText = step.freeExplanation
+      ? this.withTransposition(step.freeExplanation, step.transposition)
+      : this.currentWhyText;
     this.app.speak(this.spokenStep(step, 'extended', whyCoachText), { silent: true });
   }
 
@@ -936,7 +1010,10 @@ export class LessonsView {
     this.pause();
     const step = this.history[this.history.length - 1] ?? null;
     if (step) {
-      const whyText = humanizeTutorText(step.freeExplanation || this.currentWhyText, getLanguage());
+      const whySource = step.freeExplanation
+        ? this.withTransposition(step.freeExplanation, step.transposition)
+        : this.currentWhyText;
+      const whyText = humanizeTutorText(whySource, getLanguage());
       this.app.speak(`${this.currentSpokenText} ${whyText}`.trim(), { silent: true });
       return;
     }
