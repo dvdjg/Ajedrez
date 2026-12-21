@@ -15,6 +15,7 @@ async function startEngineGame(page) {
 }
 
 async function dragBoardPoints(page, boardSelector, from, to, steps = 8) {
+  await page.locator(boardSelector).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   const box = await page.locator(boardSelector).boundingBox();
   const sx = box.x + (from.x / 8) * box.width;
   const sy = box.y + (from.y / 8) * box.height;
@@ -35,6 +36,7 @@ async function dragBoardSquares(page, fromSquare, toSquare) {
 }
 
 async function clickBoardSquare(page, square) {
+  await page.locator('#game-board').evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   const box = await page.locator('#game-board').boundingBox();
   const col = 'abcdefgh'.indexOf(square[0]);
   const row = 8 - Number(square[1]);

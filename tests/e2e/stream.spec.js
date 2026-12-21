@@ -18,6 +18,7 @@ async function waitApp(page) {
 }
 
 async function clickBoardSquare(page, boardSelector, square) {
+  await page.locator(boardSelector).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   const box = await page.locator(boardSelector).boundingBox();
   const file = 'abcdefgh'.indexOf(square[0]);
   const rank = Number(square[1]);
@@ -30,7 +31,7 @@ async function clickBoardSquare(page, boardSelector, square) {
 }
 
 async function dragBoardPoints(page, boardSelector, from, to, steps = 8) {
-  await page.locator(boardSelector).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await page.locator(boardSelector).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   const box = await page.locator(boardSelector).boundingBox();
   const sx = box.x + (from.x / 8) * box.width;
   const sy = box.y + (from.y / 8) * box.height;
