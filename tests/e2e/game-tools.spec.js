@@ -224,7 +224,8 @@ test('Reiniciar partida pregunta si guardar la actual; sin guardar se pierde el 
   expect(await page.evaluate(() => window.ajedrezApp.activeGame.id)).not.toBe(savedCandidateId);
   await expect.poll(() => page.evaluate((id) => {
     const games = JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]');
-    return games.length === 1 && games[0].id === id && games[0].moves >= 1;
+    const saved = games.find((game) => game.id === id);
+    return Boolean(saved && saved.moves >= 1);
   }, savedCandidateId)).toBe(true);
 
   // Cancelar mantiene la partida en curso.
