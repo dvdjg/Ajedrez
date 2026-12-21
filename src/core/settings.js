@@ -25,6 +25,7 @@ export const FONT_SIZES = [
   { id: 'normal', labelKey: 'settings.textSizeNormal', short: 'A' },
   { id: 'large', labelKey: 'settings.textSizeLarge', short: 'A+' },
   { id: 'xlarge', labelKey: 'settings.textSizeXLarge', short: 'A++' },
+  { id: 'xxlarge', labelKey: 'settings.textSizeXXLarge', short: 'A+++' },
 ];
 
 export const PIECE_SETS = [

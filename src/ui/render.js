@@ -10,6 +10,7 @@ import { t, piece } from '../core/i18n/index.js';
 import { getBoardTheme } from '../core/settings.js';
 import { formatClock, oppositeColor } from '../core/util.js';
 import { rivalAvatarSvg } from './rivalAvatar.js';
+import { figurineSan } from '../core/moveText.js';
 
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
 
@@ -149,7 +150,7 @@ export function renderMoveList(container, options) {
       button.title = quality ? t(`quality.${quality.key}`) : move.san;
       const san = document.createElement('span');
       san.className = 'san';
-      san.textContent = move.san;
+      san.textContent = figurineSan(move.san);
       button.append(san);
       if (quality) {
         const badge = document.createElement('span');

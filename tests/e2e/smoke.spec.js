@@ -96,3 +96,11 @@ test('arrastrar una casilla vacía del tablero desplaza la página sin iniciar j
   expect(state.ply).toBe(0);
   expect(state.selected).toBeNull();
 });
+
+
+test('lista de jugadas: el caballo se muestra con símbolo de pieza', async ({ page }) => {
+  await startEngine(page);
+  await square(page, 'g1').click();
+  await square(page, 'f3').click();
+  await expect(page.locator('#game-move-list .san').first()).toHaveText('♞f3');
+});

@@ -81,11 +81,11 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] El reloj de la partida no empieza a contar hasta el primer movimiento de pieza y se congela de nuevo al deshacer hasta el inicio.
 - [x] Cualquier opción online (salas, Jugadas reales, chat de Twitch) muestra un mensaje informativo si no está disponible en ese momento.
 
-## Fase 12 · Jugada Diamante, nivel en directo y acabado visual
+## Fase 12 · Partida Diamante, nivel en directo y acabado visual
 
 - [x] Botón compacto de anotaciones renombrado a «Pizarra»; recupera «Emitir o grabar» al activar las versiones ampliadas.
-- [x] Concepto de Jugada Diamante con insignia propia en partida, resultado, biblioteca e Inicio; se pierde al usar pistas, «Jugadas reales», girar, configurar posición, deshacer o cambiar nivel, o al iniciar desde una posición no estándar, indicando siempre el motivo.
-- [x] Selector de nivel de juego durante la partida, con efecto inmediato en las siguientes jugadas del motor y pérdida de la Jugada Diamante.
+- [x] Concepto de Partida Diamante con insignia propia en partida, resultado, biblioteca e Inicio; se pierde al usar pistas, «Jugadas reales», girar, configurar posición, deshacer o cambiar nivel, o al iniciar desde una posición no estándar, indicando siempre el motivo.
+- [x] Selector de nivel de juego durante la partida, con efecto inmediato en las siguientes jugadas del motor y pérdida de la Partida Diamante.
 - [x] Alineación uniforme de las opciones en directo, la insignia y el contenido de «Jugadas reales» dentro del panel lateral.
 
 ## Fase 13 · Reiniciar partida con guardado opcional
@@ -137,4 +137,11 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 ## Fase 18 · Chess960: narrador, diamante y clasificación
 
 - [x] El narrador solo presenta la partida al pulsar «Jugar desde aquí»: en Normal anuncia Chess960 y en Ampliado explica el enroque 960.
-- [x] Las partidas Chess960 generadas conservan la Jugada Diamante como las estándar y se clasifican como Chess960 en partida, biblioteca, Inicio, resultado y PGN.
+- [x] Las partidas Chess960 generadas conservan la Partida Diamante como las estándar y se clasifican como Chess960 en partida, biblioteca, Inicio, resultado y PGN.
+
+
+## Fase 19 · Notación figurina en jugadas, Partida Diamante y tamaño Gigante
+
+- [x] Las listas de jugadas de partida, análisis y online usan símbolos de pieza (`♞`, `♟`, `♚`, etc.) en lugar de letras.
+- [x] Renombrar la insignia «Jugada Diamante» a «Partida Diamante» en todos los textos.
+- [x] Añadir el tamaño de letra «Gigante» (`A+++`) junto a los cuatro existentes, con adaptación móvil sin desbordes.

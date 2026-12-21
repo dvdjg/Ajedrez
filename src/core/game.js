@@ -301,7 +301,7 @@ export class Game {
     return undone;
   }
 
-  /** Pierde la insignia Jugada Diamante en cuanto se usa una ayuda; no se recupera en la misma partida. */
+  /** Pierde la insignia Partida Diamante en cuanto se usa una ayuda; no se recupera en la misma partida. */
   breakDiamond(reason = 'other') {
     if (!this.diamond) return false;
     this.diamond = false;

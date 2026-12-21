@@ -53,6 +53,7 @@ test('tamaño de letra desde cabecera y ajustes, persiste y agranda más los tex
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
   const headerSelect = page.locator('#header-font-size-select');
   await expect(headerSelect).toHaveValue('normal');
+  await expect(headerSelect.locator('option')).toHaveCount(5);
   const normal = await page.evaluate(() => ({
     html: parseFloat(getComputedStyle(document.documentElement).fontSize),
     small: parseFloat(getComputedStyle(document.querySelector('.field-help')).fontSize),
@@ -69,8 +70,18 @@ test('tamaño de letra desde cabecera y ajustes, persiste y agranda más los tex
   expect(xlarge.small / normal.small).toBeGreaterThan(xlarge.heading / normal.heading);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
+  await headerSelect.selectOption('xxlarge');
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.textSize)).toBe('xxlarge');
+  const xxlarge = await page.evaluate(() => ({
+    html: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    small: parseFloat(getComputedStyle(document.querySelector('.field-help')).fontSize),
+  }));
+  expect(xxlarge.html).toBeGreaterThan(xlarge.html);
+  expect(xxlarge.small).toBeGreaterThan(xlarge.small);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
   await page.locator('.bottom-nav [data-nav="settings"]').click();
-  await expect(page.locator('#settings-font-size')).toHaveValue('xlarge');
+  await expect(page.locator('#settings-font-size')).toHaveValue('xxlarge');
   await page.locator('#settings-font-size').selectOption('large');
   await expect(headerSelect).toHaveValue('large');
   await page.reload();
@@ -80,29 +91,32 @@ test('tamaño de letra desde cabecera y ajustes, persiste y agranda más los tex
   expect(await page.evaluate(() => document.documentElement.dataset.textSize)).toBe('large');
 });
 
-test('texto muy grande en alemán no desborda ni solapa botones en móvil', async ({ page }) => {
-  await page.addInitScript(() => {
-    try {
-      localStorage.clear();
-      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({ version: 3, language: 'de', fontSize: 'xlarge' }));
-    } catch {}
-  });
-  for (const width of [360, 320]) {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto('/');
-    await page.waitForFunction(() => Boolean(window.ajedrezApp));
-    for (const target of [null, '.bottom-nav [data-nav="settings"]']) {
-      if (target) {
-        await page.locator(target).click();
-        await page.waitForTimeout(150);
+test('textos muy grandes en alemán no desbordan ni solapan botones en móvil', async ({ page }) => {
+  for (const fontSize of ['xlarge', 'xxlarge']) {
+    await page.addInitScript((size) => {
+      try {
+        localStorage.clear();
+        localStorage.setItem('ajedrez.settings.v1', JSON.stringify({ version: 4, language: 'de', fontSize: size }));
+      } catch {}
+    }, fontSize);
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      await page.waitForFunction(() => Boolean(window.ajedrezApp));
+      await expect(page.locator('#header-font-size-select')).toHaveValue(fontSize);
+      for (const target of [null, '.bottom-nav [data-nav="settings"]']) {
+        if (target) {
+          await page.locator(target).click();
+          await page.waitForTimeout(150);
+        }
+        const layout = await page.evaluate(() => ({
+          sw: document.documentElement.scrollWidth,
+          cw: document.documentElement.clientWidth,
+          headerRight: Math.round(document.querySelector('.header-tools').getBoundingClientRect().right),
+        }));
+        expect(layout.sw).toBeLessThanOrEqual(layout.cw + 1);
+        expect(layout.headerRight).toBeLessThanOrEqual(layout.cw + 1);
       }
-      const layout = await page.evaluate(() => ({
-        sw: document.documentElement.scrollWidth,
-        cw: document.documentElement.clientWidth,
-        headerRight: Math.round(document.querySelector('.header-tools').getBoundingClientRect().right),
-      }));
-      expect(layout.sw).toBeLessThanOrEqual(layout.cw + 1);
-      expect(layout.headerRight).toBeLessThanOrEqual(layout.cw + 1);
     }
   }
 });

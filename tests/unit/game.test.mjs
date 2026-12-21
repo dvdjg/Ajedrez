@@ -99,7 +99,7 @@ test('el reloj no corre hasta el primer movimiento y se congela al deshacer hast
   assert.equal(game.tick(9000), 'stopped');
 });
 
-test('Jugada Diamante: empieza en la posición estándar, se pierde con ayudas y persiste en el registro', () => {
+test('Partida Diamante: empieza en la posición estándar, se pierde con ayudas y persiste en el registro', () => {
   const standard = new Game({ playerColor: 'w' });
   assert.equal(standard.diamond, true);
   assert.equal(standard.diamondLossReason, '');

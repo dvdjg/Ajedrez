@@ -117,7 +117,7 @@ test('Configurar posición: aperturas, FEN y solo para esa partida', async ({ pa
   await page.locator('#btn-start-engine').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(standardFen);
-  await expect(page.locator('#game-diamond-badge')).toContainText('Jugada Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
 
   // Desde Inicio: listado de aperturas, carga de FEN y Jugar desde aquí solo para esa partida.
   await page.locator('[data-nav="home"]').first().click();
@@ -149,7 +149,7 @@ test('Configurar posición: aperturas, FEN y solo para esa partida', async ({ pa
   await expect(modal).toBeHidden();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(customFen);
-  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Jugada Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Diamante');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}'));
   expect(saved.startPositionId).toBeUndefined();
   expect(saved.customStartFen).toBeUndefined();
@@ -295,7 +295,7 @@ test('Chess960: Configurar posición lo integra sin tarjeta en Inicio', async ({
   await expect(page.locator('#screen-game')).toBeVisible();
   await expect(page.locator('#game-board .cb-square')).toHaveCount(64);
   await expect(page.locator('#game-mode-pill')).toHaveText('Chess960');
-  await expect(page.locator('#game-diamond-badge')).toContainText('Jugada Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
   await expect(page.locator('#game-diamond-badge')).toHaveAttribute('title', /Chess960/);
   expect(await page.evaluate(() => window.ajedrezApp.views.game.gameConfig.chess960)).toBe(true);
 
@@ -313,6 +313,7 @@ test('Chess960: Configurar posición lo integra sin tarjeta en Inicio', async ({
   await page.locator(`#game-board .cb-square[data-square="${pawnMove.from}"]`).click();
   await page.locator(`#game-board .cb-square[data-square="${pawnMove.to}"]`).click();
   await page.waitForFunction(() => window.ajedrezApp.views.game.game?.ply >= 2, null, { timeout: 30000 });
+  await expect(page.locator('#game-move-list .san').first()).toHaveText(`♟${pawnMove.to}`);
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.coachEntries.length), { timeout: 15000 }).toBeGreaterThanOrEqual(2);
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.evalText.textContent), { timeout: 30000 }).not.toBe('—');
 
@@ -354,6 +355,7 @@ test('Chess960: enroque con rey y torre en columnas 960 dentro de la partida nor
   await expect(page.locator('#game-board .cb-square[data-square="h1"]')).toHaveAttribute('data-target', '1');
   await page.locator('#game-board .cb-square[data-square="h1"]').click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.moveLog[0]?.san)).toBe('O-O');
+  await expect(page.locator('#game-move-list .san').first()).toHaveText('♚O-O');
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe('4k3/8/8/8/8/8/8/1R3RK1 b - - 1 1');
   await page.evaluate(() => window.ajedrezApp.views.game.undo());
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(startFen);
@@ -367,7 +369,7 @@ test('Chess960: enroque con rey y torre en columnas 960 dentro de la partida nor
   await page.locator('[data-nav="library"]').first().click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'library');
   await expect(page.locator('.game-card').first()).toContainText('Chess960');
-  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Sin diamante · deshacer');
+  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Sin Partida Diamante · deshacer');
   await page.locator('.game-card [data-action="continue"]').first().click();
   await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.fen === fen, afterFen);
   expect(await page.evaluate(() => window.ajedrezApp.views.game.game.startFen)).toBe(startFen);

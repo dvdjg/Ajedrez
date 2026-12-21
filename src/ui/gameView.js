@@ -1652,7 +1652,7 @@ export class GameView {
     }
   }
 
-  /** Retira la Jugada Diamante al usar una ayuda y avisa al jugador. */
+  /** Retira la Partida Diamante al usar una ayuda y avisa al jugador. */
   breakDiamond(reason = 'other') {
     if (!this.game || !this.game.diamond) return;
     const changed = this.game.breakDiamond(reason);
@@ -1662,7 +1662,7 @@ export class GameView {
     showToast(t('diamond.lostToast', { reason: this.diamondReasonLabel(reason) }), 'info', 3200);
   }
 
-  /** Cambia el nivel del rival durante la partida; invalida la Jugada Diamante. */
+  /** Cambia el nivel del rival durante la partida; invalida la Partida Diamante. */
   changeLevel(levelId) {
     if (!this.game || !LEVELS.some((level) => level.id === levelId) || this.game.levelId === levelId) return;
     this.breakDiamond('level');

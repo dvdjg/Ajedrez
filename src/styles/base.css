@@ -110,6 +110,11 @@ html[data-text-size='xlarge'] {
   --text-boost: 0.13rem;
 }
 
+html[data-text-size='xxlarge'] {
+  --ui-scale: 1.14;
+  --text-boost: 0.22rem;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
@@ -1670,7 +1675,7 @@ textarea {
 .font-picker:hover { border-color: var(--line-strong); color: var(--ink); }
 .font-picker-mark { font-size: calc(0.72rem + var(--text-boost, 0rem)); font-weight: 750; letter-spacing: -0.03em; }
 .font-picker select {
-  max-width: 58px;
+  max-width: 66px;
   border: 0;
   outline: 0;
   background: transparent;
@@ -1713,7 +1718,7 @@ textarea {
 
 @media (max-width: 560px) {
   .font-picker { height: 36px; padding: 0 4px 0 6px; gap: 2px; }
-  .font-picker select { max-width: 44px; }
+  .font-picker select { max-width: 54px; }
   .language-picker select { max-width: 54px; }
   .header-tools { gap: 4px; }
 }
