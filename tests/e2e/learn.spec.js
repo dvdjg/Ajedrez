@@ -139,6 +139,7 @@ test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y 
   await nf3.click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(3);
   await expect(nf3).toHaveClass(/is-active/);
+  expect(await page.evaluate(() => window.ajedrezApp.views.catalog.board.currentArrows.some((arrow) => arrow.from === 'g1' && arrow.to === 'f3'))).toBe(true);
   await expect(page.locator('#catalog-step-move')).toContainText('Caballo a f3');
   await page.locator('#catalog-step-end').click();
   await expect(page.locator('#catalog-review-section')).toBeVisible();

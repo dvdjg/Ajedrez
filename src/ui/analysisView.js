@@ -544,7 +544,16 @@ export class AnalysisView {
     const position = this.timeline.positions[this.currentIndex];
     const fen = variation ? variation.fen : position.fen;
     const analysis = variation ? variation.analysis : this.currentAnalysis;
+    const lastMove = variation ? null : position.lastMove;
     const arrows = [];
+    if (this.showArrows && lastMove?.from && lastMove?.to) {
+      arrows.push({
+        from: lastMove.from,
+        to: lastMove.to,
+        color: 'rgba(93, 169, 255, .95)',
+        width: 0.15,
+      });
+    }
     if (this.showArrows && analysis?.bestMove) {
       arrows.push({
         from: analysis.bestMove.from,
@@ -555,7 +564,6 @@ export class AnalysisView {
     }
     const checkSquare = new Chess(fen).inCheck() ? kingSquareFromFen(fen) : null;
     const highlightLast = getSettings().highlightLastMove;
-    const lastMove = variation ? null : position.lastMove;
     this.board.setOrientation(this.orientation, { animate: false });
     this.board.setPosition(fen, {
       move: !variation && this.animatedNext ? lastMove : null,

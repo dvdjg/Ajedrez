@@ -368,7 +368,7 @@ Funciones de render compartidas; no mantienen estado.
 
 - `applyBoardAppearance`: aplica tema/piezas/coordenadas/animaciones a un `ChessBoard`.
 - `renderPlayerBar`: construye barra de jugador, capturas, material y reloj.
-- `renderMoveList`: lista de jugadas con calidad, navegación opcional y notación figurina mediante `figurineSan` (`♞f3`, `♟e4`, `♚O-O`); la SAN original queda en el título.
+- `renderMoveList`: lista de jugadas con calidad, navegación opcional y notación figurina mediante `figurineSan` (`♞f3`, `♟e4`, `♚O-O`); la SAN original queda en el título. `AnalysisView.renderBoard` añade la flecha azul de `position.lastMove` cuando `showArrows` está activo y `CatalogView.renderDetail` dibuja la flecha del paso seleccionado (`step.from`→`step.to`).
 - `evalGraph.js`: `drawEvaluationGraph(canvas, { analyses, qualities, activeIndex, emptyEl, height })` dibuja la gráfica de evaluación y los puntos de error; lo comparten `AnalysisView` y la tarjeta inferior de `GameView`.
 - `renderCoachFeed`: tarjetas del tutor y botón de voz.
 - `evalTextFromAnalysis`, `qualityFromKey`, `endgameCard`, `escape`, `emptyQualityMap`, `recordResultInfo`: helpers de presentación.

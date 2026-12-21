@@ -335,6 +335,12 @@ export class CatalogView {
     const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] : null;
     this.board.setPosition(chess.fen(), { animate: false });
     this.board.setLastMove(step ? { from: step.from, to: step.to } : null);
+    this.board.setArrows(step ? [{
+      from: step.from,
+      to: step.to,
+      color: 'rgba(93, 169, 255, .95)',
+      width: 0.15,
+    }] : []);
     this.board.setCheck(chess.inCheck() ? findKingSquare(chess, chess.turn()) : null);
     this.currentPosition = chess;
     this.currentItemData = item;

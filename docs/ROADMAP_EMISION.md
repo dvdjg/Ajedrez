@@ -152,3 +152,8 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Mostrar al final de la partida normal la gráfica de evaluación y la precisión cuando la evaluación Stockfish está activa.
 - [x] Al cargar o reanudar una partida completa, ejecutar en workers una pasada rápida de todas las posiciones y refinarla después en segundo plano con Stockfish 19.
 - [x] Recuperar la Partida Diamante al deshacer hasta una posición inicial válida, como si empezara una partida nueva.
+
+
+## Fase 21 · Flecha de la jugada seleccionada
+
+- [x] Al seleccionar una jugada en las listas de Análisis o Aprender, dibujar sobre el tablero la flecha azul de la jugada que lleva a esa posición.

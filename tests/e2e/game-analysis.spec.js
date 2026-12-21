@@ -96,4 +96,7 @@ test('análisis: cargar un PGN ejecuta la pasada rápida completa y luego refina
   await expect(page.locator('#eval-graph-empty')).toBeHidden();
   await expect.poll(() => page.evaluate(() => Math.max(...window.ajedrezApp.views.analysis.analyses.map((item) => item?.depth ?? 0))), { timeout: 40000 }).toBeGreaterThanOrEqual(18);
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.analysis.autoAnalysisPhase), { timeout: 40000 }).toBe('done');
+  await page.locator('[data-analysis-tab="moves"]').click();
+  await page.locator('#analysis-move-list .move-btn').first().click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.analysis.board.currentArrows.some((arrow) => arrow.from === 'e2' && arrow.to === 'e4'))).toBe(true);
 });
