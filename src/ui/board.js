@@ -82,7 +82,17 @@ export class ChessBoard {
     this.arrowsLayer.setAttribute('class', 'cb-arrows');
     this.arrowsLayer.setAttribute('viewBox', '0 0 8 8');
     this.arrowsLayer.setAttribute('aria-hidden', 'true');
-    this.root.append(this.squaresLayer, this.piecesLayer, this.arrowsLayer);
+    this.threatLayer = document.createElement('div');
+    this.threatLayer.className = 'cb-threat-layer';
+    this.threatLayer.setAttribute('aria-hidden', 'true');
+    this.narrationArrowsLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.narrationArrowsLayer.setAttribute('class', 'cb-arrows cb-narration-arrows');
+    this.narrationArrowsLayer.setAttribute('viewBox', '0 0 8 8');
+    this.narrationArrowsLayer.setAttribute('aria-hidden', 'true');
+    this.effectsLayer = document.createElement('div');
+    this.effectsLayer.className = 'cb-effects-layer';
+    this.effectsLayer.setAttribute('aria-hidden', 'true');
+    this.root.append(this.squaresLayer, this.piecesLayer, this.arrowsLayer, this.threatLayer, this.narrationArrowsLayer, this.effectsLayer);
 
     this.squares = new Map();
     for (let rank = 8; rank >= 1; rank -= 1) {
@@ -151,6 +161,8 @@ export class ChessBoard {
     this.applyOrientation(options.animate !== false);
     this.root.classList.toggle('flipped', color === 'b');
     this.renderArrows(this.currentArrows ?? []);
+    this.renderNarrationArrows(this.narrationArrows ?? []);
+    this.renderThreatSquares();
   }
 
   flip() {
@@ -196,6 +208,7 @@ export class ChessBoard {
 
   setPosition(fen, options = {}) {
     this.root.setAttribute('aria-label', t('game.board'));
+    this.clearNarrationMarks();
     const next = parseFen(fen || DEFAULT_FEN);
     const previous = this.pieces;
     const move = options.move ?? null;
@@ -554,8 +567,14 @@ export class ChessBoard {
 
   renderArrows(arrows = []) {
     this.currentArrows = arrows;
-    this.arrowsLayer.innerHTML = '';
+    this.drawArrows(this.arrowsLayer, arrows, 'rgba(227,197,107,.9)');
+  }
+
+  drawArrows(layer, arrows = [], defaultColor = 'rgba(227,197,107,.9)') {
+    if (!layer) return;
+    layer.innerHTML = '';
     for (const arrow of arrows) {
+      if (!arrow?.from || !arrow?.to) continue;
       const from = this.visualPosition(arrow.from);
       const to = this.visualPosition(arrow.to);
       const x1 = from.col + 0.5;
@@ -568,21 +587,23 @@ export class ChessBoard {
       if (length < 0.1) continue;
       const ux = dx / length;
       const uy = dy / length;
-      const startX = x1 + ux * 0.28;
-      const startY = y1 + uy * 0.28;
+      const startX = x1 + ux * 0.3;
+      const startY = y1 + uy * 0.3;
       const endX = x2 - ux * 0.28;
       const endY = y2 - uy * 0.28;
       const head = 0.28;
       const headWidth = 0.2;
       const baseX = endX - ux * head;
       const baseY = endY - uy * head;
-      const color = arrow.color ?? 'rgba(227,197,107,.9)';
+      const color = arrow.color ?? defaultColor;
       const width = arrow.width ?? 0.16;
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       line.setAttribute('x1', startX);
       line.setAttribute('y1', startY);
       line.setAttribute('x2', baseX);
       line.setAttribute('y2', baseY);
+      line.dataset.from = arrow.from;
+      line.dataset.to = arrow.to;
       line.setAttribute('stroke', color);
       line.setAttribute('stroke-width', width);
       line.setAttribute('stroke-linecap', 'round');
@@ -592,12 +613,91 @@ export class ChessBoard {
       const leftY = baseY + ux * headWidth;
       const rightX = baseX + uy * headWidth;
       const rightY = baseY - ux * headWidth;
+      polygon.dataset.from = arrow.from;
+      polygon.dataset.to = arrow.to;
       polygon.setAttribute('points', `${endX},${endY} ${leftX},${leftY} ${rightX},${rightY}`);
       polygon.setAttribute('fill', color);
       polygon.setAttribute('opacity', arrow.opacity ?? 0.95);
-      this.arrowsLayer.append(line, polygon);
+      layer.append(line, polygon);
     }
-    this.arrowsLayer.classList.toggle('has-arrows', arrows.length > 0);
+    layer.classList.toggle('has-arrows', arrows.length > 0);
+  }
+
+  setNarrationArrows(arrows = []) {
+    this.narrationArrows = arrows;
+    this.renderNarrationArrows(arrows);
+  }
+
+  renderNarrationArrows(arrows = this.narrationArrows ?? []) {
+    this.narrationArrows = arrows;
+    this.drawArrows(
+      this.narrationArrowsLayer,
+      arrows.map((arrow) => ({
+        ...arrow,
+        color: arrow.color ?? 'rgba(192, 132, 252, .96)',
+        width: Math.max(arrow.width ?? 0.2, 0.2),
+      })),
+      'rgba(192, 132, 252, .96)',
+    );
+  }
+
+  setThreatSquares(squares = []) {
+    this.threatSquares = [...new Set((squares ?? []).filter((square) => /^[a-h][1-8]$/.test(square)))];
+    this.renderThreatSquares();
+  }
+
+  renderThreatSquares() {
+    if (!this.threatLayer) return;
+    this.threatLayer.replaceChildren();
+    for (const square of this.threatSquares ?? []) {
+      if (!this.squares?.has(square)) continue;
+      const mark = document.createElement('span');
+      mark.className = 'cb-threat-mark';
+      mark.dataset.square = square;
+      const { col, row } = this.visualPosition(square);
+      mark.style.left = `${col * 12.5}%`;
+      mark.style.top = `${row * 12.5}%`;
+      this.threatLayer.append(mark);
+    }
+  }
+
+  clearNarrationMarks() {
+    this.setNarrationArrows([]);
+    this.setThreatSquares([]);
+  }
+
+  playBombazo(square, { duration = 1150 } = {}) {
+    if (!this.effectsLayer || !this.squares?.has(square)) return null;
+    const { col, row } = this.visualPosition(square);
+    const node = document.createElement('div');
+    node.className = 'cb-bombazo';
+    node.dataset.square = square;
+    node.style.left = `${(col + 0.5) * 12.5}%`;
+    node.style.top = `${(row + 0.5) * 12.5}%`;
+    const ms = Math.max(500, Number(duration) || 1150);
+    node.style.setProperty('--bomb-duration', `${ms}ms`);
+    const cell = Math.max(18, Number(this.root.clientWidth) / 8 || 40);
+    const core = document.createElement('span');
+    core.className = 'cb-bombazo-core';
+    core.style.setProperty('--bomb-size', `${Math.round(cell * 0.9)}px`);
+    node.append(core);
+    const colors = ['#fff3c4', '#ffd166', '#ff9f43', '#ff6b35', '#ff3b30', '#ffffff'];
+    for (let index = 0; index < 18; index += 1) {
+      const particle = document.createElement('span');
+      particle.className = 'cb-bombazo-particle';
+      const angle = (Math.PI * 2 * index) / 18 + (Math.random() - 0.5) * 0.18;
+      const distance = cell * (0.45 + Math.random() * 0.95);
+      particle.style.setProperty('--tx', `${Math.cos(angle) * distance}px`);
+      particle.style.setProperty('--ty', `${Math.sin(angle) * distance}px`);
+      particle.style.setProperty('--size', `${Math.round(cell * (0.07 + Math.random() * 0.08))}px`);
+      particle.style.setProperty('--rot', `${Math.round(Math.random() * 360)}deg`);
+      particle.style.setProperty('--delay', `${Math.round(Math.random() * 50)}ms`);
+      particle.style.background = colors[index % colors.length];
+      node.append(particle);
+    }
+    this.effectsLayer.append(node);
+    window.setTimeout(() => node.remove(), ms + 180);
+    return node;
   }
 
   pieceUrl(piece) {

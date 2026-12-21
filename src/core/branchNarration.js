@@ -63,12 +63,15 @@ export function relevantBranchNarration({
     const branch = entry.branch;
     const continuation = [];
     let transposition = null;
+    let firstMove = null;
     if (currentFen) {
       let probe = new Chess(currentFen);
       const path = [...currentSans];
       let lastTransposition = previousTransposition ?? null;
       let node = branch;
-      if (playMove(probe, branch.san)) {
+      const moved = playMove(probe, branch.san);
+      if (moved) {
+        firstMove = moved;
         path.push(branch.san);
         const beforeOpening = previousOpening ?? (currentSans.length ? detectOpening(currentSans) : null);
         const atMove = findOpeningTransposition(path, probe.fen(), {
@@ -100,7 +103,7 @@ export function relevantBranchNarration({
         }
       }
     }
-    return { ...entry, continuation, transposition };
+    return { ...entry, move: firstMove, continuation, transposition };
   });
 }
 

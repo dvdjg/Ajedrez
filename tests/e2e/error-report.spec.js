@@ -28,7 +28,7 @@ test('un error muestra detalle real y permite enviar, copiar, descargar o abrir 
   await expect(modal).toContainText('Error inesperado en la aplicación');
   await expect(modal).toContainText('Detalle: Fallo de prueba en Windows');
   await expect(modal).toContainText('Contexto: Ejecución de la aplicación');
-  await expect(modal).toContainText('Versión 1.18.1');
+  await expect(modal).toContainText('Versión 1.19.0');
   await expect(modal.locator('a')).toHaveAttribute('href', /github\.com\/dvdjg\/Ajedrez\/issues\/new/);
   await expect(modal.getByRole('button', { name: /Enviar informe/ })).toBeVisible();
   await expect(modal.getByRole('button', { name: /Copiar informe/ })).toBeVisible();
@@ -38,7 +38,7 @@ test('un error muestra detalle real y permite enviar, copiar, descargar o abrir 
   await expect.poll(() => posted.length).toBe(1);
   expect(posted[0].message).toBe('Fallo de prueba en Windows');
   expect(posted[0].context).toBe('Ejecución de la aplicación');
-  expect(posted[0].version).toBe('1.18.1');
+  expect(posted[0].version).toBe('1.19.0');
   expect(posted[0].stack).toContain('Fallo de prueba en Windows');
   expect(JSON.stringify(posted[0])).not.toContain('syncToken');
   await expect(modal).toBeHidden();

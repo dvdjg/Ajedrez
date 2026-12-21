@@ -24,6 +24,7 @@ import { buildVariationTree, isVariationItem, registerVariationLines } from '../
 import { loadOpeningDatabase, searchCatalog } from '../core/catalogSearch.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
+import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { branchProbabilities } from '../core/lessonTraversal.js';
 import { moveLabel } from '../core/lessons.js';
 
@@ -77,6 +78,7 @@ export class CatalogView {
     this.branchMenuOpen = false;
     this.currentTransposition = null;
     this.lastTransposition = null;
+    this.currentSpeechAlternatives = [];
     this.searchQuery = '';
     this.searchActive = false;
     this.searchTimer = null;
@@ -533,8 +535,17 @@ export class CatalogView {
         : `${this.currentSpokenText} ${humanizeTutorText(notice, getLanguage())}`.trim();
     }
     if (this.playing && this.tree?.length > 1) {
-      const optionsIntro = this.branchOptionsIntro(this.tree);
+      const narrationOptions = this.branchNarrationOptions(this.tree);
+      const optionsIntro = narrationOptions.length >= 2
+        ? t('lessons.tourOptionsIntro', {
+          count: narrationOptions.length,
+          options: narrationOptions.map((entry) => formatBranchNarration(entry)).join('; '),
+        })
+        : '';
+      this.currentSpeechAlternatives = optionsIntro ? narrationOptions : [];
       if (optionsIntro) this.currentSpokenText = `${this.currentSpokenText} ${optionsIntro}`.trim();
+    } else {
+      this.currentSpeechAlternatives = [];
     }
     if (this.playing && this.hasBranching && this.tree?.length === 0 && step) {
       this.currentSpokenText = `${this.currentSpokenText} ${t('lessons.tourBranchEnd')}`.trim();
@@ -599,8 +610,8 @@ export class CatalogView {
   }
 
   speakCurrent() {
-    if (!getSettings().speechEnabled || !this.currentSpokenText) return;
-    this.app.speak(this.currentSpokenText, { silent: true });
+    if (!this.currentSpokenText) return;
+    this.speakNarration(this.currentSpokenText, { cueText: this.currentTutorText, alternatives: this.currentSpeechAlternatives ?? [] });
   }
 
   handleChallengeSelect(square) {
@@ -826,6 +837,31 @@ export class CatalogView {
     this.renderCategories();
     this.selectItem(item.id);
     this.renderSearchResults();
+  }
+
+  clearNarrationMarks() {
+    clearBoardNarrationCues(this.board);
+  }
+
+  showNarrationMarks(cueText, alternatives = this.currentSpeechAlternatives) {
+    const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] ?? null : null;
+    showBoardNarrationCues(this.board, {
+      text: cueText,
+      move: step?.move ?? null,
+      fenAfter: step?.after ?? null,
+      alternatives,
+    });
+  }
+
+  speakNarration(text, { cueText = text, alternatives = this.currentSpeechAlternatives } = {}) {
+    if (!text) return Promise.resolve(false);
+    this.showNarrationMarks(cueText, alternatives);
+    if (!getSettings().speechEnabled) {
+      this.clearNarrationMarks();
+      return Promise.resolve(false);
+    }
+    const speaking = this.app.speak(text, { silent: true });
+    return Promise.resolve(speaking).finally(() => this.clearNarrationMarks());
   }
 
   branchNarrationOptions(branches = []) {
@@ -1118,17 +1154,23 @@ export class CatalogView {
   async narrateAndWait(token) {
     const text = this.currentSpokenText || this.currentTutorText;
     if (!text) return;
-    if (getSettings().speechEnabled) {
-      let ok = false;
-      try {
-        ok = await this.app.speak(text, { silent: true });
-      } catch {
-        ok = false;
+    this.showNarrationMarks(text, this.currentSpeechAlternatives ?? []);
+    try {
+      if (getSettings().speechEnabled) {
+        let ok = false;
+        try {
+          ok = await this.app.speak(text, { silent: true });
+        } catch {
+          ok = false;
+        }
+        if (!this.playing || token !== this.playToken) return;
+        await this.wait(ok === false ? AUTOPLAY_MS : 450);
+      } else {
+        await this.wait(AUTOPLAY_MS);
       }
-      if (!this.playing || token !== this.playToken) return;
-      await this.wait(ok === false ? AUTOPLAY_MS : 450);
-    } else {
-      await this.wait(AUTOPLAY_MS);
+    } finally {
+      this.clearNarrationMarks();
+      this.currentSpeechAlternatives = [];
     }
   }
 
@@ -1144,6 +1186,7 @@ export class CatalogView {
   }
 
   pause() {
+    this.clearNarrationMarks();
     this.playToken += 1;
     if (this.timer) window.clearTimeout(this.timer);
     this.timer = null;

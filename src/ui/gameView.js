@@ -28,6 +28,7 @@ import { STANDARD_START_FEN } from '../core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { buildReport, formatAccuracy } from '../core/report.js';
 import { GameAnalysisRunner, GAME_ANALYSIS_QUICK, GAME_ANALYSIS_REFINE } from '../core/gameAnalysisRunner.js';
+import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
   confirmDialog,
@@ -128,6 +129,7 @@ export class GameView {
     this.gameAnalysisRunner = new GameAnalysisRunner(() => this.app.ensureGameAnalyst());
     this.gameAnalysisPhase = 'idle';
     this.gameAnalysisProgress = { done: 0, total: 0 };
+    this.narrationCueToken = 0;
     this.gameAnalysisRunId = 0;
     this.loadedGame = false;
     this.analysisResizeObserver = new ResizeObserver(() => this.drawGameAnalysisGraph());
@@ -401,6 +403,7 @@ export class GameView {
 
   deactivate() {
     this.app.speech?.cancel?.();
+    this.clearNarrationBoardCues();
     this.closeInlineEditor({ restore: false });
     this.viewActive = false;
     this.stopTimer();
@@ -524,6 +527,7 @@ export class GameView {
     if (!this.game) return;
     // Cualquier jugada nueva invalida la locución anterior: se corta de inmediato.
     this.app.speech?.cancel?.();
+    this.clearNarrationBoardCues();
     this.ensureGameAnalysisArrays();
     const check = this.game.inCheck();
     const over = this.game.isOver;
@@ -579,8 +583,42 @@ export class GameView {
     const finalText = willAnnotate ? text : this.dedupeAdvice(text);
     this.game.setCoachEntry(ply, { san: move.san, color: move.color, text: finalText, quality });
     if (this.viewActive && this.commentaryEnabled() && getSettings().speechEnabled && !willAnnotate && this.shouldNarrateMove(move)) {
-      this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText, beforeAnalysis), { silent: true });
+      this.speakWithBoardCues(
+        this.spokenComment(move, ply, quality, opening, previousOpening, finalText, beforeAnalysis),
+        { move, fenAfter: move.after, coachText: finalText, silent: true },
+      );
     }
+  }
+
+  speakWithBoardCues(text, { move = null, fenAfter = null, coachText = text, force = false, silent = true } = {}) {
+    const boardMatches = Boolean(this.board && this.game && move && move.after && this.game.fen === move.after);
+    if (boardMatches) {
+      const token = ++this.narrationCueToken;
+      const show = () => {
+        if (token !== this.narrationCueToken || this.game?.fen !== move.after) return;
+        showBoardNarrationCues(this.board, {
+          text: coachText,
+          move,
+          fenAfter,
+          alternatives: [],
+        });
+      };
+      queueMicrotask(show);
+      const speaking = this.app.speak(text, { force, silent });
+      Promise.resolve(speaking).finally(() => {
+        if (token !== this.narrationCueToken) return;
+        queueMicrotask(() => {
+          if (token === this.narrationCueToken) clearBoardNarrationCues(this.board);
+        });
+      });
+      return speaking;
+    }
+    return this.app.speak(text, { force, silent });
+  }
+
+  clearNarrationBoardCues() {
+    this.narrationCueToken += 1;
+    clearBoardNarrationCues(this.board);
   }
 
   /** Lee en voz alta una entrada del tutor anunciando siempre la jugada antes del comentario. */
@@ -614,7 +652,7 @@ export class GameView {
       coachText: text,
       move,
     });
-    this.app.speak(spoken, { force: true });
+    this.speakWithBoardCues(spoken, { move, fenAfter: move?.after ?? null, coachText: text, force: true, silent: false });
   }
 
   spokenComment(move, ply, quality, opening, previousOpening, coachText, beforeAnalysis = null) {
@@ -894,7 +932,10 @@ export class GameView {
         && getSettings().speechEnabled
         && this.shouldNarrateMove(move)
       ) {
-        this.app.speak(this.spokenComment(move, ply, quality, opening, previousOpening, finalText, before), { silent: true });
+        this.speakWithBoardCues(
+          this.spokenComment(move, ply, quality, opening, previousOpening, finalText, before),
+          { move, fenAfter: move.after, coachText: finalText, silent: true },
+        );
       }
     } catch {
       this.annotated.delete(ply);
@@ -935,7 +976,7 @@ export class GameView {
       coachText: text,
       move,
     });
-    this.app.speak(spoken, { silent: true });
+    this.speakWithBoardCues(spoken, { move, fenAfter: move.after, coachText: text, silent: true });
   }
 
   async maybeEngineMove() {
@@ -1079,6 +1120,7 @@ export class GameView {
       return;
     }
     this.app.speech?.cancel?.();
+    this.clearNarrationBoardCues();
     this.breakDiamond('undo');
     this.searchToken += 1;
     this.analysisToken += 1;
@@ -1218,6 +1260,7 @@ export class GameView {
     this.gameQualities = [];
     this.gameAnalysisPhase = 'idle';
     this.gameAnalysisProgress = { done: 0, total: 0 };
+    this.narrationCueToken = 0;
     this.ensureGameAnalysisArrays();
     this.renderGameAnalysis();
   }

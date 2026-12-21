@@ -190,3 +190,9 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Limitar las alternativas que comenta el narrador de Aprender a las que superan el 15 % de probabilidad y a un máximo de 3.
 - [x] Para cada alternativa relevante, mostrar una continuación breve de hasta tres jugadas e indicar si esa rama termina en una transposición conocida.
 - [x] Mantener el silencio sobre alternativas con porcentaje bajo y conservar la locución natural del recorrido y las tarjetas manuales.
+
+## Fase 27 · Pistas visuales sincronizadas con el narrador
+
+- [x] Mostrar en el tablero las alternativas relevantes con flechas violetas mientras el narrador las explica.
+- [x] Marcar en naranja las casillas amenazadas mientras el narrador habla de ellas.
+- [x] Detectar sacrificios de dama o torre sin compensación inmediata y reproducir el bombazo en la casilla donde ocurre.

@@ -13,6 +13,7 @@ import { branchProbabilities, collectLeafRoutes, commonPrefixLength, routesForMo
 import { detectOpening } from '../core/openings.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
+import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { escapeHtml } from '../core/util.js';
@@ -72,6 +73,7 @@ export class LessonsView {
     this.branchMenuOpen = false;
     this.currentTransposition = null;
     this.lastHistoryTransposition = null;
+    this.currentSpeechAlternatives = [];
     this.board = new ChessBoard(this.boardEl, {
       interactive: true,
       orientation: 'w',
@@ -269,6 +271,33 @@ export class LessonsView {
     return box;
   }
 
+  clearNarrationMarks() {
+    clearBoardNarrationCues(this.board);
+  }
+
+  showNarrationMarks(cueText, alternatives = this.currentSpeechAlternatives, stepOverride = undefined) {
+    const step = stepOverride === undefined
+      ? this.history[this.history.length - 1] ?? null
+      : stepOverride;
+    showBoardNarrationCues(this.board, {
+      text: cueText,
+      move: step?.move ?? null,
+      fenAfter: step?.fenAfter ?? null,
+      alternatives,
+    });
+  }
+
+  speakNarration(text, { cueText = text, alternatives = this.currentSpeechAlternatives } = {}) {
+    if (!text) return Promise.resolve(false);
+    this.showNarrationMarks(cueText, alternatives);
+    if (!getSettings().speechEnabled) {
+      this.clearNarrationMarks();
+      return Promise.resolve(false);
+    }
+    const speaking = this.app.speak(text, { silent: true });
+    return Promise.resolve(speaking).finally(() => this.clearNarrationMarks());
+  }
+
   describeHistoryItem(item, level, quality = null) {
     return describeMove({
       move: item.move,
@@ -434,6 +463,7 @@ export class LessonsView {
     const lesson = this.lesson;
     const step = this.history[this.history.length - 1] ?? null;
     this.currentTransposition = step?.transposition ?? null;
+    this.currentSpeechAlternatives = [];
     const chess = new Chess(this.currentFen());
     this.board.setPosition(chess.fen(), { animate });
     if (step) {
@@ -851,6 +881,10 @@ export class LessonsView {
       this.pause();
       return;
     }
+    const formatOptions = (options) => options.map((entry) => formatBranchNarration(entry)).join('; ');
+    const optionsIntro = (options) => (options.length >= 2
+      ? t('lessons.tourOptionsIntro', { count: options.length, options: formatOptions(options) })
+      : '');
     let previous = [];
     for (let index = 0; index < routes.length; index += 1) {
       if (!this.playing || token !== this.playToken) return;
@@ -863,38 +897,45 @@ export class LessonsView {
         if (!this.playing || token !== this.playToken) return;
         const node = route[stepIndex];
         const siblings = this.tree ?? [];
-        let lead = '';
         if (stepIndex === prefix) {
+          const narrationOptions = siblings.length > 1 ? this.branchNarrationOptions(siblings) : [];
+          let lead = '';
           if (index === 0) {
             const startKey = mode === 'breadth' ? 'lessons.tourStartBreadth' : 'lessons.tourStartDepth';
             lead = [
               t(startKey, { total: routes.length }),
-              this.branchOptionsIntro(siblings),
+              optionsIntro(narrationOptions),
               this.branchChoice(siblings, node, 'lessons.tourStartChoice'),
             ].filter(Boolean).join(' ');
+            this.currentSpeechAlternatives = narrationOptions.length >= 2 ? narrationOptions : [];
           } else {
             const position = this.positionPhrase(prefix);
-            const narrationOptions = this.branchNarrationOptions(siblings);
             lead = narrationOptions.length > 1
               ? t('lessons.tourBacktrack', {
                 position,
                 count: narrationOptions.length,
-                options: narrationOptions.map((entry) => formatBranchNarration(entry)).join('; '),
+                options: formatOptions(narrationOptions),
                 ...this.branchChoiceData(siblings, node),
               })
               : t('lessons.tourBacktrackUnique', {
                 position,
                 ...this.branchChoiceData(siblings, node),
               });
+            this.currentSpeechAlternatives = narrationOptions.length > 1 ? narrationOptions : [];
+          }
+          if (lead) {
+            this.currentSpokenText = lead;
+            await this.narrateAndWait(token, { step: null });
+            if (!this.playing || token !== this.playToken) return;
           }
         }
         this.playBranch(node.san, { keepPlaying: true, narrate: false });
         if (!this.playing || token !== this.playToken) return;
-        if (stepIndex === prefix && lead) {
-          this.currentSpokenText = `${lead} ${this.currentSpokenText}`.trim();
-        }
+        let nextAlternatives = [];
         if (this.tree?.length > 1) {
-          const options = this.branchOptionsIntro(this.tree);
+          const nextOptions = this.branchNarrationOptions(this.tree);
+          const options = optionsIntro(nextOptions);
+          if (options) nextAlternatives = nextOptions;
           const nextNode = stepIndex + 1 < route.length ? route[stepIndex + 1] : null;
           const choose = nextNode && this.tree.includes(nextNode)
             ? this.branchChoice(this.tree, nextNode, 'lessons.tourChoose')
@@ -907,6 +948,7 @@ export class LessonsView {
         if (index === routes.length - 1 && stepIndex === route.length - 1) {
           this.currentSpokenText = `${this.currentSpokenText} ${t('lessons.tourComplete', { count: routes.length })}`.trim();
         }
+        this.currentSpeechAlternatives = nextAlternatives;
         await this.narrateAndWait(token);
         if (!this.playing || token !== this.playToken) return;
       }
@@ -934,20 +976,27 @@ export class LessonsView {
     }
   }
 
-  async narrateAndWait(token) {
+  async narrateAndWait(token, options = {}) {
     const text = this.currentSpokenText || this.currentStepText;
     if (!text) return;
-    if (getSettings().speechEnabled) {
-      let ok = false;
-      try {
-        ok = await this.app.speak(text, { silent: true });
-      } catch {
-        ok = false;
+    const alternatives = this.currentSpeechAlternatives ?? [];
+    this.showNarrationMarks(text, alternatives, options.step);
+    try {
+      if (getSettings().speechEnabled) {
+        let ok = false;
+        try {
+          ok = await this.app.speak(text, { silent: true });
+        } catch {
+          ok = false;
+        }
+        if (!this.playing || token !== this.playToken) return;
+        await this.wait(ok === false ? AUTOPLAY_MS : 450);
+      } else {
+        await this.wait(AUTOPLAY_MS);
       }
-      if (!this.playing || token !== this.playToken) return;
-      await this.wait(ok === false ? AUTOPLAY_MS : 450);
-    } else {
-      await this.wait(AUTOPLAY_MS);
+    } finally {
+      this.clearNarrationMarks();
+      this.currentSpeechAlternatives = [];
     }
   }
 
@@ -963,6 +1012,7 @@ export class LessonsView {
   }
 
   pause() {
+    this.clearNarrationMarks();
     this.playToken += 1;
     if (this.timer) window.clearTimeout(this.timer);
     this.timer = null;
@@ -982,8 +1032,8 @@ export class LessonsView {
 
   speakCurrent() {
     const text = this.currentSpokenText || this.currentStepText;
-    if (!getSettings().speechEnabled || !text) return;
-    this.app.speak(text, { silent: true });
+    if (!text) return;
+    this.speakNarration(text);
   }
 
   showWhy() {
@@ -1008,7 +1058,7 @@ export class LessonsView {
     const whyCoachText = step.freeExplanation
       ? this.withTransposition(step.freeExplanation, step.transposition)
       : this.currentWhyText;
-    this.app.speak(this.spokenStep(step, 'extended', whyCoachText), { silent: true });
+    this.speakNarration(this.spokenStep(step, 'extended', whyCoachText), { cueText: whyCoachText, alternatives: [] });
   }
 
   listen() {
@@ -1019,11 +1069,12 @@ export class LessonsView {
         ? this.withTransposition(step.freeExplanation, step.transposition)
         : this.currentWhyText;
       const whyText = humanizeTutorText(whySource, getLanguage());
-      this.app.speak(`${this.currentSpokenText} ${whyText}`.trim(), { silent: true });
+      const cueText = `${this.currentStepText} ${whySource}`;
+      this.speakNarration(`${this.currentSpokenText} ${whyText}`.trim(), { cueText, alternatives: [] });
       return;
     }
     const text = `${this.currentStepText} ${this.currentWhyText}`.trim();
-    this.app.speak(humanizeTutorText(text, getLanguage()), { silent: true });
+    this.speakNarration(humanizeTutorText(text, getLanguage()), { cueText: text, alternatives: [] });
   }
 }
 

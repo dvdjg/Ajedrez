@@ -343,7 +343,7 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
   expect(depth.spoken[0]).toContain('En profundidad');
   expect(depth.spoken[0]).toContain('alternativas');
   expect(depth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 % (seguiría con');
-  expect(depth.spoken[0]).toContain('Peón a e4.');
+  expect(depth.spoken.slice(0, 2).some((text) => text.includes('Peón a e4.'))).toBe(true);
   expect(depth.spoken[0]).not.toContain('Peón a c4, aproximadamente un 10 %');
   expect(depth.spoken[0]).toContain("transpone a Queen's Pawn Game: Symmetrical Variation");
   expect(depth.transitions).toBe(25);
@@ -433,4 +433,68 @@ test('Lecciones: navegación por el árbol con Anterior, Siguiente, probabilidad
   await page.locator('#lessons-route [data-lesson-depth="1"]').click();
   await expect(page.locator('#lessons-counter')).toContainText('1');
   await expect(page.locator('#lessons-route .explorer-path-node.is-active')).toContainText('e4');
+});
+
+test('Aprender: alternativas en color, casillas amenazadas y bombazo se muestran con la narración', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.__speechResolvers = [];
+    window.ajedrezApp.speak = () => new Promise((resolve) => { window.__speechResolvers.push(resolve); });
+    if (window.ajedrezApp.speech) window.ajedrezApp.speech.cancel = () => {};
+  });
+  await page.locator('#card-catalog').click();
+  await page.locator('[data-catalog-category="lecciones"]').click();
+
+  // Alternativas relevantes: flechas violetas mientras habla.
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.catalog.lessonsView;
+    view.selectLesson('italian');
+    view.wait = () => Promise.resolve();
+    view.currentSpokenText = 'En esta posición hay alternativas.';
+    view.currentSpeechAlternatives = view.branchNarrationOptions(view.lesson.tree);
+    view.playing = true;
+    view.playToken += 1;
+    view.narrateAndWait(view.playToken);
+  });
+  const arrows = page.locator('#lessons-board .cb-narration-arrows line');
+  await expect(arrows).toHaveCount(3);
+  await expect(page.locator('#lessons-board .cb-narration-arrows line[data-from="e2"][data-to="e4"]')).toHaveAttribute('stroke', 'rgba(192, 132, 252, .96)');
+  await expect(page.locator('#lessons-board .cb-narration-arrows line[data-from="g1"][data-to="f3"]')).toHaveAttribute('stroke', 'rgba(192, 132, 252, .96)');
+  await page.evaluate(() => { window.__speechResolvers.shift()?.(true); });
+  await expect(arrows).toHaveCount(0);
+
+  // Casillas amenazadas: se marcan en naranja mientras el narrador habla de ellas.
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.catalog.lessonsView;
+    view.pause();
+    view.selectLesson('queens-gambit');
+    ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5', 'Be7', 'e3', 'O-O', 'Nf3', 'h6']
+      .forEach((san) => view.playBranch(san, { narrate: false }));
+    view.currentSpeechAlternatives = [];
+    view.speakCurrent();
+  });
+  const threat = page.locator('#lessons-board .cb-threat-mark[data-square="g5"]');
+  await expect(threat).toHaveCount(1);
+  expect(await threat.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgb(255, 122, 26)');
+  await page.evaluate(() => { window.__speechResolvers.shift()?.(true); });
+  await expect(page.locator('#lessons-board .cb-threat-mark')).toHaveCount(0);
+
+  // Bombazo en la casilla del sacrificio de pieza mayor sin compensación inmediata.
+  const bomb = await page.evaluate(async () => {
+    const { Chess } = await import('/vendor/chessjs/chess.js');
+    const { showBoardNarrationCues } = await import('/src/ui/narrationMarks.js');
+    const view = window.ajedrezApp.views.catalog.lessonsView;
+    view.pause();
+    const chess = new Chess('4k3/5p2/8/8/8/8/8/5RK1 w - - 0 1');
+    const move = chess.move('Rxf7');
+    view.board.setPosition(move.after, { animate: false });
+    showBoardNarrationCues(view.board, { text: 'Sacrifica la torre.', move, fenAfter: move.after, alternatives: [] });
+    const node = view.board.root.querySelector('.cb-bombazo[data-square="f7"]');
+    return { square: node?.dataset.square ?? null, particles: node?.querySelectorAll('.cb-bombazo-particle').length ?? 0 };
+  });
+  expect(bomb.square).toBe('f7');
+  expect(bomb.particles).toBeGreaterThan(10);
+  await expect(page.locator('#lessons-board .cb-bombazo[data-square="f7"]')).toHaveCount(1);
 });

@@ -23,6 +23,7 @@ import { openBoardEditorDialog } from './boardEditorView.js';
 import { confirmDialog, icon, promotionDialog, showToast } from './components.js';
 import { applyBoardAppearance, renderMoveList, renderPlayerBar } from './render.js';
 import { OnlineClient } from './onlineClient.js';
+import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { VoiceChat } from './voiceChat.js';
 
 const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -669,7 +670,17 @@ export class OnlineView {
         commentaryLevel: level === 'normal' ? 'normal' : 'extended', coachText, move: moveObj, beforeAnalysis,
       });
       const ending = gameData.result ? this.onlineResultSpeech(gameData) : '';
-      this.app.speak([spoken, ending].filter(Boolean).join(' '), { silent: true, force: true });
+      const boardMatches = this.lastRenderedFen === fenAfter;
+      if (boardMatches) {
+        showBoardNarrationCues(this.board, {
+          text: coachText,
+          move: moveObj,
+          fenAfter,
+          alternatives: [],
+        });
+      }
+      const speaking = this.app.speak([spoken, ending].filter(Boolean).join(' '), { silent: true, force: true });
+      if (boardMatches) Promise.resolve(speaking).finally(() => clearBoardNarrationCues(this.board));
     } catch (error) {
       console.warn('Narrador online no disponible', error);
     }
@@ -898,6 +909,7 @@ export class OnlineView {
     if (initial) this.lastRenderedFen = null;
     if (isNewMove) {
       this.app.speech?.cancel?.();
+      clearBoardNarrationCues(this.board);
       this.narrateOnlineMove(gameData, isVariant);
     }
     else if (resultChanged) this.narrateOnlineResult(gameData);

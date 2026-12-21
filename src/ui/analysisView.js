@@ -14,6 +14,7 @@ import { buildTimeline, buildReport, formatAccuracy, resultLabelParts } from '..
 import { buildAnalysisSnapshot, restoreAnalysisSnapshot } from '../core/analysisSnapshot.js';
 import { classifyMove } from '../core/quality.js';
 import { describeMove, describePositionSummary, describeAlternativeLine } from '../core/coach.js';
+import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import {
@@ -775,7 +776,19 @@ export class AnalysisView {
         listen.type = 'button';
         listen.className = 'btn btn-ghost btn-xs coach-listen';
         listen.innerHTML = `<svg class="ic"><use href="#i-volume"></use></svg><span>${t('game.speakComment')}</span>`;
-        listen.addEventListener('click', () => this.app.speak(coachSpoken, { force: true }));
+        listen.addEventListener('click', () => {
+          const boardMatches = this.timeline.positions[this.currentIndex]?.fen === move.after;
+          if (boardMatches) {
+            showBoardNarrationCues(this.board, {
+              text: coachText,
+              move,
+              fenAfter: move.after,
+              alternatives: [],
+            });
+          }
+          const speaking = this.app.speak(coachSpoken, { force: true });
+          if (boardMatches) Promise.resolve(speaking).finally(() => clearBoardNarrationCues(this.board));
+        });
         card.append(listen);
       }
       if (before?.bestSan && quality && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) {
