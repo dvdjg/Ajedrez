@@ -1270,6 +1270,8 @@ export default {
     tourStartBreadth: "En anchura: vamos a recorrer las {total} variantes de esta lección. Primero veremos las líneas más cortas y después probaremos las alternativas de cada posición.",
     tourOption: "{move}, aproximadamente un {percent} %",
     tourOptionTranspose: "{move}, aproximadamente un {percent} %, que transpone a {name}",
+    tourOptionContinuation: "{move}, aproximadamente un {percent} %; la rama seguiría con {moves}.",
+    tourOptionContinuationTransposition: "{move}, aproximadamente un {percent} %; la rama seguiría con {moves} y transpone a {name}.",
     transpositionTitle: "Transposición",
     transpositionNotice: "Transposición a {name}: esta jugada alcanza la misma posición por otro orden de jugadas.",
     transpositionBranch: "Transpone a {name}",

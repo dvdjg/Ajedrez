@@ -29,6 +29,7 @@ const UNIT_FILES = [
   'tests/unit/catalog-notes.test.mjs',
   'tests/unit/catalog-search.test.mjs',
   'tests/unit/opening-transpositions.test.mjs',
+  'tests/unit/branch-narration.test.mjs',
   'tests/unit/rivals.test.mjs',
   'tests/unit/tutor-speech.test.mjs',
   'tests/unit/analysis-snapshot.test.mjs',

@@ -202,10 +202,19 @@ test('Aprender avisa de transposiciones en la rama escrita y en la narración', 
 
   // La ficha del catálogo usa la misma detección en sus alternativas y en el tutor.
   await page.locator('[data-catalog-category="clasicas"]').click();
-  await page.evaluate(async () => {
+  const catalogRootNarration = await page.evaluate(async () => {
     const view = window.ajedrezApp.views.catalog;
     await view.loadSearchDatabase();
     view.selectItem('espanola');
+    return {
+      text: view.branchOptionsSpeech(view.tree),
+      count: view.branchNarrationOptions(view.tree).length,
+    };
+  });
+  expect(catalogRootNarration.count).toBeLessThanOrEqual(3);
+  expect(catalogRootNarration.text).toContain('la rama seguiría con');
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.catalog;
     ['e4', 'e5', 'Bc4', 'Nf6'].forEach((san) => view.playBranch(san));
   });
   await page.locator('#catalog-step-next').click();
@@ -333,8 +342,10 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
   }));
   expect(depth.spoken[0]).toContain('En profundidad');
   expect(depth.spoken[0]).toContain('alternativas');
-  expect(depth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 %');
+  expect(depth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 %; la rama seguiría con');
   expect(depth.spoken[0]).toContain('Peón a e4.');
+  expect(depth.spoken[0]).not.toContain('Peón a c4, aproximadamente un 10 %');
+  expect(depth.spoken[0]).toContain("transpone a Queen's Pawn Game: Symmetrical Variation");
   expect(depth.transitions).toBe(25);
   expect(depth.spoken.some((text) => text.includes('Volvemos a la posición inicial') && text.includes('Ahora probamos'))).toBe(true);
   expect(depth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');

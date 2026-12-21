@@ -12,6 +12,7 @@ import { findBranch, getLesson, getMainLine, LESSONS, lessonTitle, moveLabel, ST
 import { branchProbabilities, collectLeafRoutes, commonPrefixLength, routesForMode } from '../core/lessonTraversal.js';
 import { detectOpening } from '../core/openings.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
+import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
 import { escapeHtml } from '../core/util.js';
@@ -732,27 +733,30 @@ export class LessonsView {
     this.renderStep({ animate: false, narrate: false });
   }
 
+  branchNarrationOptions(branches = []) {
+    const currentSans = this.history.map((item) => item.san);
+    return relevantBranchNarration({
+      branches,
+      currentFen: this.currentFen(),
+      currentSans,
+      previousOpening: currentSans.length ? detectOpening(currentSans) : null,
+      previousTransposition: this.lastTranspositionInHistory(),
+    });
+  }
+
   branchOptionsSpeech(branches = []) {
     if (!branches?.length) return '';
-    const probabilities = branchProbabilities(branches);
-    const language = getLanguage();
-    return branches.map((branch, index) => {
-      const base = {
-        move: spokenMoveName(branch.san, language),
-        percent: probabilities[index],
-      };
-      const transposition = this.branchTransposition(branch);
-      return transposition
-        ? t('lessons.tourOptionTranspose', { ...base, name: transposition.name })
-        : t('lessons.tourOption', base);
-    }).join('; ');
+    return this.branchNarrationOptions(branches)
+      .map((entry) => formatBranchNarration(entry))
+      .join('; ');
   }
 
   branchOptionsIntro(branches = []) {
-    if (!branches || branches.length < 2) return '';
+    const options = this.branchNarrationOptions(branches);
+    if (options.length < 2) return '';
     return t('lessons.tourOptionsIntro', {
-      count: branches.length,
-      options: this.branchOptionsSpeech(branches),
+      count: options.length,
+      options: options.map((entry) => formatBranchNarration(entry)).join('; '),
     });
   }
 
@@ -870,11 +874,12 @@ export class LessonsView {
             ].filter(Boolean).join(' ');
           } else {
             const position = this.positionPhrase(prefix);
-            lead = siblings.length > 1
+            const narrationOptions = this.branchNarrationOptions(siblings);
+            lead = narrationOptions.length > 1
               ? t('lessons.tourBacktrack', {
                 position,
-                count: siblings.length,
-                options: this.branchOptionsSpeech(siblings),
+                count: narrationOptions.length,
+                options: narrationOptions.map((entry) => formatBranchNarration(entry)).join('; '),
                 ...this.branchChoiceData(siblings, node),
               })
               : t('lessons.tourBacktrackUnique', {

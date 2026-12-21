@@ -23,9 +23,9 @@ import { LessonsView } from './lessonsView.js';
 import { buildVariationTree, isVariationItem, registerVariationLines } from '../core/catalogVariations.js';
 import { loadOpeningDatabase, searchCatalog } from '../core/catalogSearch.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
+import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
 import { branchProbabilities } from '../core/lessonTraversal.js';
 import { moveLabel } from '../core/lessons.js';
-import { spokenMoveName } from '../core/tutorSpeech.js';
 
 const AUTOPLAY_MS = 3200;
 const LESSONS_CATEGORY_ID = 'lecciones';
@@ -828,27 +828,31 @@ export class CatalogView {
     this.renderSearchResults();
   }
 
+  branchNarrationOptions(branches = []) {
+    const currentSans = this.path.map((node) => node.san);
+    const currentFen = (this.currentPosition ?? this.chessAtStep(this.currentItem))?.fen() ?? null;
+    return relevantBranchNarration({
+      branches,
+      currentFen,
+      currentSans,
+      previousOpening: currentSans.length ? detectOpening(currentSans) : null,
+      previousTransposition: this.lastTransposition ?? null,
+    });
+  }
+
   branchOptionsSpeech(branches = []) {
     if (!branches?.length) return '';
-    const probabilities = branchProbabilities(branches);
-    const language = getLanguage();
-    return branches.map((branch, index) => {
-      const base = {
-        move: spokenMoveName(branch.san, language),
-        percent: probabilities[index],
-      };
-      const transposition = this.branchTransposition(branch);
-      return transposition
-        ? t('lessons.tourOptionTranspose', { ...base, name: transposition.name })
-        : t('lessons.tourOption', base);
-    }).join('; ');
+    return this.branchNarrationOptions(branches)
+      .map((entry) => formatBranchNarration(entry))
+      .join('; ');
   }
 
   branchOptionsIntro(branches = []) {
-    if (!branches || branches.length < 2) return '';
+    const options = this.branchNarrationOptions(branches);
+    if (options.length < 2) return '';
     return t('lessons.tourOptionsIntro', {
-      count: branches.length,
-      options: this.branchOptionsSpeech(branches),
+      count: options.length,
+      options: options.map((entry) => formatBranchNarration(entry)).join('; '),
     });
   }
 

@@ -1,5 +1,5 @@
 {
-  "version": "bc78a744d16e",
+  "version": "e06b619dab11",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -124,6 +124,7 @@
     "manifest.webmanifest",
     "src/core/analysisSnapshot.js",
     "src/core/analyst.js",
+    "src/core/branchNarration.js",
     "src/core/catalog.js",
     "src/core/catalogExtra.js",
     "src/core/catalogLichess.js",

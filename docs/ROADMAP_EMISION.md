@@ -184,3 +184,9 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Detectar por posición FEN cuándo una jugada de Aprender alcanza una apertura conocida por otro orden de jugadas, sin avisar en la línea canónica ni repetir el mismo destino.
 - [x] Mostrar «Transpone a {nombre}» en la tarjeta de la rama y un recuadro escrito de transposición; añadir el aviso al texto del tutor y a la voz del narrador (también en el recorrido automático).
 - [x] Aumentar un 20 % todos los tamaños de letra (base Normal: raíz 19,2 px y cuerpo 18 px), manteniendo los cinco niveles A−/A/A+/A++/A+++ y la adaptación móvil.
+
+## Fase 26 · Narración selectiva de variantes con continuación y transposición
+
+- [x] Limitar las alternativas que comenta el narrador de Aprender a las que superan el 15 % de probabilidad y a un máximo de 3.
+- [x] Para cada alternativa relevante, mostrar una continuación breve de hasta tres jugadas e indicar si esa rama termina en una transposición conocida.
+- [x] Mantener el silencio sobre alternativas con porcentaje bajo y conservar la locución natural del recorrido y las tarjetas manuales.

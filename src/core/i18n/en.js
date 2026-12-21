@@ -1274,6 +1274,8 @@ export default {
     tourStartBreadth: 'In breadth: we will go through the {total} variations of this lesson. First the shortest lines, then the alternatives at each position.',
     tourOption: '{move}, approximately {percent}%',
     tourOptionTranspose: '{move}, approximately {percent}%, transposing into {name}',
+    tourOptionContinuation: '{move}, approximately {percent}%; the branch would continue with {moves}.',
+    tourOptionContinuationTransposition: '{move}, approximately {percent}%; the branch would continue with {moves} and transposes into {name}.',
     transpositionTitle: 'Transposition',
     transpositionNotice: 'Transposition into {name}: this move reaches the same position in a different move order.',
     transpositionBranch: 'Transposes into {name}',
