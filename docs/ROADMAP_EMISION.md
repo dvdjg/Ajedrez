@@ -164,3 +164,10 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Añadir botones Anterior/Siguiente; Siguiente abre las alternativas con idea pedagógica y probabilidad estimada cuando hay bifurcación.
 - [x] Mantener Anterior como retorno al padre y la ruta clicable; Siguiente avanza directo cuando la continuación es única y muestra las alternativas desplegadas justo bajo los controles.
 - [x] Hacer natural la narración del recorrido automático: explica alternativas y probabilidades, elige la rama, cierra la variante y describe el retorno a la última bifurcación.
+
+## Fase 23 · Árbol de variantes en las fichas de aperturas, defensas y gambitos
+
+- [x] Construir un árbol común con las líneas del catálogo y del libro de aperturas, agrupando prefijos SAN y ordenando alternativas por frecuencia.
+- [x] Hacer que Siguiente abra alternativas con probabilidad estimada (suma 100 %) en Aperturas clásicas, Aperturas modernas, Defensas y sistemas y Gambitos y celadas, en lugar de recorrer solo una secuencia lineal.
+- [x] Permitir elegir una rama, continuar por ella, mostrar «Fin de esta variante» al agotarla y volver a la última bifurcación; las fichas históricas mantienen su cadena lineal.
+- [x] Anunciar las alternativas con probabilidad y el final de la rama durante la reproducción automática del catálogo.

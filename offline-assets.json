@@ -1,5 +1,5 @@
 {
-  "version": "ac8719b1874d",
+  "version": "f6f6782a867c",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -123,6 +123,7 @@
     "src/core/catalogExtra.js",
     "src/core/catalogLichess.js",
     "src/core/catalogNotes.js",
+    "src/core/catalogVariations.js",
     "src/core/chess960.js",
     "src/core/coach.js",
     "src/core/curiosities.js",

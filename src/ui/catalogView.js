@@ -20,6 +20,10 @@ import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 import { LessonsView } from './lessonsView.js';
+import { buildVariationTree, isVariationItem } from '../core/catalogVariations.js';
+import { branchProbabilities } from '../core/lessonTraversal.js';
+import { moveLabel } from '../core/lessons.js';
+import { spokenMoveName } from '../core/tutorSpeech.js';
 
 const AUTOPLAY_MS = 3200;
 const LESSONS_CATEGORY_ID = 'lecciones';
@@ -44,6 +48,9 @@ export class CatalogView {
     this.movesPanel = document.getElementById('catalog-moves-panel');
     this.movesList = document.getElementById('catalog-moves-list');
     this.movesMeta = document.getElementById('catalog-moves-meta');
+    this.branchesEl = document.getElementById('catalog-branches');
+    this.nextButton = document.getElementById('catalog-step-next');
+    this.endButton = document.getElementById('catalog-step-end');
     this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
     this.solutionShown = false;
@@ -51,9 +58,16 @@ export class CatalogView {
     this.challengeFinal = null;
     this.challengeRecorded = false;
     this.itemRecorded = false;
-    this.itemRecorded = false;
     this.steps = [];
     this.stepIndex = 0;
+    this.rootTree = [];
+    this.tree = [];
+    this.path = [];
+    this.previewNodes = [];
+    this.authoredSans = [];
+    this.stepCache = new Map();
+    this.hasBranching = false;
+    this.branchMenuOpen = false;
     this.playing = false;
     this.timer = null;
     this.waitResolve = null;
@@ -92,13 +106,23 @@ export class CatalogView {
     document.getElementById('catalog-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
     document.getElementById('catalog-listen').addEventListener('click', () => this.speakCurrent());
     document.getElementById('catalog-solution').addEventListener('click', () => this.showSolution());
-    document.getElementById('catalog-step-prev').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex - 1, true); });
-    document.getElementById('catalog-step-next').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex + 1, true); });
+    document.getElementById('catalog-step-prev').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex - 1, true, { openMenu: true }); });
+    this.nextButton.addEventListener('click', () => this.handleNextNavigation());
     document.getElementById('catalog-step-start').addEventListener('click', () => { this.pause(); this.goToStep(0, true); });
     document.getElementById('catalog-step-end').addEventListener('click', () => { this.pause(); this.goToStep(this.steps.length, true); });
     document.getElementById('catalog-step-play').addEventListener('click', () => this.togglePlay());
     this.pickerToggle?.addEventListener('click', () => this.setPickerOpen(!this.pickerOpen));
     this.pickerClose?.addEventListener('click', () => this.setPickerOpen(false));
+    this.branchesEl?.addEventListener('click', (event) => {
+      const back = event.target.closest('[data-catalog-action="back-branch"]');
+      if (back) {
+        this.backToBranchPoint();
+        return;
+      }
+      const button = event.target.closest('[data-catalog-branch]');
+      if (!button) return;
+      this.playBranch(button.dataset.catalogBranch);
+    });
     this.movesList?.addEventListener('click', (event) => {
       const button = event.target.closest('[data-catalog-step]');
       if (!button) return;
@@ -210,9 +234,28 @@ export class CatalogView {
     this.challengeResult = null;
     this.challengeFinal = null;
     this.challengeRecorded = false;
+    this.itemRecorded = false;
     const item = this.currentItem;
-    this.steps = this.buildSteps(item);
-    this.stepIndex = item.fen ? 0 : this.steps.length;
+    this.hasBranching = isVariationItem(item);
+    this.authoredSans = item?.moves && !item.fen ? String(item.moves).split(/\s+/).filter(Boolean) : [];
+    this.rootTree = buildVariationTree(item);
+    this.stepCache = new Map();
+    this.buildSteps(item).forEach((step, index) => {
+      this.stepCache.set(this.authoredSans.slice(0, index + 1).join(' '), step);
+    });
+    this.path = [];
+    let branches = this.rootTree;
+    if (!this.hasBranching) {
+      for (const san of this.authoredSans) {
+        const node = branches.find((branch) => branch.san === san);
+        if (!node) break;
+        this.path.push(node);
+        branches = node.children;
+      }
+    }
+    this.branchMenuOpen = false;
+    this.rebuildPreview();
+    this.stepIndex = this.hasBranching ? 0 : this.path.length;
     this.renderItems();
     this.renderDetail();
     if (options.fromUser) this.setPickerOpen(false);
@@ -315,6 +358,33 @@ export class CatalogView {
     return steps;
   }
 
+  rebuildPreview() {
+    const nodes = [...this.path];
+    let branches = nodes.length ? (nodes[nodes.length - 1].children ?? []) : this.rootTree;
+    this.tree = branches;
+    while (branches?.length) {
+      const onAuthoredPrefix = nodes.every((node, index) => node.san === this.authoredSans[index]);
+      const authoredNext = onAuthoredPrefix ? this.authoredSans[nodes.length] : null;
+      const next = (authoredNext && branches.find((branch) => branch.san === authoredNext)) || branches[0];
+      nodes.push(next);
+      branches = next.children;
+    }
+    this.previewNodes = nodes;
+    this.steps = nodes
+      .map((node, index) => this.stepForNodes(nodes, index))
+      .filter(Boolean);
+  }
+
+  stepForNodes(nodes, index) {
+    const sans = nodes.slice(0, index + 1).map((node) => node.san);
+    const key = sans.join(' ');
+    if (this.stepCache.has(key)) return this.stepCache.get(key);
+    const steps = this.buildSteps({ moves: key });
+    const step = steps[index] ?? steps[steps.length - 1] ?? null;
+    if (step) this.stepCache.set(key, step);
+    return step;
+  }
+
   chessAtStep(item) {
     if (item.fen) {
       const chess = new Chess();
@@ -345,18 +415,26 @@ export class CatalogView {
     this.currentPosition = chess;
     this.currentItemData = item;
 
+    const onAuthoredPrefix = this.path.every((node, index) => node.san === this.authoredSans[index]);
     if (item.fen) {
       this.currentTutorText = item.description;
       this.currentSpokenText = humanizeTutorText(this.currentTutorText, getLanguage());
     } else if (!step) {
       this.currentTutorText = t('catalog.startText');
       this.currentSpokenText = humanizeTutorText(this.currentTutorText, getLanguage());
-    } else if (this.stepIndex === this.steps.length) {
+    } else if (this.stepIndex === this.steps.length && onAuthoredPrefix) {
       this.currentTutorText = `${step.text} ${item.description}`;
       this.currentSpokenText = this.spokenStep(step, this.currentTutorText);
     } else {
       this.currentTutorText = step.text;
       this.currentSpokenText = this.spokenStep(step);
+    }
+    if (this.playing && this.tree?.length > 1) {
+      const optionsIntro = this.branchOptionsIntro(this.tree);
+      if (optionsIntro) this.currentSpokenText = `${this.currentSpokenText} ${optionsIntro}`.trim();
+    }
+    if (this.playing && this.hasBranching && this.tree?.length === 0 && step) {
+      this.currentSpokenText = `${this.currentSpokenText} ${t('lessons.tourBranchEnd')}`.trim();
     }
 
     document.getElementById('catalog-title').textContent = item.title;
@@ -374,6 +452,7 @@ export class CatalogView {
       stepMove.textContent = `${number}${step.color === 'w' ? '.' : '...'} ${side}: ${friendlyMoveName(step.san)}`;
     }
     this.renderStepBar();
+    this.renderBranches(chess);
     this.renderMovePanel(item);
 
     const note = CATALOG_NOTES[item.id];
@@ -460,6 +539,9 @@ export class CatalogView {
     const item = this.currentItemData ?? this.currentItem;
     if (!item || item.category === 'desafios' || !this.steps.length) return;
     if (this.stepIndex < this.steps.length || this.itemRecorded) return;
+    const onAuthoredLine = this.path.length === this.authoredSans.length
+      && this.path.every((node, index) => node.san === this.authoredSans[index]);
+    if (!onAuthoredLine) return;
     this.itemRecorded = true;
     recordActivity({ type: item.category === 'historicas' ? 'lesson' : 'catalog', id: item.id, title: item.title, level: item.level, clean: true });
   }
@@ -474,11 +556,157 @@ export class CatalogView {
     });
     document.getElementById('catalog-step-start').disabled = this.stepIndex === 0;
     document.getElementById('catalog-step-prev').disabled = this.stepIndex === 0;
-    document.getElementById('catalog-step-next').disabled = this.stepIndex >= this.steps.length;
-    document.getElementById('catalog-step-end').disabled = this.stepIndex >= this.steps.length;
+    const count = this.tree?.length ?? 0;
+    this.nextButton.disabled = count === 0;
+    this.endButton.disabled = this.stepIndex >= this.steps.length;
+    const nextLabel = this.nextButton.querySelector('span');
+    const multiple = count > 1;
+    if (nextLabel) {
+      nextLabel.textContent = multiple
+        ? t(this.branchMenuOpen ? 'lessons.nextHideOptions' : 'lessons.nextWithOptions', { count })
+        : t('catalog.stepNext');
+    }
+    this.nextButton.classList.toggle('is-active', multiple && this.branchMenuOpen);
+    this.nextButton.setAttribute('aria-expanded', String(multiple && this.branchMenuOpen));
     const play = document.getElementById('catalog-step-play');
     play.innerHTML = `<svg class="ic"><use href="#${this.playing ? 'i-pause' : 'i-play'}"></use></svg><span>${t(this.playing ? 'catalog.pause' : 'catalog.playSteps')}</span>`;
     play.setAttribute('aria-pressed', String(this.playing));
+  }
+
+  branchOptionsSpeech(branches = []) {
+    if (!branches?.length) return '';
+    const probabilities = branchProbabilities(branches);
+    const language = getLanguage();
+    return branches.map((branch, index) => t('lessons.tourOption', {
+      move: spokenMoveName(branch.san, language),
+      percent: probabilities[index],
+    })).join('; ');
+  }
+
+  branchOptionsIntro(branches = []) {
+    if (!branches || branches.length < 2) return '';
+    return t('lessons.tourOptionsIntro', {
+      count: branches.length,
+      options: this.branchOptionsSpeech(branches),
+    });
+  }
+
+  renderBranches(chess) {
+    if (!this.branchesEl) return;
+    this.branchesEl.replaceChildren();
+    if (!this.tree?.length) {
+      this.branchMenuOpen = false;
+      if (!this.hasBranching || !this.path.length) return;
+      const box = document.createElement('div');
+      box.className = 'lessons-end-of-line';
+      const heading = document.createElement('h3');
+      heading.textContent = t('lessons.endOfLineTitle');
+      const text = document.createElement('p');
+      text.textContent = t('lessons.endOfLineText');
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'btn btn-secondary btn-sm';
+      back.dataset.catalogAction = 'back-branch';
+      back.textContent = t('lessons.backToBranch');
+      box.append(heading, text, back);
+      this.branchesEl.append(box);
+      return;
+    }
+    if (this.tree.length <= 1) {
+      this.branchMenuOpen = false;
+      return;
+    }
+    if (!this.branchMenuOpen) return;
+    const heading = document.createElement('h3');
+    heading.textContent = t('lessons.nextMovesTitle');
+    this.branchesEl.append(heading);
+    const list = document.createElement('div');
+    list.className = 'lesson-branches catalog-branches';
+    const onAuthoredPrefix = this.path.every((node, index) => node.san === this.authoredSans[index]);
+    const authoredNext = onAuthoredPrefix ? this.authoredSans[this.path.length] : null;
+    const options = authoredNext
+      ? [...this.tree].sort((a, b) => Number(b.san === authoredNext) - Number(a.san === authoredNext))
+      : this.tree;
+    const probabilities = branchProbabilities(options);
+    options.forEach((branch, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'lesson-branch';
+      button.dataset.catalogBranch = branch.san;
+      button.dataset.branchProbability = String(probabilities[index]);
+      const head = document.createElement('span');
+      head.className = 'lesson-branch-head';
+      const move = document.createElement('span');
+      move.className = 'lesson-branch-move';
+      move.textContent = moveLabel(branch.san, chess.turn(), this.path.length);
+      const probability = document.createElement('span');
+      probability.className = 'lesson-branch-prob';
+      probability.textContent = t('lessons.probabilityShort', { percent: probabilities[index] });
+      probability.title = t('lessons.probabilityHint');
+      head.append(move, probability);
+      const meter = document.createElement('span');
+      meter.className = 'lesson-branch-meter';
+      const fill = document.createElement('span');
+      fill.style.width = `${probabilities[index]}%`;
+      meter.append(fill);
+      const note = document.createElement('span');
+      note.className = 'lesson-branch-note';
+      const isMain = authoredNext ? branch.san === authoredNext : index === 0;
+      note.textContent = t(isMain ? 'lessons.mainLine' : 'lessons.sideLine');
+      button.append(head, meter, note);
+      list.append(button);
+    });
+    this.branchesEl.append(list);
+  }
+
+  handleNextNavigation() {
+    if (!this.tree?.length) return;
+    this.pause();
+    if (this.tree.length === 1) {
+      this.branchMenuOpen = false;
+      this.playBranch(this.tree[0].san);
+      return;
+    }
+    this.branchMenuOpen = !this.branchMenuOpen;
+    this.renderDetail();
+    if (this.branchMenuOpen) {
+      window.requestAnimationFrame(() => {
+        const first = this.branchesEl?.querySelector('.lesson-branch');
+        first?.focus?.({ preventScroll: true });
+        first?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      });
+    }
+  }
+
+  playBranch(san) {
+    if (!this.tree?.length) return;
+    const branch = this.tree.find((node) => node.san === san);
+    if (!branch) return;
+    this.pause();
+    this.path = [...this.path, branch];
+    this.rebuildPreview();
+    this.stepIndex = this.path.length;
+    this.branchMenuOpen = false;
+    this.maybeRecordCompletion();
+    this.renderDetail();
+    this.speakCurrent();
+  }
+
+  backToBranchPoint() {
+    this.pause();
+    let branches = this.rootTree;
+    let depth = -1;
+    for (let index = 0; index < this.path.length; index += 1) {
+      if ((branches?.length ?? 0) > 1) depth = index;
+      const node = this.path[index];
+      branches = node.children ?? [];
+    }
+    if (depth < 0) return;
+    this.path = this.path.slice(0, depth);
+    this.rebuildPreview();
+    this.stepIndex = this.path.length;
+    this.branchMenuOpen = this.tree?.length > 1;
+    this.renderDetail();
   }
 
   renderSource(item) {
@@ -556,11 +784,14 @@ export class CatalogView {
     return `A partir de aquí, ${side} deben seguir los principios${name}: desarrollar las piezas menores, poner el rey a salvo y luchar por el centro. Si el rival ataca una pieza o un peón, responde defendiendo o cambiando con ventaja; si retrasa el desarrollo, abre líneas y gana tiempo.`;
   }
 
-  goToStep(index, narrate) {
+  goToStep(index, narrate, options = {}) {
     if (!this.steps.length) return;
     const target = Math.min(this.steps.length, Math.max(0, index));
     if (target === this.stepIndex) return;
+    this.path = this.previewNodes.slice(0, target);
+    this.rebuildPreview();
     this.stepIndex = target;
+    this.branchMenuOpen = Boolean(options.openMenu && this.tree?.length > 1);
     this.maybeRecordCompletion();
     this.renderDetail();
     if (narrate) this.speakCurrent();
@@ -573,10 +804,11 @@ export class CatalogView {
     }
     if (this.steps.length === 0) return;
     if (this.stepIndex >= this.steps.length) this.goToStep(0, false);
+    this.branchMenuOpen = false;
     this.playing = true;
     this.playToken += 1;
     const token = this.playToken;
-    this.renderStepBar();
+    this.renderDetail();
     this.runPlayback(token);
   }
 
@@ -588,7 +820,16 @@ export class CatalogView {
         this.pause();
         return;
       }
-      this.stepIndex += 1;
+      const nextIndex = this.stepIndex + 1;
+      const nextNode = this.previewNodes[nextIndex - 1];
+      if (!nextNode) {
+        this.pause();
+        return;
+      }
+      this.path = this.previewNodes.slice(0, nextIndex);
+      this.rebuildPreview();
+      this.stepIndex = nextIndex;
+      this.branchMenuOpen = false;
       this.maybeRecordCompletion();
       this.renderDetail();
       if (this.stepIndex >= this.steps.length) {

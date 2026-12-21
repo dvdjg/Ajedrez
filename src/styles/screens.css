@@ -4523,6 +4523,8 @@
 .explorer-move-san { font-size: calc(0.7rem + var(--text-boost, 0rem)) !important; }
 
 .catalog-step-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 10px 0; }
+.catalog-branches-box { margin: 8px 0 10px; }
+.catalog-branches-box:not(:empty) { padding-top: 8px; border-top: 1px solid var(--line); }
 .catalog-source-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--accent-ink); font-size: calc(0.76rem + var(--text-boost, 0rem)); font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
 .catalog-moves-panel { margin: 10px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); overflow: hidden; }
 .catalog-moves-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--surface); }

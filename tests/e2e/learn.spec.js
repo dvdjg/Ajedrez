@@ -99,19 +99,75 @@ test('Aprender canta siempre la jugada antes del comentario en lecciones y ficha
   await page.locator('[data-catalog-category="clasicas"]').click();
   await expect(page.locator('#catalog-layout')).toBeVisible();
   await expect(page.locator('#catalog-title')).toContainText('Apertura Española');
-  await page.locator('#catalog-step-start').click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(0);
+  await expect(page.locator('#catalog-step-start')).toBeDisabled();
+  await expect(page.locator('#catalog-step-next')).toContainText('6 opciones');
   await page.evaluate(() => { window.__spoken = []; });
   await page.locator('#catalog-step-next').click();
+  await expect(page.locator('#catalog-branches .lesson-branch')).toHaveCount(6);
+  await page.locator('#catalog-branches [data-catalog-branch="e4"]').click();
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
   await page.locator('#catalog-listen').click();
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
   await page.locator('#catalog-step-next').click();
+  await page.locator('#catalog-branches [data-catalog-branch="e5"]').click();
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
   await page.evaluate(() => { window.__spoken = []; });
   await page.locator('#catalog-step-play').click();
   await expect.poll(() => page.evaluate(() => window.__spoken.some((text) => text.includes('Caballo a f3.'))), { timeout: 8000 }).toBe(true);
   await page.locator('#catalog-step-play').click();
+});
+
+test('Catálogo de aperturas: Siguiente ofrece alternativas con probabilidad y una rama vuelve a la bifurcación', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.__spoken = [];
+    window.ajedrezApp.speak = async (text) => { window.__spoken.push(String(text ?? '')); return true; };
+    if (window.ajedrezApp.speech) window.ajedrezApp.speech.cancel = () => {};
+  });
+  await page.locator('#card-catalog').click();
+  await page.locator('[data-catalog-category="clasicas"]').click();
+  await expect(page.locator('#catalog-step-next')).toContainText('Siguiente · 6 opciones');
+  await page.locator('#catalog-step-next').click();
+  const options = page.locator('#catalog-branches .lesson-branch');
+  await expect(options).toHaveCount(6);
+  const probabilities = await options.evaluateAll((buttons) => buttons.map((button) => Number(button.dataset.branchProbability)));
+  expect(probabilities.reduce((sum, value) => sum + value, 0)).toBe(100);
+  await expect(options.first()).toContainText('≈60 %');
+
+  // Desviarse a la Siciliana desde la Española mantiene la ficha y continúa por la rama elegida.
+  await page.locator('#catalog-branches [data-catalog-branch="e4"]').click();
+  await page.locator('#catalog-step-next').click();
+  await page.locator('#catalog-branches [data-catalog-branch="c5"]').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a c5.');
+  expect(await page.evaluate(() => window.ajedrezApp.views.catalog.currentPosition.fen())).toContain('2p5/4P3');
+  await page.locator('#catalog-step-end').click();
+  await expect(page.locator('#catalog-branches .lessons-end-of-line')).toBeVisible();
+  await expect(page.locator('#catalog-branches')).toContainText('Fin de esta variante');
+  await page.locator('#catalog-branches [data-catalog-action="back-branch"]').click();
+  await expect(page.locator('#catalog-branches .lesson-branch').first()).toBeVisible();
+  await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('≈');
+  await expect(page.locator('#catalog-step-next')).toContainText('Ocultar alternativas');
+  await expect(page.locator('#catalog-step-prev')).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.branchMenuOpen)).toBe(true);
+
+  await page.locator('#catalog-step-start').click();
+  await page.locator('#catalog-step-next').click();
+  await page.locator('#catalog-branches [data-catalog-branch="e4"]').click();
+  await page.locator('#catalog-step-next').click();
+  await page.locator('#catalog-branches [data-catalog-branch="e5"]').click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
+  await page.locator('#catalog-step-next').click();
+  await page.locator('#catalog-branches [data-catalog-branch="Nf3"]').click();
+  await page.locator('#catalog-step-next').click();
+  await page.locator('#catalog-branches [data-catalog-branch="Nc6"]').click();
+  await page.locator('#catalog-step-next').click();
+  await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('Bb5');
+  await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('≈37 %');
+  await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('Línea principal');
 });
 
 test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y enlace', async ({ page }) => {
