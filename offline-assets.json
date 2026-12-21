@@ -1,5 +1,5 @@
 {
-  "version": "f6f6782a867c",
+  "version": "d227857020cd",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -19,6 +19,11 @@
     "assets/icons/icon-192.png",
     "assets/icons/icon-512.png",
     "assets/icons/maskable-512.png",
+    "assets/openings/a.tsv",
+    "assets/openings/b.tsv",
+    "assets/openings/c.tsv",
+    "assets/openings/d.tsv",
+    "assets/openings/e.tsv",
     "assets/pieces/cburnett/bB.svg",
     "assets/pieces/cburnett/bK.svg",
     "assets/pieces/cburnett/bN.svg",
@@ -123,6 +128,7 @@
     "src/core/catalogExtra.js",
     "src/core/catalogLichess.js",
     "src/core/catalogNotes.js",
+    "src/core/catalogSearch.js",
     "src/core/catalogVariations.js",
     "src/core/chess960.js",
     "src/core/coach.js",

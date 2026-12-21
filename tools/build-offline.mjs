@@ -18,6 +18,7 @@ const groups = [
   ['assets/fonts', /\.woff2$/],
   ['assets/icons', /\.png$/],
   ['assets/history', /\.webp$/],
+  ['assets/openings', /\.tsv$/],
   ['vendor/chessjs', /\.js$/],
   ['vendor/chessops', /\.js$/],
   ['vendor/stockfish', /\.(js|wasm)$/],

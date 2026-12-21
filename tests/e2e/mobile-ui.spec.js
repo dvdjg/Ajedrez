@@ -142,3 +142,42 @@ test('idioma português (Brasil): se selecciona, traduce la interfaz y persiste'
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt');
   await expect(page.locator('.bottom-nav [data-nav="home"]')).toContainText('Início');
 });
+
+test('Aprender en móvil: el panel es explícito y la página permite llegar al tablero', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.locator('#card-catalog').click();
+  const picker = page.locator('#catalog-picker');
+  const toggle = page.locator('#catalog-picker-toggle');
+  await expect(picker).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  // Desplazar con el dedo/rueda sobre el panel no debe quedar atrapado en un scroll interno.
+  const pickerBox = await picker.boundingBox();
+  expect(pickerBox).not.toBeNull();
+  await page.mouse.move(pickerBox.x + pickerBox.width / 2, pickerBox.y + Math.min(pickerBox.height - 12, 260));
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.locator('[data-catalog-category="clasicas"]').click();
+  await expect(page.locator('#catalog-layout')).toBeVisible();
+  await expect(picker).toBeVisible();
+  await page.locator('#catalog-items .catalog-item').first().click();
+  await expect(picker).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#catalog-title')).toContainText('Apertura Española');
+
+  await page.locator('#catalog-board').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => {
+    const rect = document.querySelector('#catalog-board').getBoundingClientRect();
+    return rect.top >= 0 && rect.top < window.innerHeight && rect.bottom > 0;
+  })).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+  await page.locator('#catalog-picker-close').click();
+  await expect(picker).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});

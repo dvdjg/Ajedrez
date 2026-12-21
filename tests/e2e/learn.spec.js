@@ -31,24 +31,28 @@ test('Aprender integra las lecciones interactivas dentro del catálogo', async (
   await page.locator('#lessons-next').click();
   await page.locator('#lessons-branches .lesson-branch').first().click();
   await expect(page.locator('#lessons-counter')).toContainText('1');
-  await expect(page.locator('#catalog-picker')).toBeHidden();
-
-  await page.locator('#catalog-picker-toggle').click();
   await expect(page.locator('#catalog-picker')).toBeVisible();
+  await expect(page.locator('#catalog-picker-toggle')).toHaveAttribute('aria-expanded', 'true');
+
   await page.locator('[data-catalog-category="clasicas"]').click();
   await expect(page.locator('#catalog-layout')).toBeVisible();
   await expect(page.locator('#catalog-lessons-layout')).toBeHidden();
   await expect(page.locator('#catalog-title')).not.toHaveText('');
   await expect(page.locator('#catalog-picker')).toBeVisible();
   await page.locator('#catalog-items .catalog-item').first().click();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
+  await expect(page.locator('#catalog-picker-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#catalog-picker-toggle').click();
   await expect(page.locator('#catalog-picker')).toBeHidden();
   await expect(page.locator('#catalog-picker-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('#catalog-picker-toggle').click();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
 
   await page.evaluate(() => window.ajedrezApp.navigate('lessons'));
   await expect(page.locator('#screen-catalog')).toHaveClass(/is-active/);
   await expect(page.locator('#catalog-lessons-layout')).toBeVisible();
   await expect(page.locator('[data-catalog-category="lecciones"]')).toHaveClass(/is-active/);
-  await expect(page.locator('#catalog-picker')).toBeHidden();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
 });
 
 test('Aprender canta siempre la jugada antes del comentario en lecciones y fichas', async ({ page }) => {
@@ -94,8 +98,6 @@ test('Aprender canta siempre la jugada antes del comentario en lecciones y ficha
   await page.locator('#lessons-play').click();
 
   // Fichas del catálogo: paso a paso, escuchar y reproducción.
-  await page.locator('#catalog-picker-toggle').click();
-  await expect(page.locator('#catalog-picker')).toBeVisible();
   await page.locator('[data-catalog-category="clasicas"]').click();
   await expect(page.locator('#catalog-layout')).toBeVisible();
   await expect(page.locator('#catalog-title')).toContainText('Apertura Española');
@@ -170,6 +172,57 @@ test('Catálogo de aperturas: Siguiente ofrece alternativas con probabilidad y u
   await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('Línea principal');
 });
 
+test('Aprender: buscador por nombre en catálogo local y base ampliada de Lichess', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.locator('#card-catalog').click();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
+  const input = page.locator('#catalog-search');
+  await expect(input).toBeVisible();
+
+  // Base ampliada: Halloween y Alien no están en las fichas curadas.
+  await input.fill('halloween');
+  await expect(page.locator('#catalog-search-status')).toContainText('coincidencias');
+  const halloween = page.locator('#catalog-search-results .catalog-search-result', { hasText: 'Four Knights Game: Halloween Gambit' }).first();
+  await expect(halloween).toBeVisible();
+  await expect(halloween).toContainText('Lichess');
+  await expect(halloween).toContainText('♟e4');
+  await halloween.click();
+  await expect(page.locator('#catalog-title')).toHaveText('Four Knights Game: Halloween Gambit');
+  await expect(page.locator('#catalog-layout')).toBeVisible();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
+  await expect(page.locator('#catalog-board .cb-square')).toHaveCount(64);
+  await expect(page.locator('#catalog-step-next')).toContainText('opciones');
+
+  await input.fill('alien');
+  await expect(page.locator('#catalog-search-status')).toContainText('coincidencias');
+  const alien = page.locator('#catalog-search-results .catalog-search-result', { hasText: 'Alien Gambit' }).first();
+  await expect(alien).toBeVisible();
+  await alien.click();
+  await expect(page.locator('#catalog-title')).toHaveText('Caro-Kann Defense: Alien Gambit');
+  await expect(page.locator('#catalog-step-counter')).toContainText('Jugada 0 de 11');
+
+  // Consulta en español: el libro local y la traducción de la base ampliada encuentran el Gambito de Rey.
+  await input.fill('gambito de rey');
+  await expect(page.locator('#catalog-search-status')).toContainText('coincidencias');
+  await expect(page.locator('#catalog-search-results .catalog-search-group-title').first()).toContainText('Catálogo y libro de aperturas');
+  const localKing = page.locator('#catalog-search-results .catalog-search-result').filter({ has: page.locator('strong', { hasText: /^Gambito de Rey$/ }) }).first();
+  await expect(localKing).toBeVisible();
+  await expect(localKing).toContainText('Libro');
+  await expect(page.locator('#catalog-search-results')).toContainText("King's Gambit Accepted");
+  await localKing.click();
+  await expect(page.locator('#catalog-title')).toHaveText('Gambito de Rey');
+  await expect(page.locator('#catalog-step-next')).toContainText('opciones');
+  await expect(page.locator('#catalog-picker')).toBeVisible();
+
+  await page.locator('#catalog-search-clear').click();
+  await expect(page.locator('#catalog-search-results')).toBeHidden();
+  await expect(input).toHaveValue('');
+  await expect(page.locator('#catalog-categories')).toBeVisible();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
+});
+
 test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y enlace', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');
@@ -183,7 +236,7 @@ test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y 
   await expect(lichessItems.filter({ hasText: 'Carlsen–Ding' })).toContainText('Tata Steel Masters 2023');
 
   await lichessItems.filter({ hasText: 'Carlsen–Ding' }).click();
-  await expect(page.locator('#catalog-picker')).toBeHidden();
+  await expect(page.locator('#catalog-picker')).toBeVisible();
   await expect(page.locator('#catalog-title')).toContainText('Carlsen–Ding');
   await expect(page.locator('#catalog-source-link')).toBeVisible();
   await expect(page.locator('#catalog-source-link')).toHaveAttribute('href', 'https://lichess.org/game/cJsGI6A4');

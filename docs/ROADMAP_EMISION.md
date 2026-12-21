@@ -171,3 +171,10 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Hacer que Siguiente abra alternativas con probabilidad estimada (suma 100 %) en Aperturas clásicas, Aperturas modernas, Defensas y sistemas y Gambitos y celadas, en lugar de recorrer solo una secuencia lineal.
 - [x] Permitir elegir una rama, continuar por ella, mostrar «Fin de esta variante» al agotarla y volver a la última bifurcación; las fichas históricas mantienen su cadena lineal.
 - [x] Anunciar las alternativas con probabilidad y el final de la rama durante la reproducción automática del catálogo.
+
+## Fase 24 · Buscador de Aprender, panel explícito y scroll móvil
+
+- [x] Añadir buscador por nombre en Aprender que consulte las fichas, el libro local y una base ampliada de 3.865 líneas de Lichess (CC0) incluida en `assets/openings/`.
+- [x] Reconocer consultas en español como «gambito de rey» y nombres como Halloween o Alien, agrupar resultados por procedencia y abrir la ficha elegida en el árbol de variantes.
+- [x] Mantener abierto el panel de Aprender hasta que el usuario pulse explícitamente Ocultar opciones o la X; no cerrarlo al entrar, cambiar de categoría, elegir ficha o abrir lecciones.
+- [x] En móvil eliminar el scroll interno del selector y de la lista de jugadas para que la página pueda desplazarse hasta el tablero.

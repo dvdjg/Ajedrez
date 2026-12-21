@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.15.0">
+  <meta name="ajedrez-version" content="1.16.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -883,6 +883,16 @@
             <h2 data-i18n="catalog.choose">Elige una categoría u opción</h2>
             <button class="icon-btn" type="button" id="catalog-picker-close" aria-label="Cerrar" data-i18n-aria="common.close"><svg class="ic"><use href="#i-x"></use></svg></button>
           </div>
+          <form id="catalog-search-form" class="catalog-search" role="search">
+            <label class="catalog-search-label" for="catalog-search" data-i18n="catalog.searchLabel">Buscar aperturas, defensas o gambitos</label>
+            <div class="catalog-search-row">
+              <input id="catalog-search" class="text-input catalog-search-input" type="search" placeholder="Halloween, Alien, Gambito de Rey…" data-i18n-placeholder="catalog.searchPlaceholder" autocomplete="off" spellcheck="false">
+              <button class="icon-btn catalog-search-clear" type="button" id="catalog-search-clear" aria-label="Limpiar búsqueda" data-i18n-aria="catalog.searchClear" hidden><svg class="ic"><use href="#i-x"></use></svg></button>
+              <button class="btn btn-secondary btn-sm catalog-search-submit" type="submit"><svg class="ic"><use href="#i-search"></use></svg><span data-i18n="catalog.searchButton">Buscar</span></button>
+            </div>
+            <p id="catalog-search-status" class="field-help catalog-search-status" hidden></p>
+            <div id="catalog-search-results" class="catalog-search-results" hidden></div>
+          </form>
           <div id="catalog-categories" class="catalog-categories" role="menu"></div>
           <div id="catalog-picker-items" class="catalog-picker-items">
             <h3 data-i18n="catalog.itemsTitle">Opciones</h3>
@@ -1159,7 +1169,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.15.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.16.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

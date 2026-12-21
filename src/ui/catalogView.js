@@ -20,7 +20,8 @@ import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 import { LessonsView } from './lessonsView.js';
-import { buildVariationTree, isVariationItem } from '../core/catalogVariations.js';
+import { buildVariationTree, isVariationItem, registerVariationLines } from '../core/catalogVariations.js';
+import { loadOpeningDatabase, searchCatalog } from '../core/catalogSearch.js';
 import { branchProbabilities } from '../core/lessonTraversal.js';
 import { moveLabel } from '../core/lessons.js';
 import { spokenMoveName } from '../core/tutorSpeech.js';
@@ -49,6 +50,11 @@ export class CatalogView {
     this.movesList = document.getElementById('catalog-moves-list');
     this.movesMeta = document.getElementById('catalog-moves-meta');
     this.branchesEl = document.getElementById('catalog-branches');
+    this.searchForm = document.getElementById('catalog-search-form');
+    this.searchInput = document.getElementById('catalog-search');
+    this.searchClear = document.getElementById('catalog-search-clear');
+    this.searchStatusEl = document.getElementById('catalog-search-status');
+    this.searchResultsEl = document.getElementById('catalog-search-results');
     this.nextButton = document.getElementById('catalog-step-next');
     this.endButton = document.getElementById('catalog-step-end');
     this.categoryId = CATALOG_CATEGORIES[0].id;
@@ -68,6 +74,13 @@ export class CatalogView {
     this.stepCache = new Map();
     this.hasBranching = false;
     this.branchMenuOpen = false;
+    this.searchQuery = '';
+    this.searchActive = false;
+    this.searchTimer = null;
+    this.searchItemCache = new Map();
+    this.remoteOpenings = null;
+    this.openingDatabaseState = 'idle';
+    this.openingDatabasePromise = null;
     this.playing = false;
     this.timer = null;
     this.waitResolve = null;
@@ -99,7 +112,7 @@ export class CatalogView {
     this.itemsEl.addEventListener('click', (event) => {
       const button = event.target.closest('[data-catalog-item]');
       if (!button) return;
-      this.selectItem(button.dataset.catalogItem, { fromUser: true });
+      this.selectItem(button.dataset.catalogItem);
     });
     document.getElementById('catalog-analyze').addEventListener('click', () => this.analyze());
     document.getElementById('catalog-play').addEventListener('click', () => this.playFromHere('engine'));
@@ -113,6 +126,21 @@ export class CatalogView {
     document.getElementById('catalog-step-play').addEventListener('click', () => this.togglePlay());
     this.pickerToggle?.addEventListener('click', () => this.setPickerOpen(!this.pickerOpen));
     this.pickerClose?.addEventListener('click', () => this.setPickerOpen(false));
+    this.searchForm?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.loadSearchDatabase();
+      this.renderSearchResults();
+    });
+    this.searchInput?.addEventListener('input', () => this.handleSearchInput());
+    this.searchClear?.addEventListener('click', () => {
+      this.clearSearch();
+      this.searchInput?.focus();
+    });
+    this.searchResultsEl?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-catalog-search-id]');
+      if (!button) return;
+      this.selectSearchItem(button.dataset.catalogSearchId);
+    });
     this.branchesEl?.addEventListener('click', (event) => {
       const back = event.target.closest('[data-catalog-action="back-branch"]');
       if (back) {
@@ -138,7 +166,7 @@ export class CatalogView {
     if (this.categoryId === LESSONS_CATEGORY_ID && this.lessonsView) {
       if (this.catalogLayout) this.catalogLayout.hidden = true;
       this.lessonsLayout.hidden = false;
-      this.setPickerOpen(false);
+      this.renderItems();
       this.lessonsView.activate();
       return;
     }
@@ -175,9 +203,13 @@ export class CatalogView {
     this.lessonsView?.refreshLanguage?.();
     this.renderCategories();
     this.setPickerOpen(this.pickerOpen);
-    if (this.categoryId === LESSONS_CATEGORY_ID) return;
+    if (this.categoryId === LESSONS_CATEGORY_ID) {
+      if (this.searchActive) this.renderSearchResults();
+      return;
+    }
     this.renderItems();
     this.renderDetail();
+    if (this.searchActive) this.renderSearchResults();
   }
 
   refreshAppearance() {
@@ -194,6 +226,7 @@ export class CatalogView {
     this.pause();
     this.lessonsView?.pause?.();
     this.lessonsView?.stopSpeech?.();
+    if (this.searchActive) this.clearSearch({ rerender: false });
     this.categoryId = id === LESSONS_CATEGORY_ID ? LESSONS_CATEGORY_ID : (CATALOG_CATEGORIES.some((category) => category.id === id) ? id : CATALOG_CATEGORIES[0].id);
     if (this.categoryId === LESSONS_CATEGORY_ID && !this.lessonsView) this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
@@ -201,7 +234,7 @@ export class CatalogView {
     if (this.categoryId === LESSONS_CATEGORY_ID) {
       if (this.catalogLayout) this.catalogLayout.hidden = true;
       this.lessonsLayout.hidden = false;
-      this.setPickerOpen(false);
+      this.renderItems();
       this.lessonsView.activate();
       return;
     }
@@ -216,8 +249,12 @@ export class CatalogView {
     return CATALOG_ITEMS.filter((item) => item.category === this.categoryId);
   }
 
+  resolveItem(id) {
+    return CATALOG_ITEMS.find((item) => item.id === id) ?? this.searchItemCache.get(id) ?? CATALOG_ITEMS[0];
+  }
+
   get currentItem() {
-    return CATALOG_ITEMS.find((item) => item.id === this.itemId) ?? null;
+    return CATALOG_ITEMS.find((item) => item.id === this.itemId) ?? this.searchItemCache.get(this.itemId) ?? null;
   }
 
   selectFirstItem() {
@@ -226,10 +263,10 @@ export class CatalogView {
   }
 
   /** Selecciona una ficha del catálogo y reinicia su recorrido. */
-  selectItem(id, options = {}) {
+  selectItem(id) {
     this.pause();
     this.app.speech?.cancel?.();
-    this.itemId = getItem(id).id;
+    this.itemId = this.resolveItem(id).id;
     this.solutionShown = false;
     this.challengeResult = null;
     this.challengeFinal = null;
@@ -258,7 +295,6 @@ export class CatalogView {
     this.stepIndex = this.hasBranching ? 0 : this.path.length;
     this.renderItems();
     this.renderDetail();
-    if (options.fromUser) this.setPickerOpen(false);
   }
 
   renderCategories() {
@@ -279,6 +315,10 @@ export class CatalogView {
   }
 
   renderItems() {
+    if (this.searchActive) {
+      if (this.pickerItems) this.pickerItems.hidden = true;
+      return;
+    }
     if (this.pickerItems) this.pickerItems.hidden = this.categoryId === LESSONS_CATEGORY_ID;
     this.itemsEl.innerHTML = '';
     const groups = new Map();
@@ -571,6 +611,158 @@ export class CatalogView {
     const play = document.getElementById('catalog-step-play');
     play.innerHTML = `<svg class="ic"><use href="#${this.playing ? 'i-pause' : 'i-play'}"></use></svg><span>${t(this.playing ? 'catalog.pause' : 'catalog.playSteps')}</span>`;
     play.setAttribute('aria-pressed', String(this.playing));
+  }
+
+  setSearchMode(active) {
+    this.searchActive = Boolean(active);
+    if (this.pickerEl) this.pickerEl.classList.toggle('is-searching', this.searchActive);
+    if (this.categoriesEl) this.categoriesEl.hidden = this.searchActive;
+    if (this.searchResultsEl) this.searchResultsEl.hidden = !this.searchActive;
+    if (this.searchStatusEl) this.searchStatusEl.hidden = !this.searchActive;
+    if (this.searchClear) this.searchClear.hidden = !this.searchActive;
+    if (this.pickerItems) this.pickerItems.hidden = this.searchActive || this.categoryId === LESSONS_CATEGORY_ID;
+  }
+
+  clearSearch({ rerender = true } = {}) {
+    if (this.searchTimer) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+    }
+    this.searchQuery = '';
+    if (this.searchInput) this.searchInput.value = '';
+    if (this.searchResultsEl) {
+      this.searchResultsEl.replaceChildren();
+      this.searchResultsEl.hidden = true;
+    }
+    if (this.searchStatusEl) {
+      this.searchStatusEl.hidden = true;
+      this.searchStatusEl.textContent = '';
+    }
+    this.setSearchMode(false);
+    this.searchActive = false;
+    if (this.categoriesEl) this.categoriesEl.hidden = false;
+    if (this.searchClear) this.searchClear.hidden = true;
+    if (rerender) {
+      this.renderCategories();
+      this.renderItems();
+    }
+  }
+
+  handleSearchInput() {
+    const query = this.searchInput?.value.trim() ?? '';
+    if (!query) {
+      this.clearSearch();
+      return;
+    }
+    this.searchQuery = query;
+    this.setSearchMode(true);
+    this.renderSearchResults();
+    this.loadSearchDatabase();
+  }
+
+  loadSearchDatabase() {
+    if (this.openingDatabasePromise) return this.openingDatabasePromise;
+    if (this.remoteOpenings) return Promise.resolve(this.remoteOpenings);
+    this.openingDatabaseState = 'loading';
+    if (this.searchActive) this.renderSearchResults();
+    this.openingDatabasePromise = loadOpeningDatabase()
+      .then((entries) => {
+        this.remoteOpenings = entries;
+        this.openingDatabaseState = 'ready';
+        registerVariationLines(entries.map((entry) => entry.moves));
+        if (this.searchActive) this.renderSearchResults();
+        return entries;
+      })
+      .catch(() => {
+        this.openingDatabaseState = 'error';
+        if (this.searchActive) this.renderSearchResults();
+        return [];
+      });
+    return this.openingDatabasePromise;
+  }
+
+  renderSearchResults() {
+    if (!this.searchResultsEl || !this.searchActive) return;
+    const query = this.searchQuery.trim();
+    if (!query) return;
+    const combined = searchCatalog(query, { remoteEntries: this.remoteOpenings, limit: 40 });
+    const visibleItems = [...combined.local.results, ...combined.remote.results];
+    for (const item of visibleItems) this.searchItemCache.set(item.id, item);
+    const shown = visibleItems.length;
+    const localCount = combined.local.results.length;
+    let status = '';
+    if (this.openingDatabaseState === 'error') {
+      status = t('catalog.searchRemoteError', { count: localCount });
+    } else if (this.openingDatabaseState === 'ready') {
+      if (combined.total === 0) status = t('catalog.searchEmpty', { query });
+      else if (combined.total > shown) status = t('catalog.searchStatusPartial', { shown, total: combined.total });
+      else status = t('catalog.searchStatusCount', { count: combined.total });
+    } else {
+      status = t('catalog.searchLoading', { count: localCount });
+    }
+    if (this.searchStatusEl) {
+      this.searchStatusEl.hidden = false;
+      this.searchStatusEl.textContent = status;
+    }
+    const fragment = document.createDocumentFragment();
+    const addGroup = (headingKey, results) => {
+      if (!results.length) return;
+      const heading = document.createElement('h3');
+      heading.className = 'catalog-search-group-title';
+      heading.textContent = t(headingKey);
+      const list = document.createElement('div');
+      list.className = 'catalog-search-group';
+      for (const item of results) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `catalog-search-result${item.id === this.itemId ? ' is-active' : ''}`;
+        button.dataset.catalogSearchId = item.id;
+        const head = document.createElement('span');
+        head.className = 'catalog-search-result-head';
+        const title = document.createElement('strong');
+        title.textContent = item.title;
+        const badge = document.createElement('span');
+        badge.className = 'catalog-search-badge';
+        const sourceKey = item.searchSource === 'book'
+          ? 'catalog.searchSourceBook'
+          : item.searchSource === 'remote'
+            ? 'catalog.searchSourceRemote'
+            : 'catalog.searchSourceCatalog';
+        badge.textContent = t(sourceKey);
+        head.append(title, badge);
+        const subtitle = document.createElement('small');
+        subtitle.className = 'catalog-search-result-subtitle';
+        subtitle.textContent = item.subtitle ?? '';
+        button.append(head, subtitle);
+        const sans = item.moves ? String(item.moves).split(/\s+/).filter(Boolean) : [];
+        if (sans.length) {
+          const line = document.createElement('small');
+          line.className = 'catalog-search-line';
+          line.textContent = `${sans.slice(0, 12).map((san) => figurineSan(san)).join(' ')}${sans.length > 12 ? ' …' : ''}`;
+          button.append(line);
+        }
+        list.append(button);
+      }
+      fragment.append(heading, list);
+    };
+    addGroup('catalog.searchLocalGroup', combined.local.results);
+    addGroup('catalog.searchRemoteGroup', combined.remote.results);
+    this.searchResultsEl.replaceChildren(fragment);
+  }
+
+  selectSearchItem(id) {
+    const item = this.searchItemCache.get(id);
+    if (!item) return;
+    this.pause();
+    this.lessonsView?.pause?.();
+    this.lessonsView?.deactivate?.();
+    this.lessonsView?.stopSpeech?.();
+    if (this.catalogLayout) this.catalogLayout.hidden = false;
+    if (this.lessonsLayout) this.lessonsLayout.hidden = true;
+    if (CATALOG_CATEGORIES.some((category) => category.id === item.category)) this.categoryId = item.category;
+    this.renderCategories();
+    this.selectItem(item.id);
+    this.renderSearchResults();
   }
 
   branchOptionsSpeech(branches = []) {
@@ -933,10 +1125,6 @@ export class CatalogView {
     const text = buildStudyMoveSpeech({ san: item.solution, coachText: item.solutionText });
     if (getSettings().speechEnabled) this.app.speak(text, { silent: true });
   }
-}
-
-function getItem(id) {
-  return CATALOG_ITEMS.find((item) => item.id === id) ?? CATALOG_ITEMS[0];
 }
 
 function findKingSquare(chess, color) {
