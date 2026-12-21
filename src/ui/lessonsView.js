@@ -566,8 +566,8 @@ export class LessonsView {
     if (this.branchMenuOpen) {
       window.requestAnimationFrame(() => {
         const first = this.branchesEl.querySelector('.lesson-branch');
-        first?.focus();
-        first?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        first?.focus?.({ preventScroll: true });
+        first?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
       });
     }
   }

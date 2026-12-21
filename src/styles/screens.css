@@ -4250,6 +4250,8 @@
   }
 }
 
+.lessons-board-card > .lessons-branches-box { margin-top: 10px; }
+.lessons-board-card > .lessons-branches-box:not(:empty) { padding-top: 10px; border-top: 1px solid var(--line); }
 .lessons-branches-box h3,
 .lessons-sources h3 {
   margin: 0 0 8px;

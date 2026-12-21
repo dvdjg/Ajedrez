@@ -162,5 +162,5 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 ## Fase 22 · Navegador del árbol de lecciones con probabilidades
 
 - [x] Añadir botones Anterior/Siguiente; Siguiente abre las alternativas con idea pedagógica y probabilidad estimada cuando hay bifurcación.
-- [x] Mantener Anterior como retorno al padre y la ruta clicable; Siguiente avanza directo cuando la continuación es única.
+- [x] Mantener Anterior como retorno al padre y la ruta clicable; Siguiente avanza directo cuando la continuación es única y muestra las alternativas desplegadas justo bajo los controles.
 - [x] Hacer natural la narración del recorrido automático: explica alternativas y probabilidades, elige la rama, cierra la variante y describe el retorno a la última bifurcación.
