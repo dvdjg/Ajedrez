@@ -81,3 +81,28 @@ export function commonPrefixLength(a, b) {
 export function leafRouteCount(tree) {
   return collectLeafRoutes(tree).length;
 }
+
+
+/**
+ * Estima el reparto porcentual de alternativas en una posición (suma 100).
+ * Usa `node.probability` si existe y, si no, da más peso a la línea principal
+ * y reduce gradualmente el de las alternativas siguiendo el orden del árbol.
+ * @param {Array<{probability?: number}>} branches Hijos de una posición.
+ * @returns {number[]} Porcentajes enteros en el mismo orden que `branches`.
+ */
+export function branchProbabilities(branches = []) {
+  if (!branches.length) return [];
+  const weights = branches.map((node, index) => {
+    const explicit = Number(node?.probability);
+    return Number.isFinite(explicit) && explicit > 0 ? explicit : Math.max(1, branches.length - index);
+  });
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const exact = weights.map((weight) => (weight / total) * 100);
+  const result = exact.map((value) => Math.floor(value));
+  let remaining = 100 - result.reduce((sum, value) => sum + value, 0);
+  const order = exact
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let i = 0; i < remaining; i += 1) result[order[i % order.length].index] += 1;
+  return result;
+}

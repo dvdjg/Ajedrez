@@ -157,3 +157,10 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 ## Fase 21 · Flecha de la jugada seleccionada
 
 - [x] Al seleccionar una jugada en las listas de Análisis o Aprender, dibujar sobre el tablero la flecha azul de la jugada que lleva a esa posición.
+
+
+## Fase 22 · Navegador del árbol de lecciones con probabilidades
+
+- [x] Añadir botones Anterior/Siguiente; Siguiente abre las alternativas con idea pedagógica y probabilidad estimada cuando hay bifurcación.
+- [x] Mantener Anterior como retorno al padre y la ruta clicable; Siguiente avanza directo cuando la continuación es única.
+- [x] Hacer natural la narración del recorrido automático: explica alternativas y probabilidades, elige la rama, cierra la variante y describe el retorno a la última bifurcación.

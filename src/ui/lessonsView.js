@@ -9,7 +9,7 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { describeMove } from '../core/coach.js';
 import { findBranch, getLesson, getMainLine, LESSONS, lessonTitle, moveLabel, START_FEN } from '../core/lessons.js';
-import { collectLeafRoutes, commonPrefixLength, routesForMode } from '../core/lessonTraversal.js';
+import { branchProbabilities, collectLeafRoutes, commonPrefixLength, routesForMode } from '../core/lessonTraversal.js';
 import { detectOpening } from '../core/openings.js';
 import { classifyMove } from '../core/quality.js';
 import { getSettings } from '../core/settings.js';
@@ -45,6 +45,8 @@ export class LessonsView {
     this.freeResultEl = document.getElementById('lessons-free-result');
     this.sourcesEl = document.getElementById('lessons-sources');
     this.routeEl = document.getElementById('lessons-route');
+    this.prevButton = document.getElementById('lessons-prev');
+    this.nextButton = document.getElementById('lessons-next');
     this.playButton = document.getElementById('lessons-play');
     this.whyButton = document.getElementById('lessons-why');
     this.listenButton = document.getElementById('lessons-listen');
@@ -65,6 +67,7 @@ export class LessonsView {
     this.traversalMode = 'depth';
     this.leafRoutes = [];
     this.tour = null;
+    this.branchMenuOpen = false;
     this.board = new ChessBoard(this.boardEl, {
       interactive: true,
       orientation: 'w',
@@ -84,6 +87,8 @@ export class LessonsView {
       if (!button) return;
       this.selectLesson(button.dataset.lessonId);
     });
+    this.prevButton?.addEventListener('click', () => this.goPrevious());
+    this.nextButton?.addEventListener('click', () => this.handleNextNavigation());
     this.playButton.addEventListener('click', () => this.togglePlay());
     this.traversalSelect?.addEventListener('change', () => {
       const mode = ['depth', 'breadth', 'main'].includes(this.traversalSelect.value) ? this.traversalSelect.value : 'depth';
@@ -153,6 +158,7 @@ export class LessonsView {
     this.tree = getLesson(this.lessonId).tree;
     this.leafRoutes = collectLeafRoutes(this.tree);
     this.tour = null;
+    this.branchMenuOpen = false;
     this.whyOpen = false;
     this.evaluating = false;
     this.lessonRecorded = false;
@@ -306,6 +312,7 @@ export class LessonsView {
       recordActivity({ type: 'lesson', id: this.lessonId, title: lessonTitle(this.lesson), level: 'Lección', clean: !this.lessonAssisted });
     }
     this.whyOpen = false;
+    this.branchMenuOpen = false;
     this.renderStep({ animate: true, narrate: narrate && Boolean(branch) });
     if (!branch) this.evaluateFreeMove(item);
   }
@@ -432,6 +439,7 @@ export class LessonsView {
     this.renderRoute();
     this.renderPlayButton();
     this.renderBranches(chess);
+    this.renderNavigation();
     this.renderSources();
     this.renderFreeResult(step);
     this.updateTourUi();
@@ -465,6 +473,7 @@ export class LessonsView {
   renderBranches(chess) {
     this.branchesEl.innerHTML = '';
     if (!this.tree?.length) {
+      this.branchMenuOpen = false;
       const step = this.history[this.history.length - 1];
       if (!step?.inTree) return;
       const box = document.createElement('div');
@@ -482,30 +491,97 @@ export class LessonsView {
       this.branchesEl.append(box);
       return;
     }
+    if (this.tree.length <= 1) {
+      this.branchMenuOpen = false;
+      return;
+    }
+    if (!this.branchMenuOpen) return;
     const heading = document.createElement('h3');
     heading.textContent = t('lessons.nextMovesTitle');
     this.branchesEl.append(heading);
     const list = document.createElement('div');
     list.className = 'lesson-branches';
+    const probabilities = branchProbabilities(this.tree);
     this.tree.forEach((branch, index) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'lesson-branch';
       button.dataset.branchSan = branch.san;
+      button.dataset.branchProbability = String(probabilities[index]);
+      const head = document.createElement('span');
+      head.className = 'lesson-branch-head';
       const main = document.createElement('span');
       main.className = 'lesson-branch-move';
       main.textContent = moveLabel(branch.san, chess.turn(), this.history.length);
+      const probability = document.createElement('span');
+      probability.className = 'lesson-branch-prob';
+      probability.textContent = t('lessons.probabilityShort', { percent: probabilities[index] });
+      probability.title = t('lessons.probabilityHint');
+      head.append(main, probability);
+      const meter = document.createElement('span');
+      meter.className = 'lesson-branch-meter';
+      const fill = document.createElement('span');
+      fill.style.width = `${probabilities[index]}%`;
+      meter.append(fill);
       const note = document.createElement('span');
       note.className = 'lesson-branch-note';
-      const kind = this.tree.length === 1
-        ? t('lessons.uniqueContinuation')
-        : t(index === 0 ? 'lessons.mainLine' : 'lessons.sideLine');
+      const kind = t(index === 0 ? 'lessons.mainLine' : 'lessons.sideLine');
       const idea = branch.idea ? t(`lessons.ideas.${branch.idea}`) : '';
       note.textContent = idea ? `${kind} · ${idea}` : kind;
-      button.append(main, note);
+      button.append(head, meter, note);
       list.append(button);
     });
     this.branchesEl.append(list);
+  }
+
+  renderNavigation() {
+    if (!this.prevButton || !this.nextButton) return;
+    this.prevButton.disabled = this.history.length === 0;
+    const count = this.tree?.length ?? 0;
+    this.nextButton.disabled = count === 0;
+    const multiple = count > 1;
+    this.nextButton.classList.toggle('is-active', multiple && this.branchMenuOpen);
+    this.nextButton.setAttribute('aria-expanded', String(multiple && this.branchMenuOpen));
+    const label = this.nextButton.querySelector('span');
+    if (!label) return;
+    if (multiple) {
+      label.textContent = this.branchMenuOpen
+        ? t('lessons.nextHideOptions')
+        : t('lessons.nextWithOptions', { count });
+    } else {
+      label.textContent = t('lessons.next');
+    }
+  }
+
+  handleNextNavigation() {
+    if (this.evaluating || !this.tree?.length) return;
+    this.pause();
+    if (this.tree.length === 1) {
+      this.branchMenuOpen = false;
+      this.playBranch(this.tree[0].san);
+      return;
+    }
+    this.branchMenuOpen = !this.branchMenuOpen;
+    this.renderStep({ animate: false });
+    if (this.branchMenuOpen) {
+      window.requestAnimationFrame(() => {
+        const first = this.branchesEl.querySelector('.lesson-branch');
+        first?.focus();
+        first?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      });
+    }
+  }
+
+  goPrevious() {
+    if (!this.history.length) return;
+    this.pause();
+    this.stopSpeech();
+    this.history = this.history.slice(0, -1);
+    this.recomputeTree();
+    this.whyOpen = false;
+    this.evaluating = false;
+    this.branchMenuOpen = this.tree?.length > 1;
+    this.renderStep({ animate: true, narrate: true });
   }
 
   renderSources() {
@@ -575,6 +651,7 @@ export class LessonsView {
     this.history = this.history.slice(0, target);
     this.recomputeTree();
     this.whyOpen = false;
+    this.branchMenuOpen = false;
     this.evaluating = false;
     this.renderStep({ animate: false, narrate: false });
   }
@@ -584,27 +661,46 @@ export class LessonsView {
     this.tree = this.lesson.tree;
     this.recomputeTree();
     this.whyOpen = false;
+    this.branchMenuOpen = false;
     this.evaluating = false;
     this.renderStep({ animate: false, narrate: false });
   }
 
-  choicesSpeech(branches = this.tree) {
-    if (!branches || branches.length < 2) return '';
-    const moves = branches.map((branch) => spokenMoveName(branch.san, getLanguage())).join(', ');
-    return t('lessons.tourChoices', { count: branches.length, moves });
+  branchOptionsSpeech(branches = []) {
+    if (!branches?.length) return '';
+    const probabilities = branchProbabilities(branches);
+    const language = getLanguage();
+    return branches.map((branch, index) => t('lessons.tourOption', {
+      move: spokenMoveName(branch.san, language),
+      percent: probabilities[index],
+    })).join('; ');
   }
 
-  tourLead(index, total, prefix, mode) {
-    if (index === 0) {
-      const start = t('lessons.tourStart', {
-        mode: this.traversalLabel(mode),
-        total,
-        current: index + 1,
-      });
-      return `${start} ${this.choicesSpeech(this.lesson.tree)}`.trim();
-    }
-    const back = prefix > 0 ? t('lessons.tourReturn') : t('lessons.tourRestart');
-    return `${back} ${t('lessons.tourNext', { current: index + 1, total })}`;
+  branchOptionsIntro(branches = []) {
+    if (!branches || branches.length < 2) return '';
+    return t('lessons.tourOptionsIntro', {
+      count: branches.length,
+      options: this.branchOptionsSpeech(branches),
+    });
+  }
+
+  branchChoiceData(branches, node) {
+    const index = branches?.indexOf(node) ?? -1;
+    const probability = index >= 0 ? branchProbabilities(branches)[index] : null;
+    return {
+      move: spokenMoveName(node.san, getLanguage()),
+      percent: probability ?? 0,
+    };
+  }
+
+  branchChoice(branches, node, key = 'lessons.tourChoose') {
+    return t(key, this.branchChoiceData(branches, node));
+  }
+
+  positionPhrase(ply) {
+    return ply === 0
+      ? t('lessons.tourPositionStart')
+      : t('lessons.tourPositionMove', { ply });
   }
 
   goToPathLength(length) {
@@ -614,6 +710,7 @@ export class LessonsView {
     this.history = this.history.slice(0, target);
     this.recomputeTree();
     this.whyOpen = false;
+    this.branchMenuOpen = false;
     this.evaluating = false;
     this.renderStep({ animate: true, narrate: target > 0 });
   }
@@ -631,6 +728,7 @@ export class LessonsView {
     this.history = this.history.slice(0, target);
     this.recomputeTree();
     this.whyOpen = false;
+    this.branchMenuOpen = this.tree?.length > 1;
     this.evaluating = false;
     this.renderStep({ animate: true, narrate: false });
   }
@@ -644,6 +742,7 @@ export class LessonsView {
     this.history = this.history.slice(0, Math.max(0, lastInTree + 1));
     this.recomputeTree();
     this.whyOpen = false;
+    this.branchMenuOpen = false;
     this.evaluating = false;
     this.renderStep({ animate: true, narrate: false });
   }
@@ -657,11 +756,13 @@ export class LessonsView {
       this.selectLesson(this.lessonId);
     }
     const guided = this.traversalMode !== 'main';
+    this.branchMenuOpen = false;
     if (guided) this.resetToRootForTour();
     this.playing = true;
     this.playToken += 1;
     const token = this.playToken;
     this.renderPlayButton();
+    this.renderNavigation();
     this.updateTourUi();
     if (guided) this.runGuidedPlayback(token);
     else this.runPlayback(token);
@@ -685,18 +786,49 @@ export class LessonsView {
       for (let stepIndex = prefix; stepIndex < route.length; stepIndex += 1) {
         if (!this.playing || token !== this.playToken) return;
         const node = route[stepIndex];
+        const siblings = this.tree ?? [];
+        let lead = '';
+        if (stepIndex === prefix) {
+          if (index === 0) {
+            const startKey = mode === 'breadth' ? 'lessons.tourStartBreadth' : 'lessons.tourStartDepth';
+            lead = [
+              t(startKey, { total: routes.length }),
+              this.branchOptionsIntro(siblings),
+              this.branchChoice(siblings, node, 'lessons.tourStartChoice'),
+            ].filter(Boolean).join(' ');
+          } else {
+            const position = this.positionPhrase(prefix);
+            lead = siblings.length > 1
+              ? t('lessons.tourBacktrack', {
+                position,
+                count: siblings.length,
+                options: this.branchOptionsSpeech(siblings),
+                ...this.branchChoiceData(siblings, node),
+              })
+              : t('lessons.tourBacktrackUnique', {
+                position,
+                ...this.branchChoiceData(siblings, node),
+              });
+          }
+        }
         this.playBranch(node.san, { keepPlaying: true, narrate: false });
         if (!this.playing || token !== this.playToken) return;
-        if (stepIndex === prefix) {
-          const lead = this.tourLead(index, routes.length, prefix, mode);
+        if (stepIndex === prefix && lead) {
           this.currentSpokenText = `${lead} ${this.currentSpokenText}`.trim();
         }
         if (this.tree?.length > 1) {
-          this.currentSpokenText = `${this.currentSpokenText} ${this.choicesSpeech(this.tree)}`.trim();
+          const options = this.branchOptionsIntro(this.tree);
+          const nextNode = stepIndex + 1 < route.length ? route[stepIndex + 1] : null;
+          const choose = nextNode && this.tree.includes(nextNode)
+            ? this.branchChoice(this.tree, nextNode, 'lessons.tourChoose')
+            : '';
+          this.currentSpokenText = [this.currentSpokenText, options, choose].filter(Boolean).join(' ').trim();
+        }
+        if (stepIndex === route.length - 1 && index < routes.length - 1) {
+          this.currentSpokenText = `${this.currentSpokenText} ${t('lessons.tourBranchEnd')}`.trim();
         }
         if (index === routes.length - 1 && stepIndex === route.length - 1) {
-          const complete = t('lessons.tourComplete', { count: routes.length });
-          this.currentSpokenText = `${this.currentSpokenText} ${complete}`.trim();
+          this.currentSpokenText = `${this.currentSpokenText} ${t('lessons.tourComplete', { count: routes.length })}`.trim();
         }
         await this.narrateAndWait(token);
         if (!this.playing || token !== this.playToken) return;

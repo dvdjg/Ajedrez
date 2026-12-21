@@ -3971,9 +3971,26 @@
 .lessons-controls {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   margin-top: 12px;
+}
+
+.lessons-nav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lessons-nav .btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.lesson-tour-mode {
+  margin-left: auto;
 }
 
 .lessons-panel {
@@ -4249,8 +4266,9 @@
 .lesson-branch {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
+  max-width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -4266,9 +4284,41 @@
   background: var(--accent-soft);
 }
 
+.lesson-branch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .lesson-branch-move {
   font-weight: 700;
   font-size: calc(0.86rem + var(--text-boost, 0rem));
+}
+
+.lesson-branch-prob {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-soft);
+  font-size: calc(0.66rem + var(--text-boost, 0rem));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-branch-meter {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.lesson-branch-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
 }
 
 .lesson-branch-note {

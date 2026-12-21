@@ -28,6 +28,7 @@ test('Aprender integra las lecciones interactivas dentro del catálogo', async (
   await expect(page.locator('#lessons-board .cb-square')).toHaveCount(64);
   await expect(page.locator('#lessons-counter')).toContainText('0');
 
+  await page.locator('#lessons-next').click();
   await page.locator('#lessons-branches .lesson-branch').first().click();
   await expect(page.locator('#lessons-counter')).toContainText('1');
   await expect(page.locator('#catalog-picker')).toBeHidden();
@@ -69,9 +70,11 @@ test('Aprender canta siempre la jugada antes del comentario en lecciones y ficha
   await page.locator('[data-catalog-category="lecciones"]').click();
   await expect(page.locator('#catalog-lessons-layout')).toBeVisible();
   await page.locator('#lessons-list .lesson-item').first().click();
+  await page.locator('#lessons-next').click();
   await page.locator('#lessons-branches .lesson-branch').first().click();
   await expect(page.locator('#lessons-counter')).toContainText('1');
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
+  await page.locator('#lessons-next').click();
   await page.locator('#lessons-branches .lesson-branch').first().click();
   await expect(page.locator('#lessons-counter')).toContainText('2');
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
@@ -171,12 +174,14 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
   }, { timeout: 30000 });
   const depth = await page.evaluate(() => ({
     spoken: window.__spoken,
-    transitions: window.__spoken.filter((text) => text.includes('Siguiente variante:')).length,
+    transitions: window.__spoken.filter((text) => text.includes('Hasta aquí llega esta variante.')).length,
   }));
   expect(depth.spoken[0]).toContain('En profundidad');
-  expect(depth.spoken[0]).toContain('respuestas posibles');
+  expect(depth.spoken[0]).toContain('alternativas');
+  expect(depth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 %');
   expect(depth.spoken[0]).toContain('Peón a e4.');
   expect(depth.transitions).toBe(25);
+  expect(depth.spoken.some((text) => text.includes('Volvemos a la posición inicial') && text.includes('Ahora probamos'))).toBe(true);
   expect(depth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');
 
   // En anchura: primero las líneas más cortas y todas las alternativas de cada nivel.
@@ -190,46 +195,75 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
   }, { timeout: 30000 });
   const breadth = await page.evaluate(() => ({
     spoken: window.__spoken,
-    transitions: window.__spoken.filter((text) => text.includes('Siguiente variante:')).length,
+    transitions: window.__spoken.filter((text) => text.includes('Hasta aquí llega esta variante.')).length,
   }));
   expect(breadth.spoken[0]).toContain('En anchura');
-  expect(breadth.spoken[0]).toContain('respuestas posibles');
+  expect(breadth.spoken[0]).toContain('alternativas');
+  expect(breadth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 %');
   expect(breadth.spoken[0]).not.toBe(depth.spoken[0]);
   expect(breadth.transitions).toBe(25);
   expect(breadth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');
 });
 
-test('Lecciones: navegación por el árbol con ruta clicable, ramas y fin de línea', async ({ page }) => {
+test('Lecciones: navegación por el árbol con Anterior, Siguiente, probabilidades y ruta clicable', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
   await page.locator('#card-catalog').click();
   await page.locator('[data-catalog-category="lecciones"]').click();
   await expect(page.locator('#catalog-lessons-layout')).toBeVisible();
-  await expect(page.locator('#lessons-prev')).toHaveCount(0);
-  await expect(page.locator('#lessons-next')).toHaveCount(0);
+  await expect(page.locator('#lessons-prev')).toBeDisabled();
+  await expect(page.locator('#lessons-next')).toBeEnabled();
+  await expect(page.locator('#lessons-next')).toContainText('4 opciones');
   await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(1);
   await expect(page.locator('#lessons-route .explorer-path-node.is-active')).toContainText('Inicio');
+  await expect(page.locator('#lessons-branches .lesson-branch')).toHaveCount(0);
+
+  // Siguiente abre las alternativas con su probabilidad estimada.
+  await page.locator('#lessons-next').click();
   await expect(page.locator('#lessons-branches h3')).toContainText('Elige la siguiente jugada');
   await expect(page.locator('#lessons-branches .lesson-branch')).toHaveCount(4);
+  await expect(page.locator('#lessons-branches .lesson-branch-prob')).toHaveText(['≈40 %', '≈30 %', '≈20 %', '≈10 %']);
+  await expect(page.locator('#lessons-branches [data-branch-san="e4"] .lesson-branch-prob')).toContainText('≈40 %');
+  await expect(page.locator('#lessons-branches [data-branch-san="e4"]')).toContainText('Línea principal');
+  await expect(page.locator('#lessons-branches [data-branch-san="d4"]')).toContainText('Variante');
 
-  for (const san of ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6']) {
-    await page.locator(`#lessons-branches [data-branch-san="${san}"]`).click();
+  // Por una rama sin bifurcaciones, Siguiente avanza directamente.
+  await page.locator('#lessons-branches [data-branch-san="d4"]').click();
+  await expect(page.locator('#lessons-counter')).toContainText('1');
+  await expect(page.locator('#lessons-next')).toContainText('Siguiente');
+  for (const san of ['d5', 'c4', 'e6', 'Nc3', 'Nf6']) {
+    await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.lessonsView.tree?.[0]?.san)).toBe(san);
+    await page.locator('#lessons-next').click();
   }
   await expect(page.locator('#lessons-counter')).toContainText('6');
   await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(7);
+  await expect(page.locator('#lessons-next')).toBeDisabled();
   await expect(page.locator('#lessons-branches .lessons-end-of-line')).toBeVisible();
   await expect(page.locator('#lessons-branches .lessons-end-of-line')).toContainText('Fin de esta variante');
 
+  // Volver a la bifurcación reabre las alternativas; Anterior retrocede un nivel.
   await page.locator('#lessons-branches [data-lesson-action="back-branch"]').click();
   await expect(page.locator('#lessons-counter')).toContainText('0');
   await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(1);
-  await expect(page.locator('#lessons-route .explorer-path-node.is-active')).toContainText('Inicio');
   await expect(page.locator('#lessons-branches .lesson-branch')).toHaveCount(4);
 
   await page.locator('#lessons-branches [data-branch-san="e4"]').click();
+  await expect(page.locator('#lessons-next')).toContainText('4 opciones');
+  await page.locator('#lessons-next').click();
   await page.locator('#lessons-branches [data-branch-san="e5"]').click();
   await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(3);
+  await page.locator('#lessons-prev').click();
+  await expect(page.locator('#lessons-counter')).toContainText('1');
+  await expect(page.locator('#lessons-route .explorer-path-node')).toHaveCount(2);
+  await expect(page.locator('#lessons-branches .lesson-branch')).toHaveCount(4);
+  await page.locator('#lessons-prev').click();
+  await expect(page.locator('#lessons-counter')).toContainText('0');
+  await expect(page.locator('#lessons-branches .lesson-branch')).toHaveCount(4);
+
+  await page.locator('#lessons-branches [data-branch-san="e4"]').click();
+  await page.locator('#lessons-next').click();
+  await page.locator('#lessons-branches [data-branch-san="e5"]').click();
   await page.locator('#lessons-route [data-lesson-depth="1"]').click();
   await expect(page.locator('#lessons-counter')).toContainText('1');
   await expect(page.locator('#lessons-route .explorer-path-node.is-active')).toContainText('e4');

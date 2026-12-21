@@ -5,7 +5,7 @@ import { isNewerVersion, parseVersion, resolveUpdateUrl } from '../../src/core/u
 
 test('solo se ofrece actualizar cuando la versión remota es más nueva', () => {
   assert.equal(isNewerVersion('1.0.52', '1.0.51'), true);
-  assert.equal(isNewerVersion('1.13.1', '1.9.9'), true);
+  assert.equal(isNewerVersion('1.14.0', '1.9.9'), true);
   assert.equal(isNewerVersion('2.0.0', '1.99.99'), true);
   assert.equal(isNewerVersion('1.0.52', '1.0.52'), false);
   assert.equal(isNewerVersion('1.0.50', '1.0.51'), false);
@@ -37,5 +37,5 @@ test('la versión publicada coincide en HTML, version.json y paquetes', () => {
   assert.equal(pkg, version);
   assert.equal(lock, version);
   assert.equal(meta, version);
-  assert.equal(version, '1.13.1');
+  assert.equal(version, '1.14.0');
 });

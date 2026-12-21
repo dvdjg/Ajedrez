@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LESSONS, getMainLine } from '../../src/core/lessons.js';
 import {
+  branchProbabilities,
   breadthFirstRoutes,
   collectLeafRoutes,
   commonPrefixLength,
@@ -65,4 +66,18 @@ test('el prefijo común sirve para rebobinar entre variantes', () => {
   assert.equal(commonPrefixLength(routes[0], []), 0);
   assert.ok(depthFirstRoutes(routes)[0] === routes[0]);
   assert.equal(breadthFirstRoutes([]).length, 0);
+});
+
+
+test('las probabilidades de alternativa suman 100 y respetan pesos explícitos', () => {
+  const four = [0, 1, 2, 3].map(() => ({ san: 'e4', children: [] }));
+  assert.deepEqual(branchProbabilities(four), [40, 30, 20, 10]);
+  assert.deepEqual(branchProbabilities([{ san: 'e4' }, { san: 'd4' }]), [67, 33]);
+  assert.equal(branchProbabilities([{ san: 'e4' }, { san: 'd4' }, { san: 'Nf3' }]).reduce((a, b) => a + b, 0), 100);
+  assert.deepEqual(branchProbabilities([
+    { san: 'e4', probability: 60 },
+    { san: 'd4', probability: 25 },
+    { san: 'Nf3', probability: 15 },
+  ]), [60, 25, 15]);
+  assert.deepEqual(branchProbabilities([]), []);
 });
