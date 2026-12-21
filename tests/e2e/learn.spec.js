@@ -212,7 +212,7 @@ test('Aprender avisa de transposiciones en la rama escrita y en la narración', 
     };
   });
   expect(catalogRootNarration.count).toBeLessThanOrEqual(3);
-  expect(catalogRootNarration.text).toContain('la rama seguiría con');
+  expect(catalogRootNarration.text).toContain('seguiría con');
   await page.evaluate(() => {
     const view = window.ajedrezApp.views.catalog;
     ['e4', 'e5', 'Bc4', 'Nf6'].forEach((san) => view.playBranch(san));
@@ -342,7 +342,7 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
   }));
   expect(depth.spoken[0]).toContain('En profundidad');
   expect(depth.spoken[0]).toContain('alternativas');
-  expect(depth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 %; la rama seguiría con');
+  expect(depth.spoken[0]).toContain('Peón a e4, aproximadamente un 40 % (seguiría con');
   expect(depth.spoken[0]).toContain('Peón a e4.');
   expect(depth.spoken[0]).not.toContain('Peón a c4, aproximadamente un 10 %');
   expect(depth.spoken[0]).toContain("transpone a Queen's Pawn Game: Symmetrical Variation");
