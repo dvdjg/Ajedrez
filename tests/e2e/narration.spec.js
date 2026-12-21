@@ -94,28 +94,35 @@ test('Análisis: el botón de voz del tutor anuncia la jugada antes del comentar
   expect((await page.evaluate(() => window.__spoken.at(-1) ?? '')).length).toBeGreaterThan('Peón a e4'.length);
 });
 
-test('Chess960: al mover y al pulsar Escuchar se canta la jugada', async ({ page }) => {
+test('Chess960: la interfaz normal de partida anuncia la jugada', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
-  await stubSpeech(page);
   await page.locator('#home-open-editor').click();
   const modal = page.locator('.modal-board-editor');
   await expect(modal).toBeVisible();
   await modal.locator('#editor-preset').selectOption('chess960');
   await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
-  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'chess960' && Boolean(window.ajedrezApp.views.chess960?.pos));
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.ply === 0);
   await page.evaluate(() => {
-    const view = window.ajedrezApp.views.chess960;
-    view.engineMove = () => {};
-    view.colorChoice = 'w';
-    view.newGame();
-    view.applyUserMove('a2', 'a3');
+    window.ajedrezApp.views.game.maybeEngineMove = async () => {};
   });
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a a3.');
-  await expect(page.locator('#c960-listen')).toBeEnabled();
-  await page.locator('#c960-listen').click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a a3.');
+  await stubSpeech(page);
+  const move = await page.evaluate(() => {
+    const game = window.ajedrezApp.views.game.game;
+    for (const file of 'abcdefgh') {
+      const from = `${file}2`;
+      const moves = game.legalMovesFrom(from).filter((item) => item.to.endsWith('3') || item.to.endsWith('4'));
+      if (moves.length) return { from, to: moves[0].to };
+    }
+    return null;
+  });
+  expect(move).not.toBeNull();
+  await page.locator(`#game-board .cb-square[data-square="${move.from}"]`).click();
+  await page.locator(`#game-board .cb-square[data-square="${move.to}"]`).click();
+  await expect.poll(() => page.evaluate((to) => window.__spoken.some((text) => text.includes(`Peón a ${to}`)), move.to)).toBe(true);
+  const spoken = await page.evaluate(() => window.__spoken.find((text) => text.includes('Peón a ')) ?? '');
+  expect(spoken.length).toBeGreaterThan(`Peón a ${move.to}`.length);
 });
 
 test('Partida: el botón de voz de una entrada del tutor anuncia la jugada', async ({ page }) => {

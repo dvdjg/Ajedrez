@@ -2,7 +2,7 @@
  * @file src/core/chess960.js
  * @summary Utilidades de Chess960: generar posiciones iniciales válidas y analizar su FEN.
  * @requires chessops (vendor/chessops/chess960.js).
- * @usedBy Chess960View.
+ * @usedBy boardEditorView, inlineBoardEditor, onlineView y pruebas.
  * @see docs/REFERENCIA_CODIGO.md
  */
 

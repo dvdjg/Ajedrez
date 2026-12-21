@@ -382,16 +382,16 @@ export class ChessBoard {
       startX: event.clientX,
       startY: event.clientY,
       square,
-      from: clickedOwnPiece ? square : null,
+      from: clickedOwnPiece && !isTarget ? square : null,
       dragging: false,
       moved: false,
-      deselectOnTap: clickedOwnPiece && this.selected === square,
+      deselectOnTap: clickedOwnPiece && !isTarget && this.selected === square,
       target: isTarget ? square : null,
       startLeft: 0,
       startTop: 0,
     };
 
-    if (clickedOwnPiece && this.selected !== square) {
+    if (clickedOwnPiece && !isTarget && this.selected !== square) {
       this.selectSquare(square);
       this.options.onSelect?.(square);
     }

@@ -113,7 +113,7 @@ export class GameBookPanel {
   }
 
   updateActions() {
-    const hasMoves = Boolean(this.view.game?.moveLog?.length);
+    const hasMoves = Boolean(this.view.game?.moveLog?.length) && !this.view.game?.chess960;
     if (this.saveButton) this.saveButton.disabled = !hasMoves;
     this.updateRepertoireBadge();
   }
@@ -137,6 +137,10 @@ export class GameBookPanel {
     this.clearEvaluationUi();
     this.renderGames(null);
     this.updateActions();
+    if (game.chess960) {
+      this.message(t('game.bookChess960Unavailable'));
+      return;
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       this.message(t('game.bookOffline'));
       return;

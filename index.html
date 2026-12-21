@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.10.0">
+  <meta name="ajedrez-version" content="1.11.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -745,52 +745,6 @@
       <p id="history-note" class="history-note"></p>
     </section>
 
-    <section id="screen-chess960" class="screen">
-      <div class="screen-head">
-        <button class="icon-btn" type="button" id="c960-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
-        <div class="screen-head-title">
-          <h1 data-i18n="c960.title">Chess960</h1>
-          <p data-i18n="c960.subtitle">Ajedrez aleatorio de Fischer contra Stockfish</p>
-        </div>
-        <div class="head-actions c960-actions">
-          <div class="chips" id="c960-color" role="radiogroup" aria-label="Color">
-            <button class="chip is-active" type="button" role="radio" aria-checked="true" data-c960-color="w"><span class="color-disc white"></span><span data-i18n="common.white">Blancas</span></button>
-            <button class="chip" type="button" role="radio" aria-checked="false" data-c960-color="b"><span class="color-disc black"></span><span data-i18n="common.black">Negras</span></button>
-            <button class="chip" type="button" role="radio" aria-checked="false" data-c960-color="random"><span data-i18n="common.random">Aleatorio</span></button>
-          </div>
-          <button class="btn btn-primary btn-sm" type="button" id="c960-new"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="c960.newGame">Nueva posición</span></button>
-        </div>
-      </div>
-      <div class="c960-layout">
-        <section class="card c960-board-card">
-          <div class="c960-board-wrap"><div id="c960-board"></div></div>
-          <p class="c960-status" id="c960-status"></p>
-          <div class="c960-narrator-row">
-            <label class="c960-narrator-toggle"><input type="checkbox" id="c960-narrator"><span data-i18n="c960.narratorLabel">Narrador activado</span></label>
-            <button class="btn btn-ghost btn-sm" type="button" id="c960-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="c960.listenLast">Escuchar última jugada</span></button>
-          </div>
-          <div class="c960-moves" id="c960-moves" aria-label="Jugadas"></div>
-        </section>
-        <aside class="card c960-info">
-          <h2 data-i18n="c960.aboutTitle">¿Por qué Chess960?</h2>
-          <p data-i18n="c960.aboutText">Fischer propuso en 1996 barajar la primera fila para que cada partida exigiera comprender desde el primer movimiento. Hay 960 disposiciones válidas: los alfiles quedan en colores opuestos y el rey entre las torres.</p>
-          <h3 data-i18n="c960.rulesTitle">Reglas que cambian</h3>
-          <ul>
-            <li data-i18n="c960.rule1">El enroque sigue existiendo, pero el rey y la torre pueden empezar en otras columnas.</li>
-            <li data-i18n="c960.rule2">Se mueven a sus casillas finales habituales: rey a g1/c1 y torre a f1/d1.</li>
-            <li data-i18n="c960.rule3">El resto de reglas es el ajedrez normal. Stockfish usa UCI_Chess960 para calcular.</li>
-          </ul>
-          <h3 data-i18n="c960.whyTitle">Por qué entrenarlo</h3>
-          <p data-i18n="c960.whyText">Evita que la memoria de aperturas decida la partida y entrena principios, cálculo y creatividad desde la primera jugada.</p>
-          <div class="c960-position-box">
-            <p class="c960-fen-label" data-i18n="c960.layoutLabel">Disposición de la primera fila</p>
-            <p class="c960-layout-text" id="c960-layout-text"></p>
-          </div>
-          <p class="c960-source"><a href="https://www.chessprogramming.org/Chess960" target="_blank" rel="noopener noreferrer">ChessProgramming · Chess960</a></p>
-        </aside>
-      </div>
-    </section>
-
     <section id="screen-catalog" class="screen">
       <div class="screen-head">
         <button class="icon-btn" type="button" id="catalog-back" aria-label="Volver" data-i18n-aria="common.back" hidden><svg class="ic"><use href="#i-arrow-left"></use></svg></button>
@@ -1185,7 +1139,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.10.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.11.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

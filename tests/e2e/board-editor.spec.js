@@ -291,13 +291,33 @@ test('Chess960: Configurar posición lo integra sin tarjeta en Inicio', async ({
   expect(generatedFen).toMatch(chess960Pattern);
   await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
   await expect(modal).toBeHidden();
-  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'chess960' && Boolean(window.ajedrezApp.views.chess960?.pos));
-  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.chess960.startFen)).toBe(generatedFen);
-  await expect(page.locator('#c960-board .cb-square')).toHaveCount(64);
+  await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.fen === fen, generatedFen);
+  await expect(page.locator('#screen-game')).toBeVisible();
+  await expect(page.locator('#game-board .cb-square')).toHaveCount(64);
+  await expect(page.locator('#game-mode-pill')).toHaveText('Chess960');
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.gameConfig.chess960)).toBe(true);
+
+  // Una jugada de peón en la interfaz normal y la respuesta de Stockfish con UCI_Chess960.
+  const pawnMove = await page.evaluate(() => {
+    const game = window.ajedrezApp.views.game.game;
+    for (const file of 'abcdefgh') {
+      const from = `${file}2`;
+      const moves = game.legalMovesFrom(from).filter((move) => move.to.endsWith('3') || move.to.endsWith('4'));
+      if (moves.length) return { from, to: moves[0].to };
+    }
+    return null;
+  });
+  expect(pawnMove).not.toBeNull();
+  await page.locator(`#game-board .cb-square[data-square="${pawnMove.from}"]`).click();
+  await page.locator(`#game-board .cb-square[data-square="${pawnMove.to}"]`).click();
+  await page.waitForFunction(() => window.ajedrezApp.views.game.game?.ply >= 2, null, { timeout: 30000 });
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.coachEntries.length), { timeout: 15000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.evalText.textContent), { timeout: 30000 }).not.toBe('—');
 
   await page.locator('[data-nav="home"]').first().click();
   await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
   await page.locator('#btn-start-engine').click();
+  await page.locator('.modal-backdrop button.btn-primary').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
   await page.locator('#btn-game-editor').click();
   await expect(page.locator('#inline-editor-bar')).toBeVisible();
@@ -309,6 +329,42 @@ test('Chess960: Configurar posición lo integra sin tarjeta en Inicio', async ({
   const regeneratedFen = await page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen());
   expect(regeneratedFen).toMatch(chess960Pattern);
   await page.locator('#inline-editor-apply').click();
-  await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'chess960' && window.ajedrezApp.views.chess960?.startFen === fen, regeneratedFen);
-  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.chess960.startFen)).toBe(regeneratedFen);
+  await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.fen === fen, regeneratedFen);
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.gameConfig.chess960)).toBe(true);
+});
+
+
+test('Chess960: enroque con rey y torre en columnas 960 dentro de la partida normal', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  const startFen = '4k3/8/8/8/8/8/8/1R4KR w KQ - 0 1';
+  await page.evaluate((fen) => window.ajedrezApp.startGame({
+    mode: 'engine',
+    color: 'w',
+    chess960: true,
+    startFen: fen,
+    timeControlId: 'none',
+  }), startFen);
+  await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.fen === fen, startFen);
+  await page.evaluate(() => { window.ajedrezApp.views.game.maybeEngineMove = async () => {}; });
+  await page.locator('#game-board .cb-square[data-square="g1"]').click();
+  await expect(page.locator('#game-board .cb-square[data-square="h1"]')).toHaveAttribute('data-target', '1');
+  await page.locator('#game-board .cb-square[data-square="h1"]').click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.moveLog[0]?.san)).toBe('O-O');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe('4k3/8/8/8/8/8/8/1R3RK1 b - - 1 1');
+  await page.evaluate(() => window.ajedrezApp.views.game.undo());
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(startFen);
+
+  // Guardar y reanudar conserva Chess960 y el FEN inicial con etiquetas PGN.
+  await page.locator('#game-board .cb-square[data-square="g1"]').click();
+  await page.locator('#game-board .cb-square[data-square="h1"]').click();
+  const afterFen = '4k3/8/8/8/8/8/8/1R3RK1 b - - 1 1';
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.fen)).toBe(afterFen);
+  await page.evaluate(() => window.ajedrezApp.saveGame(window.ajedrezApp.activeGame, 'Chess960 guardada'));
+  await page.locator('[data-nav="library"]').first().click();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'library');
+  await page.locator('.game-card [data-action="continue"]').first().click();
+  await page.waitForFunction((fen) => window.ajedrezApp.currentScreen === 'game' && window.ajedrezApp.views.game?.game?.chess960 && window.ajedrezApp.views.game.game.fen === fen, afterFen);
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.game.startFen)).toBe(startFen);
 });

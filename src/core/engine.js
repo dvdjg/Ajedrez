@@ -226,6 +226,7 @@ export class EngineClient {
     onInfo = null,
     timeout = 90000,
     skill = null,
+    chess960 = false,
   } = {}) {
     const issue = enginePositionIssue(fen);
     if (issue) {
@@ -236,6 +237,11 @@ export class EngineClient {
     }
     if (!this.ready) await this.init();
     await this.cancelActive();
+    const variantMode = chess960 ? 'true' : 'false';
+    if (this.options.get('UCI_Chess960') !== variantMode) {
+      await this.setOption('UCI_Chess960', variantMode);
+      await this.newGame();
+    }
     if (skill != null) await this.setSkill(skill);
     await this.setOption('MultiPV', multipv);
 

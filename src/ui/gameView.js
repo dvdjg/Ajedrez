@@ -211,6 +211,7 @@ export class GameView {
     this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
     const startFen = options.startFen ?? STANDARD_START_FEN;
+    const chess960 = Boolean(options.chess960);
     const startIssue = enginePositionIssue(startFen);
     if (startIssue) {
       showToast(t(enginePositionErrorMessageKey(startIssue)), 'error', 6000);
@@ -238,8 +239,9 @@ export class GameView {
       rivalId: options.rivalId ?? getSettings().preferredRival ?? 'standard',
       timeControl,
       startFen,
-      diamond: isStandardStartFen(startFen),
-      diamondLossReason: isStandardStartFen(startFen) ? '' : 'customStart',
+      chess960,
+      diamond: !chess960 && isStandardStartFen(startFen),
+      diamondLossReason: !chess960 && isStandardStartFen(startFen) ? '' : 'customStart',
     });
     this.game = game;
     this.app.activeGame = game;
@@ -252,6 +254,7 @@ export class GameView {
       tutorId: game.tutorProfile,
       rivalId: game.rivalId,
       startFen,
+      chess960,
     };
     this.analysisEnabled = this.needsAnalysis();
     this.coachDot.hidden = true;
@@ -271,7 +274,7 @@ export class GameView {
         rivalId: game.rivalId,
         levelId: game.levelId,
         timeControl: game.timeControl,
-        customStart: startFen !== new Chess().fen(),
+        customStart: chess960 || startFen !== new Chess().fen(),
       });
       if (intro) this.app.speak(intro, { silent: true });
     }
@@ -316,6 +319,7 @@ export class GameView {
       termination: record.termination,
       diamond: Boolean(record.diamond),
       diamondLossReason: record.diamondLossReason ?? (record.diamond ? '' : 'other'),
+      chess960: record.chess960 ?? undefined,
     });
     game.title = hasCustomGameTitle(record) ? record.title : '';
     this.game = game;
@@ -328,7 +332,8 @@ export class GameView {
       timeControlId: game.timeControl.id,
       tutorId: game.tutorProfile,
       rivalId: game.rivalId,
-      startFen: game.getHeaders?.().FEN || STANDARD_START_FEN,
+      startFen: record.startFen || game.startFen || game.getHeaders?.().FEN || STANDARD_START_FEN,
+      chess960: Boolean(game.chess960),
     };
     this.analysisEnabled = this.needsAnalysis();
     this.coachDot.hidden = true;
@@ -401,6 +406,7 @@ export class GameView {
     try {
       const engine = await this.app.ensurePlayEngine();
       this.playEngine = engine;
+      await engine.setOption('UCI_Chess960', this.game?.chess960 ? 'true' : 'false');
       await engine.newGame();
       this.setEngineStatus('ready');
       if (this.game?.isEngineTurn && this.viewActive) await this.maybeEngineMove();
@@ -499,7 +505,7 @@ export class GameView {
     else if (move.flags.includes('k') || move.flags.includes('q')) this.app.playSound('castle');
     else this.app.playSound('move');
 
-    this.currentAnalysis = this.app.getAnalystCached(this.game.fen);
+    this.currentAnalysis = this.app.getAnalystCached(this.game.fen, Boolean(this.game.chess960));
     this.generateCoachEntry(this.game.ply - 1, move);
     this.renderAll({ animate: true, lastMove: move });
     this.app.saveSessionFor(this.game);
@@ -520,11 +526,11 @@ export class GameView {
 
   generateCoachEntry(ply, move) {
     if (!this.game || !this.commentaryEnabled()) return;
-    const opening = detectOpening(this.game.chess.history().slice(0, ply + 1));
+    const opening = this.game.chess960 ? null : detectOpening(this.game.chess.history().slice(0, ply + 1));
     const existing = this.game.getCoachEntry(ply);
     const quality = existing?.quality ?? null;
-    const beforeAnalysis = this.app.getAnalystCached(move.before);
-    const previousOpening = ply > 0 ? detectOpening(this.game.chess.history().slice(0, ply)) : null;
+    const beforeAnalysis = this.app.getAnalystCached(move.before, Boolean(this.game?.chess960));
+    const previousOpening = this.game.chess960 || ply === 0 ? null : detectOpening(this.game.chess.history().slice(0, ply));
     const text = describeMove({
       move,
       fenBefore: move.before,
@@ -563,8 +569,8 @@ export class GameView {
     const history = game.chess.history();
     const previous = ply > 0 ? game.moveLog[ply - 1] ?? null : null;
     const playerColor = game.playerColor;
-    const opening = ply >= 0 ? detectOpening(history.slice(0, ply + 1)) : null;
-    const previousOpening = ply > 0 ? detectOpening(history.slice(0, ply)) : null;
+    const opening = game.chess960 || ply < 0 ? null : detectOpening(history.slice(0, ply + 1));
+    const previousOpening = game.chess960 || ply === 0 ? null : detectOpening(history.slice(0, ply));
     const spoken = buildSpokenMove({
       san: entry.san ?? move.san,
       previousSan: previous?.san ?? null,
@@ -639,7 +645,7 @@ export class GameView {
         return;
       }
       const quality = existing?.quality ?? null;
-      const opening = detectOpening(historySan.slice(0, index + 1));
+      const opening = this.game.chess960 ? null : detectOpening(historySan.slice(0, index + 1));
       const text =
         comments.get(move.after) ||
         describeMove({
@@ -648,9 +654,9 @@ export class GameView {
           fenAfter: move.after,
           ply: index,
           quality,
-          beforeAnalysis: this.app.getAnalystCached(move.before),
+          beforeAnalysis: this.app.getAnalystCached(move.before, Boolean(this.game?.chess960)),
           opening,
-          previousOpening: index > 0 ? detectOpening(historySan.slice(0, index)) : null,
+          previousOpening: this.game.chess960 || index === 0 ? null : detectOpening(historySan.slice(0, index)),
           commentaryLevel: getSettings().commentaryLevel,
           playerColor: this.game.playerColor,
           tutorId: this.game.tutorProfile,
@@ -694,7 +700,7 @@ export class GameView {
 
   async requestCurrentAnalysis(fen = this.game?.fen) {
     if (!fen || !this.analysisEnabled) return null;
-    const cached = this.app.getAnalystCached(fen);
+    const cached = this.app.getAnalystCached(fen, Boolean(this.game?.chess960));
     if (cached) {
       if (this.game?.fen === fen) this.applyCurrentAnalysis(cached);
       return cached;
@@ -705,6 +711,7 @@ export class GameView {
       const analysis = await analyst.analyze(fen, {
         profile: 'game',
         priority: 9,
+        chess960: Boolean(this.game?.chess960),
         onUpdate: (partial) => {
           if (requestId === this.analysisRequestId && this.game?.fen === fen) {
             this.applyCurrentAnalysis(partial);
@@ -731,7 +738,7 @@ export class GameView {
       this.evalDepth.textContent = '';
       return;
     }
-    const analysis = this.currentAnalysis ?? this.app.getAnalystCached(this.game.fen);
+    const analysis = this.currentAnalysis ?? this.app.getAnalystCached(this.game.fen, Boolean(this.game.chess960));
     if (!analysis) {
       this.evalBar.setAnalysis(null);
       this.evalText.textContent = '—';
@@ -798,8 +805,8 @@ export class GameView {
     try {
       const analyst = await this.ensureAnalyst();
       const [before, after] = await Promise.all([
-        analyst.analyze(move.before, { profile: 'game', priority: 6 }),
-        analyst.analyze(move.after, { profile: 'game', priority: 6 }),
+        analyst.analyze(move.before, { profile: 'game', priority: 6, chess960: Boolean(gameRef.chess960) }),
+        analyst.analyze(move.after, { profile: 'game', priority: 6, chess960: Boolean(gameRef.chess960) }),
       ]);
       if (this.game !== gameRef) return;
       const quality = classifyMove({
@@ -815,8 +822,8 @@ export class GameView {
         return;
       }
       const historySan = gameRef.chess.history();
-      const opening = detectOpening(historySan.slice(0, ply + 1));
-      const previousOpening = ply > 0 ? detectOpening(historySan.slice(0, ply)) : null;
+      const opening = gameRef.chess960 ? null : detectOpening(historySan.slice(0, ply + 1));
+      const previousOpening = gameRef.chess960 || ply === 0 ? null : detectOpening(historySan.slice(0, ply));
       const text = describeMove({
         move,
         fenBefore: move.before,
@@ -864,7 +871,7 @@ export class GameView {
     const entry = gameRef.getCoachEntry(ply);
     const raw = entry?.text;
     const text = this.dedupeAdvice(raw) ?? '';
-    const opening = detectOpening(gameRef.chess.history().slice(0, ply + 1));
+    const opening = gameRef.chess960 ? null : detectOpening(gameRef.chess.history().slice(0, ply + 1));
     if (!this.game || gameRef !== this.game) {
       const spoken = buildSpokenMove({
         san: move.san,
@@ -919,7 +926,7 @@ export class GameView {
       const bookDepth = humanRival ? rival.bookDepth : 14;
       const bookChance = humanRival ? rival.bookChance : tutor.bookChance;
       const schemaConfusion = humanRival && this.game.ply < 10 && Math.random() < rival.schemaConfusion;
-      const book = this.game.ply < bookDepth && !schemaConfusion ? bookMoveForPosition(this.game.fen) : null;
+      const book = !this.game.chess960 && this.game.ply < bookDepth && !schemaConfusion ? bookMoveForPosition(this.game.fen) : null;
       if (book && Math.random() < bookChance) {
         await new Promise((resolve) => setTimeout(resolve, 260));
         if (token !== this.searchToken || !this.game?.isEngineTurn) return;
@@ -944,6 +951,7 @@ export class GameView {
       const result = await engine.search({
         fen: this.game.fen,
         ...searchConfig,
+        chess960: Boolean(this.game.chess960),
         timeout: 60000,
         onInfo: (info) => {
           if (token !== this.searchToken) return;
@@ -985,7 +993,7 @@ export class GameView {
     showToast(t('game.hintSearching'), 'info', 1600);
     try {
       const analyst = await this.ensureAnalyst();
-      const analysis = await analyst.analyze(this.game.fen, { profile: 'game', priority: 12 });
+      const analysis = await analyst.analyze(this.game.fen, { profile: 'game', priority: 12, chess960: Boolean(this.game.chess960) });
       if (!this.game || this.game.isOver) return;
       if (analysis.bestMove) {
         this.arrows = [
@@ -1163,7 +1171,7 @@ export class GameView {
   renderHeader() {
     const game = this.game;
     const level = getLevel(game.levelId);
-    this.modePill.textContent = t('game.modeEngine');
+    this.modePill.textContent = game.chess960 ? 'Chess960' : t('game.modeEngine');
     this.levelPill.textContent = t(`level.${level.id}.name`);
     this.titleEl.textContent = t('game.vsEngine');
     const timeLabel = game.timeControl.initial == null
@@ -1171,7 +1179,8 @@ export class GameView {
       : `${game.timeControl.label} · ${t(getTimeControl(game.timeControl.id).detailKey)}`;
     const colorLabel = game.playerColor === 'w' ? t('common.white') : t('common.black');
     if (this.timePill) this.timePill.textContent = timeLabel;
-    this.subtitleEl.textContent = `${colorLabel} · ${timeLabel} · ${t('game.coachForceMax')}`;
+    const variantLabel = game.chess960 ? ' · Chess960' : '';
+    this.subtitleEl.textContent = `${colorLabel}${variantLabel} · ${timeLabel} · ${t('game.coachForceMax')}`;
   }
 
   renderBoard({ animate = false, lastMove = null } = {}) {
@@ -1305,7 +1314,7 @@ export class GameView {
     intro.className = 'coach-entry is-engine coach-tutor-intro';
     intro.innerHTML = `<div class="coach-entry-head"><span class="coach-move"><svg class="ic"><use href="#i-${tutor.icon}"></use></svg>${t(`tutors.${tutor.id}.name`)}</span></div><p>${t(`tutors.${tutor.id}.description`)}</p>`;
     this.coachFeed.prepend(intro);
-    const opening = detectOpening(this.game.chess.history());
+    const opening = this.game.chess960 ? null : detectOpening(this.game.chess.history());
     if (opening) {
       const card = document.createElement('article');
       card.className = 'coach-entry is-engine';
@@ -1341,7 +1350,7 @@ export class GameView {
   }
 
   renderOpening() {
-    const opening = detectOpening(this.game.chess.history());
+    const opening = this.game.chess960 ? null : detectOpening(this.game.chess.history());
     this.openingName.textContent = opening
       ? openingDisplayName(opening, document.documentElement.lang)
       : t('game.openingUnknown');
@@ -1480,7 +1489,7 @@ export class GameView {
       <div class="result-diamond">${this.diamondBadgeHtml('result-dialog-diamond')}</div>
     `;
     const actions = [
-      { label: t('common.newGame'), variant: 'btn-ghost', onClick: () => this.startNew({ ...(this.gameConfig ?? {}), startFen: STANDARD_START_FEN }) },
+      { label: t('common.newGame'), variant: 'btn-ghost', onClick: () => this.startNew({ ...(this.gameConfig ?? {}), startFen: STANDARD_START_FEN, chess960: false }) },
       { label: t('game.analyzeGame'), variant: 'btn-primary', primary: true, onClick: () => this.app.openAnalysisGame(game, game.title, { autoAnalyze: true }) },
     ];
     showModal({
@@ -1551,7 +1560,7 @@ export class GameView {
           message: t('game.newGameConfirmText'),
           confirmLabel: t('common.confirm'),
         });
-        if (confirmed) this.startNew({ ...(this.gameConfig ?? {}), startFen: STANDARD_START_FEN });
+        if (confirmed) this.startNew({ ...(this.gameConfig ?? {}), startFen: STANDARD_START_FEN, chess960: false });
       },
     });
     actions.push({
@@ -1751,11 +1760,8 @@ export class GameView {
     }
     const settings = getSettings();
     const config = this.gameConfig ?? {};
+    const chess960 = Boolean(meta.chess960);
     this.closeInlineEditor({ restore: true });
-    if (meta.chess960) {
-      this.app.startChess960(fen, { color: chess.turn() });
-      return true;
-    }
     this.app.startGame({
       mode: config.mode === 'tutorial' ? 'tutorial' : 'engine',
       color: chess.turn(),
@@ -1764,6 +1770,7 @@ export class GameView {
       tutorId: config.tutorId ?? settings.preferredTutor,
       rivalId: config.rivalId ?? settings.preferredRival ?? 'standard',
       startFen: fen,
+      chess960,
     });
     return true;
   }
@@ -1791,10 +1798,6 @@ export class GameView {
       allowChess960: true,
       onPlay: (value, meta = {}) => {
         const chess = new Chess(value);
-        if (meta.chess960) {
-          this.app.startChess960(value, { color: chess.turn() });
-          return;
-        }
         this.app.startGame({
           mode: config.mode === 'tutorial' ? 'tutorial' : 'engine',
           color: chess.turn(),
@@ -1803,6 +1806,7 @@ export class GameView {
           tutorId: config.tutorId ?? settings.preferredTutor,
           rivalId: config.rivalId ?? settings.preferredRival ?? 'standard',
           startFen: value,
+          chess960: Boolean(meta.chess960),
         });
       },
       onAnalyze: (value, meta = {}) => {
@@ -1942,16 +1946,16 @@ export class GameView {
     this.game.moveLog.forEach((move, index) => {
       const existing = this.game.getCoachEntry(index);
       const quality = existing?.quality ?? null;
-      const opening = detectOpening(history.slice(0, index + 1));
+      const opening = this.game.chess960 ? null : detectOpening(history.slice(0, index + 1));
       const text = describeMove({
         move,
         fenBefore: move.before,
         fenAfter: move.after,
         ply: index,
         quality,
-        beforeAnalysis: this.app.getAnalystCached(move.before),
+        beforeAnalysis: this.app.getAnalystCached(move.before, Boolean(this.game?.chess960)),
         opening,
-        previousOpening: index > 0 ? detectOpening(history.slice(0, index)) : null,
+        previousOpening: this.game.chess960 || index === 0 ? null : detectOpening(history.slice(0, index)),
         commentaryLevel: getSettings().commentaryLevel,
         playerColor: this.game.playerColor,
         tutorId: this.game.tutorProfile,

@@ -7,6 +7,7 @@
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
+import { VariantChess } from './variantChess.js';
 import { getLevel, getTimeControl } from './levels.js';
 import { PIECE_VALUES, oppositeColor, uid } from './util.js';
 import { t } from './i18n/index.js';
@@ -26,6 +27,11 @@ export function isStandardStartFen(fen) {
   }
 }
 
+/** Detecta un PGN Chess960 por su etiqueta Variant. */
+export function isChess960Pgn(pgn) {
+  return /^\s*\[Variant\s+"(?:Chess960|960)"\]/mi.test(String(pgn ?? ''));
+}
+
 /**
  * Partida de ajedrez independiente del DOM. La usan GameView, AnalysisView, App y
  * la biblioteca. Requiere chess.js y que los relojes se gestionen desde la vista.
@@ -41,9 +47,22 @@ export class Game {
     this.tutorProfile = getTutor(options.tutorProfile ?? DEFAULT_TUTOR).id;
     this.rivalId = options.rivalId ?? 'standard';
     this.timeControl = normalizeTimeControl(options.timeControl);
-    this.chess = new Chess();
-    if (options.startFen) {
-      try { this.chess.load(String(options.startFen)); } catch { this.chess = new Chess(); }
+    this.chess960 = Boolean(options.chess960 || options.variant === '960');
+    if (this.chess960) {
+      try {
+        this.chess = new VariantChess(options.startFen ? String(options.startFen) : undefined);
+        this.startFen = this.chess.startFen;
+      } catch {
+        this.chess960 = false;
+        this.chess = new Chess();
+        this.startFen = this.chess.fen();
+      }
+    } else {
+      this.chess = new Chess();
+      if (options.startFen) {
+        try { this.chess.load(String(options.startFen)); } catch { this.chess = new Chess(); }
+      }
+      this.startFen = this.chess.fen();
     }
     this.title = options.title ?? '';
     this.coachEntries = options.coachEntries ? cloneEntries(options.coachEntries) : [];
@@ -84,6 +103,7 @@ export class Game {
       Black: blackName,
       Result: '*',
       TimeControl: this.timeControl.initial == null ? '-' : `${this.timeControl.initial}+${this.timeControl.increment}`,
+      ...(this.chess960 ? { Variant: 'Chess960', SetUp: '1', FEN: this.startFen } : {}),
       ...extraHeaders,
     };
     for (const [key, value] of Object.entries(headers)) {
@@ -98,9 +118,21 @@ export class Game {
   }
 
   loadPgn(pgn, options = {}) {
-    const chess = new Chess();
-    chess.loadPgn(pgn);
-    this.chess = chess;
+    const chess960 = options.chess960 !== undefined
+      ? Boolean(options.chess960)
+      : (this.chess960 || isChess960Pgn(pgn));
+    this.chess960 = chess960;
+    if (chess960) {
+      const chess = new VariantChess();
+      chess.loadPgn(pgn);
+      this.chess = chess;
+      this.startFen = chess.startFen;
+    } else {
+      const chess = new Chess();
+      chess.loadPgn(pgn);
+      this.chess = chess;
+      this.startFen = chess.getHeaders().FEN || new Chess().fen();
+    }
     this.loading = false;
     this.started = this.chess.history().length > 0;
     this.moveLog = this.chess.history({ verbose: true }).map((move) => ({
@@ -356,7 +388,7 @@ export class Game {
 
   toRecord(options = {}) {
     const headers = this.getHeaders();
-    const detected = detectOpening(this.chess.history());
+    const detected = this.chess960 ? null : detectOpening(this.chess.history());
     const title = String(this.title ?? '').trim();
     return {
       schema: 1,
@@ -366,6 +398,8 @@ export class Game {
       createdAt: this.createdAt,
       updatedAt: Date.now(),
       pgn: this.toPgn(),
+      chess960: Boolean(this.chess960),
+      startFen: this.startFen,
       mode: this.mode,
       levelId: this.levelId,
       playerColor: this.playerColor,

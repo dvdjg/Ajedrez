@@ -126,3 +126,9 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 
 - [x] Incorporar la opción «Chess960 (posición aleatoria)» y el botón «Otra Chess960» en el editor de posición (ventana de Inicio y Partida, e inline de Partida), conservando reglas y enroque Chess960 al iniciar la partida.
 - [x] Retirar la tarjeta general de Chess960 del menú principal y mantener Chess960 disponible únicamente desde Configurar posición y la casilla propia de la sala online.
+
+## Fase 17 · Chess960 en la partida normal
+
+- [x] Jugar Chess960 dentro de `GameView` con `VariantChess`/chessops, relojes, evaluación Stockfish con `UCI_Chess960`, tutor, narración, pistas, deshacer, guardado, PGN y estudio de emisión.
+- [x] Retirar `Chess960View` y `#screen-chess960`; mantener el acceso desde «Configurar posición» y la casilla propia de la sala online.
+- [x] Avisar en Jugadas reales y en el análisis cuando la función no cubre posiciones Chess960.

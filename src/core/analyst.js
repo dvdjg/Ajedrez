@@ -7,6 +7,7 @@
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
+import { VariantChess } from './variantChess.js';
 import { scoreToWhiteCp } from './util.js';
 
 const PROFILES = {
@@ -53,8 +54,8 @@ export class Analyst {
     }
   }
 
-  getCached(fen, depth = 0, multipv = 3) {
-    const entry = this.cache.get(cacheKey(fen, multipv));
+  getCached(fen, depth = 0, multipv = 3, chess960 = false) {
+    const entry = this.cache.get(cacheKey(fen, multipv, chess960));
     if (entry && entry.depth >= depth) return entry;
     return null;
   }
@@ -64,11 +65,11 @@ export class Analyst {
    * una promesa. Las actualizaciones parciales se limitan a ~180 ms en #pump.
    */
   analyze(fen, options = {}) {
-    const terminal = terminalAnalysis(fen);
+    const chess960 = Boolean(options.chess960);
+    const terminal = terminalAnalysis(fen, chess960);
     if (terminal) {
-      const key = cacheKey(fen, 3);
-      this.cache.set(key, terminal);
-      this.cache.set(cacheKey(fen, 1), terminal);
+      this.cache.set(cacheKey(fen, 3, chess960), terminal);
+      this.cache.set(cacheKey(fen, 1, chess960), terminal);
       return Promise.resolve(terminal);
     }
     const profile = PROFILES[options.profile] ?? PROFILES.normal;
@@ -76,15 +77,15 @@ export class Analyst {
     const multipv = options.multipv ?? profile.multipv;
     const movetime = options.movetime ?? profile.movetime;
     const priority = options.priority ?? 5;
-    const cached = this.getCached(fen, depth, multipv);
+    const cached = this.getCached(fen, depth, multipv, chess960);
     if (cached) return Promise.resolve(cached);
-    const runningSame = this.current && this.current.fen === fen && this.current.multipv === multipv && this.current.depth >= depth;
+    const runningSame = this.current && this.current.fen === fen && this.current.multipv === multipv && this.current.chess960 === chess960 && this.current.depth >= depth;
     if (runningSame) {
       if (options.onUpdate) this.current.onUpdate = options.onUpdate;
       return this.current.promise;
     }
     const queued = this.queue.find(
-      (job) => job.fen === fen && job.multipv === multipv && job.depth >= depth,
+      (job) => job.fen === fen && job.multipv === multipv && job.chess960 === chess960 && job.depth >= depth,
     );
     if (queued) {
       queued.priority = Math.max(queued.priority, priority);
@@ -98,6 +99,7 @@ export class Analyst {
       depth,
       multipv,
       movetime,
+      chess960,
       priority,
       onUpdate: options.onUpdate ?? null,
       promise: null,
@@ -125,6 +127,7 @@ export class Analyst {
         depth: job.depth,
         movetime: job.movetime,
         multipv: job.multipv,
+        chess960: job.chess960,
         timeout: Math.max(30000, job.depth * 5000),
         onInfo: (info) => {
           if (!job.onUpdate) return;
@@ -135,8 +138,8 @@ export class Analyst {
         },
       });
       const analysis = buildAnalysis(job.fen, result.lines, job, result);
-      this.cache.set(cacheKey(job.fen, job.multipv), analysis);
-      this.cache.set(cacheKey(job.fen, 1), analysis);
+      this.cache.set(cacheKey(job.fen, job.multipv, job.chess960), analysis);
+      this.cache.set(cacheKey(job.fen, 1, job.chess960), analysis);
       job.resolve(analysis);
     } catch (error) {
       job.reject(error);
@@ -161,17 +164,21 @@ export class Analyst {
   }
 }
 
-function cacheKey(fen, multipv) {
-  return `${fen}|${multipv}`;
+function cacheKey(fen, multipv, chess960 = false) {
+  return `${fen}|${multipv}|${chess960 ? '960' : 'std'}`;
+}
+
+function turnOf(fen, chess960 = false) {
+  return chess960 ? new VariantChess(fen).turn() : new Chess(fen).turn();
 }
 
 function buildAnalysis(fen, rawLines, job, result = null) {
-  const chess = new Chess(fen);
-  const turn = chess.turn();
+  const chess960 = Boolean(job?.chess960);
+  const turn = turnOf(fen, chess960);
   const lines = rawLines
     .filter(Boolean)
     .map((info) => {
-      const pvSan = uciPvToSan(fen, info.pv ?? [], 8);
+      const pvSan = uciPvToSan(fen, info.pv ?? [], 8, chess960);
       return {
         ...info,
         pvSan,
@@ -192,9 +199,14 @@ function buildAnalysis(fen, rawLines, job, result = null) {
   let bestSan = top?.pvSan?.[0] ?? null;
   if (bestMove && !bestSan) {
     try {
-      const probe = new Chess(fen);
-      const move = probe.move(bestMove);
-      bestSan = move.san;
+      if (chess960) {
+        const move = new VariantChess(fen).move(bestMove);
+        bestSan = move?.san ?? null;
+      } else {
+        const probe = new Chess(fen);
+        const move = probe.move(bestMove);
+        bestSan = move.san;
+      }
     } catch {
       bestSan = null;
     }
@@ -216,8 +228,8 @@ function buildAnalysis(fen, rawLines, job, result = null) {
   };
 }
 
-export function uciPvToSan(fen, pv, maxPlies = 8) {
-  const chess = new Chess(fen);
+export function uciPvToSan(fen, pv, maxPlies = 8, chess960 = false) {
+  const chess = chess960 ? new VariantChess(fen) : new Chess(fen);
   const result = [];
   for (const uci of pv.slice(0, maxPlies)) {
     if (!uci || uci.length < 4) break;
@@ -247,14 +259,17 @@ export function analysisToEvalInfo(analysis) {
 export const ANALYSIS_PROFILES = PROFILES;
 
 
-export function terminalAnalysis(fen) {
+export function terminalAnalysis(fen, chess960 = false) {
   let chess;
   try {
-    chess = new Chess(fen);
+    chess = chess960 ? new VariantChess(fen) : new Chess(fen);
   } catch {
     return null;
   }
-  if (!chess.isGameOver()) return null;
+  const gameOver = chess960
+    ? (chess.isCheckmate() || chess.isStalemate() || chess.isInsufficientMaterial() || chess.isDrawByFiftyMoves())
+    : chess.isGameOver();
+  if (!gameOver) return null;
   const turn = chess.turn();
   const checkmate = chess.isCheckmate();
   const mateForWhite = checkmate ? (turn === 'w' ? -1 : 1) : null;

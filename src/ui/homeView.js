@@ -376,14 +376,11 @@ export class HomeView {
       allowChess960: true,
       onPlay: (fen, meta = {}) => {
         const chess = new Chess(fen);
-        if (meta.chess960) {
-          this.app.startChess960(fen, { color: chess.turn() });
-          return;
-        }
         this.app.startGame({
           mode: 'engine',
           color: chess.turn(),
           startFen: fen,
+          chess960: Boolean(meta.chess960),
           levelId: this.currentLevel.id,
           timeControlId: this.timeControlId,
           tutorId: this.tutorId,

@@ -1,5 +1,5 @@
 {
-  "version": "b70bc09bb037",
+  "version": "8ffabe07e798",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -182,7 +182,6 @@
     "src/ui/board.js",
     "src/ui/boardEditorView.js",
     "src/ui/catalogView.js",
-    "src/ui/chess960View.js",
     "src/ui/components.js",
     "src/ui/diamondBadge.js",
     "src/ui/errorReportView.js",

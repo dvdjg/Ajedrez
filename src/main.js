@@ -14,7 +14,7 @@ import {
   setLanguage,
   t,
 } from './core/i18n/index.js';
-import { Game } from './core/game.js';
+import { Game, isChess960Pgn } from './core/game.js';
 import { EngineClient } from './core/engine.js';
 import { Analyst } from './core/analyst.js';
 import {
@@ -39,7 +39,6 @@ import {
 import { downloadText, escapeHtml, isEditableTarget } from './core/util.js';
 import { isNewerVersion, resolveUpdateUrl } from './core/updateCheck.js';
 import { STANDARD_START_FEN } from './core/startPositions.js';
-import { parseFen as parseChess960Fen } from './core/chess960.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from './core/positionSupport.js';
 import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
@@ -53,7 +52,6 @@ import { LibraryView } from './ui/libraryView.js';
 import { SettingsView } from './ui/settingsView.js';
 import { OnlineView } from './ui/onlineView.js';
 import { HistoryView } from './ui/historyView.js';
-import { Chess960View } from './ui/chess960View.js';
 import { CatalogView } from './ui/catalogView.js';
 import { ProfileView } from './ui/profileView.js';
 import { TournamentsView } from './ui/tournamentsView.js';
@@ -246,7 +244,6 @@ class App {
     this.views.settings = new SettingsView(this);
     this.views.online = new OnlineView(this);
     this.views.history = new HistoryView(this);
-    this.views.chess960 = new Chess960View(this);
     this.views.catalog = new CatalogView(this);
     this.views.profile = new ProfileView(this);
     this.views.tournaments = new TournamentsView(this);
@@ -393,7 +390,6 @@ class App {
     this.views.game?.refreshAppearance();
     this.views.analysis?.refreshAppearance();
     this.views.online?.refreshAppearance?.();
-    this.views.chess960?.refreshAppearance?.();
     this.views.catalog?.refreshAppearance?.();
     this.views.stream?.refreshAppearance?.();
     const view = this.views[this.currentScreen];
@@ -404,7 +400,7 @@ class App {
     applyStaticTranslations(document);
     this.populateFontSelects();
     this.applyHeaderState();
-    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'chess960', 'catalog', 'profile', 'tournaments', 'stream']) {
+    for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'catalog', 'profile', 'tournaments', 'stream']) {
       if (name === 'stream') this.views.stream?.refreshLanguage?.();
       else this.views[name]?.refreshLanguage?.();
     }
@@ -464,7 +460,6 @@ class App {
       if (name === 'analysis') this.views.analysis.refresh();
       if (name === 'online') this.views.online.refresh();
       if (name === 'history') this.views.history.refresh();
-      if (name === 'chess960') this.views.chess960.refresh();
       if (name === 'catalog') this.views.catalog.refresh();
       if (name === 'profile') this.views.profile.refresh();
       if (name === 'tournaments') this.views.tournaments.refresh();
@@ -493,9 +488,6 @@ class App {
     if (this.currentScreen === 'analysis' && name !== 'analysis') {
       this.views.analysis.deactivate();
     }
-    if (this.currentScreen === 'chess960' && name !== 'chess960') {
-      this.views.chess960.deactivate();
-    }
     if (this.currentScreen === 'stream' && name !== 'stream') {
       this.views.stream.deactivate();
     }
@@ -516,7 +508,7 @@ class App {
 
   updateBackButtons() {
     const canGoBack = this.navStack.length > 0;
-    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'history-back', 'c960-back', 'catalog-back', 'profile-back', 'tournaments-back', 'stream-back']) {
+    for (const id of ['game-back', 'analysis-back', 'online-back', 'library-back', 'settings-back', 'history-back', 'catalog-back', 'profile-back', 'tournaments-back', 'stream-back']) {
       const button = document.getElementById(id);
       if (button) button.hidden = !canGoBack;
     }
@@ -550,19 +542,6 @@ class App {
     }
     this.navigate('game');
     await this.views.game.startNew(options);
-  }
-
-  /** Inicia Chess960 con una FEN concreta, normalmente generada desde Configurar posición. */
-  async startChess960(fen, options = {}) {
-    const startFen = String(fen ?? '').trim();
-    try {
-      parseChess960Fen(startFen).unwrap();
-    } catch {
-      showToast(t('boardEditor.errorInvalid'), 'error', 4200);
-      return false;
-    }
-    await this.navigate('chess960');
-    return this.views.chess960.startFromFen(startFen, options);
   }
 
   async continueSession() {
@@ -604,6 +583,10 @@ class App {
 
   openAnalysisGame(game, title = '', options = {}) {
     if (!game) return;
+    if (game.chess960) {
+      showToast(t('analysis.chess960Unavailable'), 'info', 5000);
+      return;
+    }
     this.views.analysis.loadPgn(game.toPgn(), { title: title || game.title, tutorProfile: game.tutorProfile });
     this.navigate('analysis');
     if (options.autoAnalyze) {
@@ -615,11 +598,19 @@ class App {
 
   openAnalysisRecord(record) {
     if (!record) return;
+    if (record.chess960 || isChess960Pgn(record.pgn)) {
+      showToast(t('analysis.chess960Unavailable'), 'info', 5000);
+      return;
+    }
     this.views.analysis.loadRecord(record);
     this.navigate('analysis');
   }
 
   openAnalysisPgn(pgn, title = '') {
+    if (isChess960Pgn(pgn)) {
+      showToast(t('analysis.chess960Unavailable'), 'info', 5000);
+      return;
+    }
     this.views.analysis.loadPgn(pgn, { title });
     this.navigate('analysis');
   }
@@ -862,8 +853,8 @@ class App {
     return this.speech.getPiperVoices();
   }
 
-  getAnalystCached(fen) {
-    return this.analyst?.getCached(fen, 0, 3) ?? null;
+  getAnalystCached(fen, chess960 = false) {
+    return this.analyst?.getCached(fen, 0, 3, chess960) ?? null;
   }
 
   showLanguageOptions() {
