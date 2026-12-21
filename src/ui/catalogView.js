@@ -24,7 +24,7 @@ import { buildVariationTree, isVariationItem, registerVariationLines } from '../
 import { loadOpeningDatabase, searchCatalog } from '../core/catalogSearch.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
-import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
+import { animateBoardStep, clearBoardNarrationCues, previewBoardLine, showBoardNarrationCues } from './narrationMarks.js';
 import { branchProbabilities } from '../core/lessonTraversal.js';
 import { moveLabel } from '../core/lessons.js';
 
@@ -534,19 +534,7 @@ export class CatalogView {
         ? this.spokenStep(step, this.currentTutorText)
         : `${this.currentSpokenText} ${humanizeTutorText(notice, getLanguage())}`.trim();
     }
-    if (this.playing && this.tree?.length > 1) {
-      const narrationOptions = this.branchNarrationOptions(this.tree);
-      const optionsIntro = narrationOptions.length >= 2
-        ? t('lessons.tourOptionsIntro', {
-          count: narrationOptions.length,
-          options: narrationOptions.map((entry) => formatBranchNarration(entry)).join(' '),
-        })
-        : '';
-      this.currentSpeechAlternatives = optionsIntro ? narrationOptions : [];
-      if (optionsIntro) this.currentSpokenText = `${this.currentSpokenText} ${optionsIntro}`.trim();
-    } else {
-      this.currentSpeechAlternatives = [];
-    }
+    this.currentSpeechAlternatives = [];
     if (this.playing && this.hasBranching && this.tree?.length === 0 && step) {
       this.currentSpokenText = `${this.currentSpokenText} ${t('lessons.tourBranchEnd')}`.trim();
     }
@@ -843,14 +831,125 @@ export class CatalogView {
     clearBoardNarrationCues(this.board);
   }
 
-  showNarrationMarks(cueText, alternatives = this.currentSpeechAlternatives) {
-    const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] ?? null : null;
+  showNarrationMarks(cueText, alternatives = this.currentSpeechAlternatives, stepOverride = undefined) {
+    const step = stepOverride === undefined
+      ? (this.stepIndex > 0 ? this.steps[this.stepIndex - 1] ?? null : null)
+      : stepOverride;
     showBoardNarrationCues(this.board, {
       text: cueText,
       move: step?.move ?? null,
       fenAfter: step?.after ?? null,
       alternatives,
     });
+  }
+
+  restoreBoardAtCurrentStep() {
+    const item = this.currentItem;
+    if (!item) return;
+    const chess = this.chessAtStep(item);
+    const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] ?? null : null;
+    this.board.setPosition(chess.fen(), {
+      animate: false,
+      lastMove: step ? { from: step.from, to: step.to } : null,
+      check: chess.inCheck() ? findKingSquare(chess, chess.turn()) : null,
+    });
+    this.board.setArrows(step ? [{
+      from: step.from,
+      to: step.to,
+      color: 'rgba(93, 169, 255, .95)',
+      width: 0.15,
+    }] : []);
+  }
+
+  async narratePlain(text, token) {
+    if (!text) return;
+    this.currentSpokenText = text;
+    this.currentSpeechAlternatives = [];
+    await this.narrateAndWait(token, { step: null });
+  }
+
+  async narrateStepWithMove(step, text, token) {
+    if (!step?.move?.from || !step.before || !step.after) {
+      this.currentSpokenText = text;
+      this.currentSpeechAlternatives = [];
+      await this.narrateAndWait(token, { step: null });
+      return;
+    }
+    const active = () => this.playing && token === this.playToken;
+    this.currentSpokenText = text;
+    this.currentSpeechAlternatives = [];
+    const speechPromise = getSettings().speechEnabled
+      ? Promise.resolve(this.app.speak(text, { silent: true })).catch(() => false)
+      : null;
+    try {
+      const landed = await animateBoardStep(this.board, {
+        beforeFen: step.before,
+        afterFen: step.after,
+        move: step.move,
+        wait: (ms) => this.wait(ms),
+        isActive: active,
+      });
+      if (!landed || !active()) {
+        this.restoreBoardAtCurrentStep();
+        return;
+      }
+      showBoardNarrationCues(this.board, {
+        text,
+        move: step.move,
+        fenAfter: step.after,
+        alternatives: [],
+      });
+      this.board.setNarrationArrows([{ from: step.move.from, to: step.move.to }]);
+      if (speechPromise) {
+        let ok = false;
+        try {
+          ok = await speechPromise;
+        } catch {
+          ok = false;
+        }
+        if (!active()) return;
+        await this.wait(ok === false ? AUTOPLAY_MS : 450);
+      } else {
+        await this.wait(Math.max(0, AUTOPLAY_MS - 160));
+      }
+    } finally {
+      this.clearNarrationMarks();
+    }
+  }
+
+  async narrateAlternatives(entries, token) {
+    if (!entries?.length) return;
+    const active = () => this.playing && token === this.playToken;
+    if (entries.length >= 2) {
+      await this.narratePlain(t('lessons.tourAlternativesIntro', { count: entries.length }), token);
+      if (!active()) return;
+    }
+    for (const entry of entries) {
+      if (!active()) return;
+      const baseFen = (this.currentPosition ?? this.chessAtStep(this.currentItem))?.fen() ?? null;
+      if (!baseFen) return;
+      const text = formatBranchNarration(entry);
+      this.currentSpokenText = text;
+      this.currentSpeechAlternatives = [];
+      const speechPromise = getSettings().speechEnabled
+        ? Promise.resolve(this.app.speak(text, { silent: true })).catch(() => false)
+        : null;
+      try {
+        const previewPromise = previewBoardLine(this.board, {
+          startFen: baseFen,
+          sans: [entry.branch.san, ...(entry.continuation ?? [])],
+          initialMove: entry.move,
+          wait: (ms) => this.wait(ms),
+          isActive: active,
+        });
+        await Promise.all([previewPromise, speechPromise ?? Promise.resolve(false)]);
+        if (!active()) return;
+        if (!speechPromise) await this.wait(350);
+      } finally {
+        this.clearNarrationMarks();
+        this.restoreBoardAtCurrentStep();
+      }
+    }
   }
 
   speakNarration(text, { cueText = text, alternatives = this.currentSpeechAlternatives } = {}) {
@@ -1124,9 +1223,30 @@ export class CatalogView {
   }
 
   async runPlayback(token) {
-    while (this.playing && token === this.playToken) {
-      await this.narrateAndWait(token);
-      if (!this.playing || token !== this.playToken) return;
+    const active = () => this.playing && token === this.playToken;
+    if (!this.path.length) {
+      await this.narratePlain(this.currentSpokenText || this.currentTutorText, token);
+      if (!active()) return;
+      if (this.tree?.length > 1) {
+        const options = this.branchNarrationOptions(this.tree);
+        if (options.length >= 2) {
+          await this.narrateAlternatives(options, token);
+          if (!active()) return;
+        }
+      }
+    } else if (this.stepIndex < this.steps.length) {
+      const currentStep = this.steps[this.stepIndex - 1];
+      await this.narrateStepWithMove(currentStep, this.currentSpokenText, token);
+      if (!active()) return;
+      if (this.tree?.length > 1) {
+        const options = this.branchNarrationOptions(this.tree);
+        if (options.length >= 2) {
+          await this.narrateAlternatives(options, token);
+          if (!active()) return;
+        }
+      }
+    }
+    while (active()) {
       if (this.stepIndex >= this.steps.length) {
         this.pause();
         return;
@@ -1143,18 +1263,23 @@ export class CatalogView {
       this.branchMenuOpen = false;
       this.maybeRecordCompletion();
       this.renderDetail();
-      if (this.stepIndex >= this.steps.length) {
-        await this.narrateAndWait(token);
-        if (this.playing && token === this.playToken) this.pause();
-        return;
+      const step = this.steps[this.stepIndex - 1];
+      await this.narrateStepWithMove(step, this.currentSpokenText, token);
+      if (!active()) return;
+      if (this.tree?.length > 1 && this.stepIndex < this.steps.length) {
+        const options = this.branchNarrationOptions(this.tree);
+        if (options.length >= 2) {
+          await this.narrateAlternatives(options, token);
+          if (!active()) return;
+        }
       }
     }
   }
 
-  async narrateAndWait(token) {
+  async narrateAndWait(token, options = {}) {
     const text = this.currentSpokenText || this.currentTutorText;
     if (!text) return;
-    this.showNarrationMarks(text, this.currentSpeechAlternatives ?? []);
+    this.showNarrationMarks(text, this.currentSpeechAlternatives ?? [], options.step);
     try {
       if (getSettings().speechEnabled) {
         let ok = false;

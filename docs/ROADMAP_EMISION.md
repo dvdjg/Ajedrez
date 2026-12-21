@@ -201,3 +201,9 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 
 - [x] Eliminar el falso aviso de transposición al entrar en la Apertura Española con Bb5 u otras aperturas normales; la nota ampliada solo se emite con una transposición verificada por posición.
 - [x] Sustituir en la voz las cifras de porcentaje por fórmulas naturales: «Lo más jugado en esta posición es…», «También se suele jugar…» y «Otra variante habitual pero menos frecuente es…», manteniendo los porcentajes solo en la interfaz.
+
+## Fase 29 · Movimiento de piezas sincronizado con la narración
+
+- [x] Animar cada jugada en el tablero mientras el narrador la menciona, en lugar de mostrar solo la posición ya alcanzada.
+- [x] Previsualizar cada alternativa relevante moviendo sus piezas y continuación paso a paso con su flecha violeta, restaurando la posición base al terminar.
+- [x] Mantener las marcas naranjas de amenazas y el bombazo de sacrificios mayores sincronizados con la locución.

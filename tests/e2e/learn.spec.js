@@ -341,14 +341,14 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
     transitions: window.__spoken.filter((text) => text.includes('Hasta aquí llega esta variante.')).length,
   }));
   expect(depth.spoken[0]).toContain('En profundidad');
-  expect(depth.spoken[0]).toContain('alternativas');
-  expect(depth.spoken[0]).toContain('hay 3 alternativas');
-  expect(depth.spoken[0]).toContain('Lo más jugado en esta posición es Peón a e4, que seguiría con');
-  expect(depth.spoken.slice(0, 2).some((text) => text.includes('Peón a e4.'))).toBe(true);
-  expect(depth.spoken[0]).not.toContain('aproximadamente un');
-  expect(depth.spoken[0]).toContain("transpone a Queen's Pawn Game: Symmetrical Variation");
+  expect(depth.spoken.some((text) => text.includes('hay 3 alternativas'))).toBe(true);
+  expect(depth.spoken.some((text) => text.includes('Lo más jugado en esta posición es Peón a e4, que seguiría con'))).toBe(true);
+  expect(depth.spoken.some((text) => text.includes('Peón a e4.'))).toBe(true);
+  expect(depth.spoken.every((text) => !text.includes('aproximadamente un'))).toBe(true);
+  expect(depth.spoken.some((text) => text.includes("transpone a Queen's Pawn Game: Symmetrical Variation"))).toBe(true);
   expect(depth.transitions).toBe(25);
-  expect(depth.spoken.some((text) => text.includes('Volvemos a la posición inicial') && text.includes('Ahora probamos'))).toBe(true);
+  expect(depth.spoken.some((text) => text.includes('Volvemos a la posición inicial') && text.includes('alternativas'))).toBe(true);
+  expect(depth.spoken.some((text) => text.includes('Ahora probamos'))).toBe(true);
   expect(depth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');
 
   // En anchura: primero las líneas más cortas y todas las alternativas de cada nivel.
@@ -365,9 +365,9 @@ test('Lecciones: recorrido guiado por todas las variantes en profundidad y anchu
     transitions: window.__spoken.filter((text) => text.includes('Hasta aquí llega esta variante.')).length,
   }));
   expect(breadth.spoken[0]).toContain('En anchura');
-  expect(breadth.spoken[0]).toContain('alternativas');
-  expect(breadth.spoken[0]).toContain('Lo más jugado en esta posición es Peón a e4, que seguiría con');
-  expect(breadth.spoken[0]).not.toContain('aproximadamente un');
+  expect(breadth.spoken.some((text) => text.includes('hay 3 alternativas'))).toBe(true);
+  expect(breadth.spoken.some((text) => text.includes('Lo más jugado en esta posición es Peón a e4, que seguiría con'))).toBe(true);
+  expect(breadth.spoken.every((text) => !text.includes('aproximadamente un'))).toBe(true);
   expect(breadth.spoken[0]).not.toBe(depth.spoken[0]);
   expect(breadth.transitions).toBe(25);
   expect(breadth.spoken.at(-1)).toContain('Recorrido completo: 26 variantes exploradas.');
@@ -499,4 +499,60 @@ test('Aprender: alternativas en color, casillas amenazadas y bombazo se muestran
   expect(bomb.square).toBe('f7');
   expect(bomb.particles).toBeGreaterThan(10);
   await expect(page.locator('#lessons-board .cb-bombazo[data-square="f7"]')).toHaveCount(1);
+});
+
+test('Aprender: las piezas se mueven y las flechas/amenazas acompañan a la narración', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.__speechResolvers = [];
+    window.ajedrezApp.speak = () => new Promise((resolve) => { window.__speechResolvers.push(resolve); });
+    if (window.ajedrezApp.speech) window.ajedrezApp.speech.cancel = () => {};
+  });
+  await page.locator('#card-catalog').click();
+  await page.locator('[data-catalog-category="clasicas"]').click();
+
+  // Paso narrado: la pieza viaja de e2 a e4 mientras habla, con flecha y casilla amenazada.
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.catalog;
+    view.selectItem('espanola');
+    view.playing = true;
+    view.playToken += 1;
+    window.__token = view.playToken;
+    view.narrateStepWithMove(view.steps[0], 'Peón a e4. Amenaza el peón en e5.', window.__token);
+  });
+  await expect.poll(() => page.evaluate(() => ({
+    e2: document.querySelector('#catalog-board .cb-square[data-square="e2"]').classList.contains('has-piece'),
+    e4: document.querySelector('#catalog-board .cb-square[data-square="e4"]').classList.contains('has-piece'),
+  })), { timeout: 3000 }).toEqual({ e2: false, e4: true });
+  await expect(page.locator('#catalog-board .cb-narration-arrows line[data-from="e2"][data-to="e4"]')).toHaveCount(1);
+  await expect(page.locator('#catalog-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
+  await page.evaluate(() => { window.ajedrezApp.views.catalog.playing = false; window.__speechResolvers.shift()?.(true); });
+  await expect(page.locator('#catalog-board .cb-threat-mark')).toHaveCount(0);
+
+  // Alternativas: cada rama mueve piezas y actualiza la flecha mientras el narrador la describe.
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.catalog;
+    view.playing = true;
+    view.playToken += 1;
+    window.__altToken = view.playToken;
+    const entry = view.branchNarrationOptions(view.tree)[0];
+    view.narrateAlternatives([entry], window.__altToken);
+  });
+  await expect(page.locator('#catalog-board .cb-narration-arrows line')).toHaveAttribute('data-from', 'e2');
+  await expect(page.locator('#catalog-board .cb-narration-arrows line')).toHaveAttribute('data-to', 'e4');
+  await expect.poll(() => page.evaluate(() => ({
+    e2: document.querySelector('#catalog-board .cb-square[data-square="e2"]').classList.contains('has-piece'),
+    e4: document.querySelector('#catalog-board .cb-square[data-square="e4"]').classList.contains('has-piece'),
+  })), { timeout: 3000 }).toEqual({ e2: false, e4: true });
+  await expect.poll(() => page.evaluate(() => {
+    const line = document.querySelector('#catalog-board .cb-narration-arrows line');
+    return line?.dataset.from ?? '';
+  }), { timeout: 4000 }).not.toBe('e2');
+  await page.evaluate(() => { window.__speechResolvers.shift()?.(true); });
+  await expect.poll(() => page.evaluate(() => {
+    const square = document.querySelector('#catalog-board .cb-square[data-square="e2"]');
+    return Boolean(square?.classList.contains('has-piece')) && !document.querySelector('#catalog-board .cb-narration-arrows line[data-from]');
+  }), { timeout: 5000 }).toBe(true);
 });
