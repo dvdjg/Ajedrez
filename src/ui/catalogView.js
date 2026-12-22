@@ -802,7 +802,10 @@ export class CatalogView {
         if (sans.length) {
           const line = document.createElement('small');
           line.className = 'catalog-search-line';
-          line.textContent = `${sans.slice(0, 12).map((san, index) => figurineSan(san, index % 2 === 0 ? 'w' : 'b')).join(' ')}${sans.length > 12 ? ' …' : ''}`;
+          const glyphs = document.createElement('span');
+          glyphs.className = 'figurine-glyphs';
+          glyphs.textContent = `${sans.slice(0, 12).map((san, index) => figurineSan(san, index % 2 === 0 ? 'w' : 'b')).join(' ')}${sans.length > 12 ? ' …' : ''}`;
+          line.append(glyphs);
           button.append(line);
         }
         list.append(button);
@@ -1180,7 +1183,10 @@ export class CatalogView {
         button.className = `catalog-move-btn${active ? ' is-active' : ''}`;
         button.dataset.catalogStep = String(stepIndex + 1);
         button.dataset.catalogSan = step.san;
-        button.textContent = figurineSan(step.san, step.color);
+        const glyphs = document.createElement('span');
+        glyphs.className = 'figurine-glyphs';
+        glyphs.textContent = figurineSan(step.san, step.color);
+        button.append(glyphs);
         const label = `${Math.floor(step.ply / 2) + 1}${step.color === 'w' ? '.' : '...'} ${friendlyMoveName(step.san)} (${step.san})`;
         button.title = label;
         button.setAttribute('aria-label', label);

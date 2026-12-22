@@ -243,6 +243,11 @@ test('Aprender: buscador por nombre en catálogo local y base ampliada de Liches
   await expect(halloween).toBeVisible();
   await expect(halloween).toContainText('Lichess');
   await expect(halloween).toContainText('♙e4');
+  const searchGlyphRatio = await halloween.locator('.catalog-search-line .figurine-glyphs').evaluate((el) => {
+    const line = el.closest('.catalog-search-line');
+    return parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(line).fontSize);
+  });
+  expect(searchGlyphRatio).toBeCloseTo(1.2, 2);
   await halloween.click();
   await expect(page.locator('#catalog-title')).toHaveText('Four Knights Game: Halloween Gambit');
   await expect(page.locator('#catalog-layout')).toBeVisible();
@@ -303,6 +308,11 @@ test('Jugadas históricas de Lichess: panel de jugadas con notación figurina y 
   await expect(firstRow.locator('.catalog-move-btn').nth(1)).toHaveText('♞f6');
   const nf3 = page.locator('#catalog-moves-list .catalog-move-btn[data-catalog-san="Nf3"]').first();
   await expect(nf3).toHaveText('♘f3');
+  const moveGlyphRatio = await nf3.locator('.figurine-glyphs').evaluate((el) => {
+    const button = el.closest('.catalog-move-btn');
+    return parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(button).fontSize);
+  });
+  expect(moveGlyphRatio).toBeCloseTo(1.2, 2);
   await nf3.click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(3);
   await expect(nf3).toHaveClass(/is-active/);

@@ -213,3 +213,7 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Sincronizar el movimiento de las piezas con los límites de palabra de la voz del sistema y con la estimación temporal de Piper o de motores sin límites.
 - [x] Anunciar el color de las piezas en cada jugada y en cada alternativa («Juegan las blancas: …», «Con las negras, …») y alternar el color en las continuaciones.
 - [x] Revisar los textos de la Apertura Española y de las lecciones para eliminar repeticiones: no reanunciar la jugada recién enumerada, no repetir alternativas al volver a una bifurcación y quitar frases mecánicas y amenazas duplicadas.
+
+## Fase 31 · Glifos de ajedrez un 20 % mayores
+
+- [x] Aumentar un 20 % el tamaño de los glifos Unicode de ajedrez en las listas de jugadas, Aprender y el buscador para mejorar su lectura en pantallas pequeñas.

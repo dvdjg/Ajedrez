@@ -103,4 +103,9 @@ test('lista de jugadas: el caballo se muestra con símbolo de pieza', async ({ p
   await square(page, 'g1').click();
   await square(page, 'f3').click();
   await expect(page.locator('#game-move-list .san').first()).toHaveText('♘f3');
+  const glyphRatio = await page.locator('#game-move-list .move-btn').first().evaluate((button) => {
+    const glyph = button.querySelector('.san');
+    return parseFloat(getComputedStyle(glyph).fontSize) / parseFloat(getComputedStyle(button).fontSize);
+  });
+  expect(glyphRatio).toBeCloseTo(1.2, 2);
 });

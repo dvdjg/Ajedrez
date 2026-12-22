@@ -1060,6 +1060,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--font-ui), 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Apple Symbols', sans-serif;
+  font-size: 1.2em;
+  line-height: 1.15;
 }
 
 .move-empty {
@@ -5420,6 +5422,7 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
 .catalog-search-result-subtitle,
 .catalog-search-line { color: var(--muted); font-size: calc(0.66rem + var(--text-boost, 0rem)); line-height: 1.35; overflow-wrap: anywhere; }
 .catalog-search-line { color: var(--ink-soft); font-family: var(--font-ui), 'Segoe UI Symbol', 'Noto Sans Symbols 2', sans-serif; }
+.figurine-glyphs { font-family: var(--font-ui), 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Apple Symbols', sans-serif; font-size: 1.2em; line-height: 1.15; }
 @media (max-width: 900px) {
   .catalog-shell { grid-template-columns: minmax(0, 1fr); }
   .catalog-shell:not(.is-picker-closed) .catalog-picker { order: -1; position: static; max-height: none; overflow: visible; }

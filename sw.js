@@ -6,7 +6,7 @@
  * @see docs/REFERENCIA_CODIGO.md y docs/APK.md
  */
 
-const CACHE_NAME = 'ajedrez-offline-v35';
+const CACHE_NAME = 'ajedrez-offline-v36';
 const PIPER_CACHE = 'ajedrez-piper-voices-v1';
 const ASSET_LIST = 'offline-assets.json';
 
