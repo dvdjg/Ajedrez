@@ -140,7 +140,8 @@ test('Configurar posición simplificado: paleta de piezas arrastrable sobre el t
   await page.mouse.up();
   expect(await page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.squares.get('e2'))).toBeUndefined();
 
-  // Arrastrar una dama blanca desde la paleta al tablero.
+  // Arrastrar una dama blanca desde la paleta al tablero (dejar visible la casilla bajo la cabecera).
+  await page.evaluate(() => window.scrollTo({ top: Math.max(0, window.scrollY - 180), behavior: 'instant' }));
   await dragBetween(
     page,
     page.locator('[data-inline-piece="wQ"]'),
