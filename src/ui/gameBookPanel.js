@@ -27,19 +27,23 @@ const MAX_EVAL_BRANCHES = 4;
  * repertorio y una síntesis del tutor. Mantiene tokens para descartar respuestas de posiciones anteriores.
  */
 export class GameBookPanel {
-  /** @param {{app: object, game?: object|null, gameConfig?: object|null}} view Vista de partida propietaria. */
-  constructor(view) {
+  /** @param {{app: object, game?: object|null, gameConfig?: object|null}} view Vista propietaria del panel. */
+  constructor(view, options = {}) {
     this.view = view;
-    this.content = document.getElementById('game-book-content');
-    this.openingEl = document.getElementById('game-book-opening');
-    this.evaluateButton = document.getElementById('game-book-evaluate');
-    this.engineStatusEl = document.getElementById('game-book-engine-status');
-    this.evalSummaryEl = document.getElementById('game-book-eval-summary');
-    this.engineLinesEl = document.getElementById('game-book-engine-lines');
-    this.gamesEl = document.getElementById('game-book-games');
-    this.saveButton = document.getElementById('game-book-save-line');
-    this.repertoireButton = document.getElementById('game-book-open-repertoire');
-    this.repertoireDue = document.getElementById('game-book-repertoire-due');
+    this.root = options.root ?? document;
+    this.prefix = options.prefix ?? 'game-book-';
+    this.isActive = options.isActive ?? (() => this.view.activeTab === 'book');
+    const el = (name) => this.root.querySelector(`#${this.prefix}${name}`);
+    this.content = el('content');
+    this.openingEl = el('opening');
+    this.evaluateButton = el('evaluate');
+    this.engineStatusEl = el('engine-status');
+    this.evalSummaryEl = el('eval-summary');
+    this.engineLinesEl = el('engine-lines');
+    this.gamesEl = el('games');
+    this.saveButton = el('save-line');
+    this.repertoireButton = el('open-repertoire');
+    this.repertoireDue = el('repertoire-due');
     this.token = 0;
     this.evalToken = 0;
     this.selected = null;
@@ -148,7 +152,7 @@ export class GameBookPanel {
     this.message(t('game.bookLoading'));
     try {
       const data = await fetchOpeningExplorer(fen, { topGames: 3 });
-      if (token !== this.token || evalToken !== this.evalToken || this.view.game !== game || game.fen !== fen || this.view.activeTab !== 'book') return;
+      if (token !== this.token || evalToken !== this.evalToken || this.view.game !== game || game.fen !== fen || !this.isActive()) return;
       this.data = data;
       this.render(data);
     } catch (error) {

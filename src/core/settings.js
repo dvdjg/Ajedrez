@@ -70,7 +70,6 @@ export const DEFAULT_SETTINGS = {
   clockDesign: 'classic',
   showEval: true,
   autoTutor: true,
-  analysisDepth: 'balanced',
   showArrows: true,
   preferredLevel: 'intermedio',
   preferredColor: 'w',
@@ -125,6 +124,7 @@ export function loadSettings() {
     cache.version = 4;
     persist();
   }
+  delete cache.analysisDepth;
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
   if (!FONT_SIZES.some((font) => font.id === cache.fontSize)) cache.fontSize = DEFAULT_SETTINGS.fontSize;
   if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodLight)) cache.woodLight = 'none';

@@ -104,7 +104,6 @@ test('guardar el análisis completo junto a la partida y recuperarlo al abrirla'
     try {
       if (sessionStorage.getItem('__e2e_ready')) return;
       localStorage.clear();
-      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({ analysisDepth: 'quick' }));
       sessionStorage.setItem('__e2e_ready', '1');
     } catch {}
   });
@@ -121,14 +120,15 @@ test('guardar el análisis completo junto a la partida y recuperarlo al abrirla'
 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0`;
   await page.evaluate((pgn) => {
     const app = window.ajedrezApp;
+    app.views.analysis.depthKey = 'quick';
     app.views.analysis.loadPgn(pgn, { title: 'Mini mate' });
     app.navigate('analysis');
   }, pgn);
   await expect(page.locator('#analysis-content')).toBeVisible();
-  await expect(page.locator('#btn-save-analysis')).toBeDisabled();
-  await page.locator('#btn-analyze-all').click();
-  await expect(page.locator('#btn-save-analysis')).toBeEnabled({ timeout: 45000 });
-  await page.locator('#btn-save-analysis').click();
+  await expect(page.locator('#analysis-progress')).toBeVisible();
+  await expect(page.locator('#analysis-save-status')).toContainText(/Biblioteca/);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.analysis.autoAnalysisPhase), { timeout: 45000 }).toBe('done');
+  await expect(page.locator('#analysis-save-status')).toContainText('Guardado en Biblioteca');
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.games.v1') ?? '[]'));
   expect(saved).toHaveLength(1);

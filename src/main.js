@@ -258,6 +258,7 @@ class App {
       element.addEventListener('click', () => {
         const target = element.dataset.nav;
         if (target === 'game') this.navigate('game');
+        else if (target === 'analysis') this.openAnalysisLanding();
         else this.navigate(target);
       });
     });
@@ -584,19 +585,24 @@ class App {
     return true;
   }
 
-  openAnalysisGame(game, title = '', options = {}) {
+  openAnalysisGame(game, title = '') {
     if (!game) return;
     if (game.chess960) {
       showToast(t('analysis.chess960Unavailable'), 'info', 5000);
       return;
     }
-    this.views.analysis.loadPgn(game.toPgn(), { title: title || game.title, tutorProfile: game.tutorProfile });
-    this.navigate('analysis');
-    if (options.autoAnalyze) {
-      window.setTimeout(() => {
-        if (this.currentScreen === 'analysis') this.views.analysis.startFullAnalysis();
-      }, 900);
-    }
+    const pgn = game.toPgn();
+    const normalized = pgn.trim();
+    const record = listGames().find((item) => item.id === game.id)
+      ?? listGames().find((item) => String(item.pgn ?? '').trim() === normalized)
+      ?? null;
+    this.views.analysis.loadPgn(pgn, {
+      title: title || game.title,
+      tutorProfile: game.tutorProfile,
+      playerColor: game.playerColor,
+      record,
+    });
+    this.navigate('analysis', { keepLoaded: true });
   }
 
   openAnalysisRecord(record) {
@@ -606,7 +612,7 @@ class App {
       return;
     }
     this.views.analysis.loadRecord(record);
-    this.navigate('analysis');
+    this.navigate('analysis', { keepLoaded: true });
   }
 
   openAnalysisPgn(pgn, title = '') {
@@ -615,21 +621,22 @@ class App {
       return;
     }
     this.views.analysis.loadPgn(pgn, { title });
-    this.navigate('analysis');
+    this.navigate('analysis', { keepLoaded: true });
+  }
+
+  openAnalysisLanding() {
+    this.views.analysis?.showLanding?.();
+    return this.navigate('analysis', { keepLoaded: true });
   }
 
   openAnalysisCurrent() {
-    if (this.activeGame) {
-      this.openAnalysisGame(this.activeGame, this.activeGame.title);
-      return;
-    }
-    if (this.sessionRecord?.pgn) {
-      this.openAnalysisRecord(this.sessionRecord);
-      return;
-    }
-    const games = listGames();
-    if (games.length) this.openAnalysisRecord(games[0]);
-    else this.navigate('analysis');
+    return this.openAnalysisLanding();
+  }
+
+  withStoredAnalysis(record) {
+    if (!record || record.analysis) return record;
+    const existing = listGames().find((game) => game.id === record.id);
+    return existing?.analysis ? { ...record, analysis: existing.analysis } : record;
   }
 
   saveSessionFor(game) {
@@ -637,7 +644,7 @@ class App {
     window.clearTimeout(this.sessionTimer);
     this.sessionTimer = window.setTimeout(() => {
       if (game !== this.activeGame) return;
-      const record = game.toRecord();
+      const record = this.withStoredAnalysis(game.toRecord());
       saveSession(record);
       this.sessionRecord = record;
       saveGameRecord(record);
@@ -648,7 +655,7 @@ class App {
 
   flushSession() {
     if (this.activeGame) {
-      const record = this.activeGame.toRecord();
+      const record = this.withStoredAnalysis(this.activeGame.toRecord());
       saveSession(record);
       saveGameRecord(record);
       this.sessionRecord = record;
@@ -657,7 +664,7 @@ class App {
 
   autoSaveGame(game) {
     if (!game) return null;
-    const record = game.toRecord({ autoSaved: true });
+    const record = this.withStoredAnalysis(game.toRecord({ autoSaved: true }));
     saveGameRecord(record);
     saveSession(record);
     this.sessionRecord = record;
@@ -669,13 +676,29 @@ class App {
   saveGame(game, title) {
     if (!game) return null;
     if (title) game.title = title;
-    const record = game.toRecord({ autoSaved: false });
+    const record = this.withStoredAnalysis(game.toRecord({ autoSaved: false }));
     const saved = saveGameRecord(record);
     this.sessionRecord = record;
     saveSession(record);
     this.views.library?.refresh?.();
     this.views.home?.refreshContinue?.();
     return saved ? record : null;
+  }
+
+  saveGameAnalysis(game, snapshot) {
+    if (!game || !snapshot) return null;
+    const existing = listGames().find((item) => item.id === game.id);
+    const fresh = game.toRecord({ autoSaved: existing?.autoSaved ?? true });
+    const target = { ...(existing ?? {}), ...fresh, analysis: snapshot, updatedAt: Date.now() };
+    saveGameRecord(target);
+    if (this.activeGame === game || this.sessionRecord?.id === target.id) {
+      this.sessionRecord = target;
+      saveSession(target);
+    }
+    this.views.library?.refresh?.();
+    this.views.home?.refresh?.();
+    this.views.home?.refreshContinue?.();
+    return target;
   }
 
   saveAnalysis({ pgn, title = '', record = null, snapshot = null } = {}) {

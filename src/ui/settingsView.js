@@ -30,7 +30,6 @@ export class SettingsView {
     this.woodDark = document.getElementById('settings-wood-dark');
     this.woodGrain = document.getElementById('settings-wood-grain');
     this.previewContainer = document.getElementById('settings-preview');
-    this.depthSelect = document.getElementById('settings-depth');
     this.speechToggle = document.getElementById('settings-speech');
     this.speechEngine = document.getElementById('settings-speech-engine');
     this.speechVoice = document.getElementById('settings-speech-voice');
@@ -96,9 +95,6 @@ export class SettingsView {
         updateSettings({ [key]: event.target.checked });
       });
     }
-    this.depthSelect.addEventListener('change', () => {
-      updateSettings({ analysisDepth: this.depthSelect.value });
-    });
     this.speechToggle.addEventListener('change', () => {
       updateSettings({ speechEnabled: this.speechToggle.checked });
     });
@@ -201,7 +197,6 @@ export class SettingsView {
     this.refreshWoodTextures(settings);
     this.refreshAppearanceButtons(settings);
     this.refreshToggles(settings);
-    this.depthSelect.value = settings.analysisDepth;
     this.commentaryLevel.value = settings.commentaryLevel;
     this.speechToggle.checked = settings.speechEnabled;
     const speechPercent = Math.round((settings.speechVolume ?? 1) * 100);

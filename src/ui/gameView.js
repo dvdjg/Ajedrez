@@ -28,6 +28,7 @@ import { getSettings, updateSettings } from '../core/settings.js';
 import { STANDARD_START_FEN } from '../core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { buildReport, formatAccuracy } from '../core/report.js';
+import { buildAnalysisSnapshot } from '../core/analysisSnapshot.js';
 import { GameAnalysisRunner, GAME_ANALYSIS_QUICK, GAME_ANALYSIS_REFINE } from '../core/gameAnalysisRunner.js';
 import { moveThreatAnalysis } from '../core/narrationCues.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
@@ -133,6 +134,7 @@ export class GameView {
     this.gameAnalysisProgress = { done: 0, total: 0 };
     this.narrationCueToken = 0;
     this.gameAnalysisRunId = 0;
+    this.finishedAnalysisTimer = null;
     this.loadedGame = false;
     this.analysisResizeObserver = new ResizeObserver(() => this.drawGameAnalysisGraph());
     if (this.analysisGraph?.parentElement) this.analysisResizeObserver.observe(this.analysisGraph.parentElement);
@@ -429,6 +431,7 @@ export class GameView {
     this.app.speech?.cancel?.();
     this.clearNarrationBoardCues();
     this.closeInlineEditor({ restore: false });
+    if (this.game?.isOver) this.saveFinishedGameAnalysis();
     this.viewActive = false;
     this.stopTimer();
     this.bookPanel.cancel();
@@ -1318,6 +1321,8 @@ export class GameView {
   }
 
   resetGameAnalysis() {
+    window.clearTimeout(this.finishedAnalysisTimer);
+    this.finishedAnalysisTimer = null;
     this.gameAnalysisRunner?.stop();
     this.gameAnalysisRunId += 1;
     this.gameAnalyses = [];
@@ -1433,12 +1438,14 @@ export class GameView {
           this.currentAnalysis = analysis;
           this.updateEvalDisplay();
         }
+        if (gameRef.isOver) this.scheduleFinishedAnalysisSave();
       },
       onPhase: (state) => {
         if (this.game !== gameRef || runId !== this.gameAnalysisRunId) return;
         this.gameAnalysisPhase = state.phase;
         this.gameAnalysisProgress = { done: state.done, total: state.total };
         this.renderGameAnalysis();
+        if (state.phase === 'done' && gameRef.isOver) this.saveFinishedGameAnalysis();
       },
       onError: () => {
         if (this.game !== gameRef || runId !== this.gameAnalysisRunId) return;
@@ -1775,6 +1782,23 @@ export class GameView {
     return `${t('game.resultLoss')} · ${reason}`;
   }
 
+  scheduleFinishedAnalysisSave() {
+    if (!this.game?.isOver) return;
+    window.clearTimeout(this.finishedAnalysisTimer);
+    this.finishedAnalysisTimer = window.setTimeout(() => {
+      this.finishedAnalysisTimer = null;
+      this.saveFinishedGameAnalysis();
+    }, 350);
+  }
+
+  saveFinishedGameAnalysis() {
+    window.clearTimeout(this.finishedAnalysisTimer);
+    this.finishedAnalysisTimer = null;
+    if (!this.game?.isOver || !this.gameAnalyses.some(Boolean)) return null;
+    const snapshot = buildAnalysisSnapshot(this.gameAnalyses, this.gameQualities, 'balanced');
+    return this.app.saveGameAnalysis?.(this.game, snapshot) ?? null;
+  }
+
   handleGameOver() {
     if (!this.game || this.resultHandled) return;
     this.resultHandled = true;
@@ -1785,6 +1809,7 @@ export class GameView {
     this.setEngineStatus('ready');
     this.renderAll({ animate: false });
     this.app.autoSaveGame(this.game);
+    this.saveFinishedGameAnalysis();
     showToast(t('game.autoSavedToast'), 'success', 2600);
     const speech = buildResultSpeech({ result: this.game.result, playerColor: this.game.playerColor });
     if (speech) this.app.speak(speech, { silent: true });
@@ -1817,13 +1842,13 @@ export class GameView {
         <span>${game.chess960 ? 'Chess960 · ' : ''}${moveCountLabel(game.ply)}</span>
         <span>${t('app.name')} · ${formatDate(game.createdAt)}</span>
         <span>${t('library.commentarySummary', { level: commentaryLevelLabel(game.commentaryMax) })}</span>
-        <span>${t('game.autoSavedToast')}</span>
+        <span>${t(this.analysisEnabled ? 'game.autoSavedAnalysisToast' : 'game.autoSavedToast')}</span>
       </div>
       <div class="result-diamond">${this.diamondBadgeHtml('result-dialog-diamond')}</div>
     `;
     const actions = [
       { label: t('common.newGame'), variant: 'btn-ghost', onClick: () => this.startNew({ ...(this.gameConfig ?? {}), startFen: STANDARD_START_FEN, chess960: false }) },
-      { label: t('game.analyzeGame'), variant: 'btn-primary', primary: true, onClick: () => this.app.openAnalysisGame(game, game.title, { autoAnalyze: true }) },
+      { label: t('game.analyzeGame'), variant: 'btn-primary', primary: true, onClick: () => this.app.openAnalysisGame(game, game.title) },
     ];
     showModal({
       title: t('game.gameOverTitle'),

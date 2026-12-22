@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.29.0">
+  <meta name="ajedrez-version" content="1.30.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -493,6 +493,7 @@
             <span class="engine-status-text">Stockfish</span>
             <span class="engine-depth"></span>
           </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="analysis-change-game" hidden><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="analysis.changeGame">Cambiar partida</span></button>
           <button class="btn btn-ghost btn-sm" type="button" id="analysis-import"><svg class="ic"><use href="#i-upload"></use></svg><span data-i18n="analysis.importPgn">Importar PGN</span></button>
           <button class="icon-btn" type="button" id="analysis-menu" aria-label="Más opciones"><svg class="ic"><use href="#i-more"></use></svg></button>
         </div>
@@ -500,15 +501,21 @@
 
       <div id="analysis-empty" class="empty-state">
         <div class="empty-icon"><svg class="ic"><use href="#i-chart"></use></svg></div>
-        <h2 data-i18n="analysis.emptyTitle">Analiza cualquier partida</h2>
-        <p data-i18n="analysis.emptyText">Importa un PGN o abre una partida guardada. Stockfish evaluará tus jugadas y te mostrará cómo podrías haberlas hecho mejor.</p>
+        <h2 data-i18n="analysis.emptyTitle">Elige una partida para analizar</h2>
+        <p data-i18n="analysis.emptyText">Elige la partida actual, una guardada, importa un PGN o analiza una posición. El análisis se guardará en Biblioteca al terminar.</p>
         <div class="empty-actions">
+          <button class="btn btn-secondary" type="button" id="analysis-empty-current"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="analysis.currentGame">Partida actual</span></button>
           <button class="btn btn-primary" type="button" id="analysis-empty-import"><svg class="ic"><use href="#i-upload"></use></svg><span data-i18n="analysis.importPgn">Importar PGN</span></button>
-          <button class="btn btn-ghost" type="button" id="analysis-empty-library"><svg class="ic"><use href="#i-library"></use></svg><span data-i18n="analysis.savedGames">Partidas guardadas</span></button>
-          <button class="btn btn-ghost" type="button" id="analysis-empty-current" hidden><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="analysis.currentGame">Partida actual</span></button>
-          <button class="btn btn-ghost" type="button" id="analysis-empty-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
+          <button class="btn btn-ghost" type="button" id="analysis-empty-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="analysis.analyzePositionAction">Analizar posición</span></button>
+          <button class="btn btn-ghost" type="button" id="analysis-empty-history"><svg class="ic"><use href="#i-trophy"></use></svg><span data-i18n="analysis.historicalGames">Partidas históricas</span></button>
         </div>
-        <div class="empty-recent" id="analysis-recent"></div>
+        <div class="empty-recent">
+          <div class="empty-recent-head">
+            <span class="field-label" data-i18n="analysis.recentSaved">Partidas guardadas recientes</span>
+            <button class="btn btn-ghost btn-xs" type="button" id="analysis-empty-library"><span data-i18n="analysis.viewAllGames">Ver todas</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
+          </div>
+          <div class="mini-game-list" id="analysis-recent"></div>
+        </div>
       </div>
 
       <div id="analysis-content" class="game-grid" hidden>
@@ -533,6 +540,8 @@
               <button class="tool-btn icon-only" type="button" id="btn-analysis-arrows" title="Flechas"><svg class="ic"><use href="#i-target"></use></svg></button>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-editor" title="Configurar posición" data-i18n-title="boardEditor.title" aria-label="Configurar posición" data-i18n-aria="boardEditor.title"><svg class="ic"><use href="#i-edit"></use></svg></button>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-stream" title="Pizarra" data-i18n-title="stream.compactTitle" aria-label="Pizarra" data-i18n-aria="stream.compactTitle" aria-pressed="false"><svg class="ic"><use href="#i-video"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-analysis-play-position" title="Jugar desde esta posición" data-i18n-title="analysis.playFromPosition" aria-label="Jugar desde esta posición" data-i18n-aria="analysis.playFromPosition"><svg class="ic"><use href="#i-swords"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-analysis-save-line" title="Guardar línea actual en el repertorio" data-i18n-title="analysis.saveLineTitle" aria-label="Guardar línea actual en el repertorio" data-i18n-aria="analysis.saveLineTitle"><svg class="ic"><use href="#i-save"></use></svg></button>
             </div>
           </div>
           <div class="game-inline-tools" id="analysis-inline-tools" hidden>
@@ -555,36 +564,43 @@
 
           <div class="eval-graph-wrap">
             <canvas id="eval-graph" height="104"></canvas>
-            <div class="graph-empty" id="eval-graph-empty" data-i18n="analysis.reportEmpty">Pulsa «Analizar partida completa» para generar el informe con la precisión, las mejores jugadas y los momentos clave.</div>
+            <div class="graph-empty" id="eval-graph-empty" data-i18n="analysis.reportEmpty">El análisis comenzará automáticamente al cargar la partida.</div>
+          </div>
+
+          <div class="analysis-run-panel" id="analysis-run-panel">
+            <div class="analysis-run-controls">
+              <label class="select-field analysis-depth-field" for="analysis-depth">
+                <span data-i18n="analysis.depthLabel">Profundidad de este análisis</span>
+                <select id="analysis-depth">
+                  <option value="quick" data-i18n="analysis.depthQuick">Rápida</option>
+                  <option value="balanced" selected data-i18n="analysis.depthBalanced">Equilibrada</option>
+                  <option value="deep" data-i18n="analysis.depthDeep">Profunda</option>
+                  <option value="max" data-i18n="analysis.depthMax">Máxima</option>
+                </select>
+              </label>
+              <button class="btn btn-primary btn-sm" type="button" id="btn-analysis-run"><svg class="ic"><use href="#i-cpu"></use></svg><span id="analysis-run-label" data-i18n="analysis.stopAnalysis">Detener análisis</span></button>
+            </div>
+            <div class="analysis-progress" id="analysis-progress" hidden>
+              <div class="progress-track"><span></span></div>
+              <div class="progress-row"><span id="analysis-progress-text"></span></div>
+            </div>
+            <p class="analysis-save-status" id="analysis-save-status" role="status" data-i18n="analysis.saveOnComplete">Se guardará en Biblioteca al terminar el análisis.</p>
           </div>
 
           <div class="tabs" role="tablist">
             <button class="tab is-active" type="button" data-analysis-tab="report" role="tab" aria-selected="true"><span data-i18n="analysis.tabReport">Informe</span></button>
             <button class="tab" type="button" data-analysis-tab="moves" role="tab" aria-selected="false"><span data-i18n="analysis.tabMoves">Jugadas</span></button>
             <button class="tab" type="button" data-analysis-tab="engine" role="tab" aria-selected="false"><span data-i18n="analysis.tabEngine">Motor</span></button>
+            <button class="tab" type="button" data-analysis-tab="book" role="tab" aria-selected="false"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="game.tabBook">Jugadas reales</span></button>
             <button class="tab" type="button" data-analysis-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="analysis.tabCoach">Comentarios</span></button>
           </div>
 
           <div class="tab-panels">
             <div class="tab-panel is-active" data-analysis-panel="report">
-              <div class="report-toolbar">
-                <div class="select-field">
-                  <label for="analysis-depth" data-i18n="analysis.depthLabel">Profundidad</label>
-                  <select id="analysis-depth">
-                    <option value="quick" data-i18n="analysis.depthQuick">Rápida</option>
-                    <option value="balanced" selected data-i18n="analysis.depthBalanced">Equilibrada</option>
-                    <option value="deep" data-i18n="analysis.depthDeep">Profunda</option>
-                    <option value="max" data-i18n="analysis.depthMax">Máxima</option>
-                  </select>
-                </div>
-                <div class="report-actions">
-                  <button class="btn btn-secondary btn-sm" type="button" id="btn-save-analysis" disabled><svg class="ic"><use href="#i-save"></use></svg><span data-i18n="analysis.saveAnalysis">Guardar análisis</span></button>
-                  <button class="btn btn-primary btn-sm" type="button" id="btn-analyze-all"><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="analysis.analyzeAllShort">Analizar todo</span></button>
-                </div>
-              </div>
-              <div class="analysis-progress" id="analysis-progress" hidden>
-                <div class="progress-track"><span></span></div>
-                <div class="progress-row"><span id="analysis-progress-text"></span><button class="btn btn-ghost btn-xs" type="button" id="btn-stop-analysis" data-i18n="analysis.stopAnalysis">Detener análisis</button></div>
+              <div class="chips report-filters" id="analysis-filters" role="group" aria-label="Filtros del informe">
+                <button class="chip is-active" type="button" data-report-filter="all" data-i18n="analysis.filterAll">Todo</button>
+                <button class="chip" type="button" data-report-filter="errors" data-i18n="analysis.filterErrors">Errores</button>
+                <button class="chip" type="button" data-report-filter="mine" data-i18n="analysis.filterMine">Mis jugadas</button>
               </div>
               <div id="report-content"></div>
             </div>
@@ -598,6 +614,25 @@
               </div>
               <div id="engine-lines" class="engine-lines"></div>
               <p class="field-meta" id="engine-depth-meta"></p>
+            </div>
+            <div class="tab-panel" data-analysis-panel="book" hidden>
+              <div id="analysis-book-panel" class="game-book-panel">
+                <div class="game-book-head">
+                  <span class="engine-chip"><span class="status-dot"></span><span data-i18n="game.bookEyebrow">Base de maestros · Lichess</span></span>
+                  <button class="btn btn-secondary btn-sm" type="button" id="analysis-book-evaluate" disabled><svg class="ic"><use href="#i-cpu"></use></svg><span data-i18n="explorer.evaluate">Evaluar posición</span></button>
+                </div>
+                <p class="game-book-opening-name" id="analysis-book-opening"></p>
+                <p class="field-help" data-i18n="game.bookHelp">Consulta las respuestas más habituales para esta posición, evalúalas con Stockfish y abre partidas reales en Lichess. Solo se envía la posición a Lichess.</p>
+                <p class="explorer-engine-status" id="analysis-book-engine-status" role="status" hidden></p>
+                <p class="explorer-eval-summary" id="analysis-book-eval-summary" hidden></p>
+                <div class="explorer-engine-lines" id="analysis-book-engine-lines" hidden></div>
+                <div id="analysis-book-content" class="game-book-content"></div>
+                <div id="analysis-book-games" class="explorer-games" hidden></div>
+                <div class="game-book-actions explorer-repertoire-actions">
+                  <button class="btn btn-secondary btn-sm" type="button" id="analysis-book-save-line" disabled><svg class="ic"><use href="#i-save"></use></svg><span data-i18n="repertoire.saveLine">Guardar línea</span></button>
+                  <button class="btn btn-ghost btn-sm" type="button" id="analysis-book-open-repertoire"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="repertoire.myRepertoire">Mi repertorio</span><span class="count-pill" id="analysis-book-repertoire-due" hidden>0</span></button>
+                </div>
+              </div>
             </div>
             <div class="tab-panel" data-analysis-panel="coach" hidden>
               <div class="coach-toolbar">
@@ -1099,10 +1134,6 @@
             <label class="toggle-row"><span><strong data-i18n="settings.showEval">Evaluación de Stockfish visible</strong></span><input type="checkbox" id="settings-show-eval"><span class="switch"></span></label>
             <label class="toggle-row"><span><strong data-i18n="settings.arrows">Flechas de la mejor jugada</strong></span><input type="checkbox" id="settings-arrows"><span class="switch"></span></label>
             <div class="setting-row compact-row">
-              <div class="setting-label"><strong data-i18n="settings.analysisDepth">Profundidad de análisis</strong><small data-i18n="settings.analysisDepthHelp">A mayor profundidad, más precisión y más tiempo de espera.</small></div>
-              <label class="select-field"><select id="settings-depth"><option value="quick" data-i18n="analysis.depthQuick">Rápida</option><option value="balanced" data-i18n="analysis.depthBalanced">Equilibrada</option><option value="deep" data-i18n="analysis.depthDeep">Profunda</option><option value="max" data-i18n="analysis.depthMax">Máxima</option></select></label>
-            </div>
-            <div class="setting-row compact-row">
               <div class="setting-label"><strong data-i18n="settings.commentaryLevel">Nivel de comentarios</strong><small data-i18n="settings.commentaryLevelHelp">Normal, ampliado (teoría, transposiciones, riesgos) o centrado en amenazas y debilidades.</small></div>
               <label class="select-field"><select id="settings-commentary-level">
                 <option value="off" data-i18n="settings.commentaryOff">Desactivados</option>
@@ -1178,7 +1209,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.29.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.30.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

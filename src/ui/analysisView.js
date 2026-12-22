@@ -44,6 +44,8 @@ import {
   showToast,
 } from './components.js';
 import { ChessBoard } from './board.js';
+import { GameBookPanel } from './gameBookPanel.js';
+import { openSaveRepertoireDialog } from './repertoireView.js';
 import { drawEvaluationGraph } from './evalGraph.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
 import { InlineBoardEditor } from './inlineBoardEditor.js';
@@ -82,7 +84,18 @@ export class AnalysisView {
     this.currentIndex = 0;
     this.selectedMoveIndex = null;
     this.orientation = 'w';
-    this.depthKey = getSettings().analysisDepth ?? 'balanced';
+    this.depthKey = 'balanced';
+    this.analyzedDepthKey = null;
+    this.runDepthKey = 'balanced';
+    this.analysisComplete = false;
+    this.analysisStopped = false;
+    this.analysisDirty = false;
+    this.analysisStored = false;
+    this.analysisPartial = false;
+    this.analysisSaveFailed = false;
+    this.showingLanding = false;
+    this.focusColor = null;
+    this.reportFilter = 'all';
     this.showArrows = getSettings().showArrows !== false;
     this.currentAnalysis = null;
     this.engineFailed = false;
@@ -95,19 +108,43 @@ export class AnalysisView {
     this.streamVariation = null;
     this.inlineEditor = null;
     this.demoTimer = null;
-    this.scan = { running: false, cancelled: false };
-    this.scanToken = 0;
     this.autoAnalysisRunner = new GameAnalysisRunner(() => this.app.ensureGameAnalyst());
     this.autoAnalysisPhase = 'idle';
     this.autoAnalysisProgress = { done: 0, total: 0 };
     this.activeTab = 'report';
     this.animatedNext = false;
     this.reportThrottle = 0;
+    const view = this;
+    this.bookGameModel = {
+      get fen() { return view.currentAnalysisFen(); },
+      get chess960() { return false; },
+      get moveLog() { return view.timeline?.moves ?? []; },
+      get isHumanTurn() { return false; },
+      get isOver() { return false; },
+      get playerColor() { return view.focusColor; },
+      get chess() {
+        return { history: () => (view.timeline?.moves ?? []).slice(0, view.currentIndex).map((move) => move.san) };
+      },
+    };
+    this.bookView = {
+      app: this.app,
+      board: this.board,
+      arrows: [],
+      get game() { return view.bookGameModel; },
+      get activeTab() { return view.activeTab; },
+      get gameConfig() { return view.timeline ? { startFen: view.timeline.startFen } : null; },
+      handleBoardMove() {},
+    };
+    this.bookPanel = new GameBookPanel(this.bookView, {
+      root: document.getElementById('analysis-book-panel'),
+      prefix: 'analysis-book-',
+      isActive: () => view.activeTab === 'book',
+    });
     this.bind();
     this.resizeObserver = new ResizeObserver(() => this.drawGraph());
     this.resizeObserver.observe(this.graph.parentElement);
     this.setTab('report');
-    this.renderEmptyRecent();
+    this.updateLandingUi();
     this.drawGraph();
   }
 
@@ -139,9 +176,13 @@ export class AnalysisView {
     this.progress = document.getElementById('analysis-progress');
     this.progressText = document.getElementById('analysis-progress-text');
     this.progressBar = this.progress.querySelector('.progress-track span');
-    this.analyzeAllButton = document.getElementById('btn-analyze-all');
-    this.saveAnalysisButton = document.getElementById('btn-save-analysis');
-    this.stopButton = document.getElementById('btn-stop-analysis');
+    this.runButton = document.getElementById('btn-analysis-run');
+    this.runLabel = document.getElementById('analysis-run-label');
+    this.saveStatus = document.getElementById('analysis-save-status');
+    this.changeGameButton = document.getElementById('analysis-change-game');
+    this.reportFilters = document.getElementById('analysis-filters');
+    this.playPositionButton = document.getElementById('btn-analysis-play-position');
+    this.saveLineButton = document.getElementById('btn-analysis-save-line');
     this.playButton = document.getElementById('btn-nav-play');
     this.arrowsButton = document.getElementById('btn-analysis-arrows');
     this.recent = document.getElementById('analysis-recent');
@@ -155,6 +196,7 @@ export class AnalysisView {
     document.getElementById('analysis-empty-import').addEventListener('click', () => this.openImport());
     document.getElementById('analysis-empty-library').addEventListener('click', () => this.app.navigate('library'));
     document.getElementById('analysis-empty-editor').addEventListener('click', () => this.openBoardEditor());
+    document.getElementById('analysis-empty-history').addEventListener('click', () => this.app.navigate('catalog', { category: 'historicas' }));
     this.editorButton = document.getElementById('btn-analysis-editor');
     this.streamButton = document.getElementById('btn-analysis-stream');
     this.inlineTools = document.getElementById('analysis-inline-tools');
@@ -166,6 +208,7 @@ export class AnalysisView {
       const game = this.app.activeGame;
       if (game) this.app.openAnalysisGame(game, game.title);
     });
+    this.changeGameButton?.addEventListener('click', () => this.showLanding());
     document.getElementById('analysis-menu').addEventListener('click', () => this.showMenu());
     document.getElementById('btn-nav-first').addEventListener('click', () => this.navigateStep('first'));
     document.getElementById('btn-nav-prev').addEventListener('click', () => this.navigateStep('prev'));
@@ -175,21 +218,29 @@ export class AnalysisView {
     document.getElementById('btn-analysis-flip').addEventListener('click', () => this.flip());
     document.getElementById('btn-analysis-arrows').addEventListener('click', () => this.toggleArrows());
     document.getElementById('btn-reanalyze').addEventListener('click', () => this.reanalyze());
-    document.getElementById('btn-analyze-all').addEventListener('click', () => this.startFullAnalysis());
-    this.saveAnalysisButton.addEventListener('click', () => this.saveAnalysis());
-    document.getElementById('btn-stop-analysis').addEventListener('click', () => this.stopFullAnalysis());
+    this.playPositionButton?.addEventListener('click', () => this.playFromCurrentPosition());
+    this.saveLineButton?.addEventListener('click', () => this.saveCurrentLineToRepertoire());
+    this.runButton?.addEventListener('click', () => {
+      if (this.isAnalysisRunning()) this.stopAnalysisRun();
+      else this.startAnalysisRun();
+    });
     this.tutorSelect.addEventListener('change', () => {
       this.tutorProfile = getTutor(this.tutorSelect.value).id;
       this.renderCoach();
     });
     this.depthSelect.addEventListener('change', () => {
       this.depthKey = this.depthSelect.value;
-      updateSettings({ analysisDepth: this.depthKey }, { silent: true });
-      this.updateDepthLabels();
-      this.requestScene({ immediate: true });
+      this.updateAnalysisRunControls();
     });
     this.tabButtons.forEach((button) => {
       button.addEventListener('click', () => this.setTab(button.dataset.analysisTab));
+    });
+    this.reportFilters?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-report-filter]');
+      if (!button || button.disabled) return;
+      this.reportFilter = button.dataset.reportFilter;
+      this.updateReportFilters();
+      this.renderReport();
     });
     this.graph.addEventListener('click', (event) => this.handleGraphClick(event));
     this.recent.addEventListener('click', (event) => {
@@ -201,14 +252,15 @@ export class AnalysisView {
   }
 
   activate() {
-    this.renderEmptyRecent();
-    const currentButton = document.getElementById('analysis-empty-current');
-    if (currentButton) currentButton.hidden = !this.app.activeGame;
-    if (!this.timeline) {
+    this.updateLandingUi();
+    if (this.showingLanding || !this.timeline) {
       this.showEmpty(true);
       return;
     }
     this.showEmpty(false);
+    if (!this.isAnalysisRunning() && !this.analysisComplete && !this.analysisStopped) {
+      this.startAnalysisRun(this.timeline);
+    }
     this.updateDepthLabels();
     this.renderAll();
     this.drawGraph();
@@ -219,27 +271,62 @@ export class AnalysisView {
     this.closeInlineEditor({ restore: false });
     this.stopPlayback({ request: false });
     this.stopDemoPlayback();
+    this.bookPanel?.cancel?.();
     this.streamVariation = null;
     this.sceneSeq += 1;
-    if (this.scan.running) {
-      this.scan.cancelled = true;
-      this.scanToken += 1;
-      this.scan.running = false;
-      this.progress.hidden = true;
-      this.analyzeAllButton.disabled = false;
-      this.analysisLoading = false;
-      this.updateSaveAnalysisButton();
+    if (this.analysisDirty) this.persistAnalysisSnapshot({ partial: !this.analysisComplete, silent: true });
+    if (this.isAnalysisRunning()) {
+      this.autoAnalysisRunner.stop();
+      this.autoAnalysisPhase = 'idle';
+      this.autoAnalysisProgress = { done: 0, total: 0 };
+      this.updateAnalysisRunControls();
     }
   }
 
   showEmpty(show) {
     this.emptyState.hidden = !show;
     this.content.hidden = show;
+    if (this.changeGameButton) this.changeGameButton.hidden = show || !this.timeline;
     if (show) {
       this.titleEl.textContent = t('analysis.title');
       this.subtitleEl.textContent = t('analysis.subtitle');
       this.resultPill.hidden = true;
+      this.updateLandingButtons();
     }
+  }
+
+  showLanding() {
+    this.stopPlayback({ request: false });
+    this.exitDemo({ silent: true });
+    this.closeInlineEditor({ restore: false });
+    this.bookPanel?.cancel?.();
+    if (this.analysisDirty) this.persistAnalysisSnapshot({ partial: !this.analysisComplete, silent: true });
+    if (this.isAnalysisRunning()) {
+      this.autoAnalysisRunner.stop();
+      this.autoAnalysisPhase = 'idle';
+      this.autoAnalysisProgress = { done: 0, total: 0 };
+      this.analysisStopped = true;
+    }
+    this.showingLanding = true;
+    this.showEmpty(true);
+    this.updateLandingUi();
+    this.updateAnalysisRunControls();
+  }
+
+  updateLandingUi() {
+    this.renderEmptyRecent();
+    this.updateLandingButtons();
+    if (this.changeGameButton) this.changeGameButton.hidden = this.showingLanding || !this.timeline;
+  }
+
+  updateLandingButtons() {
+    const currentButton = document.getElementById('analysis-empty-current');
+    if (currentButton) {
+      const hasGame = Boolean(this.app.activeGame);
+      currentButton.disabled = !hasGame;
+      currentButton.title = hasGame ? '' : t('analysis.noCurrent');
+    }
+    if (this.changeGameButton) this.changeGameButton.hidden = this.showingLanding || !this.timeline;
   }
 
   openImport() {
@@ -247,9 +334,22 @@ export class AnalysisView {
       onLoaded: ({ pgn, record }) => {
         if (record) this.loadRecord(record);
         else this.loadPgn(pgn);
-        this.app.navigate('analysis');
+        this.app.navigate('analysis', { keepLoaded: true });
       },
     });
+  }
+
+  currentAnalysisFen() {
+    if (this.preview?.states?.length) {
+      const state = this.preview.states[Math.min(this.preview.step ?? 0, this.preview.states.length - 1)];
+      if (state?.fen) return state.fen;
+    }
+    if (this.streamVariation?.fen) return this.streamVariation.fen;
+    return this.timeline?.positions?.[this.currentIndex]?.fen ?? STANDARD_START_FEN;
+  }
+
+  isAnalysisRunning() {
+    return this.autoAnalysisPhase === 'quick' || this.autoAnalysisPhase === 'refine';
   }
 
   loadPgn(pgn, options = {}) {
@@ -259,10 +359,9 @@ export class AnalysisView {
       this.autoAnalysisRunner.stop();
       this.autoAnalysisPhase = 'idle';
       this.autoAnalysisProgress = { done: 0, total: 0 };
-      this.scan.cancelled = true;
-      this.scanToken += 1;
       this.sceneSeq += 1;
       window.clearTimeout(this.sceneTimer);
+      this.bookPanel?.clear?.();
       this.timeline = timeline;
       this.pgn = pgn;
       this.record = options.record ?? null;
@@ -284,26 +383,37 @@ export class AnalysisView {
       this.streamVariation = null;
       this.engineFailed = false;
       this.analysisLoading = false;
-      this.scan = { running: false, cancelled: false };
-      this.analyzeAllButton.disabled = false;
-      this.progress.hidden = true;
       this.progressBar.style.width = '0%';
       this.stopPlayback({ request: false });
       this.stopDemoPlayback();
       this.removeDemoBanner();
-      this.depthKey = saved && DEPTH_PROFILES[saved.depthKey]
-        ? saved.depthKey
-        : (getSettings().analysisDepth ?? 'balanced');
+      const savedDepth = saved && DEPTH_PROFILES[saved.depthKey] ? saved.depthKey : null;
+      if (savedDepth) this.depthKey = savedDepth;
+      else if (!DEPTH_PROFILES[this.depthKey]) this.depthKey = 'balanced';
+      this.analyzedDepthKey = savedDepth;
+      this.runDepthKey = this.depthKey;
+      this.analysisComplete = false;
+      this.analysisStopped = false;
+      this.analysisDirty = false;
+      this.analysisStored = Boolean(options.record?.analysis);
+      this.analysisPartial = false;
+      this.analysisSaveFailed = false;
+      this.focusColor = ['w', 'b'].includes(options.playerColor)
+        ? options.playerColor
+        : (['w', 'b'].includes(options.record?.playerColor) ? options.record.playerColor : null);
+      this.reportFilter = 'all';
+      this.showingLanding = false;
       this.currentAnalysis = this.analyses[0] ?? null;
       this.depthSelect.value = this.depthKey;
       this.showEmpty(false);
       this.setTab('report');
+      this.updateReportFilters();
+      this.updateAnalysisRunControls();
       this.renderAll();
       this.updateDepthLabels();
       this.drawGraph();
-      this.updateSaveAnalysisButton();
-      if (this.viewActive) this.requestScene({ immediate: true });
-      if (timeline.moves.length > 0) this.startAutoGameAnalysis(timeline);
+      if (timeline.moves.length > 0) this.startAnalysisRun(timeline);
+      this.updateAnalysisRunControls();
     } catch (error) {
       console.error(error);
       showToast(t('analysis.invalidPgn'), 'error');
@@ -311,7 +421,11 @@ export class AnalysisView {
   }
 
   loadRecord(record) {
-    this.loadPgn(record.pgn, { title: hasCustomGameTitle(record) ? record.title : '', record });
+    this.loadPgn(record.pgn, {
+      title: hasCustomGameTitle(record) ? record.title : '',
+      record,
+      playerColor: record.playerColor,
+    });
   }
 
   get viewActive() {
@@ -435,6 +549,7 @@ export class AnalysisView {
     this.renderEval();
     this.renderEnginePanel();
     this.renderNavigation();
+    this.updatePositionActions();
   }
 
   renderAll() {
@@ -455,6 +570,8 @@ export class AnalysisView {
     this.renderReport();
     this.renderNavigation();
     this.updateDepthLabels();
+    this.updatePositionActions();
+    this.updateAnalysisRunControls();
     this.updatePlayButton();
     this.updateArrowsButton();
   }
@@ -466,25 +583,21 @@ export class AnalysisView {
   }
 
   refresh() {
-    if (!this.timeline) {
-      this.renderEmptyRecent();
-      return;
-    }
+    this.updateLandingUi();
+    if (this.showingLanding || !this.timeline) return;
     this.renderAll();
     this.drawGraph();
   }
 
   refreshAppearance() {
-    if (!this.timeline) return;
+    if (this.showingLanding || !this.timeline) return;
     this.renderAll();
     this.drawGraph();
   }
 
   refreshLanguage() {
-    if (!this.timeline) {
-      this.renderEmptyRecent();
-      return;
-    }
+    this.updateLandingUi();
+    if (this.showingLanding || !this.timeline) return;
     this.renderAll();
     this.drawGraph();
   }
@@ -889,35 +1002,64 @@ export class AnalysisView {
     note.textContent = `${t('analysis.reportAccuracyNote')}${analyzed < total ? ` ${t('analysis.reportPartial', { done: analyzed, total })}` : ''}`;
     this.reportContent.append(note);
 
+    const matches = (moment) => {
+      if (this.reportFilter === 'errors') return ['inaccuracy', 'mistake', 'blunder'].includes(moment.quality?.key);
+      if (this.reportFilter === 'mine') return Boolean(this.focusColor) && moment.move?.color === this.focusColor;
+      return true;
+    };
+    const keyMoments = report.keyMoments.filter(matches).slice(0, 8);
+    const bestMoments = this.reportFilter === 'errors'
+      ? []
+      : report.bestMoments.filter(matches).slice(0, 8);
+
     const sectionTitle = document.createElement('div');
     sectionTitle.className = 'report-section-title';
-    sectionTitle.innerHTML = `<span>${t('analysis.keyMoments')}</span><span class="count-pill"><strong>${report.keyMoments.length}</strong></span>`;
+    sectionTitle.innerHTML = `<span>${t('analysis.keyMoments')}</span><span class="count-pill"><strong>${keyMoments.length}</strong></span>`;
     this.reportContent.append(sectionTitle);
-    if (!report.keyMoments.length) {
+    if (!keyMoments.length) {
       const empty = document.createElement('div');
       empty.className = 'report-empty';
-      empty.textContent = t('analysis.keyMomentsEmpty');
+      empty.textContent = report.keyMoments.length && (this.reportFilter === 'errors' || this.reportFilter === 'mine')
+        ? t('analysis.reportFilterEmpty')
+        : t('analysis.keyMomentsEmpty');
       this.reportContent.append(empty);
     } else {
-      for (const moment of report.keyMoments.slice(0, 8)) {
+      for (const moment of keyMoments) {
         this.reportContent.append(this.buildKeyMoment(moment));
       }
     }
 
+    if (this.reportFilter === 'errors') return;
     const bestTitle = document.createElement('div');
     bestTitle.className = 'report-section-title';
-    bestTitle.innerHTML = `<span>${t('analysis.bestMoments')}</span><span class="count-pill"><strong>${report.bestMoments.length}</strong></span>`;
+    bestTitle.innerHTML = `<span>${t('analysis.bestMoments')}</span><span class="count-pill"><strong>${bestMoments.length}</strong></span>`;
     this.reportContent.append(bestTitle);
-    if (!report.bestMoments.length) {
+    if (!bestMoments.length) {
       const empty = document.createElement('div');
       empty.className = 'report-empty';
-      empty.textContent = t('analysis.bestMomentsEmpty');
+      empty.textContent = report.bestMoments.length && this.reportFilter === 'mine'
+        ? t('analysis.reportFilterEmpty')
+        : t('analysis.bestMomentsEmpty');
       this.reportContent.append(empty);
     } else {
-      for (const moment of report.bestMoments.slice(0, 8)) {
+      for (const moment of bestMoments) {
         this.reportContent.append(this.buildBestMoment(moment));
       }
     }
+  }
+
+  updateReportFilters() {
+    if (!this.reportFilters) return;
+    if (this.reportFilter === 'mine' && !this.focusColor) this.reportFilter = 'all';
+    this.reportFilters.querySelectorAll('[data-report-filter]').forEach((button) => {
+      const canMine = button.dataset.reportFilter !== 'mine' || Boolean(this.focusColor);
+      button.disabled = !canMine;
+      button.classList.toggle('is-active', button.dataset.reportFilter === this.reportFilter);
+      button.setAttribute('aria-pressed', String(button.dataset.reportFilter === this.reportFilter));
+      if (button.dataset.reportFilter === 'mine') {
+        button.title = canMine ? '' : t('analysis.filterMineUnavailable');
+      }
+    });
   }
 
   buildBestMoment(moment) {
@@ -1023,13 +1165,59 @@ export class AnalysisView {
     });
     if (tab === 'report') this.renderReport();
     if (tab === 'engine') this.renderEnginePanel();
+    if (tab === 'book') this.bookPanel.load();
+    else this.bookPanel.cancel();
     if (tab === 'coach') this.renderCoach();
     if (tab === 'moves') this.renderMoveList();
+    this.updatePositionActions();
   }
 
   updateDepthLabels() {
     if (this.depthSelect) this.depthSelect.value = this.depthKey;
     this.updateArrowsButton();
+    this.updateAnalysisRunControls();
+  }
+
+  updatePositionActions() {
+    if (this.playPositionButton) this.playPositionButton.disabled = !this.timeline;
+    if (this.saveLineButton) {
+      this.saveLineButton.disabled = !this.timeline || this.currentIndex <= 0 || Boolean(this.preview) || Boolean(this.streamVariation);
+    }
+  }
+
+  async playFromCurrentPosition() {
+    if (!this.timeline) return;
+    const fen = this.currentAnalysisFen();
+    let color = 'w';
+    try { color = new Chess(fen).turn(); } catch {}
+    const settings = getSettings();
+    this.closeInlineEditor({ restore: false });
+    await this.app.startGame({
+      mode: 'engine',
+      color,
+      startFen: fen,
+      levelId: settings.preferredLevel,
+      tutorId: settings.preferredTutor,
+      rivalId: settings.preferredRival,
+    });
+  }
+
+  saveCurrentLineToRepertoire() {
+    if (!this.timeline) return;
+    if (this.currentIndex <= 0 || this.preview || this.streamVariation) {
+      showToast(t('analysis.saveLineEmpty'), 'info', 2800);
+      return;
+    }
+    const moves = this.timeline.moves.slice(0, this.currentIndex).map((move) => move.san);
+    const opening = detectOpening(moves);
+    const name = opening
+      ? openingDisplayName(opening, document.documentElement.lang)
+      : (this.title || t('repertoire.unnamed'));
+    openSaveRepertoireDialog({
+      name,
+      startFen: this.timeline.startFen || STANDARD_START_FEN,
+      moves,
+    });
   }
 
   updateArrowsButton() {
@@ -1077,6 +1265,8 @@ export class AnalysisView {
     this.renderNavigation();
     this.renderMoveList();
     this.renderCoach();
+    this.updatePositionActions();
+    if (this.activeTab === 'book') this.bookPanel.load();
     if (this.showArrows) this.updateArrowsButton();
     if (!options.keepPlaying) this.requestScene();
   }
@@ -1125,7 +1315,7 @@ export class AnalysisView {
     this.playTimer = null;
     this.playing = false;
     this.updatePlayButton();
-    if (request && this.timeline && !this.scan.running && this.viewActive && !this.preview) {
+    if (request && this.timeline && !this.isAnalysisRunning() && this.viewActive && !this.preview) {
       this.requestScene();
     }
   }
@@ -1238,7 +1428,7 @@ export class AnalysisView {
     this.tryClassify(index - 1);
     this.tryClassify(index);
     this.drawGraph();
-    this.updateSaveAnalysisButton();
+    this.updateAnalysisRunControls();
     if (this.activeTab === 'report') this.renderReport();
     if (this.activeTab === 'coach') this.renderCoach();
     this.renderMoveList();
@@ -1269,7 +1459,7 @@ export class AnalysisView {
   }
 
   requestScene({ immediate = false } = {}) {
-    if (!this.timeline || this.scan.running) return;
+    if (!this.timeline || this.isAnalysisRunning()) return;
     this.sceneSeq += 1;
     const seq = this.sceneSeq;
     window.clearTimeout(this.sceneTimer);
@@ -1322,16 +1512,25 @@ export class AnalysisView {
     this.renderEnginePanel();
     await this.analyzeIndex(index, { priority: 12 });
     this.analysisLoading = false;
-    this.updateSaveAnalysisButton();
+    this.analysisDirty = true;
+    this.updateAnalysisRunControls();
     this.renderEnginePanel();
+    if (!this.isAnalysisRunning()) this.persistAnalysisSnapshot({ silent: true });
   }
 
-  /** Al cargar una partida completa: análisis rápido de todas las posiciones y refinado en segundo plano. */
-  startAutoGameAnalysis(timelineRef) {
+  startAnalysisRun(timelineRef = this.timeline) {
     if (!timelineRef || timelineRef !== this.timeline || !timelineRef.positions.length) return;
-    const meta = this.depthMeta();
+    if (this.isAnalysisRunning()) return;
+    const runDepth = this.depthKey;
+    const meta = DEPTH_PROFILES[runDepth] ?? DEPTH_PROFILES.balanced;
+    this.runDepthKey = runDepth;
+    this.analysisComplete = false;
+    this.analysisStopped = false;
+    this.analysisPartial = false;
+    this.analysisSaveFailed = false;
     this.autoAnalysisPhase = 'quick';
     this.autoAnalysisProgress = { done: 0, total: timelineRef.positions.length };
+    this.updateAnalysisRunControls();
     this.autoAnalysisRunner.start({
       positions: timelineRef.positions.map((position) => position.fen),
       chess960: false,
@@ -1341,6 +1540,7 @@ export class AnalysisView {
       onUpdate: (index, analysis) => {
         if (timelineRef !== this.timeline) return;
         this.analyses[index] = analysis;
+        this.analysisDirty = true;
         if (index === this.currentIndex && !this.preview) {
           this.currentAnalysis = analysis;
           this.renderEval();
@@ -1350,106 +1550,99 @@ export class AnalysisView {
         this.tryClassify(index - 1);
         this.tryClassify(index);
         this.drawGraph();
-        this.updateSaveAnalysisButton();
         this.renderMoveList();
         if (this.activeTab === 'report') this.renderReport();
         if (this.activeTab === 'coach') this.renderCoach();
+        this.updateAnalysisRunControls();
       },
       onPhase: (state) => {
         if (timelineRef !== this.timeline) return;
         this.autoAnalysisPhase = state.phase;
         this.autoAnalysisProgress = { done: state.done, total: state.total };
+        if (state.phase === 'done') {
+          this.analyzedDepthKey = this.runDepthKey;
+          this.analysisComplete = true;
+          this.analysisStopped = false;
+          this.persistAnalysisSnapshot();
+          this.setEngineStatus('ready', this.currentAnalysis?.terminal ? null : analysisDepth(this.currentAnalysis));
+          this.renderReport();
+        } else if (state.phase === 'error') {
+          this.analysisComplete = false;
+        }
+        this.updateAnalysisRunControls();
       },
       onError: () => {
         if (timelineRef !== this.timeline) return;
         this.autoAnalysisPhase = 'error';
+        this.analysisComplete = false;
+        this.analysisSaveFailed = true;
+        this.updateAnalysisRunControls();
       },
     });
   }
 
-  async startFullAnalysis() {
-    if (!this.timeline || this.scan.running) return;
+  stopAnalysisRun() {
+    if (!this.isAnalysisRunning()) return;
     this.autoAnalysisRunner.stop();
     this.autoAnalysisPhase = 'idle';
     this.autoAnalysisProgress = { done: 0, total: 0 };
-    this.stopPlayback({ request: false });
-    const timelineRef = this.timeline;
-    const token = ++this.scanToken;
-    this.scan = { running: true, cancelled: false };
-    this.analyzeAllButton.disabled = true;
-    this.updateSaveAnalysisButton();
-    this.progress.hidden = false;
-    this.progressBar.style.width = '0%';
-    this.setTab('report');
-    this.setEngineStatus('thinking');
-    const total = this.timeline.positions.length;
-    let done = 0;
-    try {
-      for (let index = 0; index < total; index += 1) {
-        if (this.scan.cancelled || token !== this.scanToken || this.timeline !== timelineRef) break;
-        this.progressText.textContent = t('analysis.analyzingAll', { done, total });
-        const cached = this.analyses[index];
-        const meta = this.depthMeta();
-        if (!cached || cached.profile?.depth < meta.depth) {
-          await this.analyzeIndex(index, { priority: 1, silent: true });
-        }
-        done += 1;
-        this.progressBar.style.width = `${(done / total) * 100}%`;
-        this.progressText.textContent = t('analysis.analyzingAll', { done, total });
-        this.tryClassify(index - 1);
-        this.tryClassify(index);
-        if (index === this.currentIndex && this.timeline === timelineRef) {
-          this.currentAnalysis = this.analyses[index] ?? this.currentAnalysis;
-          this.renderEval();
-          this.renderBoard();
-        }
-        if (done % 4 === 0 || done === total) {
-          this.renderMoveList();
-          this.renderReport();
-          this.drawGraph();
-        }
-      }
-    } catch (error) {
-      console.error(error);
-      if (this.timeline === timelineRef) showToast(t('toast.engineError'), 'error', 5000);
-    } finally {
-      this.scan.running = false;
-      if (token === this.scanToken && this.timeline === timelineRef) {
-        this.analyzeAllButton.disabled = false;
-        this.progress.hidden = true;
-        this.analysisLoading = false;
-        for (let moveIndex = 0; moveIndex < this.timeline.moves.length; moveIndex += 1) {
-          this.tryClassify(moveIndex);
-        }
-        this.updateSaveAnalysisButton();
-        if (!this.scan.cancelled) {
-          this.renderReport();
-          this.renderMoveList();
-          this.drawGraph();
-          this.setEngineStatus('ready', this.currentAnalysis?.terminal ? null : this.currentAnalysis?.depth);
-          this.renderEnginePanel();
-          showToast(t('analysis.analysisDone'), 'success');
-        } else {
-          showToast(t('analysis.analysisCancelled'), 'info');
-        }
-      }
+    this.analysisComplete = false;
+    this.analysisStopped = true;
+    if (this.analyses.some(Boolean)) this.persistAnalysisSnapshot({ partial: true, silent: true });
+    this.updateAnalysisRunControls();
+    showToast(t('analysis.analysisCancelled'), 'info');
+  }
+
+  updateAnalysisRunControls() {
+    if (!this.runButton) return;
+    const running = this.isAnalysisRunning();
+    const depthChanged = this.depthKey !== this.analyzedDepthKey;
+    this.progress.hidden = !running;
+    if (running) {
+      const { done, total } = this.autoAnalysisProgress;
+      this.progressText.textContent = this.autoAnalysisPhase === 'refine'
+        ? t('game.analysisStatusRefine', { done, total })
+        : t('game.analysisStatusQuick', { done, total });
+      this.progressBar.style.width = `${total ? (done / total) * 100 : 0}%`;
     }
+    let key = 'analysis.analysisUpToDate';
+    let iconName = 'check';
+    let disabled = true;
+    if (running) {
+      key = 'analysis.stopAnalysis';
+      iconName = 'x';
+      disabled = false;
+    } else if (depthChanged || !this.analysisComplete) {
+      key = 'analysis.recalculate';
+      iconName = 'refresh';
+      disabled = false;
+    }
+    this.runButton.disabled = disabled;
+    this.runButton.innerHTML = `${icon(iconName)}<span>${escapeHtml(t(key))}</span>`;
+    this.updateAnalysisSaveStatus();
   }
 
-  stopFullAnalysis() {
-    this.scan.cancelled = true;
+  updateAnalysisSaveStatus() {
+    if (!this.saveStatus) return;
+    let key = 'analysis.unsaved';
+    let cls = '';
+    if (this.analysisSaveFailed) {
+      key = 'analysis.saveError';
+      cls = ' is-error';
+    } else if (this.analysisStored && !this.analysisDirty) {
+      key = this.analysisPartial ? 'analysis.savedPartial' : 'analysis.savedInLibrary';
+      cls = ' is-saved';
+    } else if (this.isAnalysisRunning() || !this.analysisComplete) {
+      key = 'analysis.saveOnComplete';
+    }
+    this.saveStatus.textContent = t(key);
+    this.saveStatus.className = `analysis-save-status${cls}`;
   }
 
-  updateSaveAnalysisButton() {
-    if (!this.saveAnalysisButton) return;
-    const hasAnalysis = Boolean(this.timeline) && !this.scan.running && this.analyses.some(Boolean);
-    this.saveAnalysisButton.disabled = !hasAnalysis;
-    this.saveAnalysisButton.classList.toggle('is-saved', Boolean(this.record?.analysis));
-  }
-
-  saveAnalysis() {
-    if (!this.timeline || this.scan.running || !this.analyses.some(Boolean)) return;
-    const snapshot = buildAnalysisSnapshot(this.analyses, this.qualities, this.depthKey);
+  persistAnalysisSnapshot({ partial = false, silent = false } = {}) {
+    if (!this.timeline || !this.pgn || !this.analyses.some(Boolean)) return null;
+    const depth = this.analyzedDepthKey || this.runDepthKey || this.depthKey;
+    const snapshot = buildAnalysisSnapshot(this.analyses, this.qualities, depth);
     const saved = this.app.saveAnalysis({
       pgn: this.pgn,
       title: this.title,
@@ -1457,12 +1650,18 @@ export class AnalysisView {
       snapshot,
     });
     if (!saved) {
-      showToast(t('analysis.saveAnalysisFailed'), 'error');
-      return;
+      this.analysisSaveFailed = true;
+      this.updateAnalysisSaveStatus();
+      if (!silent) showToast(t('analysis.saveAnalysisFailed'), 'error');
+      return null;
     }
     this.record = saved;
-    this.updateSaveAnalysisButton();
-    showToast(t('analysis.analysisSaved'), 'success');
+    this.analysisStored = true;
+    this.analysisDirty = false;
+    this.analysisPartial = Boolean(partial);
+    this.analysisSaveFailed = false;
+    this.updateAnalysisSaveStatus();
+    return saved;
   }
 
   drawGraph() {
@@ -1582,6 +1781,7 @@ export class AnalysisView {
     this.evalDepth.textContent = t('analysis.demoTitle');
     this.moveCounter.textContent = t('analysis.demoStep', { step, total: moves.length });
     this.updatePlayButton();
+    this.updatePositionActions();
   }
 
   toggleDemoPlayback() {
@@ -1650,37 +1850,40 @@ export class AnalysisView {
 
   renderEmptyRecent() {
     if (!this.recent) return;
-    const games = listGames().slice(0, 3);
+    const games = listGames().slice(0, 5);
     this.recent.innerHTML = '';
-    if (!games.length) return;
-    const title = document.createElement('p');
-    title.className = 'field-label';
-    title.textContent = t('analysis.savedGames');
-    this.recent.append(title);
-    const list = document.createElement('div');
-    list.className = 'mini-game-list';
+    if (!games.length) {
+      const empty = document.createElement('p');
+      empty.className = 'field-help';
+      empty.textContent = t('analysis.noRecentGames');
+      this.recent.append(empty);
+      return;
+    }
     for (const record of games) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'mini-game';
       button.dataset.gameId = record.id;
       const result = resultLabelParts(record.result);
+      const title = hasCustomGameTitle(record)
+        ? `<span class="mini-game-title">${icon('book')}${escapeHtml(record.title)}</span>`
+        : '';
       button.innerHTML = `
+        ${title}
         <div class="mini-game-top">
           <span class="mini-game-players">${escapeHtml(record.white || t('common.white'))} — ${escapeHtml(record.black || t('common.black'))}</span>
           <span class="result-badge">${result.text}</span>
         </div>
-        <div class="mini-game-meta"><span>${moveCountLabel(record.moves ?? 0)}</span></div>
+        <div class="mini-game-meta"><span>${moveCountLabel(record.moves ?? 0)}</span><span>·</span><span>${escapeHtml(record.analysis ? t('analysis.savedInLibrary') : t('analysis.unsaved'))}</span></div>
       `;
       this.recent.append(button);
     }
-    this.recent.append(list);
   }
 
   /** Abre el editor visual para analizar una posición o jugar desde ella. */
   openBoardEditor() {
     const settings = getSettings();
-    const fen = this.preview?.fen ?? this.timeline?.positions?.[this.currentIndex]?.fen ?? STANDARD_START_FEN;
+    const fen = this.currentAnalysisFen();
     openBoardEditorDialog({
       fen,
       applyLabel: t('boardEditor.analyze'),
@@ -1718,6 +1921,11 @@ export class AnalysisView {
       });
     }
     if (this.timeline) {
+      actions.push({
+        label: `${icon('library')}${t('analysis.changeGame')}`,
+        variant: 'btn-ghost',
+        onClick: () => this.showLanding(),
+      });
       actions.push(
         {
           label: `${icon('copy')}${t('analysis.copyPgn')}`,
@@ -1736,12 +1944,20 @@ export class AnalysisView {
             showToast(t('analysis.pgnDownloaded'), 'success');
           },
         },
-        {
-          label: `${icon('cpu')}${t('analysis.analyzeAll')}`,
-          variant: 'btn-ghost',
-          onClick: () => this.startFullAnalysis(),
-        },
       );
+      const runLabelKey = this.isAnalysisRunning()
+        ? 'analysis.stopAnalysis'
+        : (this.depthKey !== this.analyzedDepthKey || !this.analysisComplete ? 'analysis.recalculate' : '');
+      if (runLabelKey) {
+        actions.push({
+          label: `${icon(this.isAnalysisRunning() ? 'x' : 'cpu')}${t(runLabelKey)}`,
+          variant: 'btn-ghost',
+          onClick: () => {
+            if (this.isAnalysisRunning()) this.stopAnalysisRun();
+            else this.startAnalysisRun();
+          },
+        });
+      }
     }
     showModal({ title: t('analysis.title'), body: '<div></div>', actions, className: 'modal-menu' });
   }

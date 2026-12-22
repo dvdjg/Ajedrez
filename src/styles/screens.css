@@ -1346,6 +1346,91 @@
   font-size: calc(0.8rem + var(--text-boost, 0rem));
 }
 
+.analysis-run-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.analysis-run-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.analysis-depth-field {
+  flex: 1 1 160px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin: 0;
+}
+
+.analysis-depth-field span {
+  color: var(--muted);
+  font-size: calc(0.67rem + var(--text-boost, 0rem));
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.analysis-depth-field select {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: calc(0.8rem + var(--text-boost, 0rem));
+}
+
+.analysis-run-panel .analysis-progress {
+  padding: 0;
+}
+
+.analysis-run-panel .progress-row {
+  margin-top: 5px;
+}
+
+.analysis-save-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(0.68rem + var(--text-boost, 0rem));
+  line-height: 1.35;
+}
+
+.analysis-save-status.is-saved {
+  color: var(--success);
+}
+
+.analysis-save-status.is-error {
+  color: var(--danger);
+}
+
+.report-filters {
+  gap: 6px;
+  padding: 8px 12px 2px;
+}
+
+.report-filters .chip {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: calc(0.76rem + var(--text-boost, 0rem));
+}
+
+.empty-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.empty-recent-head .field-label {
+  margin: 0;
+}
+
 .analysis-progress {
   padding: 6px 12px 10px;
 }
@@ -2309,6 +2394,7 @@
   .tab-panel[data-analysis-panel='report'],
   .tab-panel[data-analysis-panel='moves'],
   .tab-panel[data-analysis-panel='engine'],
+  .tab-panel[data-analysis-panel='book'],
   .tab-panel[data-analysis-panel='coach'] {
     max-height: none;
   }
@@ -5459,12 +5545,17 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
 .game-card-badges, .mini-game-badges { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; }
 .result-diamond { display: flex; justify-content: center; margin-top: 8px; }
 .game-result-banner .diamond-badge { margin-top: 6px; }
-.tab-panel[data-game-panel="book"] {
+.tab-panel[data-game-panel="book"],
+.tab-panel[data-analysis-panel="book"] {
   padding: 12px 14px 12px; gap: 8px; overflow: hidden; min-width: 0;
 }
+
+#analysis-book-panel { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; flex: 1; }
+.tab-panel[data-analysis-panel="book"] > #analysis-book-panel > .field-help { margin: 0; }
 .game-book-head { margin-bottom: 0; min-width: 0; }
 .game-book-head .engine-chip { max-width: 100%; white-space: normal; }
-.tab-panel[data-game-panel="book"] > .field-help { margin: 0; overflow-wrap: anywhere; }
+.tab-panel[data-game-panel="book"] > .field-help,
+.tab-panel[data-analysis-panel="book"] .field-help { margin: 0; overflow-wrap: anywhere; }
 .game-book-content { min-width: 0; width: 100%; overflow-y: auto; overflow-x: hidden; padding-right: 2px; }
 .game-book-row { display: flex; align-items: stretch; gap: 6px; min-width: 0; width: 100%; }
 .game-book-main { flex: 1 1 auto; min-width: 0; overflow: hidden; }
@@ -5478,7 +5569,8 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
   .game-live-options { padding: 8px 12px; gap: 7px; }
   .game-live-option select { width: min(165px, 58%); }
   .game-diamond-row { padding: 8px 12px; }
-  .tab-panel[data-game-panel="book"] { padding: 10px 12px; }
+  .tab-panel[data-game-panel="book"],
+  .tab-panel[data-analysis-panel="book"] { padding: 10px 12px; }
 }
 
 /* Aprender: selector lateral derecho colapsable para priorizar el análisis */
