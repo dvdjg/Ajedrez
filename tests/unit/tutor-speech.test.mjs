@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildSpokenMove, buildStudyMoveSpeech, buildGameIntro, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../../src/core/tutorSpeech.js';
 import { describeMove } from '../../src/core/coach.js';
 import { normalizeSpeechText } from '../../src/ui/speech.js';
-import { splitSpeechChunks } from '../../src/ui/piper.js';
+import { PiperProvider, splitSpeechChunks } from '../../src/ui/piper.js';
 
 test('amenazas y debilidades se orientan según quién mueve', () => {
   const tutor = buildSpokenMove({
@@ -182,4 +182,58 @@ test('la voz neuronal divide textos largos en fragmentos breves para encadenar l
   assert.equal(chunks.join(' ').replace(/\s+/g, ' '), long.replace(/\s+/g, ' ').trim());
   assert.deepEqual(splitSpeechChunks('Texto corto.', 90), ['Texto corto.']);
   assert.deepEqual(splitSpeechChunks('   ', 90), []);
+});
+
+test('la voz neuronal separa la primera frase para empezar antes y agrupa el resto', () => {
+  const text = 'Juegan las blancas: Peón a e4. Ocupa el centro con el peón de e4. Stockfish confirma la idea.';
+  const chunks = splitSpeechChunks(text, 150);
+  assert.equal(chunks[0], 'Juegan las blancas: Peón a e4.');
+  assert.equal(chunks.length, 2);
+  assert.equal(chunks[1], 'Ocupa el centro con el peón de e4. Stockfish confirma la idea.');
+  assert.equal(chunks.join(' '), text);
+  const longFirst = 'Primera frase deliberadamente larga para comprobar que se respeta el límite de caracteres sin mezclarla con la siguiente. Segunda frase.';
+  const parts = splitSpeechChunks(longFirst, 60);
+  assert.equal(parts[0], 'Primera frase deliberadamente larga para comprobar que se');
+  assert.ok(parts.every((chunk) => chunk.length <= 60));
+  assert.equal(parts.join(' '), longFirst);
+});
+
+test('PiperProvider encola todas las frases antes de empezar a reproducir la primera', async () => {
+  const provider = Object.create(PiperProvider.prototype);
+  provider.generation = 0;
+  provider.volume = 1;
+  provider.loading = new Set();
+  provider.loaded = new Set();
+  provider.ended = true;
+  provider.onStart = null;
+  provider.cancel = () => {};
+  provider.finishSpeaking = () => { provider.finished = true; };
+  const events = [];
+  const requests = [];
+  provider.requestChunk = (text) => {
+    events.push(`request:${text}`);
+    return new Promise((resolve) => { requests.push({ text, resolve }); });
+  };
+  provider.startChunk = async (wav, volume, generation, meta) => {
+    events.push(`play:${meta.text}`);
+    return { started: true, done: Promise.resolve(true), stop() {} };
+  };
+  const promise = provider.speak('Primera frase. Segunda frase. Tercera frase.', {
+    language: 'es',
+    voiceId: 'es_ES-davefx-medium',
+  });
+  assert.deepEqual(events, [
+    'request:Primera frase.',
+    'request:Segunda frase. Tercera frase.',
+  ]);
+  requests[1].resolve([2]);
+  requests[0].resolve([1]);
+  await promise;
+  assert.deepEqual(events, [
+    'request:Primera frase.',
+    'request:Segunda frase. Tercera frase.',
+    'play:Primera frase.',
+    'play:Segunda frase. Tercera frase.',
+  ]);
+  assert.equal(provider.finished, true);
 });

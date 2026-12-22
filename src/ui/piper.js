@@ -14,18 +14,65 @@ export const PIPER_VOICES = [
 ];
 
 /**
- * Divide una locución larga en fragmentos breves para empezar a hablar antes y
- * sintetizar el siguiente mientras se reproduce el actual. Respeta frases y
- * cláusulas; solo parte por palabras si una cláusula supera el límite.
+ * Divide una locución en fragmentos breves para empezar a hablar antes y
+ * sintetizar el resto mientras se reproduce. La primera frase siempre va sola
+ * para reducir el tiempo hasta la primera respuesta; las demás se agrupan hasta
+ * el límite. Respeta frases y cláusulas; solo parte por palabras si una cláusula
+ * supera el límite.
  */
 export function splitSpeechChunks(text, maxChars = 150) {
   const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
   if (!clean) return [];
-  if (clean.length <= maxChars) return [clean];
   const sentences = (clean.match(/[^.!?…]+[.!?…]+(?=\s|$)|[^.!?…]+$/g) ?? [clean])
     .map((sentence) => sentence.trim())
     .filter(Boolean);
-  const chunks = [];
+  if (!sentences.length) return [];
+  if (sentences.length === 1 && sentences[0].length <= maxChars) return [sentences[0]];
+
+  const splitLongPart = (part) => {
+    const result = [];
+    let line = '';
+    for (const word of part.split(' ')) {
+      if (!line) line = word;
+      else if ((line + ' ' + word).length <= maxChars) line += ' ' + word;
+      else {
+        result.push(line);
+        line = word;
+      }
+    }
+    if (line) result.push(line);
+    return result;
+  };
+  const splitSentence = (sentence) => {
+    if (sentence.length <= maxChars) return [sentence];
+    const clauses = sentence.split(/(?<=[,;:])\s+/).filter(Boolean);
+    const parts = clauses.length > 1 ? clauses : [sentence];
+    const result = [];
+    let current = '';
+    const flush = () => {
+      if (current) result.push(current);
+      current = '';
+    };
+    for (const rawPart of parts) {
+      const part = rawPart.trim();
+      if (!part) continue;
+      if (part.length > maxChars) {
+        flush();
+        result.push(...splitLongPart(part));
+        continue;
+      }
+      if (!current) current = part;
+      else if ((current + ' ' + part).length <= maxChars) current += ' ' + part;
+      else {
+        flush();
+        current = part;
+      }
+    }
+    flush();
+    return result;
+  };
+
+  const chunks = splitSentence(sentences[0]);
   let current = '';
   const flush = () => {
     if (current) chunks.push(current);
@@ -36,16 +83,11 @@ export function splitSpeechChunks(text, maxChars = 150) {
     if (!part) return;
     if (part.length > maxChars) {
       flush();
-      let line = '';
-      for (const word of part.split(' ')) {
-        if (!line) line = word;
-        else if ((line + ' ' + word).length <= maxChars) line += ' ' + word;
-        else {
-          chunks.push(line);
-          line = word;
-        }
+      const lines = splitLongPart(part);
+      if (lines.length) {
+        chunks.push(...lines.slice(0, -1));
+        current = lines[lines.length - 1];
       }
-      current = line;
       return;
     }
     if (!current) current = part;
@@ -55,7 +97,7 @@ export function splitSpeechChunks(text, maxChars = 150) {
       current = part;
     }
   };
-  for (const sentence of sentences) {
+  for (const sentence of sentences.slice(1)) {
     if (sentence.length <= maxChars) {
       addPart(sentence);
       continue;
@@ -225,9 +267,10 @@ export class PiperProvider {
   }
 
   /**
-   * Sintetiza por fragmentos en el Worker: prepara el primero antes de empezar a
-   * hablar y encadena el siguiente mientras se reproduce el actual. Un nuevo
-   * speak/cancel invalida los fragmentos pendientes y corta el audio en curso.
+   * Sintetiza por fragmentos en el Worker. La primera frase se pide sola y el
+   * resto queda encolado en el Worker mientras se sintetiza y reproduce la
+   * primera; un nuevo speak/cancel invalida todos los fragmentos pendientes y
+   * corta el audio en curso.
    */
   async speak(text, options = {}) {
     this.cancel();
@@ -249,18 +292,22 @@ export class PiperProvider {
     const requestedVolume = options.volume == null ? this.volume : Number(options.volume);
     const volume = Number.isFinite(requestedVolume) ? Math.min(1, Math.max(0, requestedVolume)) : this.volume;
     this.loading.add(voiceId);
-    let next = this.requestChunk(chunks[0], voiceId, options);
     let started = false;
     try {
+      const requests = chunks.map((chunk, index) => (
+        this.requestChunk(chunk, voiceId, index === 0 ? options : {}).then(
+          (wav) => ({ wav }),
+          (error) => ({ error }),
+        )
+      ));
       for (let index = 0; index < chunks.length; index += 1) {
-        const wav = await next;
+        const prepared = await requests[index];
         if (generation !== this.generation) return false;
+        if (prepared.error) throw prepared.error;
+        const wav = prepared.wav;
         if (!wav) throw new Error('No se pudo sintetizar la voz');
         this.loaded.add(voiceId);
         this.loading.delete(voiceId);
-        const following = index + 1 < chunks.length
-          ? this.requestChunk(chunks[index + 1], voiceId)
-          : null;
         const playback = await this.startChunk(wav, volume, generation, {
           text: chunkMeta[index].text,
           charStart: chunkMeta[index].start,
@@ -271,7 +318,7 @@ export class PiperProvider {
           return false;
         }
         if (!playback?.started) {
-          this.finishSpeaking();
+          this.cancel();
           return false;
         }
         if (!started) {
@@ -282,15 +329,13 @@ export class PiperProvider {
         }
         await playback.done;
         if (generation !== this.generation) return false;
-        next = following;
       }
       if (generation !== this.generation) return false;
       this.finishSpeaking();
       return true;
     } catch (error) {
       if (generation !== this.generation) return false;
-      this.loading.delete(voiceId);
-      this.finishSpeaking();
+      this.cancel();
       throw error;
     }
   }
