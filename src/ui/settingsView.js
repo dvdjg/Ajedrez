@@ -9,7 +9,7 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { t } from '../core/i18n/index.js';
 import { getSettings, updateSettings, resetSettings } from '../core/settings.js';
-import { BOARD_THEMES, PIECE_SETS } from '../core/settings.js';
+import { BOARD_THEMES, PIECE_SETS, WOOD_TEXTURES } from '../core/settings.js';
 import { confirmDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -26,6 +26,8 @@ export class SettingsView {
     this.piecesGrid = document.getElementById('settings-pieces');
     this.appearanceGroup = document.getElementById('settings-appearance');
     this.customColors = document.getElementById('settings-custom-colors');
+    this.woodLight = document.getElementById('settings-wood-light');
+    this.woodDark = document.getElementById('settings-wood-dark');
     this.previewContainer = document.getElementById('settings-preview');
     this.depthSelect = document.getElementById('settings-depth');
     this.speechToggle = document.getElementById('settings-speech');
@@ -51,6 +53,7 @@ export class SettingsView {
     this.buildPreview();
     this.renderThemes();
     this.renderPieces();
+    this.populateWoodSelects();
     this.refresh();
   }
 
@@ -74,6 +77,8 @@ export class SettingsView {
     document.getElementById('settings-light-square').addEventListener('input', (event) => this.setCustomColor('light', event.target.value));
     document.getElementById('settings-dark-square').addEventListener('input', (event) => this.setCustomColor('dark', event.target.value));
     document.getElementById('settings-accent').addEventListener('input', (event) => this.setCustomColor('accent', event.target.value));
+    this.woodLight.addEventListener('change', () => updateSettings({ woodLight: this.woodLight.value }));
+    this.woodDark.addEventListener('change', () => updateSettings({ woodDark: this.woodDark.value }));
     const toggles = {
       'settings-coordinates': 'showCoordinates',
       'settings-legal-moves': 'showLegalMoves',
@@ -191,6 +196,7 @@ export class SettingsView {
     });
     this.refreshThemes(settings);
     this.refreshPieces(settings);
+    this.refreshWoodTextures(settings);
     this.refreshAppearanceButtons(settings);
     this.refreshToggles(settings);
     this.depthSelect.value = settings.analysisDepth;
@@ -289,6 +295,24 @@ export class SettingsView {
       const theme = BOARD_THEMES.find((item) => item.id === button.dataset.theme);
       if (name && theme) name.textContent = t(theme.nameKey);
     });
+  }
+
+  populateWoodSelects() {
+    const items = [{ id: 'none', nameKey: 'settings.woodNone' }, ...WOOD_TEXTURES];
+    for (const select of [this.woodLight, this.woodDark]) {
+      select.innerHTML = items
+        .map((item) => `<option value="${item.id}" data-name-key="${item.nameKey}"></option>`)
+        .join('');
+    }
+  }
+
+  refreshWoodTextures(settings) {
+    for (const [select, value] of [[this.woodLight, settings.woodLight], [this.woodDark, settings.woodDark]]) {
+      select.querySelectorAll('option').forEach((option) => {
+        option.textContent = t(option.dataset.nameKey);
+      });
+      select.value = value;
+    }
   }
 
   renderPieces() {

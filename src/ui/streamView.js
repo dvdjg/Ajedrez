@@ -370,6 +370,8 @@ export class StreamView {
         dark: theme.dark,
         accent: theme.accent,
         label: theme.label,
+        woodLight: settings.woodLight,
+        woodDark: settings.woodDark,
       },
     }, state.baseFen);
   }

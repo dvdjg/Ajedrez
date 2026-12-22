@@ -9,6 +9,7 @@
 import { t } from '../core/i18n/index.js';
 import { STREAM_ASPECTS, displayFen } from '../core/streamStudio.js';
 import { ChessBoard } from './board.js';
+import { applyBoardWood } from './render.js';
 import { clearStreamEffects, playStreamEffect } from './streamEffects.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -227,6 +228,11 @@ export class StreamStage {
     this.root.style.setProperty('--sq-dark', board.dark || '#779556');
     this.root.style.setProperty('--board-accent', board.accent || '#e3c56b');
     this.root.style.setProperty('--board-label', board.label || '#1f2b22');
+    this.board.root.style.setProperty('--sq-light', board.light || '#ebecd0');
+    this.board.root.style.setProperty('--sq-dark', board.dark || '#779556');
+    this.board.root.style.setProperty('--board-accent', board.accent || '#e3c56b');
+    this.board.root.style.setProperty('--board-label', board.label || '#1f2b22');
+    applyBoardWood(this.board.root, { woodLight: board.woodLight, woodDark: board.woodDark });
     this.board.setPieceSet(board.pieceSet || 'merida');
     this.board.setShowCoordinates(stage.showCoords !== false);
     this.board.setOrientation(state.orientation === 'b' ? 'b' : 'w', { animate: false });

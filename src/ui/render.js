@@ -7,14 +7,32 @@
  */
 
 import { t, piece } from '../core/i18n/index.js';
-import { getBoardTheme } from '../core/settings.js';
+import { getBoardTheme, getWoodTexture } from '../core/settings.js';
 import { formatClock, oppositeColor } from '../core/util.js';
 import { rivalAvatarSvg } from './rivalAvatar.js';
 import { figurineNotation, figurineSan } from '../core/moveText.js';
 
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
+const WOOD_TEXTURE_BASE = new URL('../../assets/textures/wood/', import.meta.url);
 
-/** Aplica tema, piezas, coordenadas, movimientos legales y animaciones a un tablero. */
+function woodTextureImage(id) {
+  const wood = getWoodTexture(id);
+  if (!wood) return 'none';
+  return `url("${new URL(wood.file, WOOD_TEXTURE_BASE).href}")`;
+}
+
+/** Aplica las texturas de madera elegidas a las casillas claras y/u oscuras. */
+export function applyBoardWood(root, settings) {
+  if (!root) return;
+  const light = woodTextureImage(settings?.woodLight);
+  const dark = woodTextureImage(settings?.woodDark);
+  root.style.setProperty('--sq-light-wood', light);
+  root.style.setProperty('--sq-dark-wood', dark);
+  root.style.setProperty('--editor-light-wood', light);
+  root.style.setProperty('--editor-dark-wood', dark);
+}
+
+/** Aplica tema, texturas, piezas, coordenadas, movimientos legales y animaciones a un tablero. */
 export function applyBoardAppearance(root, settings, board = null) {
   const theme = getBoardTheme(settings);
   if (root) {
@@ -22,6 +40,7 @@ export function applyBoardAppearance(root, settings, board = null) {
     root.style.setProperty('--sq-dark', theme.dark);
     root.style.setProperty('--board-accent', theme.accent);
     root.style.setProperty('--board-label', theme.label);
+    applyBoardWood(root, settings);
   }
   if (board) {
     board.setPieceSet(settings.pieceSet);

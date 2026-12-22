@@ -20,6 +20,15 @@ export const BOARD_THEMES = [
   { id: 'custom', nameKey: 'settings.themeCustom', light: '#f0d9b5', dark: '#b58863', accent: '#e3c56b', label: '#2a2118' },
 ];
 
+export const WOOD_TEXTURES = [
+  { id: 'roble', nameKey: 'settings.woodOak', file: 'roble.svg' },
+  { id: 'nogal', nameKey: 'settings.woodWalnut', file: 'nogal.svg' },
+  { id: 'cerezo', nameKey: 'settings.woodCherry', file: 'cerezo.svg' },
+  { id: 'arce', nameKey: 'settings.woodMaple', file: 'arce.svg' },
+  { id: 'pino', nameKey: 'settings.woodPine', file: 'pino.svg' },
+  { id: 'ebano', nameKey: 'settings.woodEbony', file: 'ebano.svg' },
+];
+
 export const FONT_SIZES = [
   { id: 'small', labelKey: 'settings.textSizeSmall', short: 'A−' },
   { id: 'normal', labelKey: 'settings.textSizeNormal', short: 'A' },
@@ -46,6 +55,8 @@ export const DEFAULT_SETTINGS = {
   appearance: 'auto',
   boardTheme: 'bosque',
   pieceSet: 'merida',
+  woodLight: 'none',
+  woodDark: 'none',
   customBoard: { light: '#f0d9b5', dark: '#b58863', accent: '#e3c56b' },
   showCoordinates: true,
   showLegalMoves: true,
@@ -114,6 +125,8 @@ export function loadSettings() {
   }
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
   if (!FONT_SIZES.some((font) => font.id === cache.fontSize)) cache.fontSize = DEFAULT_SETTINGS.fontSize;
+  if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodLight)) cache.woodLight = 'none';
+  if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodDark)) cache.woodDark = 'none';
   const soundVolume = Number(cache.soundVolume);
   cache.soundVolume = Number.isFinite(soundVolume)
     ? Math.min(1, Math.max(0, soundVolume))
@@ -176,6 +189,10 @@ export function applySettings(settings = loadSettings()) {
       }
     });
   }
+}
+
+export function getWoodTexture(id) {
+  return WOOD_TEXTURES.find((wood) => wood.id === id) ?? null;
 }
 
 export function getBoardTheme(settings = loadSettings()) {

@@ -2106,6 +2106,35 @@
   cursor: pointer;
 }
 
+.wood-texture-block {
+  margin-top: 12px;
+}
+
+.color-inputs.wood-texture-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.color-inputs.wood-texture-grid label:last-child {
+  grid-column: auto;
+}
+
+.wood-texture-grid select {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(0.72rem + var(--text-boost, 0rem));
+}
+
+.wood-texture-block .field-meta {
+  margin: 6px 0 0;
+}
+
 .settings-actions {
   display: flex;
   flex-wrap: wrap;
@@ -5270,8 +5299,20 @@ html[data-clock-design='minimal'] .clock-pill.is-low { color: var(--danger); }
 .board-editor-board-wrap { width: 100%; max-width: 460px; aspect-ratio: 1 / 1; margin: 0 auto; }
 .editor-board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); width: 100%; height: 100%; aspect-ratio: 1 / 1; overflow: hidden; border: 3px solid var(--line-strong); border-radius: 8px; --editor-light: #f0d9b5; --editor-dark: #b58863; touch-action: none; user-select: none; }
 .editor-square { position: relative; display: grid; place-items: center; width: 100%; height: 100%; aspect-ratio: 1 / 1; min-width: 0; min-height: 0; overflow: hidden; padding: 0; border: 0; cursor: grab; touch-action: none; }
-.editor-square.light { background: var(--editor-light); }
-.editor-square.dark { background: var(--editor-dark); }
+.editor-square.light {
+  background-color: var(--editor-light);
+  background-image: var(--editor-light-wood, none);
+  background-size: 800% 800%;
+  background-position: var(--wood-x, 0%) var(--wood-y, 0%);
+  background-repeat: no-repeat;
+}
+.editor-square.dark {
+  background-color: var(--editor-dark);
+  background-image: var(--editor-dark-wood, none);
+  background-size: 800% 800%;
+  background-position: var(--wood-x, 0%) var(--wood-y, 0%);
+  background-repeat: no-repeat;
+}
 .editor-square:hover { z-index: 1; outline: 3px solid var(--gold); outline-offset: -3px; }
 .editor-square img { width: 94%; height: 94%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
 .editor-controls { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

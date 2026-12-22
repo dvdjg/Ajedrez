@@ -7,6 +7,7 @@
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
+import { WOOD_TEXTURES } from './settings.js';
 
 export const STREAM_LIVE_KEY = 'ajedrez.stream.live.v1';
 export const STREAM_SCENES_KEY = 'ajedrez.stream.scenes.v1';
@@ -34,7 +35,8 @@ export const EFFECT_DURATIONS = { short: 650, normal: 1150, long: 1900 };
 export const EFFECT_INTENSITIES = { soft: 1, normal: 2, strong: 3 };
 export const DEFAULT_STREAM_PREFS = { effectDuration: 'normal', effectIntensity: 'normal', effectSound: true };
 const PIECE_SETS = ['merida', 'cburnett', 'chessnut', 'rhosgfx', 'firi', 'spatial', 'kiwen-suwi', 'mpchess'];
-const DEFAULT_BOARD = { pieceSet: 'merida', light: '#ebecd0', dark: '#779556', accent: '#e3c56b', label: '#1f2b22' };
+const WOOD_IDS = WOOD_TEXTURES.map((wood) => wood.id);
+const DEFAULT_BOARD = { pieceSet: 'merida', light: '#ebecd0', dark: '#779556', accent: '#e3c56b', label: '#1f2b22', woodLight: 'none', woodDark: 'none' };
 const DEFAULT_STAGE = {
   aspect: 'board',
   background: 'transparent',
@@ -347,6 +349,8 @@ function normalizeBoard(value) {
     dark: color(board.dark, DEFAULT_BOARD.dark),
     accent: color(board.accent, DEFAULT_BOARD.accent),
     label: color(board.label, DEFAULT_BOARD.label),
+    woodLight: WOOD_IDS.includes(board.woodLight) ? board.woodLight : 'none',
+    woodDark: WOOD_IDS.includes(board.woodDark) ? board.woodDark : 'none',
   };
 }
 

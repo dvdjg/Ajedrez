@@ -7,6 +7,7 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { getBoardTheme, getSettings } from '../core/settings.js';
+import { applyBoardWood } from './render.js';
 import { piece, t } from '../core/i18n/index.js';
 import { escapeHtml } from '../core/util.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
@@ -172,6 +173,7 @@ export function openBoardEditorDialog({
   const castlingInputs = [...body.querySelectorAll('[data-castle]')];
   boardEl.style.setProperty('--editor-light', theme.light);
   boardEl.style.setProperty('--editor-dark', theme.dark);
+  applyBoardWood(boardEl, settings);
   turnSelect.value = turn;
   if (playerColorSelect) playerColorSelect.value = userColor;
 
@@ -270,6 +272,8 @@ export function openBoardEditorDialog({
         button.type = 'button';
         button.className = `editor-square ${(fileIndex + rank) % 2 === 0 ? 'light' : 'dark'}`;
         button.dataset.editorSquare = square;
+        button.style.setProperty('--wood-x', `${(fileIndex / 7) * 100}%`);
+        button.style.setProperty('--wood-y', `${((8 - rank) / 7) * 100}%`);
         const code = squares.get(square);
         if (code) {
           const color = code[0] === 'w' ? t('common.white') : t('common.black');

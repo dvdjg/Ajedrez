@@ -24,7 +24,7 @@ La aplicación es un SPA estático sin framework: HTML, CSS y módulos ES nativo
 
 ### Interfaz (`src/ui`)
 
-- `board.js` es el único responsable de dibujar el tablero, piezas, coordenadas, selección, arrastre, promoción visual, resaltados y flechas. Recibe FEN y movimientos legales; no calcula reglas ni elige jugadas.
+- `board.js` es el único responsable de dibujar el tablero, piezas, coordenadas, selección, arrastre, promoción visual, resaltados y flechas. Recibe FEN y movimientos legales; no calcula reglas ni elige jugadas. Las casillas combinan color y textura de madera opcional (por color, con la misma veta continua de 800 % entre casillas); `applyBoardAppearance` y `applyBoardWood` propagan la apariencia.
 - `gameView.js` orquesta una partida: tablero, relojes, motor de juego, pistas, coach, undo, guardado y modales.
 - `analysisView.js` orquesta el análisis: navegación, análisis por posición, informe, líneas del motor, coach y demostraciones.
 - `homeView.js`, `libraryView.js`, `settingsView.js` y `onlineView.js` son vistas independientes con su propio estado de presentación. `onlineView` reutiliza `ChessBoard` y recibe solo instantáneas autoritativas del servidor.

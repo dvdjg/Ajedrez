@@ -66,11 +66,19 @@
 }
 
 .cb-square.light {
-  background: var(--sq-light);
+  background-color: var(--sq-light);
+  background-image: var(--sq-light-wood, none);
+  background-size: 800% 800%;
+  background-position: var(--wood-x, 0%) var(--wood-y, 0%);
+  background-repeat: no-repeat;
 }
 
 .cb-square.dark {
-  background: var(--sq-dark);
+  background-color: var(--sq-dark);
+  background-image: var(--sq-dark-wood, none);
+  background-size: 800% 800%;
+  background-position: var(--wood-x, 0%) var(--wood-y, 0%);
+  background-repeat: no-repeat;
 }
 
 .cb-square::before {

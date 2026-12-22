@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatPercent, formatShare, friendlyMoveName, figurineNotation, figurineSan } from '../../src/core/moveText.js';
 import { normalizeHubBase } from '../../src/core/hub.js';
+import { WOOD_TEXTURES, getWoodTexture } from '../../src/core/settings.js';
+
+test('catálogo de texturas de madera: seis vetas SVG y ninguna por defecto', () => {
+  assert.deepEqual(WOOD_TEXTURES.map((wood) => wood.id), ['roble', 'nogal', 'cerezo', 'arce', 'pino', 'ebano']);
+  assert.ok(WOOD_TEXTURES.every((wood) => /^[a-z]+\.svg$/.test(wood.file)));
+  assert.equal(getWoodTexture('none'), null);
+  assert.equal(getWoodTexture('nogal').file, 'nogal.svg');
+  assert.equal(getWoodTexture('inventada'), null);
+});
 
 test('moveText genera etiquetas legibles y porcentajes coherentes', () => {
   const translate = (key, params = {}) => `${key}:${params.piece ?? ''}:${params.square ?? ''}`;

@@ -1,5 +1,5 @@
 {
-  "version": "980038be790e",
+  "version": "67641ea3677c",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -120,6 +120,12 @@
     "assets/pieces/spatial/wP.svg",
     "assets/pieces/spatial/wQ.svg",
     "assets/pieces/spatial/wR.svg",
+    "assets/textures/wood/arce.svg",
+    "assets/textures/wood/cerezo.svg",
+    "assets/textures/wood/ebano.svg",
+    "assets/textures/wood/nogal.svg",
+    "assets/textures/wood/pino.svg",
+    "assets/textures/wood/roble.svg",
     "index.html",
     "manifest.webmanifest",
     "src/core/analysisSnapshot.js",

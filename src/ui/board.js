@@ -174,6 +174,8 @@ export class ChessBoard {
       const { col, row } = this.visualPosition(square);
       element.style.left = `${col * 12.5}%`;
       element.style.top = `${row * 12.5}%`;
+      element.style.setProperty('--wood-x', `${(col / 7) * 100}%`);
+      element.style.setProperty('--wood-y', `${(row / 7) * 100}%`);
       element.classList.toggle('edge-left', col === 0);
       element.classList.toggle('edge-bottom', row === 7);
       const rankLabel = element.querySelector('.coord-rank');
