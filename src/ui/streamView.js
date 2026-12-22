@@ -372,6 +372,7 @@ export class StreamView {
         label: theme.label,
         woodLight: settings.woodLight,
         woodDark: settings.woodDark,
+        woodGrain: settings.woodGrain,
       },
     }, state.baseFen);
   }

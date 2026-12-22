@@ -15,17 +15,18 @@ import { figurineNotation, figurineSan } from '../core/moveText.js';
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
 const WOOD_TEXTURE_BASE = new URL('../../assets/textures/wood/', import.meta.url);
 
-function woodTextureImage(id) {
+function woodTextureImage(id, vertical = false) {
   const wood = getWoodTexture(id);
   if (!wood) return 'none';
-  return `url("${new URL(wood.file, WOOD_TEXTURE_BASE).href}")`;
+  return `url("${new URL(vertical ? wood.verticalFile : wood.file, WOOD_TEXTURE_BASE).href}")`;
 }
 
 /** Aplica las texturas de madera elegidas a las casillas claras y/u oscuras. */
 export function applyBoardWood(root, settings) {
   if (!root) return;
-  const light = woodTextureImage(settings?.woodLight);
-  const dark = woodTextureImage(settings?.woodDark);
+  const vertical = settings?.woodGrain === 'vertical';
+  const light = woodTextureImage(settings?.woodLight, vertical);
+  const dark = woodTextureImage(settings?.woodDark, vertical);
   root.style.setProperty('--sq-light-wood', light);
   root.style.setProperty('--sq-dark-wood', dark);
   root.style.setProperty('--editor-light-wood', light);

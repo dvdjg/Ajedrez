@@ -81,7 +81,7 @@ test('normalización descarta formas inválidas y protege los límites de encues
     arrows: [{ from: 'e2', to: 'e2' }, { from: 'a1', to: 'h8', color: 'javascript:alert(1)' }],
     shapes: [{ kind: 'circle', square: 'zz' }, { kind: 'text', square: 'e4', text: '<b>hola</b>' }],
     stage: { aspect: '99:1', background: 'ultra', logo: 'http://example.test/logo.png' },
-    board: { woodLight: 'nogal', woodDark: 'inventada' },
+    board: { woodLight: 'nogal', woodDark: 'inventada', woodGrain: 'vertical' },
     poll: { visible: true, question: 'Q', options: [{ label: 'A', votes: 10000000 }, { label: '' }, { label: 'B', votes: -5 }] },
     effect: { type: 'unknown', square: 'a1' },
   });
@@ -96,6 +96,8 @@ test('normalización descarta formas inválidas y protege los límites de encues
   assert.equal(state.effect, null);
   assert.equal(state.board.woodLight, 'nogal');
   assert.equal(state.board.woodDark, 'none');
+  assert.equal(state.board.woodGrain, 'vertical');
+  assert.equal(normalizeLiveState({ baseFen: STANDARD_FEN, board: { woodGrain: 'diagonal' } }).board.woodGrain, 'horizontal');
 });
 
 test('escenas: guardar, cargar, eliminar y conservar pizarra y secuencia', () => {

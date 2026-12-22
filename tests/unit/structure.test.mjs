@@ -7,8 +7,10 @@ import { WOOD_TEXTURES, getWoodTexture } from '../../src/core/settings.js';
 test('catálogo de texturas de madera: seis vetas SVG y ninguna por defecto', () => {
   assert.deepEqual(WOOD_TEXTURES.map((wood) => wood.id), ['roble', 'nogal', 'cerezo', 'arce', 'pino', 'ebano']);
   assert.ok(WOOD_TEXTURES.every((wood) => /^[a-z]+\.svg$/.test(wood.file)));
+  assert.ok(WOOD_TEXTURES.every((wood) => wood.verticalFile === `${wood.id}-vertical.svg`));
   assert.equal(getWoodTexture('none'), null);
   assert.equal(getWoodTexture('nogal').file, 'nogal.svg');
+  assert.equal(getWoodTexture('nogal').verticalFile, 'nogal-vertical.svg');
   assert.equal(getWoodTexture('inventada'), null);
 });
 

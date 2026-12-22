@@ -37,22 +37,30 @@ test('Texturas de madera: se eligen por color, se previsualizan, persisten y lle
 
   const lightSelect = page.locator('#settings-wood-light');
   const darkSelect = page.locator('#settings-wood-dark');
+  const grainSelect = page.locator('#settings-wood-grain');
   await expect(page.locator('#settings-wood-textures')).toBeVisible();
   await expect(lightSelect.locator('option')).toHaveText(['Ninguna', 'Roble', 'Nogal', 'Cerezo', 'Arce', 'Pino', 'Ébano']);
   await expect(darkSelect.locator('option')).toHaveText(['Ninguna', 'Roble', 'Nogal', 'Cerezo', 'Arce', 'Pino', 'Ébano']);
+  await expect(grainSelect.locator('option')).toHaveText(['Horizontal', 'Vertical']);
+  await expect(grainSelect).toHaveValue('horizontal');
   expect(await previewBackgrounds(page)).toMatchObject({ light: 'none', dark: 'none' });
 
   await lightSelect.selectOption('arce');
   await darkSelect.selectOption('nogal');
   const stored = await page.evaluate(() => {
     const settings = JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}');
-    return { woodLight: settings.woodLight, woodDark: settings.woodDark };
+    return { woodLight: settings.woodLight, woodDark: settings.woodDark, woodGrain: settings.woodGrain };
   });
-  expect(stored).toEqual({ woodLight: 'arce', woodDark: 'nogal' });
+  expect(stored).toEqual({ woodLight: 'arce', woodDark: 'nogal', woodGrain: 'horizontal' });
   await expect.poll(async () => (await previewBackgrounds(page)).light).toContain('assets/textures/wood/arce.svg');
   await expect.poll(async () => (await previewBackgrounds(page)).dark).toContain('assets/textures/wood/nogal.svg');
   const preview = await previewBackgrounds(page);
   expect(preview.lightSize).toBe('800% 800%');
+
+  await grainSelect.selectOption('vertical');
+  await expect.poll(async () => (await previewBackgrounds(page)).light).toContain('assets/textures/wood/arce-vertical.svg');
+  await expect.poll(async () => (await previewBackgrounds(page)).dark).toContain('assets/textures/wood/nogal-vertical.svg');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}').woodGrain)).toBe('vertical');
 
   await page.locator('[data-nav="home"]').first().click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'home');
@@ -71,21 +79,22 @@ test('Texturas de madera: se eligen por color, se previsualizan, persisten y lle
       b1: getComputedStyle(b1).backgroundPosition,
     };
   });
-  expect(gameStyles.light).toContain('assets/textures/wood/arce.svg');
-  expect(gameStyles.dark).toContain('assets/textures/wood/nogal.svg');
+  expect(gameStyles.light).toContain('assets/textures/wood/arce-vertical.svg');
+  expect(gameStyles.dark).toContain('assets/textures/wood/nogal-vertical.svg');
   expect(gameStyles.a1).not.toBe(gameStyles.b1);
 
   await openSettings(page);
   await page.locator('#settings-wood-light').selectOption('none');
   await expect.poll(async () => (await previewBackgrounds(page)).light).toBe('none');
-  await expect.poll(async () => (await previewBackgrounds(page)).dark).toContain('assets/textures/wood/nogal.svg');
+  await expect.poll(async () => (await previewBackgrounds(page)).dark).toContain('assets/textures/wood/nogal-vertical.svg');
 
   await page.reload();
   await waitApp(page);
   await openSettings(page);
   await expect(page.locator('#settings-wood-light')).toHaveValue('none');
   await expect(page.locator('#settings-wood-dark')).toHaveValue('nogal');
-  await expect.poll(async () => (await previewBackgrounds(page)).dark).toContain('assets/textures/wood/nogal.svg');
+  await expect(page.locator('#settings-wood-grain')).toHaveValue('vertical');
+  await expect.poll(async () => (await previewBackgrounds(page)).dark).toContain('assets/textures/wood/nogal-vertical.svg');
 
   await page.locator('[data-nav="home"]').first().click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'home');
@@ -97,5 +106,5 @@ test('Texturas de madera: se eligen por color, se previsualizan, persisten y lle
     dark: getComputedStyle(document.querySelector('.editor-square.dark')).backgroundImage,
   }));
   expect(editorStyles.light).toBe('none');
-  expect(editorStyles.dark).toContain('assets/textures/wood/nogal.svg');
+  expect(editorStyles.dark).toContain('assets/textures/wood/nogal-vertical.svg');
 });

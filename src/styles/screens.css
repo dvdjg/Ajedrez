@@ -2131,6 +2131,28 @@
   font-size: calc(0.72rem + var(--text-boost, 0rem));
 }
 
+.wood-grain-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: calc(0.72rem + var(--text-boost, 0rem));
+}
+
+.wood-grain-field select {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(0.72rem + var(--text-boost, 0rem));
+}
+
 .wood-texture-block .field-meta {
   margin: 6px 0 0;
 }

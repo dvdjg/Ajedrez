@@ -232,7 +232,7 @@ export class StreamStage {
     this.board.root.style.setProperty('--sq-dark', board.dark || '#779556');
     this.board.root.style.setProperty('--board-accent', board.accent || '#e3c56b');
     this.board.root.style.setProperty('--board-label', board.label || '#1f2b22');
-    applyBoardWood(this.board.root, { woodLight: board.woodLight, woodDark: board.woodDark });
+    applyBoardWood(this.board.root, { woodLight: board.woodLight, woodDark: board.woodDark, woodGrain: board.woodGrain });
     this.board.setPieceSet(board.pieceSet || 'merida');
     this.board.setShowCoordinates(stage.showCoords !== false);
     this.board.setOrientation(state.orientation === 'b' ? 'b' : 'w', { animate: false });

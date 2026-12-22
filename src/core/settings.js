@@ -21,13 +21,14 @@ export const BOARD_THEMES = [
 ];
 
 export const WOOD_TEXTURES = [
-  { id: 'roble', nameKey: 'settings.woodOak', file: 'roble.svg' },
-  { id: 'nogal', nameKey: 'settings.woodWalnut', file: 'nogal.svg' },
-  { id: 'cerezo', nameKey: 'settings.woodCherry', file: 'cerezo.svg' },
-  { id: 'arce', nameKey: 'settings.woodMaple', file: 'arce.svg' },
-  { id: 'pino', nameKey: 'settings.woodPine', file: 'pino.svg' },
-  { id: 'ebano', nameKey: 'settings.woodEbony', file: 'ebano.svg' },
+  { id: 'roble', nameKey: 'settings.woodOak', file: 'roble.svg', verticalFile: 'roble-vertical.svg' },
+  { id: 'nogal', nameKey: 'settings.woodWalnut', file: 'nogal.svg', verticalFile: 'nogal-vertical.svg' },
+  { id: 'cerezo', nameKey: 'settings.woodCherry', file: 'cerezo.svg', verticalFile: 'cerezo-vertical.svg' },
+  { id: 'arce', nameKey: 'settings.woodMaple', file: 'arce.svg', verticalFile: 'arce-vertical.svg' },
+  { id: 'pino', nameKey: 'settings.woodPine', file: 'pino.svg', verticalFile: 'pino-vertical.svg' },
+  { id: 'ebano', nameKey: 'settings.woodEbony', file: 'ebano.svg', verticalFile: 'ebano-vertical.svg' },
 ];
+export const WOOD_GRAINS = ['horizontal', 'vertical'];
 
 export const FONT_SIZES = [
   { id: 'small', labelKey: 'settings.textSizeSmall', short: 'A−' },
@@ -57,6 +58,7 @@ export const DEFAULT_SETTINGS = {
   pieceSet: 'merida',
   woodLight: 'none',
   woodDark: 'none',
+  woodGrain: 'horizontal',
   customBoard: { light: '#f0d9b5', dark: '#b58863', accent: '#e3c56b' },
   showCoordinates: true,
   showLegalMoves: true,
@@ -127,6 +129,7 @@ export function loadSettings() {
   if (!FONT_SIZES.some((font) => font.id === cache.fontSize)) cache.fontSize = DEFAULT_SETTINGS.fontSize;
   if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodLight)) cache.woodLight = 'none';
   if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodDark)) cache.woodDark = 'none';
+  if (!WOOD_GRAINS.includes(cache.woodGrain)) cache.woodGrain = 'horizontal';
   const soundVolume = Number(cache.soundVolume);
   cache.soundVolume = Number.isFinite(soundVolume)
     ? Math.min(1, Math.max(0, soundVolume))

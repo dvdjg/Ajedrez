@@ -28,6 +28,7 @@ export class SettingsView {
     this.customColors = document.getElementById('settings-custom-colors');
     this.woodLight = document.getElementById('settings-wood-light');
     this.woodDark = document.getElementById('settings-wood-dark');
+    this.woodGrain = document.getElementById('settings-wood-grain');
     this.previewContainer = document.getElementById('settings-preview');
     this.depthSelect = document.getElementById('settings-depth');
     this.speechToggle = document.getElementById('settings-speech');
@@ -79,6 +80,7 @@ export class SettingsView {
     document.getElementById('settings-accent').addEventListener('input', (event) => this.setCustomColor('accent', event.target.value));
     this.woodLight.addEventListener('change', () => updateSettings({ woodLight: this.woodLight.value }));
     this.woodDark.addEventListener('change', () => updateSettings({ woodDark: this.woodDark.value }));
+    this.woodGrain.addEventListener('change', () => updateSettings({ woodGrain: this.woodGrain.value }));
     const toggles = {
       'settings-coordinates': 'showCoordinates',
       'settings-legal-moves': 'showLegalMoves',
@@ -304,6 +306,12 @@ export class SettingsView {
         .map((item) => `<option value="${item.id}" data-name-key="${item.nameKey}"></option>`)
         .join('');
     }
+    this.woodGrain.innerHTML = [
+      { id: 'horizontal', nameKey: 'settings.woodGrainHorizontal' },
+      { id: 'vertical', nameKey: 'settings.woodGrainVertical' },
+    ]
+      .map((item) => `<option value="${item.id}" data-name-key="${item.nameKey}"></option>`)
+      .join('');
   }
 
   refreshWoodTextures(settings) {
@@ -313,6 +321,10 @@ export class SettingsView {
       });
       select.value = value;
     }
+    this.woodGrain.querySelectorAll('option').forEach((option) => {
+      option.textContent = t(option.dataset.nameKey);
+    });
+    this.woodGrain.value = settings.woodGrain;
   }
 
   renderPieces() {
