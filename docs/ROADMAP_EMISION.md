@@ -217,3 +217,9 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 ## Fase 31 · Glifos de ajedrez un 20 % mayores
 
 - [x] Aumentar un 20 % el tamaño de los glifos Unicode de ajedrez en las listas de jugadas, Aprender y el buscador para mejorar su lectura en pantallas pequeñas.
+
+## Fase 32 · Rival en plena partida, diamante sin castigo al girar y posición configurable
+
+- [x] Añadir al panel de partida un selector de rival para cambiar en pleno juego entre Stockfish y los perfiles humanos simulados, actualizando nombre, avatar y jugadas siguientes.
+- [x] Conservar la Partida Diamante al girar el tablero; el cambio de rival sí la retira con el motivo correspondiente.
+- [x] Permitir en «Configurar posición» (ventana y barra compacta) elegir el turno siguiente y el color de las piezas del usuario por separado.

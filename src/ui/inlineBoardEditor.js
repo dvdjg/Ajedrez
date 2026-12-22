@@ -87,6 +87,8 @@ export class InlineBoardEditor {
     onApply = null,
     onCancel = null,
     allowChess960 = false,
+    allowPlayerColor = false,
+    playerColor = null,
   }) {
     this.container = container;
     this.board = board;
@@ -99,6 +101,8 @@ export class InlineBoardEditor {
     const parsed = parsePlacement(initialFen);
     this.squares = parsed.squares;
     this.turn = turn === 'b' || turn === 'w' ? turn : parsed.turn;
+    this.allowPlayerColor = Boolean(allowPlayerColor);
+    this.playerColor = playerColor === 'b' || playerColor === 'w' ? playerColor : this.turn;
     this.originalRights = parsed.rights;
     this.selectedPiece = null;
     this.dragCandidate = null;
@@ -121,6 +125,12 @@ export class InlineBoardEditor {
     const chess960Button = this.allowChess960
       ? `<button class="stream-compact-btn" type="button" id="inline-editor-chess960-generate" title="${escapeHtml(t('boardEditor.chess960Again'))}">${escapeHtml(t('boardEditor.chess960Again'))}</button>`
       : '';
+    const playerColorControl = this.allowPlayerColor
+      ? `<label class="inline-editor-field"><span>${escapeHtml(t('boardEditor.playerColor'))}</span><select class="inline-editor-select" id="inline-editor-player-color">
+          <option value="w">${escapeHtml(t('common.white'))}</option>
+          <option value="b">${escapeHtml(t('common.black'))}</option>
+        </select></label>`
+      : '';
     this.container.innerHTML = `
       <div class="inline-editor-bar" id="inline-editor-bar" role="group" aria-label="${escapeHtml(t('boardEditor.title'))}">
         <span class="inline-editor-title">${icon('edit')}<span>${escapeHtml(t('boardEditor.title'))}</span></span>
@@ -132,6 +142,11 @@ export class InlineBoardEditor {
         </div>
         <span class="inline-editor-hint">${escapeHtml(t('boardEditor.inlineHint'))}</span>
         <div class="inline-editor-config">
+          <label class="inline-editor-field"><span>${escapeHtml(t('boardEditor.turn'))}</span><select class="inline-editor-select" id="inline-editor-turn">
+            <option value="w">${escapeHtml(t('common.white'))}</option>
+            <option value="b">${escapeHtml(t('common.black'))}</option>
+          </select></label>
+          ${playerColorControl}
           <select class="inline-editor-preset" id="inline-editor-preset" aria-label="${escapeHtml(t('boardEditor.presetLabel'))}">${presetOptions}${chess960Option}<option value="custom">${escapeHtml(t('boardEditor.customPosition'))}</option></select>
           ${chess960Button}
           <div class="inline-editor-fen-row">
@@ -147,6 +162,8 @@ export class InlineBoardEditor {
     this.statusEl = this.container.querySelector('#inline-editor-status');
     this.presetSelect = this.container.querySelector('#inline-editor-preset');
     this.chess960Button = this.container.querySelector('#inline-editor-chess960-generate');
+    this.turnSelect = this.container.querySelector('#inline-editor-turn');
+    this.playerColorSelect = this.container.querySelector('#inline-editor-player-color');
     this.fenInput = this.container.querySelector('#inline-editor-fen-input');
     this.renderPalette();
   }
@@ -200,6 +217,8 @@ export class InlineBoardEditor {
     const fen = this.currentFen();
     if (this.presetSelect) this.presetSelect.value = this.matchingPreset();
     if (this.chess960Button) this.chess960Button.hidden = !this.isChess960;
+    if (this.turnSelect) this.turnSelect.value = this.turn;
+    if (this.playerColorSelect) this.playerColorSelect.value = this.playerColor;
     if (this.fenInput && document.activeElement !== this.fenInput) this.fenInput.value = fen;
     return fen;
   }
@@ -253,6 +272,17 @@ export class InlineBoardEditor {
     this.container.addEventListener('pointerdown', (event) => this.onPalettePointerDown(event), { signal });
     this.container.addEventListener('click', (event) => this.onBarClick(event), { signal });
     this.container.addEventListener('change', (event) => {
+      if (event.target?.id === 'inline-editor-turn') {
+        this.turn = event.target.value === 'b' ? 'b' : 'w';
+        this.renderBoard();
+        this.setStatus('');
+        return;
+      }
+      if (event.target?.id === 'inline-editor-player-color') {
+        this.playerColor = event.target.value === 'b' ? 'b' : 'w';
+        this.setStatus('');
+        return;
+      }
       if (event.target?.id !== 'inline-editor-preset') return;
       if (event.target.value === 'chess960') {
         this.loadChess960();
@@ -289,7 +319,7 @@ export class InlineBoardEditor {
     const apply = event.target.closest('#inline-editor-apply');
     if (apply) {
       this.setStatus('');
-      this.onApply?.(this.currentFen(), { chess960: this.isChess960 });
+      this.onApply?.(this.currentFen(), { chess960: this.isChess960, color: this.playerColor });
       return;
     }
     const clear = event.target.closest('#inline-editor-clear');

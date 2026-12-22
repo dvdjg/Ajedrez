@@ -447,6 +447,8 @@ body.stream-remote-page { background: var(--bg); }
 .inline-editor-piece .ic { width: 18px; height: 18px; color: var(--danger); pointer-events: none; }
 .inline-editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
 .inline-editor-config { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+.inline-editor-field { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; color: var(--muted); font-size: calc(0.68rem + var(--text-boost, 0rem)); font-weight: 650; }
+.inline-editor-select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: calc(0.72rem + var(--text-boost, 0rem)); }
 .inline-editor-preset { flex: 0 1 230px; min-width: 140px; min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: calc(0.72rem + var(--text-boost, 0rem)); }
 .inline-editor-fen-row { display: flex; flex: 1 1 300px; gap: 6px; min-width: 0; }
 .inline-editor-fen-input { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink-soft); font: inherit; font-size: calc(0.69rem + var(--text-boost, 0rem)); }

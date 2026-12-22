@@ -1682,15 +1682,16 @@ export class AnalysisView {
       fen,
       applyLabel: t('boardEditor.analyze'),
       engineApply: true,
+      playerColor: settings.preferredColor === 'b' ? 'b' : 'w',
       onApply: (value) => {
         const chess = new Chess(value);
         this.app.openAnalysisPgn(chess.pgn(), t('boardEditor.title'));
       },
-      onPlay: (value) => {
+      onPlay: (value, meta = {}) => {
         const chess = new Chess(value);
         this.app.startGame({
           mode: 'engine',
-          color: chess.turn(),
+          color: meta.color === 'b' || meta.color === 'w' ? meta.color : chess.turn(),
           startFen: value,
           levelId: settings.preferredLevel,
           tutorId: settings.preferredTutor,

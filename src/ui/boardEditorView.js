@@ -79,6 +79,8 @@ export function openBoardEditorDialog({
   onAnalyze = null,
   engineApply = false,
   allowChess960 = false,
+  playerColor = null,
+  allowPlayerColor = null,
 } = {}) {
   const settings = getSettings();
   const pieceSet = settings.pieceSet;
@@ -86,6 +88,8 @@ export function openBoardEditorDialog({
   const squares = new Map();
   const castling = new Set();
   let turn = loadFenIntoState(fen, squares, castling);
+  const showPlayerColor = allowPlayerColor == null ? Boolean(onPlay) : Boolean(allowPlayerColor);
+  let userColor = playerColor === 'b' || playerColor === 'w' ? playerColor : turn;
   let selectedPiece = null;
   let dragCandidate = null;
   let suppressClick = false;
@@ -101,6 +105,14 @@ export function openBoardEditorDialog({
     : '';
   const chess960ButtonHtml = allowChess960
     ? `<button class="btn btn-secondary btn-xs" type="button" id="editor-chess960-generate" hidden>${escapeHtml(t('boardEditor.chess960Again'))}</button>`
+    : '';
+  const playerColorFieldHtml = showPlayerColor
+    ? `<label class="editor-field" for="editor-player-color">${escapeHtml(t('boardEditor.playerColor'))}
+        <select id="editor-player-color">
+          <option value="w">${escapeHtml(t('common.white'))}</option>
+          <option value="b">${escapeHtml(t('common.black'))}</option>
+        </select>
+      </label>`
     : '';
   body.innerHTML = `
     <div class="board-editor-board-wrap">
@@ -123,12 +135,15 @@ export function openBoardEditorDialog({
       </div>
       <div class="editor-palette" id="editor-palette" aria-label="${escapeHtml(t('boardEditor.palette'))}"></div>
       <div class="editor-row">
-        <label class="editor-field" for="editor-turn">${escapeHtml(t('boardEditor.turn'))}
-          <select id="editor-turn">
-            <option value="w">${escapeHtml(t('common.white'))}</option>
-            <option value="b">${escapeHtml(t('common.black'))}</option>
-          </select>
-        </label>
+        <div class="editor-fields">
+          <label class="editor-field" for="editor-turn">${escapeHtml(t('boardEditor.turn'))}
+            <select id="editor-turn">
+              <option value="w">${escapeHtml(t('common.white'))}</option>
+              <option value="b">${escapeHtml(t('common.black'))}</option>
+            </select>
+          </label>
+          ${playerColorFieldHtml}
+        </div>
         <div class="editor-quick-actions">
           <button class="btn btn-ghost btn-xs" type="button" id="editor-standard">${escapeHtml(t('boardEditor.standard'))}</button>
           <button class="btn btn-ghost btn-xs" type="button" id="editor-clear">${escapeHtml(t('boardEditor.clear'))}</button>
@@ -148,6 +163,7 @@ export function openBoardEditorDialog({
   const boardEl = body.querySelector('#editor-board');
   const paletteEl = body.querySelector('#editor-palette');
   const turnSelect = body.querySelector('#editor-turn');
+  const playerColorSelect = body.querySelector('#editor-player-color');
   const statusEl = body.querySelector('#editor-status');
   const fenPreview = body.querySelector('#editor-fen-preview');
   const presetSelect = body.querySelector('#editor-preset');
@@ -157,6 +173,7 @@ export function openBoardEditorDialog({
   boardEl.style.setProperty('--editor-light', theme.light);
   boardEl.style.setProperty('--editor-dark', theme.dark);
   turnSelect.value = turn;
+  if (playerColorSelect) playerColorSelect.value = userColor;
 
   const setStatus = (message, error = false) => {
     statusEl.hidden = !message;
@@ -325,6 +342,10 @@ export function openBoardEditorDialog({
     isChess960 = false;
     turn = turnSelect.value === 'b' ? 'b' : 'w';
     syncFenFields();
+  });
+  playerColorSelect?.addEventListener('change', () => {
+    userColor = playerColorSelect.value === 'b' ? 'b' : 'w';
+    setStatus('');
   });
 
   for (const input of castlingInputs) {
@@ -574,7 +595,7 @@ export function openBoardEditorDialog({
         const value = validatedFen(true);
         if (!value) return;
         modal?.close();
-        onPlay(value, { chess960: isChess960 });
+        onPlay(value, { chess960: isChess960, color: userColor });
       },
     });
   }
@@ -587,7 +608,7 @@ export function openBoardEditorDialog({
       onClick: () => {
         const value = validatedFen(engineApply);
         if (!value) return;
-        onApply(value, { chess960: isChess960 });
+        onApply(value, { chess960: isChess960, color: userColor });
         modal?.close();
       },
     });

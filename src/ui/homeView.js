@@ -377,11 +377,12 @@ export class HomeView {
       fen: STANDARD_START_FEN,
       engineApply: true,
       allowChess960: true,
+      playerColor: this.color === 'b' ? 'b' : 'w',
       onPlay: (fen, meta = {}) => {
         const chess = new Chess(fen);
         this.app.startGame({
           mode: 'engine',
-          color: chess.turn(),
+          color: meta.color === 'b' || meta.color === 'w' ? meta.color : chess.turn(),
           startFen: fen,
           chess960: Boolean(meta.chess960),
           levelId: this.currentLevel.id,

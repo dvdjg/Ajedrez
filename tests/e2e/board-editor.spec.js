@@ -233,6 +233,64 @@ test('Configurar posición: aperturas, FEN y solo para esa partida', async ({ pa
   await c960Switch.click();
   await expect(page.locator('#online-start-note')).toContainText('Gambito de Rey');
 });
+test('Configurar posición: elegir siguiente jugador y piezas del usuario en Inicio y Partida', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+
+  // Desde Inicio: FEN con negras a jugar y usuario con negras.
+  const setupFen = '7k/8/8/8/8/8/8/K7 b - - 0 1';
+  await page.locator('#home-open-editor').scrollIntoViewIfNeeded();
+  await page.locator('#home-open-editor').click();
+  const modal = page.locator('.modal-board-editor');
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('#editor-turn')).toHaveValue('w');
+  await expect(modal.locator('#editor-player-color')).toHaveValue('w');
+  await modal.locator('#editor-fen-input').fill(setupFen);
+  await modal.locator('#editor-load-fen').click();
+  await expect(modal.locator('#editor-fen-preview')).toHaveText(setupFen);
+  await expect(modal.locator('#editor-turn')).toHaveValue('b');
+  await modal.locator('#editor-player-color').selectOption('b');
+  await modal.getByRole('button', { name: /Jugar desde aquí/ }).click();
+  await expect(modal).toBeHidden();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await expect.poll(() => page.evaluate(() => ({
+    fen: window.ajedrezApp.views.game.game.fen,
+    color: window.ajedrezApp.views.game.game.playerColor,
+  }))).toEqual({ fen: setupFen, color: 'b' });
+
+  // Desde Partida: elegir turno y piezas del usuario por separado en el editor inline.
+  await page.locator('[data-nav="home"]').first().click();
+  await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
+  await page.locator('#btn-start-engine').click();
+  await page.waitForFunction(() => (
+    window.ajedrezApp.currentScreen === 'game'
+    && window.ajedrezApp.views.game?.game?.ply === 0
+    && window.ajedrezApp.views.game.game.fen.startsWith('rnbqkbnr/')
+  ));
+  await page.evaluate(() => { window.ajedrezApp.views.game.maybeEngineMove = async () => {}; });
+  await page.locator('#btn-game-editor').click();
+  await expect(page.locator('#inline-editor-bar')).toBeVisible();
+  await expect(page.locator('#inline-editor-turn')).toHaveValue('w');
+  await expect(page.locator('#inline-editor-player-color')).toHaveValue('w');
+  const inlineFen = '7k/8/8/8/8/8/8/K7 b - - 0 1';
+  await page.locator('#inline-editor-fen-input').fill(inlineFen);
+  await page.locator('#inline-editor-load-fen').click();
+  await expect(page.locator('#inline-editor-turn')).toHaveValue('b');
+  await page.locator('#inline-editor-turn').selectOption('w');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.inlineEditor.currentFen()))
+    .toBe('7k/8/8/8/8/8/8/K7 w - - 0 1');
+  await page.locator('#inline-editor-turn').selectOption('b');
+  await page.locator('#inline-editor-player-color').selectOption('w');
+  await page.locator('#inline-editor-apply').click();
+  await expect(page.locator('#inline-editor-bar')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => ({
+    fen: window.ajedrezApp.views.game.game.fen,
+    color: window.ajedrezApp.views.game.game.playerColor,
+    configColor: window.ajedrezApp.views.game.gameConfig.color,
+  }))).toEqual({ fen: inlineFen, color: 'w', configColor: 'w' });
+});
+
 test('dama extra: Stockfish avisa sin congelar la partida y admite la posición si falta un peón', async ({ page }) => {
   await page.addInitScript(() => {
     try { localStorage.clear(); } catch {}

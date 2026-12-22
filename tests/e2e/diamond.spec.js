@@ -48,11 +48,25 @@ test('Partida Diamante: se conserva limpia, se pierde con ayudas y se distingue 
   await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Partida Diamante');
   await expect(page.locator('.game-card .diamond-badge').first()).toHaveAttribute('title', /posición estándar/);
 
-  // Cada ayuda permitida retira la Partida Diamante con su motivo.
+  // Girar el tablero no es una ayuda: la insignia se conserva.
   await freshGame(page);
   await page.locator('#btn-game-flip').click();
-  expect(await diamondState(page)).toEqual({ diamond: false, reason: 'flip' });
+  expect(await diamondState(page)).toEqual({ diamond: true, reason: '' });
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.orientation)).toBe('b');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
+  await page.locator('#btn-game-flip').click();
+  expect(await page.evaluate(() => window.ajedrezApp.views.game.orientation)).toBe('w');
 
+  // Cambiar de rival en plena partida actualiza el oponente y retira la insignia.
+  await freshGame(page);
+  await page.locator('#game-rival-select').selectOption('garrulo');
+  expect(await diamondState(page)).toEqual({ diamond: false, reason: 'rival' });
+  await expect(page.locator('#player-top')).toContainText('El Garrulo');
+  await expect(page.locator('#game-level-pill')).toContainText('El Garrulo');
+  await expect(page.locator('#game-diamond-help')).toContainText('cambiar el rival');
+  await page.locator('#game-rival-select').selectOption('standard');
+
+  // Cada ayuda permitida retira la Partida Diamante con su motivo.
   await freshGame(page);
   await page.locator('[data-game-tab="book"]').click();
   expect(await diamondState(page)).toEqual({ diamond: false, reason: 'book' });

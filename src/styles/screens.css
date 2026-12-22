@@ -5255,6 +5255,7 @@ html[data-clock-design='minimal'] .clock-pill.is-low { color: var(--danger); }
 .editor-palette-erase { color: var(--muted); }
 .editor-palette-erase .ic { width: 18px; height: 18px; }
 .editor-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.editor-fields { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .editor-field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: calc(0.74rem + var(--text-boost, 0rem)); font-weight: 650; }
 .editor-field select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; }
 .editor-preset-row { display: flex; flex-direction: column; gap: 6px; }

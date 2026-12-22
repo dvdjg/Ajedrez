@@ -11,7 +11,7 @@ import { moveCountLabel, t } from '../core/i18n/index.js';
 import { Game, isStandardStartFen } from '../core/game.js';
 import { LEVELS, getLevel, getTimeControl } from '../core/levels.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
-import { getRival, chooseRivalMove } from '../core/rivals.js';
+import { RIVALS, getRival, chooseRivalMove } from '../core/rivals.js';
 import {
   bookMoveForPosition,
   detectOpening,
@@ -137,6 +137,7 @@ export class GameView {
     if (this.analysisGraph?.parentElement) this.analysisResizeObserver.observe(this.analysisGraph.parentElement);
     this.bind();
     this.populateLevelSelect();
+    this.populateRivalSelect();
   }
 
   cacheElements() {
@@ -167,6 +168,7 @@ export class GameView {
     this.showEvalToggle = document.getElementById('game-show-eval');
     this.commentarySelect = document.getElementById('game-commentary-level');
     this.levelSelect = document.getElementById('game-level-select');
+    this.rivalSelect = document.getElementById('game-rival-select');
     this.diamondBadge = document.getElementById('game-diamond-badge');
     this.diamondHelp = document.getElementById('game-diamond-help');
     this.coachHint = document.getElementById('btn-coach-hint');
@@ -208,6 +210,9 @@ export class GameView {
     });
     this.levelSelect?.addEventListener('change', () => {
       this.changeLevel(this.levelSelect.value);
+    });
+    this.rivalSelect?.addEventListener('change', () => {
+      this.changeRival(this.rivalSelect.value);
     });
     this.tutorSelect.addEventListener('change', () => {
       if (!this.game) return;
@@ -839,6 +844,7 @@ export class GameView {
     if (this.showEvalToggle) this.showEvalToggle.checked = Boolean(settings.showEval);
     if (this.commentarySelect) this.commentarySelect.value = settings.commentaryLevel || 'normal';
     if (this.levelSelect && this.game) this.levelSelect.value = this.game.levelId;
+    if (this.rivalSelect && this.game) this.rivalSelect.value = this.game.rivalId;
     const streamLabel = t(settings.expandedGameTools ? 'stream.openButton' : 'stream.compactTitle');
     const streamSpan = this.streamButton?.querySelector('span');
     if (streamSpan) streamSpan.textContent = streamLabel;
@@ -1172,7 +1178,6 @@ export class GameView {
   }
 
   flipBoard() {
-    this.breakDiamond('flip');
     this.orientation = this.orientation === 'w' ? 'b' : 'w';
     this.board.setOrientation(this.orientation);
     this.evalBar.setOrientation(this.orientation);
@@ -1442,9 +1447,11 @@ export class GameView {
   renderHeader() {
     const game = this.game;
     const level = getLevel(game.levelId);
+    const rival = getRival(game.rivalId);
+    const humanRival = rival.id !== 'standard';
     this.modePill.textContent = game.chess960 ? 'Chess960' : t('game.modeEngine');
-    this.levelPill.textContent = t(`level.${level.id}.name`);
-    this.titleEl.textContent = t('game.vsEngine');
+    this.levelPill.textContent = humanRival ? `${t(`rivals.${rival.id}.name`)} · ${rival.elo} Elo` : t(`level.${level.id}.name`);
+    this.titleEl.textContent = humanRival ? t(`rivals.${rival.id}.name`) : t('game.vsEngine');
     const timeLabel = game.timeControl.initial == null
       ? t('time.none')
       : `${game.timeControl.label} · ${t(getTimeControl(game.timeControl.id).detailKey)}`;
@@ -1892,6 +1899,19 @@ export class GameView {
     if (this.game) this.levelSelect.value = this.game.levelId;
   }
 
+  populateRivalSelect() {
+    if (!this.rivalSelect) return;
+    this.rivalSelect.replaceChildren();
+    for (const rival of RIVALS) {
+      const option = document.createElement('option');
+      option.value = rival.id;
+      const name = t(`rivals.${rival.id}.name`);
+      option.textContent = rival.elo ? `${name} · ${rival.elo} Elo` : name;
+      this.rivalSelect.append(option);
+    }
+    if (this.game) this.rivalSelect.value = this.game.rivalId;
+  }
+
   diamondReasonLabel(reason) {
     return t(`diamond.reason.${reason || 'other'}`);
   }
@@ -1938,6 +1958,23 @@ export class GameView {
     this.game.levelId = levelId;
     if (this.gameConfig) this.gameConfig.levelId = levelId;
     updateSettings({ preferredLevel: levelId }, { silent: true });
+    this.syncLiveOptions();
+    this.renderHeader();
+    this.renderPlayerBars();
+    if (this.game.isEngineTurn && !this.game.isOver && !this.engineBusy) {
+      this.maybeEngineMove();
+    }
+  }
+
+  /** Cambia el rival durante la partida (Stockfish o un perfil humano simulado); invalida la Partida Diamante. */
+  changeRival(rivalId) {
+    const rival = getRival(rivalId);
+    if (!this.game || this.game.rivalId === rival.id) return;
+    this.breakDiamond('rival');
+    this.game.rivalId = rival.id;
+    if (this.gameConfig) this.gameConfig.rivalId = rival.id;
+    updateSettings({ preferredRival: rival.id }, { silent: true });
+    this.app.saveSessionFor(this.game);
     this.syncLiveOptions();
     this.renderHeader();
     this.renderPlayerBars();
@@ -2012,6 +2049,8 @@ export class GameView {
       pieceSet: getSettings().pieceSet,
       applyLabel: t('boardEditor.play'),
       allowChess960: true,
+      allowPlayerColor: true,
+      playerColor: this.game.playerColor ?? this.gameConfig?.color ?? null,
       onApply: (fen, meta) => this.applyInlineEditor(fen, meta),
       onCancel: () => this.closeInlineEditor(),
     });
@@ -2040,7 +2079,7 @@ export class GameView {
     this.closeInlineEditor({ restore: true });
     this.app.startGame({
       mode: config.mode === 'tutorial' ? 'tutorial' : 'engine',
-      color: chess.turn(),
+      color: meta.color === 'b' || meta.color === 'w' ? meta.color : chess.turn(),
       levelId: config.levelId ?? settings.preferredLevel,
       timeControlId: config.timeControlId ?? settings.preferredTime ?? 'none',
       tutorId: config.tutorId ?? settings.preferredTutor,
@@ -2073,11 +2112,12 @@ export class GameView {
       fen,
       engineApply: true,
       allowChess960: true,
+      playerColor: this.game?.playerColor ?? config.color ?? null,
       onPlay: (value, meta = {}) => {
         const chess = new Chess(value);
         this.app.startGame({
           mode: config.mode === 'tutorial' ? 'tutorial' : 'engine',
-          color: chess.turn(),
+          color: meta.color === 'b' || meta.color === 'w' ? meta.color : chess.turn(),
           levelId: config.levelId ?? settings.preferredLevel,
           timeControlId: config.timeControlId ?? settings.preferredTime ?? 'none',
           tutorId: config.tutorId ?? settings.preferredTutor,
@@ -2214,6 +2254,7 @@ export class GameView {
   refreshLanguage() {
     if (!this.game) return;
     this.populateLevelSelect();
+    this.populateRivalSelect();
     this.regenerateCoachEntries();
     this.renderAll({ animate: false });
     if (this.activeTab === 'book') this.bookPanel.load();
