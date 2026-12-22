@@ -389,6 +389,7 @@ export class CatalogView {
         previousOpening,
         playerColor: null,
         commentaryLevel: 'extended',
+        forceThreats: true,
       });
       steps.push({
         san: move.san,

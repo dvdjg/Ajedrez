@@ -121,3 +121,18 @@ test('Partida Diamante: empieza en la posición estándar, se pierde con ayudas 
   assert.equal(custom.diamond, false);
   assert.equal(custom.diamondLossReason, 'customStart');
 });
+
+test('nivel máximo de comentarios: conserva el pico, no baja y persiste en el registro', () => {
+  const game = new Game({ playerColor: 'w', commentaryLevel: 'normal' });
+  assert.equal(game.commentaryMax, 'normal');
+  assert.equal(game.noteCommentaryLevel('off'), false);
+  assert.equal(game.commentaryMax, 'normal');
+  assert.equal(game.noteCommentaryLevel('extended'), true);
+  assert.equal(game.commentaryMax, 'extended');
+  assert.equal(game.noteCommentaryLevel('normal'), false);
+  assert.equal(game.commentaryMax, 'extended');
+  const record = game.toRecord();
+  assert.equal(record.commentaryMax, 'extended');
+  const resumed = Game.fromPgn(record.pgn, record);
+  assert.equal(resumed.commentaryMax, 'extended');
+});

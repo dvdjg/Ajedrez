@@ -480,6 +480,7 @@ test('Aprender: alternativas en color, casillas amenazadas y bombazo se muestran
 
   // Casillas amenazadas: se marcan en naranja mientras el narrador habla de ellas.
   await page.evaluate(() => {
+    window.ajedrezApp.updateSetting({ commentaryLevel: 'threats' });
     const view = window.ajedrezApp.views.catalog.lessonsView;
     view.pause();
     view.selectLesson('queens-gambit');

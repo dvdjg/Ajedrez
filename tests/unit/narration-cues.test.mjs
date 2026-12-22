@@ -5,6 +5,7 @@ import { describeMove } from '../../src/core/coach.js';
 import { detectOpening } from '../../src/core/openings.js';
 import {
   detectMajorSacrifice,
+  moveThreatAnalysis,
   narrationCuesForMove,
   threatSquaresFromText,
 } from '../../src/core/narrationCues.js';
@@ -82,4 +83,76 @@ test('coach: una apertura normal como Bb5 no se anuncia como transposición', ()
     commentaryLevel: 'extended',
   });
   assert.ok(withTransposition.includes('transpone a otra variante: Apertura Italiana'));
+});
+
+test('amenazas: solo se comentan en nivel Amenazas; detecta descubiertos y no repite las mantenidas', () => {
+  const chess = new Chess();
+  chess.move('e4');
+  chess.move('e5');
+  const fenBefore = chess.fen();
+  const move = chess.move('Nf3');
+  const common = {
+    move, fenBefore, fenAfter: move.after, ply: 2, quality: null, beforeAnalysis: null,
+    opening: null, previousOpening: null, playerColor: null, tutorId: 'balanced',
+  };
+  const normal = describeMove({ ...common, commentaryLevel: 'normal' });
+  const extended = describeMove({ ...common, commentaryLevel: 'extended' });
+  const threats = describeMove({ ...common, commentaryLevel: 'threats' });
+  assert.doesNotMatch(normal, /amenaza/i);
+  assert.doesNotMatch(extended, /amenaza/i);
+  assert.match(threats, /amenaza/i);
+  assert.match(threats, /e5/);
+
+  // Descubierto: el caballo deja paso a la torre sobre la dama negra.
+  const discovered = new Chess('4k3/4q3/8/8/8/8/4N3/K3R3 w - - 0 1');
+  const discoveredBefore = discovered.fen();
+  const discoveredMove = discovered.move('Nd4');
+  const discoveredAnalysis = moveThreatAnalysis({
+    move: discoveredMove,
+    fenBefore: discoveredBefore,
+    fenAfter: discoveredMove.after,
+  });
+  assert.ok(discoveredAnalysis.created.some((item) => item.square === 'e7'));
+  assert.ok(!discoveredAnalysis.maintained.some((item) => item.square === 'e7'));
+  const discoveredText = describeMove({
+    move: discoveredMove,
+    fenBefore: discoveredBefore,
+    fenAfter: discoveredMove.after,
+    ply: 0,
+    quality: null,
+    beforeAnalysis: null,
+    opening: null,
+    previousOpening: null,
+    playerColor: null,
+    commentaryLevel: 'threats',
+  });
+  assert.match(discoveredText, /amenaza/i);
+  assert.match(discoveredText, /dama en e7/i);
+
+  // Mantenida: el caballo en f3 ya amenazaba e5 antes de mover el peón a3.
+  const maintained = new Chess('4k3/8/8/4p3/8/5N2/P7/4K3 w - - 0 1');
+  const maintainedBefore = maintained.fen();
+  const maintainedMove = maintained.move('a3');
+  const maintainedAnalysis = moveThreatAnalysis({
+    move: maintainedMove,
+    fenBefore: maintainedBefore,
+    fenAfter: maintainedMove.after,
+  });
+  assert.ok(maintainedAnalysis.all.some((item) => item.square === 'e5'));
+  assert.ok(maintainedAnalysis.maintained.some((item) => item.square === 'e5'));
+  assert.ok(!maintainedAnalysis.created.some((item) => item.square === 'e5'));
+  const maintainedText = describeMove({
+    move: maintainedMove,
+    fenBefore: maintainedBefore,
+    fenAfter: maintainedMove.after,
+    ply: 0,
+    quality: null,
+    beforeAnalysis: null,
+    opening: null,
+    previousOpening: null,
+    playerColor: null,
+    commentaryLevel: 'threats',
+  });
+  assert.doesNotMatch(maintainedText, /amenaza/i);
+  assert.doesNotMatch(maintainedText, /e5/);
 });

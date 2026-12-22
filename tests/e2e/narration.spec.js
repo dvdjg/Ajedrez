@@ -183,3 +183,65 @@ test('Chess960: el narrador amplía la explicación del enroque en nivel ampliad
   expect(intro).toContain('rey a g1 o c1');
   expect(intro).toContain('torre a f1 o d1');
 });
+
+test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las mantenidas', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+
+  const prepare = async (commentaryLevel, startFen) => {
+    await page.evaluate(async ({ level, fen }) => {
+      const app = window.ajedrezApp;
+      window.__spoken = [];
+      window.__resolveSpeak = null;
+      app.updateSetting({ speechEnabled: false, narratePlayerMoves: true, commentaryLevel: level, showEval: false });
+      app.activeGame = null;
+      app.navigate('game');
+      await app.views.game.startNew({ mode: 'engine', color: 'w', rivalId: 'standard', startFen: fen });
+      app.views.game.maybeEngineMove = async () => {};
+      app.speak = (text) => {
+        window.__spoken.push(String(text ?? ''));
+        return new Promise((resolve) => { window.__resolveSpeak = resolve; });
+      };
+      if (app.speech) app.speech.cancel = () => {};
+      app.updateSetting({ speechEnabled: true });
+    }, { level: commentaryLevel, fen: startFen });
+  };
+
+  const playWhite = async (from, to) => {
+    await page.locator(`#game-board .cb-square[data-square="${from}"]`).click();
+    await page.locator(`#game-board .cb-square[data-square="${to}"]`).click();
+    await expect.poll(() => page.evaluate(() => window.__spoken.length)).toBeGreaterThan(0);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  };
+
+  const releaseSpeech = async () => {
+    await page.evaluate(() => { window.__resolveSpeak?.(true); });
+    await expect(page.locator('#game-board .cb-threat-mark')).toHaveCount(0);
+  };
+
+  const afterE4E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+  const afterE4E5Nc6 = 'rnbqkbnr/1ppp1ppp/p7/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3';
+
+  // En nivel Normal no hay aviso hablado ni marcas de amenaza.
+  await prepare('normal', afterE4E5);
+  await playWhite('g1', 'f3');
+  expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).not.toMatch(/amenaza/i);
+  await expect(page.locator('#game-board .cb-threat-mark')).toHaveCount(0);
+  await page.evaluate(() => { window.__resolveSpeak?.(true); });
+
+  // En nivel Amenazas se avisa de la nueva amenaza sobre e5 y se marca.
+  await prepare('threats', afterE4E5);
+  await playWhite('g1', 'f3');
+  expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).toMatch(/amenaza.*e5/i);
+  await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
+  await releaseSpeech();
+
+  // Una amenaza que ya existía se marca, pero el narrador no dice que se haya creado.
+  await prepare('threats', afterE4E5Nc6);
+  await playWhite('a2', 'a3');
+  const maintainedSpeech = await page.evaluate(() => window.__spoken.at(-1) ?? '');
+  expect(maintainedSpeech).not.toMatch(/amenaza/i);
+  await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
+  await releaseSpeech();
+});

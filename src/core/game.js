@@ -16,6 +16,26 @@ import { DEFAULT_TUTOR, getTutor } from './tutors.js';
 
 const RESULT_TEXT = { w: '1-0', b: '0-1', draw: '1/2-1/2' };
 
+export const COMMENTARY_LEVELS = ['off', 'normal', 'extended', 'threats'];
+const COMMENTARY_KEYS = {
+  off: 'settings.commentaryOff',
+  normal: 'settings.commentaryNormal',
+  extended: 'settings.commentaryExtended',
+  threats: 'settings.commentaryThreats',
+};
+
+export function normalizeCommentaryLevel(level) {
+  return COMMENTARY_LEVELS.includes(level) ? level : 'normal';
+}
+
+export function commentaryLevelRank(level) {
+  return COMMENTARY_LEVELS.indexOf(normalizeCommentaryLevel(level));
+}
+
+export function commentaryLevelLabel(level) {
+  return t(COMMENTARY_KEYS[normalizeCommentaryLevel(level)]);
+}
+
 /** Comprueba si un FEN corresponde a la posición inicial estándar (sin variantes ni FEN libre). */
 export function isStandardStartFen(fen) {
   try {
@@ -46,6 +66,7 @@ export class Game {
     this.playerColor = options.playerColor ?? 'w';
     this.tutorProfile = getTutor(options.tutorProfile ?? DEFAULT_TUTOR).id;
     this.rivalId = options.rivalId ?? 'standard';
+    this.commentaryMax = normalizeCommentaryLevel(options.commentaryMax ?? options.commentaryLevel ?? 'normal');
     this.timeControl = normalizeTimeControl(options.timeControl);
     this.chess960 = Boolean(options.chess960 || options.variant === '960');
     if (this.chess960) {
@@ -147,6 +168,9 @@ export class Game {
     if (options.playerColor) this.playerColor = options.playerColor;
     if (options.tutorProfile) this.tutorProfile = getTutor(options.tutorProfile).id;
     if (options.rivalId) this.rivalId = options.rivalId;
+    if (options.commentaryMax !== undefined || options.commentaryLevel !== undefined) {
+      this.commentaryMax = normalizeCommentaryLevel(options.commentaryMax ?? options.commentaryLevel);
+    }
     if (options.diamond !== undefined) {
       this.diamond = Boolean(options.diamond);
       this.diamondLossReason = options.diamondLossReason ?? (this.diamond ? '' : 'other');
@@ -316,6 +340,15 @@ export class Game {
     return true;
   }
 
+  /** Registra el nivel máximo de comentarios usado; no disminuye al bajar el nivel. */
+  noteCommentaryLevel(level) {
+    const normalized = normalizeCommentaryLevel(level);
+    if (commentaryLevelRank(normalized) <= commentaryLevelRank(this.commentaryMax)) return false;
+    this.commentaryMax = normalized;
+    this.updatedAt = Date.now();
+    return true;
+  }
+
   /** Pierde la insignia Partida Diamante en cuanto se usa una ayuda; no se recupera en la misma partida. */
   breakDiamond(reason = 'other') {
     if (!this.diamond) return false;
@@ -421,6 +454,7 @@ export class Game {
       playerColor: this.playerColor,
       tutorProfile: this.tutorProfile,
       rivalId: this.rivalId,
+      commentaryMax: this.commentaryMax,
       timeControl: this.timeControl,
       clocks: this.clocks.w == null ? null : { ...this.clocks },
       elapsed: { ...this.elapsed },

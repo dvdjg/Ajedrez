@@ -21,13 +21,13 @@ function checkSquareFor(chess) {
   return chess.inCheck() ? findKingSquare(chess, chess.turn()) : null;
 }
 
-export function showBoardNarrationCues(board, { text = '', move = null, fenAfter = null, alternatives = [] } = {}) {
+export function showBoardNarrationCues(board, { text = '', move = null, fenAfter = null, alternatives = [], threatSquares = null } = {}) {
   if (!board) return;
   const arrows = (alternatives ?? [])
     .map((entry) => (entry?.move?.from && entry?.move?.to ? { from: entry.move.from, to: entry.move.to } : null))
     .filter(Boolean);
   board.setNarrationArrows?.(arrows);
-  const cues = narrationCuesForMove({ move, fenAfter, text });
+  const cues = narrationCuesForMove({ move, fenAfter, text, threatSquares });
   board.setThreatSquares?.(cues.threatSquares);
   if (cues.majorSacrifice?.square) board.playBombazo?.(cues.majorSacrifice.square);
 }

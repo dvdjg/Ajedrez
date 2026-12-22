@@ -11,6 +11,7 @@ import { PIECE_VALUES, seededPick } from './util.js';
 import { analyzeEndgame, detectPassedPawns } from './endgames.js';
 import { getLanguage, piece, t } from './i18n/index.js';
 import { isBookMove, openingDisplayName } from './openings.js';
+import { moveThreatAnalysis } from './narrationCues.js';
 
 /** Punto de entrada del tutor: compone frase base, táctica, estrategia, evaluación y alternativa. */
 export function describeMove({
@@ -26,6 +27,7 @@ export function describeMove({
   commentaryLevel = 'normal',
   previousOpening = null,
   transposition = null,
+  forceThreats = false,
 }) {
   if (!move) return '';
   const chessAfter = safeChess(fenAfter);
@@ -51,7 +53,7 @@ export function describeMove({
   const extended = commentaryLevel !== 'normal';
   if (extended) {
     const extra = extendedCommentary({
-      move, chessAfter, fenBefore, ply, quality, opening, previousOpening, commentaryLevel, transposition,
+      move, chessAfter, fenBefore, fenAfter, ply, quality, opening, previousOpening, commentaryLevel, transposition, forceThreats,
     });
     sentences.push(...extra);
   }
@@ -71,7 +73,7 @@ export function describeMove({
 
   if (!isMate) {
     const tactical = tacticalSentence(move, chessAfter, seed);
-    if (tactical && !duplicatesThreat(tactical, sentences)) sentences.push(tactical);
+    if (tactical) sentences.push(tactical);
 
     const strategic = strategicSentence(move, chessAfter);
     if (strategic) sentences.push(strategic);
@@ -81,8 +83,9 @@ export function describeMove({
 }
 
 
-function extendedCommentary({ move, chessAfter, fenBefore, ply, quality, opening, previousOpening, commentaryLevel, transposition }) {
+function extendedCommentary({ move, chessAfter, fenBefore, fenAfter, ply, quality, opening, previousOpening, commentaryLevel, transposition, forceThreats = false }) {
   const notes = [];
+  const threatsLevel = commentaryLevel === 'threats' || forceThreats;
   const openName = opening ? openingDisplayName(opening, getLanguage()) : '';
   const previousName = previousOpening ? openingDisplayName(previousOpening, getLanguage()) : '';
   const inBook = openingsInBook(fenBefore, move.san);
@@ -100,33 +103,34 @@ function extendedCommentary({ move, chessAfter, fenBefore, ply, quality, opening
   const sacrifice = quality?.key === 'brilliant'
     || (ownHanging && move.captured && (PIECE_VALUES[move.piece] ?? 0) > (PIECE_VALUES[move.captured] ?? 0));
   if (sacrifice) notes.push(t('coach.extendedBrave'));
-  else if (ownHanging) {
+  else if (ownHanging && threatsLevel) {
     notes.push(t('coach.extendedRisky', { piece: piece(move.piece, 'nom'), square: move.to }));
   }
   if (!inBook && !move.captured && ply < 16 && !move.san.includes('#') && ['q', 'k'].includes(move.piece)) {
     notes.push(t('coach.extendedRare'));
   }
-  const threats = threatsCreated(chessAfter, move);
-  if (threats.length) {
-    const list = threats.map((item) => t('coach.threatItem', { piece: piece(item.type, 'nom'), square: item.square })).join(', ');
-    notes.push(t('coach.threatsCreated', { list }));
-  } else if (commentaryLevel === 'threats') {
-    notes.push(t('coach.threatsNone'));
-  }
-  const ownWeak = ownWeaknesses(chessAfter, move);
-  if (ownWeak.length) {
-    const item = ownWeak[0];
-    notes.push(t('coach.weaknessHanging', { piece: piece(item.type, 'nom'), square: item.square }));
+  if (threatsLevel) {
+    const threatAnalysis = moveThreatAnalysis({ move, fenBefore, fenAfter: fenAfter || chessAfter.fen() });
+    const created = threatAnalysis.created.slice(0, 3);
+    if (created.length >= 2) {
+      const list = created
+        .map((item) => t('coach.pieceAt', { piece: piece(item.piece, 'acc'), square: item.square }))
+        .join(', ');
+      notes.push(t('coach.doubleThreat', { list }));
+    } else if (created.length === 1) {
+      const item = created[0];
+      const list = t('coach.threatItem', { piece: piece(item.piece, 'nom'), square: item.square });
+      notes.push(t('coach.threatsCreated', { list }));
+    } else if (!threatAnalysis.all.length && commentaryLevel === 'threats') {
+      notes.push(t('coach.threatsNone'));
+    }
+    const ownWeak = ownWeaknesses(chessAfter, move);
+    if (ownWeak.length) {
+      const item = ownWeak[0];
+      notes.push(t('coach.weaknessHanging', { piece: piece(item.type, 'nom'), square: item.square }));
+    }
   }
   return notes;
-}
-
-function threatsCreated(chess, move) {
-  const enemy = move.color === 'w' ? 'b' : 'w';
-  return piecesOfColor(chess, enemy)
-    .filter((item) => item.type !== 'k' && isHanging(chess, item.square, enemy, move.color))
-    .sort((a, b) => (PIECE_VALUES[b.type] ?? 0) - (PIECE_VALUES[a.type] ?? 0))
-    .slice(0, 2);
 }
 
 function ownWeaknesses(chess, move) {
@@ -219,30 +223,6 @@ function tacticalSentence(move, chessAfter, seed) {
     const attackers = chessAfter.attackers(move.to, move.color === 'w' ? 'b' : 'w') ?? [];
     if (attackers.length) return t('coach.recaptureRisk');
     return t('coach.captureNoComp');
-  }
-  const enemyPieces = piecesOfColor(chessAfter, move.color === 'w' ? 'b' : 'w');
-  const attacked = enemyPieces.filter((item) => {
-    if (item.type === 'k') return false;
-    try {
-      return chessAfter.attackers(item.square, move.color)?.includes(move.to);
-    } catch {
-      return false;
-    }
-  });
-  const valuable = attacked.filter((item) => PIECE_VALUES[item.type] >= 3);
-  if (attacked.length >= 2) {
-    const list = attacked
-      .slice(0, 3)
-      .map((item) => t('coach.pieceAt', { piece: piece(item.type, 'acc'), square: item.square }))
-      .join(', ');
-    return t('coach.doubleThreat', { list });
-  }
-  if (valuable.length === 1) {
-    return t('coach.threat', {
-      piece: piece(valuable[0].type, 'acc'),
-      pieceAcc: piece(valuable[0].type, 'acc'),
-      square: valuable[0].square,
-    });
   }
   if (move.san.includes('+')) {
     return seededPick([t('coach.checkTime1'), t('coach.checkTime2')], seed);
@@ -390,20 +370,6 @@ function safeChess(fen) {
 
 function dedupe(sentences) {
   return [...new Set(sentences.filter(Boolean))];
-}
-
-function threatSquaresInSentence(sentence) {
-  if (!/amenaz|threat|menac|droh|minacc|угрож|угроз|amenin/i.test(String(sentence ?? ''))) return [];
-  return String(sentence ?? '').match(/\b[a-h][1-8]\b/gi) ?? [];
-}
-
-function duplicatesThreat(candidate, sentences) {
-  const squares = threatSquaresInSentence(candidate);
-  if (!squares.length) return false;
-  return sentences.some((sentence) => {
-    const existing = threatSquaresInSentence(sentence);
-    return existing.some((square) => squares.some((other) => other.toLowerCase() === square.toLowerCase()));
-  });
 }
 
 export function describeAlternativeLine(analysis, fenBefore, maxPlies = 5) {

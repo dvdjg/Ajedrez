@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.23.0">
+  <meta name="ajedrez-version" content="1.24.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -364,6 +364,7 @@
               <button class="tool-btn" type="button" id="btn-game-undo" title="Deshacer"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="common.undo">Deshacer</span></button>
               <button class="tool-btn" type="button" id="btn-game-hint" title="Pista"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="common.hint">Pista</span></button>
               <button class="tool-btn" type="button" id="btn-game-flip" title="Girar"><svg class="ic"><use href="#i-flip"></use></svg><span data-i18n="common.flip">Girar</span></button>
+              <button class="tool-btn" type="button" id="btn-game-restart" title="Reiniciar partida" data-i18n-title="game.menuRestart"><svg class="ic"><use href="#i-refresh"></use></svg><span data-i18n="game.menuRestart">Reiniciar partida</span></button>
               <button class="tool-btn" type="button" id="btn-game-editor" title="Configurar posición" data-i18n-title="boardEditor.title"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
               <button class="tool-btn" type="button" id="btn-game-stream" title="Pizarra" data-i18n-title="stream.compactTitle" aria-pressed="false"><svg class="ic"><use href="#i-video"></use></svg><span data-i18n="stream.compactTitle">Pizarra</span></button>
             </div>
@@ -402,10 +403,6 @@
               </select>
             </label>
             <label class="game-live-option">
-              <span data-i18n="game.levelLabel">Nivel</span>
-              <select id="game-level-select" aria-label="Nivel de juego"></select>
-            </label>
-            <label class="game-live-option">
               <span data-i18n="home.rivalLabel">Rival</span>
               <select id="game-rival-select" aria-label="Rival"></select>
             </label>
@@ -417,7 +414,7 @@
 
           <div class="tabs" role="tablist">
             <button class="tab is-active" type="button" data-game-tab="moves" role="tab" aria-selected="true"><span data-i18n="game.tabMoves">Jugadas</span><span class="tab-count" id="game-move-count"></span></button>
-            <button class="tab" type="button" data-game-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="game.tabCoach">Entrenador</span><span class="tab-dot" id="game-coach-dot" hidden></span></button>
+            <button class="tab" type="button" data-game-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="game.tabCoach">Comentarios</span><span class="tab-dot" id="game-coach-dot" hidden></span></button>
             <button class="tab" type="button" data-game-tab="book" role="tab" aria-selected="false"><svg class="ic"><use href="#i-book"></use></svg><span data-i18n="game.tabBook">Base</span></button>
           </div>
 
@@ -566,7 +563,7 @@
             <button class="tab is-active" type="button" data-analysis-tab="report" role="tab" aria-selected="true"><span data-i18n="analysis.tabReport">Informe</span></button>
             <button class="tab" type="button" data-analysis-tab="moves" role="tab" aria-selected="false"><span data-i18n="analysis.tabMoves">Jugadas</span></button>
             <button class="tab" type="button" data-analysis-tab="engine" role="tab" aria-selected="false"><span data-i18n="analysis.tabEngine">Motor</span></button>
-            <button class="tab" type="button" data-analysis-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="analysis.tabCoach">Entrenador</span></button>
+            <button class="tab" type="button" data-analysis-tab="coach" role="tab" aria-selected="false"><svg class="ic"><use href="#i-graduation"></use></svg><span data-i18n="analysis.tabCoach">Comentarios</span></button>
           </div>
 
           <div class="tab-panels">
@@ -1173,7 +1170,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.23.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.24.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

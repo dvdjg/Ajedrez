@@ -8,7 +8,7 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { moveCountLabel, t } from '../core/i18n/index.js';
-import { Game, isStandardStartFen } from '../core/game.js';
+import { Game, isStandardStartFen, commentaryLevelRank, commentaryLevelLabel, normalizeCommentaryLevel } from '../core/game.js';
 import { LEVELS, getLevel, getTimeControl } from '../core/levels.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
 import { RIVALS, getRival, chooseRivalMove } from '../core/rivals.js';
@@ -29,8 +29,9 @@ import { STANDARD_START_FEN } from '../core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { buildReport, formatAccuracy } from '../core/report.js';
 import { GameAnalysisRunner, GAME_ANALYSIS_QUICK, GAME_ANALYSIS_REFINE } from '../core/gameAnalysisRunner.js';
+import { moveThreatAnalysis } from '../core/narrationCues.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
-import { formatClock, formatDate, oppositeColor } from '../core/util.js';
+import { escapeHtml, formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
   confirmDialog,
   EvalBar,
@@ -136,7 +137,6 @@ export class GameView {
     this.analysisResizeObserver = new ResizeObserver(() => this.drawGameAnalysisGraph());
     if (this.analysisGraph?.parentElement) this.analysisResizeObserver.observe(this.analysisGraph.parentElement);
     this.bind();
-    this.populateLevelSelect();
     this.populateRivalSelect();
   }
 
@@ -167,8 +167,8 @@ export class GameView {
     this.coachToggle = document.getElementById('btn-coach-toggle');
     this.showEvalToggle = document.getElementById('game-show-eval');
     this.commentarySelect = document.getElementById('game-commentary-level');
-    this.levelSelect = document.getElementById('game-level-select');
     this.rivalSelect = document.getElementById('game-rival-select');
+    this.restartButton = document.getElementById('btn-game-restart');
     this.diamondBadge = document.getElementById('game-diamond-badge');
     this.diamondHelp = document.getElementById('game-diamond-help');
     this.coachHint = document.getElementById('btn-coach-hint');
@@ -208,12 +208,10 @@ export class GameView {
       updateSettings({ commentaryLevel: this.commentarySelect.value });
       this.applyLiveOptions({ depthChanged: true });
     });
-    this.levelSelect?.addEventListener('change', () => {
-      this.changeLevel(this.levelSelect.value);
-    });
     this.rivalSelect?.addEventListener('change', () => {
-      this.changeRival(this.rivalSelect.value);
+      this.changeRivalSelection(this.rivalSelect.value);
     });
+    this.restartButton?.addEventListener('click', () => this.restartGame());
     this.tutorSelect.addEventListener('change', () => {
       if (!this.game) return;
       const tutor = getTutor(this.tutorSelect.value);
@@ -262,6 +260,7 @@ export class GameView {
       playerColor: color,
       tutorProfile: options.tutorId ?? getSettings().preferredTutor,
       rivalId: options.rivalId ?? getSettings().preferredRival ?? 'standard',
+      commentaryLevel: getSettings().commentaryLevel || 'normal',
       timeControl,
       startFen,
       chess960,
@@ -270,6 +269,7 @@ export class GameView {
     });
     this.game = game;
     this.app.activeGame = game;
+    this.lastCommentaryLevel = normalizeCommentaryLevel(getSettings().commentaryLevel || 'normal');
     this.orientation = color === 'b' ? 'b' : 'w';
     this.gameConfig = {
       mode: game.mode,
@@ -341,6 +341,7 @@ export class GameView {
       playerColor: record.playerColor ?? 'w',
       tutorProfile: record.tutorProfile ?? getSettings().preferredTutor,
       rivalId: record.rivalId ?? 'standard',
+      commentaryMax: record.commentaryMax ?? record.commentaryLevel ?? 'normal',
       timeControl: record.timeControl,
       clocks: record.clocks,
       elapsed: record.elapsed,
@@ -353,6 +354,7 @@ export class GameView {
     game.title = hasCustomGameTitle(record) ? record.title : '';
     this.game = game;
     this.app.activeGame = game;
+    this.lastCommentaryLevel = normalizeCommentaryLevel(getSettings().commentaryLevel || 'normal');
     this.orientation = game.playerColor === 'b' ? 'b' : 'w';
     this.gameConfig = {
       mode: game.mode,
@@ -606,11 +608,16 @@ export class GameView {
       const token = ++this.narrationCueToken;
       const show = () => {
         if (token !== this.narrationCueToken || this.game?.fen !== move.after) return;
+        const threatsLevel = normalizeCommentaryLevel(getSettings().commentaryLevel || 'normal') === 'threats';
+        const threatSquares = threatsLevel
+          ? moveThreatAnalysis({ move, fenBefore: move.before, fenAfter: fenAfter ?? move.after }).all.map((item) => item.square)
+          : [];
         showBoardNarrationCues(this.board, {
           text: coachText,
           move,
           fenAfter,
           alternatives: [],
+          threatSquares,
         });
       };
       queueMicrotask(show);
@@ -843,8 +850,11 @@ export class GameView {
     const settings = getSettings();
     if (this.showEvalToggle) this.showEvalToggle.checked = Boolean(settings.showEval);
     if (this.commentarySelect) this.commentarySelect.value = settings.commentaryLevel || 'normal';
-    if (this.levelSelect && this.game) this.levelSelect.value = this.game.levelId;
-    if (this.rivalSelect && this.game) this.rivalSelect.value = this.game.rivalId;
+    if (this.rivalSelect && this.game) {
+      this.rivalSelect.value = this.game.rivalId === 'standard'
+        ? `standard:${this.game.levelId}`
+        : this.game.rivalId;
+    }
     const streamLabel = t(settings.expandedGameTools ? 'stream.openButton' : 'stream.compactTitle');
     const streamSpan = this.streamButton?.querySelector('span');
     if (streamSpan) streamSpan.textContent = streamLabel;
@@ -854,9 +864,18 @@ export class GameView {
   /** Aplica en caliente los cambios de evaluación y profundidad de comentarios. */
   applyLiveOptions({ depthChanged = false } = {}) {
     if (!this.game) return;
-    const level = getSettings().commentaryLevel || 'normal';
-    const levelChanged = this.lastCommentaryLevel !== null && this.lastCommentaryLevel !== level;
+    const level = normalizeCommentaryLevel(getSettings().commentaryLevel || 'normal');
+    const previousLevel = this.lastCommentaryLevel;
+    const levelChanged = previousLevel !== null && previousLevel !== level;
     this.lastCommentaryLevel = level;
+    if (levelChanged && !this.game.isOver) {
+      if (commentaryLevelRank(level) > commentaryLevelRank(previousLevel)) {
+        this.game.noteCommentaryLevel(level);
+        this.breakDiamond('commentary');
+      } else {
+        this.game.noteCommentaryLevel(level);
+      }
+    }
     const wasEnabled = this.analysisEnabled;
     this.analysisEnabled = this.needsAnalysis();
     this.syncLiveOptions();
@@ -1694,6 +1713,7 @@ export class GameView {
         <strong>${info.heading}</strong>
         <span class="game-result-banner-reason">${icon(info.reasonIcon)}${info.reason}</span>
         <p>${info.message}</p>
+        <span class="result-commentary">${escapeHtml(t('library.commentarySummary', { level: commentaryLevelLabel(this.game.commentaryMax) }))}</span>
         ${this.diamondBadgeHtml('result-banner-diamond')}
       </div>
     `;
@@ -1712,6 +1732,7 @@ export class GameView {
     }
     this.hintButton.disabled = disableHint;
     this.coachHint.disabled = disableHint;
+    if (this.restartButton) this.restartButton.disabled = false;
   }
 
   resultSentence(result) {
@@ -1762,6 +1783,7 @@ export class GameView {
       <div class="result-meta">
         <span>${game.chess960 ? 'Chess960 · ' : ''}${moveCountLabel(game.ply)}</span>
         <span>${t('app.name')} · ${formatDate(game.createdAt)}</span>
+        <span>${t('library.commentarySummary', { level: commentaryLevelLabel(game.commentaryMax) })}</span>
         <span>${t('game.autoSavedToast')}</span>
       </div>
       <div class="result-diamond">${this.diamondBadgeHtml('result-dialog-diamond')}</div>
@@ -1887,29 +1909,27 @@ export class GameView {
     this.startNew(this.gameConfig ?? {});
   }
 
-  populateLevelSelect() {
-    if (!this.levelSelect) return;
-    this.levelSelect.replaceChildren();
-    for (const level of LEVELS) {
-      const option = document.createElement('option');
-      option.value = level.id;
-      option.textContent = t(`level.${level.id}.name`);
-      this.levelSelect.append(option);
-    }
-    if (this.game) this.levelSelect.value = this.game.levelId;
-  }
-
   populateRivalSelect() {
     if (!this.rivalSelect) return;
     this.rivalSelect.replaceChildren();
-    for (const rival of RIVALS) {
+    for (const level of LEVELS) {
+      const option = document.createElement('option');
+      option.value = `standard:${level.id}`;
+      option.textContent = `${t('rivals.standard.name')} · ${t(`level.${level.id}.name`)}`;
+      this.rivalSelect.append(option);
+    }
+    for (const rival of RIVALS.filter((item) => item.id !== 'standard')) {
       const option = document.createElement('option');
       option.value = rival.id;
       const name = t(`rivals.${rival.id}.name`);
       option.textContent = rival.elo ? `${name} · ${rival.elo} Elo` : name;
       this.rivalSelect.append(option);
     }
-    if (this.game) this.rivalSelect.value = this.game.rivalId;
+    if (this.game) {
+      this.rivalSelect.value = this.game.rivalId === 'standard'
+        ? `standard:${this.game.levelId}`
+        : this.game.rivalId;
+    }
   }
 
   diamondReasonLabel(reason) {
@@ -1951,29 +1971,53 @@ export class GameView {
     showToast(t('diamond.lostToast', { reason: this.diamondReasonLabel(reason) }), 'info', 3200);
   }
 
-  /** Cambia el nivel del rival durante la partida; invalida la Partida Diamante. */
+  /** Cambia el nivel de Stockfish durante la partida; solo invalida el diamante si ya empezó. */
   changeLevel(levelId) {
     if (!this.game || !LEVELS.some((level) => level.id === levelId) || this.game.levelId === levelId) return;
-    this.breakDiamond('level');
+    if (this.game.ply > 0) this.breakDiamond('level');
     this.game.levelId = levelId;
     if (this.gameConfig) this.gameConfig.levelId = levelId;
     updateSettings({ preferredLevel: levelId }, { silent: true });
-    this.syncLiveOptions();
-    this.renderHeader();
-    this.renderPlayerBars();
-    if (this.game.isEngineTurn && !this.game.isOver && !this.engineBusy) {
-      this.maybeEngineMove();
-    }
+    this.afterOpponentChange();
   }
 
-  /** Cambia el rival durante la partida (Stockfish o un perfil humano simulado); invalida la Partida Diamante. */
+  /** Cambia el rival durante la partida; solo invalida el diamante si ya empezó. */
   changeRival(rivalId) {
     const rival = getRival(rivalId);
     if (!this.game || this.game.rivalId === rival.id) return;
-    this.breakDiamond('rival');
+    if (this.game.ply > 0) this.breakDiamond('rival');
     this.game.rivalId = rival.id;
     if (this.gameConfig) this.gameConfig.rivalId = rival.id;
     updateSettings({ preferredRival: rival.id }, { silent: true });
+    this.afterOpponentChange();
+  }
+
+  /** El desplegable único de Rival incluye Stockfish con cada nivel y los perfiles humanos. */
+  changeRivalSelection(value) {
+    if (!this.game) return;
+    const selection = String(value ?? '');
+    if (selection.startsWith('standard:')) {
+      const levelId = selection.slice('standard:'.length);
+      if (!LEVELS.some((level) => level.id === levelId)) return;
+      const rivalChanged = this.game.rivalId !== 'standard';
+      const levelChanged = this.game.levelId !== levelId;
+      if (!rivalChanged && !levelChanged) return;
+      if (this.game.ply > 0) this.breakDiamond(rivalChanged ? 'rival' : 'level');
+      this.game.rivalId = 'standard';
+      this.game.levelId = levelId;
+      if (this.gameConfig) {
+        this.gameConfig.rivalId = 'standard';
+        this.gameConfig.levelId = levelId;
+      }
+      updateSettings({ preferredRival: 'standard', preferredLevel: levelId }, { silent: true });
+      this.afterOpponentChange();
+      return;
+    }
+    this.changeRival(selection);
+  }
+
+  afterOpponentChange() {
+    if (!this.game) return;
     this.app.saveSessionFor(this.game);
     this.syncLiveOptions();
     this.renderHeader();
@@ -2253,7 +2297,6 @@ export class GameView {
 
   refreshLanguage() {
     if (!this.game) return;
-    this.populateLevelSelect();
     this.populateRivalSelect();
     this.regenerateCoachEntries();
     this.renderAll({ animate: false });

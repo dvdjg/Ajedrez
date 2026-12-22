@@ -8,6 +8,7 @@
 
 import { gamesCountLabel, moveCountLabel, t } from '../core/i18n/index.js';
 import { getLevel } from '../core/levels.js';
+import { commentaryLevelLabel } from '../core/game.js';
 import { openingDisplayName } from '../core/openings.js';
 import { listGames } from '../core/storage.js';
 import { copyText, downloadText, formatDate } from '../core/util.js';
@@ -151,6 +152,9 @@ export class LibraryView {
     const date = record.updatedAt ?? record.createdAt ?? Date.now();
     const isOpen = result.kind === 'open' && (record.mode === 'engine' || record.mode === 'tutorial');
     const diamond = diamondBadgeHtml(record, { small: true });
+    const commentary = record.commentaryMax
+      ? t('library.commentarySummary', { level: commentaryLevelLabel(record.commentaryMax) })
+      : '';
     card.innerHTML = `
       <div class="game-card-top">
         <div class="game-card-title">
@@ -168,6 +172,7 @@ export class LibraryView {
         <span>${moveCountLabel(moves)}</span>
         <span class="dot"></span>
         <span>${mode}${level ? ` · ${level}` : ''}</span>
+        ${commentary ? `<span class="dot"></span><span class="game-card-commentary">${escape(commentary)}</span>` : ''}
       </div>
       <div class="game-card-actions">
         <button class="btn btn-secondary btn-sm" type="button" data-action="analyze">${icon('chart')}<span>${t('library.analyze')}</span></button>

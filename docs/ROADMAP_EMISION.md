@@ -223,3 +223,10 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Añadir al panel de partida un selector de rival para cambiar en pleno juego entre Stockfish y los perfiles humanos simulados, actualizando nombre, avatar y jugadas siguientes.
 - [x] Conservar la Partida Diamante al girar el tablero; el cambio de rival sí la retira con el motivo correspondiente.
 - [x] Permitir en «Configurar posición» (ventana y barra compacta) elegir el turno siguiente y el color de las piezas del usuario por separado.
+
+## Fase 33 · Amenazas por nivel, reinicio visible, diamante matizado y resumen de comentarios
+
+- [x] Limitar el aviso hablado y visual de piezas amenazadas al nivel «Amenazas y debilidades», incluir descubiertos y marcar las amenazas mantenidas sin anunciarlas como nuevas.
+- [x] Añadir un botón visible para reiniciar la partida con confirmación de pérdida de progreso.
+- [x] No perder la Partida Diamante al cambiar de rival o nivel antes de empezar, ni al bajar el nivel de comentarios; aumentarlo sí la retira. Guardar y mostrar en el resumen el nivel máximo de comentarios usado.
+- [x] Unificar Nivel y Rival en un único desplegable y renombrar la pestaña Entrenador como Comentarios para aclarar su diferencia con Jugadas.

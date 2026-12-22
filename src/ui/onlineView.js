@@ -24,6 +24,7 @@ import { openBoardEditorDialog } from './boardEditorView.js';
 import { confirmDialog, icon, promotionDialog, showToast } from './components.js';
 import { applyBoardAppearance, renderMoveList, renderPlayerBar } from './render.js';
 import { OnlineClient } from './onlineClient.js';
+import { moveThreatAnalysis } from '../core/narrationCues.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { VoiceChat } from './voiceChat.js';
 
@@ -674,11 +675,15 @@ export class OnlineView {
       const ending = gameData.result ? this.onlineResultSpeech(gameData) : '';
       const boardMatches = this.lastRenderedFen === fenAfter;
       if (boardMatches) {
+        const threatSquares = level === 'threats'
+          ? moveThreatAnalysis({ move: moveObj, fenBefore, fenAfter }).all.map((item) => item.square)
+          : [];
         showBoardNarrationCues(this.board, {
           text: coachText,
           move: moveObj,
           fenAfter,
           alternatives: [],
+          threatSquares,
         });
       }
       const speaking = this.app.speak([spoken, ending].filter(Boolean).join(' '), { silent: true, force: true });

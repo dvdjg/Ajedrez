@@ -203,8 +203,8 @@ test('Reiniciar partida pregunta si guardar la actual; sin guardar se pierde el 
   await page.waitForFunction(() => window.ajedrezApp.activeGame?.ply >= 1);
   const firstId = await page.evaluate(() => window.ajedrezApp.activeGame.id);
 
-  await page.locator('#game-menu-btn').click();
-  await page.locator('.modal-menu button', { hasText: 'Reiniciar partida' }).click();
+  await expect(page.locator('#btn-game-restart')).toBeVisible();
+  await page.locator('#btn-game-restart').click();
   const dialog = page.locator('.modal-restart-game');
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('¿Quieres guardar la partida actual antes de reiniciar?');
