@@ -51,7 +51,9 @@ export class GameAnalysisRunner {
     const total = positions.length;
     try {
       const analyst = await this.getAnalyst();
+      if (token !== this.token) return;
       const pass = async (phase, config) => {
+        if (token !== this.token) return false;
         this.phase = phase;
         onPhase?.({ phase, done: 0, total });
         for (let index = 0; index < total; index += 1) {

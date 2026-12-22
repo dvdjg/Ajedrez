@@ -36,6 +36,31 @@ test('GameAnalysisRunner hace pasada rápida completa y después refinado', asyn
   assert.equal(phases.at(-1), 'done:2/2');
 });
 
+test('GameAnalysisRunner.stop descarta el arranque pendiente antes de crear el analista', async () => {
+  let resolveAnalyst;
+  const pending = new Promise((resolve) => { resolveAnalyst = resolve; });
+  const phases = [];
+  let analyzed = 0;
+  const runner = new GameAnalysisRunner(() => pending);
+  runner.start({
+    positions: ['fen1'],
+    quick: { profile: 'gameQuick', depth: 4, movetime: 1, multipv: 1 },
+    refine: { profile: 'gameRefine', depth: 8, movetime: 1, multipv: 1 },
+    onPhase: (state) => phases.push(state.phase),
+  });
+  runner.stop();
+  resolveAnalyst({
+    async analyze() {
+      analyzed += 1;
+      return { depth: 8 };
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(analyzed, 0);
+  assert.deepEqual(phases, []);
+  assert.equal(runner.phase, 'idle');
+});
+
 test('la Partida Diamante se recupera al deshacer hasta la posición inicial válida', () => {
   const game = new Game({ playerColor: 'w' });
   game.breakDiamond('hint');
