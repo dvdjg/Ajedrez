@@ -633,3 +633,31 @@ test('Aprender: las piezas se mueven sincronizadas con la voz y el narrador dice
     return Boolean(square?.classList.contains('has-piece')) && !document.querySelector('#catalog-board .cb-narration-arrows line[data-from]');
   }), { timeout: 5000 }).toBe(true);
 });
+
+test('Lecciones: volver al nodo de rama anima el retroceso de las piezas antes de mostrar alternativas', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.__spoken = [];
+    window.ajedrezApp.speak = async (text) => { window.__spoken.push(String(text ?? '')); return true; };
+    const view = window.ajedrezApp.views.catalog.lessonsView;
+    view.selectLesson('italian');
+    ['e4', 'e5', 'Nf3', 'Nc6'].forEach((san) => view.playBranch(san, { narrate: false }));
+    window.__animations = [];
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function patchedAnimate(keyframes, options) {
+      window.__animations.push({
+        first: keyframes?.[0]?.transform ?? '',
+        piece: this.src?.split('/').pop() ?? '',
+      });
+      return original.call(this, keyframes, options);
+    };
+    view.rewindTo(1);
+  });
+  const animations = await page.evaluate(() => window.__animations);
+  expect(animations.some((item) => item.piece === 'bP.svg' && item.first.includes('200%'))).toBe(true);
+  expect(animations.some((item) => item.piece === 'wN.svg')).toBe(true);
+  expect(await page.evaluate(() => window.ajedrezApp.views.catalog.lessonsView.history.length)).toBe(1);
+  expect(await page.evaluate(() => Boolean(window.ajedrezApp.views.catalog.lessonsView.board.pieceEls.get('g1')))).toBe(true);
+});

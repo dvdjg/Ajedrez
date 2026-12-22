@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPercent, formatShare, friendlyMoveName, figurineSan } from '../../src/core/moveText.js';
+import { formatPercent, formatShare, friendlyMoveName, figurineNotation, figurineSan } from '../../src/core/moveText.js';
 import { normalizeHubBase } from '../../src/core/hub.js';
 
 test('moveText genera etiquetas legibles y porcentajes coherentes', () => {
@@ -35,4 +35,10 @@ test('normalizeHubBase unifica orígenes HTTP y WebSocket', () => {
   assert.equal(normalizeHubBase('ws://localhost:8787/ws', ''), 'http://localhost:8787');
   assert.equal(normalizeHubBase('', 'https://example.test/path'), 'https://example.test');
   assert.equal(normalizeHubBase('ruta-relativa', 'https://example.test/app'), 'https://example.test');
+});
+
+test('figurineNotation convierte jugadas SAN en glifos dentro de comentarios sin tocar casillas sueltas', () => {
+  assert.equal(figurineNotation('Más sólida era Nf3; el peón de e4 queda defendido.', 'w', ['Nf3']), 'Más sólida era ♘f3; el peón de e4 queda defendido.');
+  assert.equal(figurineNotation('Stockfish prefería d4; el peón de d4 queda protegido.', 'b', ['d4']), 'Stockfish prefería ♟d4; el peón de d4 queda protegido.');
+  assert.equal(figurineNotation('Después de O-O y exd5, Bxc6+ gana.', 'w'), 'Después de ♔O-O y ♙exd5, ♗xc6+ gana.');
 });

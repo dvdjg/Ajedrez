@@ -217,7 +217,7 @@ test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las ma
 
   const releaseSpeech = async () => {
     await page.evaluate(() => { window.__resolveSpeak?.(true); });
-    await expect(page.locator('#game-board .cb-threat-mark')).toHaveCount(0);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   };
 
   const afterE4E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
@@ -236,6 +236,11 @@ test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las ma
   expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).toMatch(/amenaza.*e5/i);
   await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
   await releaseSpeech();
+  await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
+  await page.locator('#game-commentary-level').selectOption('normal');
+  await expect(page.locator('#game-board .cb-threat-mark')).toHaveCount(0);
+  await page.locator('#game-commentary-level').selectOption('threats');
+  await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
 
   // Una amenaza que ya existía se marca, pero el narrador no dice que se haya creado.
   await prepare('threats', afterE4E5Nc6);
@@ -244,4 +249,5 @@ test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las ma
   expect(maintainedSpeech).not.toMatch(/amenaza/i);
   await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
   await releaseSpeech();
+  await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
 });

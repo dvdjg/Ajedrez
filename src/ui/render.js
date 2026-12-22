@@ -10,7 +10,7 @@ import { t, piece } from '../core/i18n/index.js';
 import { getBoardTheme } from '../core/settings.js';
 import { formatClock, oppositeColor } from '../core/util.js';
 import { rivalAvatarSvg } from './rivalAvatar.js';
-import { figurineSan } from '../core/moveText.js';
+import { figurineNotation, figurineSan } from '../core/moveText.js';
 
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
 
@@ -200,7 +200,7 @@ export function renderCoachFeed(container, entries, playerColor, options = {}) {
     head.className = 'coach-entry-head';
     const moveLabel = document.createElement('span');
     moveLabel.className = 'coach-move';
-    moveLabel.textContent = `${Math.floor(entry.ply / 2) + 1}${entry.color === 'w' ? '.' : '…'} ${entry.san ?? ''}`;
+    moveLabel.textContent = `${Math.floor(entry.ply / 2) + 1}${entry.color === 'w' ? '.' : '…'} ${figurineSan(entry.san ?? '', entry.color)}`;
     const side = document.createElement('span');
     side.className = 'coach-side';
     side.textContent = entry.color === playerColor ? t('game.coachFromYou') : t('game.coachFromEngine');
@@ -223,12 +223,12 @@ export function renderCoachFeed(container, entries, playerColor, options = {}) {
       head.append(speakButton);
     }
     const text = document.createElement('p');
-    text.textContent = entry.text || '';
+    text.textContent = figurineNotation(entry.text || '', entry.color, entry.bestSan ? [entry.bestSan] : []);
     card.append(head, text);
     if (entry.bestSan && entry.quality && ['inaccuracy', 'mistake', 'blunder'].includes(entry.quality.key)) {
       const alt = document.createElement('div');
       alt.className = 'coach-alt';
-      alt.innerHTML = `<strong>${t('game.coachBestAlternative', { san: escape(entry.bestSan) })}</strong>`;
+      alt.innerHTML = `<strong>${t('game.coachBestAlternative', { san: escape(figurineSan(entry.bestSan, entry.color)) })}</strong>`;
       card.append(alt);
     }
     if (entry.quality?.cpLoss != null && entry.quality.cpLoss > 20 && ['inaccuracy', 'mistake', 'blunder'].includes(entry.quality.key)) {

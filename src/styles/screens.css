@@ -890,17 +890,14 @@
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface-2) 55%, transparent);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tabs::-webkit-scrollbar {
-  display: none;
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 .tab {
   position: relative;
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   min-height: 43px;
@@ -1084,6 +1081,37 @@
 .coach-meta-text {
   color: var(--muted-2);
   font-size: calc(0.66rem + var(--text-boost, 0rem));
+}
+
+.coach-type-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  color: var(--muted);
+  font-size: calc(0.68rem + var(--text-boost, 0rem));
+  font-weight: 650;
+}
+
+.coach-type-field select {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(0.76rem + var(--text-boost, 0rem));
+}
+
+.coach-type-help {
+  margin: 0;
+  padding: 7px 13px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .coach-feed {

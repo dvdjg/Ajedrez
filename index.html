@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.24.0">
+  <meta name="ajedrez-version" content="1.25.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -425,12 +425,12 @@
             </div>
             <div class="tab-panel" data-game-panel="coach" hidden>
               <div class="coach-meta">
-                <span class="engine-chip"><span class="status-dot"></span>Stockfish 19</span>
-                <label class="tutor-select">
-                  <svg class="ic" aria-hidden="true"><use href="#i-graduation"></use></svg>
-                  <select id="game-tutor-select" aria-label="Tutor"></select>
+                <label class="coach-type-field" for="game-tutor-select">
+                  <span data-i18n="game.coachTypeLabel">Tipo de comentarios</span>
+                  <select id="game-tutor-select" aria-label="Tipo de comentarios" data-i18n-aria="game.coachTypeLabel"></select>
                 </label>
               </div>
+              <p class="coach-meta-text coach-type-help" data-i18n="game.coachTypeHelp">Elige el enfoque del tutor para los comentarios (equilibrado, táctico, posicional…). No cambia la fuerza ni el nivel de Stockfish: eso se elige en Rival.</p>
               <div class="coach-tutor-row" id="game-coach-avatar-row">
                 <div id="game-coach-avatar" class="coach-avatar"></div>
                 <div class="coach-tutor-copy">
@@ -439,9 +439,6 @@
                 </div>
               </div>
               <div class="coach-feed" id="coach-feed"></div>
-              <div class="coach-actions">
-                <button class="btn btn-secondary btn-sm" type="button" id="btn-coach-hint"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="game.coachAskHint">Pedir una pista</span></button>
-              </div>
             </div>
             <div class="tab-panel" data-game-panel="book" hidden>
               <div class="game-book-head">
@@ -602,12 +599,12 @@
             </div>
             <div class="tab-panel" data-analysis-panel="coach" hidden>
               <div class="coach-toolbar">
-                <span class="engine-chip"><span class="status-dot"></span>Stockfish 19</span>
-                <label class="tutor-select">
-                  <svg class="ic" aria-hidden="true"><use href="#i-graduation"></use></svg>
-                  <select id="analysis-tutor-select" aria-label="Tutor"></select>
+                <label class="coach-type-field" for="analysis-tutor-select">
+                  <span data-i18n="game.coachTypeLabel">Tipo de comentarios</span>
+                  <select id="analysis-tutor-select" aria-label="Tipo de comentarios" data-i18n-aria="game.coachTypeLabel"></select>
                 </label>
               </div>
+              <p class="coach-meta-text coach-type-help" data-i18n="game.coachTypeHelp">Elige el enfoque del tutor para los comentarios (equilibrado, táctico, posicional…). No cambia la fuerza ni el nivel de Stockfish: eso se elige en Rival.</p>
               <div id="analysis-coach"></div>
             </div>
           </div>
@@ -1170,7 +1167,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.24.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.25.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

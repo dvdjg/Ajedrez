@@ -171,7 +171,6 @@ export class GameView {
     this.restartButton = document.getElementById('btn-game-restart');
     this.diamondBadge = document.getElementById('game-diamond-badge');
     this.diamondHelp = document.getElementById('game-diamond-help');
-    this.coachHint = document.getElementById('btn-coach-hint');
     this.tutorSelect = document.getElementById('game-tutor-select');
     this.undoButton = document.getElementById('btn-game-undo');
     this.hintButton = document.getElementById('btn-game-hint');
@@ -198,7 +197,6 @@ export class GameView {
     this.flipButton.addEventListener('click', () => this.flipBoard());
     this.editorButton.addEventListener('click', () => this.handleEditorButton());
     this.streamButton.addEventListener('click', () => this.handleStreamButton());
-    this.coachHint.addEventListener('click', () => this.showHint());
     this.coachToggle?.addEventListener('click', () => this.toggleAnalysis());
     this.showEvalToggle?.addEventListener('change', () => {
       updateSettings({ showEval: this.showEvalToggle.checked });
@@ -625,7 +623,7 @@ export class GameView {
       Promise.resolve(speaking).finally(() => {
         if (token !== this.narrationCueToken) return;
         queueMicrotask(() => {
-          if (token === this.narrationCueToken) clearBoardNarrationCues(this.board);
+          if (token === this.narrationCueToken) this.syncPersistentThreatMarks();
         });
       });
       return speaking;
@@ -636,6 +634,22 @@ export class GameView {
   clearNarrationBoardCues() {
     this.narrationCueToken += 1;
     clearBoardNarrationCues(this.board);
+  }
+
+  persistentThreatSquares() {
+    if (!this.game || normalizeCommentaryLevel(getSettings().commentaryLevel || 'normal') !== 'threats') return [];
+    const move = this.game.lastMove;
+    if (!move?.before || !move?.after) return [];
+    return moveThreatAnalysis({ move, fenBefore: move.before, fenAfter: move.after }).all.map((item) => item.square);
+  }
+
+  syncPersistentThreatMarks() {
+    if (!this.board) return;
+    if (this.streamVariationFen || this.inlineEditor) {
+      this.board.setThreatSquares([]);
+      return;
+    }
+    this.board.setThreatSquares(this.persistentThreatSquares());
   }
 
   /** Lee en voz alta una entrada del tutor anunciando siempre la jugada antes del comentario. */
@@ -881,6 +895,7 @@ export class GameView {
     this.syncLiveOptions();
     const commentary = this.commentaryEnabled();
     if (commentary && (depthChanged || levelChanged)) this.regenerateCoachEntries();
+    this.syncPersistentThreatMarks();
     this.updateEvalDisplay();
     this.updateCoachToggle();
     this.renderCoachPanel();
@@ -1101,7 +1116,6 @@ export class GameView {
     if (!this.game || this.game.isOver || !this.game.isHumanTurn) return;
     this.breakDiamond('hint');
     this.hintButton.disabled = true;
-    this.coachHint.disabled = true;
     showToast(t('game.hintSearching'), 'info', 1600);
     try {
       const analyst = await this.ensureAnalyst();
@@ -1126,7 +1140,6 @@ export class GameView {
       showToast(t('game.hintUnavailable'), 'info');
     } finally {
       this.hintButton.disabled = false;
-      this.coachHint.disabled = false;
     }
   }
 
@@ -1181,7 +1194,7 @@ export class GameView {
     this.gameQualities = this.gameQualities.slice(0, this.game.ply);
     this.ensureGameAnalysisArrays();
     if (this.game.ply === 0) this.game.restoreDiamondAtStart();
-    this.renderAll({ animate: false });
+    this.renderAll({ animate: false, reverse: true });
     this.updateEvalDisplay();
     this.app.saveSessionFor(this.game);
     this.app.playSound('move');
@@ -1438,12 +1451,12 @@ export class GameView {
     }
   }
 
-  renderAll({ animate = false, lastMove = null } = {}) {
+  renderAll({ animate = false, lastMove = null, reverse = false } = {}) {
     if (!this.game) return;
     this.syncLiveOptions();
     this.applyAppearance();
     this.renderHeader();
-    this.renderBoard({ animate, lastMove });
+    this.renderBoard({ animate, lastMove, reverse });
     this.renderPlayerBars();
     this.renderMoveList();
     this.renderCoachPanel();
@@ -1480,7 +1493,7 @@ export class GameView {
     this.subtitleEl.textContent = `${colorLabel}${variantLabel} · ${timeLabel} · ${t('game.coachForceMax')}`;
   }
 
-  renderBoard({ animate = false, lastMove = null } = {}) {
+  renderBoard({ animate = false, lastMove = null, reverse = false } = {}) {
     const game = this.game;
     if (this.inlineEditor) {
       this.board.setInteractive(false);
@@ -1490,13 +1503,17 @@ export class GameView {
     const move = variationFen ? null : (lastMove ?? game.lastMove);
     const checkSquare = variationFen ? null : (game.inCheck() ? game.kingSquare(game.turn) : null);
     const highlightLast = getSettings().highlightLastMove;
+    const reverseAnimate = !variationFen && reverse;
     this.board.setPosition(variationFen || game.fen, {
-      move: !variationFen && animate ? move : null,
+      move: !variationFen && animate && !reverseAnimate ? move : null,
+      reverse: reverseAnimate,
       lastMove: move && highlightLast ? { from: move.from, to: move.to } : null,
       check: checkSquare,
-      animate: !variationFen && animate,
+      animate: !variationFen && (animate || reverseAnimate),
     });
     this.board.setArrows(variationFen ? [] : this.arrows);
+    if (variationFen) this.board.setThreatSquares([]);
+    else this.syncPersistentThreatMarks();
     const canMove = !variationFen && this.viewActive && game.isHumanTurn && !game.isOver && !this.promotionOpen;
     this.board.setInteractive(canMove);
     this.board.setSelectableColor(canMove ? game.playerColor : null);
@@ -1572,8 +1589,8 @@ export class GameView {
     const tutor = getTutor(this.game.tutorProfile);
     this.tutorSelect.innerHTML = TUTORS.map((item) => `<option value="${item.id}">${t(`tutors.${item.id}.name`)}</option>`).join('');
     this.tutorSelect.value = tutor.id;
-    const label = this.tutorSelect.closest('.tutor-select');
-    if (label) label.title = t(`tutors.${tutor.id}.description`);
+    const label = this.tutorSelect.closest('.coach-type-field') ?? this.tutorSelect.closest('.tutor-select');
+    if (label) label.title = `${t('game.coachTypeLabel')}: ${t(`tutors.${tutor.id}.description`)}`;
   }
 
   renderTutorAvatar() {
@@ -1728,10 +1745,8 @@ export class GameView {
     const disableHint = this.game.isOver || !this.game.isHumanTurn;
     if (disableHint) {
       if (document.activeElement === this.hintButton) this.hintButton.blur();
-      if (document.activeElement === this.coachHint) this.coachHint.blur();
     }
     this.hintButton.disabled = disableHint;
-    this.coachHint.disabled = disableHint;
     if (this.restartButton) this.restartButton.disabled = false;
   }
 

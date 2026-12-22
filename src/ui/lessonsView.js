@@ -299,11 +299,12 @@ export class LessonsView {
     return Promise.resolve(speaking).finally(() => this.clearNarrationMarks());
   }
 
-  restoreBoardAtCurrentStep() {
+  restoreBoardAtCurrentStep({ reverse = false } = {}) {
     const chess = new Chess(this.currentFen());
     const step = this.history[this.history.length - 1] ?? null;
     this.board.setPosition(chess.fen(), {
       animate: false,
+      reverse,
       lastMove: step ? { from: step.from, to: step.to } : null,
       check: chess.inCheck() ? findKingSquare(chess, chess.turn()) : null,
     });
@@ -407,7 +408,7 @@ export class LessonsView {
         if (!speechEnabled) await this.wait(350);
       } finally {
         this.clearNarrationMarks();
-        this.restoreBoardAtCurrentStep();
+        this.restoreBoardAtCurrentStep({ reverse: true });
       }
     }
   }
@@ -574,13 +575,13 @@ export class LessonsView {
     }
   }
 
-  renderStep({ animate = false, narrate = false } = {}) {
+  renderStep({ animate = false, narrate = false, reverse = false } = {}) {
     const lesson = this.lesson;
     const step = this.history[this.history.length - 1] ?? null;
     this.currentTransposition = step?.transposition ?? null;
     this.currentSpeechAlternatives = [];
     const chess = new Chess(this.currentFen());
-    this.board.setPosition(chess.fen(), { animate });
+    this.board.setPosition(chess.fen(), { animate, reverse });
     if (step) {
       this.board.setLastMove({ from: step.from, to: step.to });
     } else {
@@ -793,7 +794,7 @@ export class LessonsView {
     this.whyOpen = false;
     this.evaluating = false;
     this.branchMenuOpen = this.tree?.length > 1;
-    this.renderStep({ animate: true, narrate: true });
+    this.renderStep({ animate: true, narrate: true, reverse: true });
   }
 
   renderSources() {
@@ -865,17 +866,18 @@ export class LessonsView {
     this.whyOpen = false;
     this.branchMenuOpen = false;
     this.evaluating = false;
-    this.renderStep({ animate: false, narrate: false });
+    this.renderStep({ animate: true, narrate: false, reverse: true });
   }
 
   resetToRootForTour() {
+    const hadMoves = this.history.length > 0;
     this.history = [];
     this.tree = this.lesson.tree;
     this.recomputeTree();
     this.whyOpen = false;
     this.branchMenuOpen = false;
     this.evaluating = false;
-    this.renderStep({ animate: false, narrate: false });
+    this.renderStep({ animate: true, narrate: false, reverse: hadMoves });
   }
 
   branchNarrationOptions(branches = []) {
@@ -933,7 +935,7 @@ export class LessonsView {
     this.whyOpen = false;
     this.branchMenuOpen = false;
     this.evaluating = false;
-    this.renderStep({ animate: true, narrate: target > 0 });
+    this.renderStep({ animate: true, narrate: target > 0, reverse: true });
   }
 
   backToBranchPoint() {
@@ -951,7 +953,7 @@ export class LessonsView {
     this.whyOpen = false;
     this.branchMenuOpen = this.tree?.length > 1;
     this.evaluating = false;
-    this.renderStep({ animate: true, narrate: false });
+    this.renderStep({ animate: true, narrate: false, reverse: true });
   }
 
   backToTheory() {
@@ -965,7 +967,7 @@ export class LessonsView {
     this.whyOpen = false;
     this.branchMenuOpen = false;
     this.evaluating = false;
-    this.renderStep({ animate: true, narrate: false });
+    this.renderStep({ animate: true, narrate: false, reverse: true });
   }
 
   togglePlay() {

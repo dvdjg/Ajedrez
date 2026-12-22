@@ -494,13 +494,13 @@ export class CatalogView {
   }
 
 
-  renderDetail() {
+  renderDetail({ reverse = false } = {}) {
     const item = this.currentItem;
     if (!item) return;
     const chess = this.chessAtStep(item);
     if (item.category === 'desafios' && this.challengeFinal) chess.load(this.challengeFinal);
     const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] : null;
-    this.board.setPosition(chess.fen(), { animate: false });
+    this.board.setPosition(chess.fen(), { animate: false, reverse });
     this.board.setLastMove(step ? { from: step.from, to: step.to } : null);
     this.board.setArrows(step ? [{
       from: step.from,
@@ -849,13 +849,14 @@ export class CatalogView {
     });
   }
 
-  restoreBoardAtCurrentStep() {
+  restoreBoardAtCurrentStep({ reverse = false } = {}) {
     const item = this.currentItem;
     if (!item) return;
     const chess = this.chessAtStep(item);
     const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] ?? null : null;
     this.board.setPosition(chess.fen(), {
       animate: false,
+      reverse,
       lastMove: step ? { from: step.from, to: step.to } : null,
       check: chess.inCheck() ? findKingSquare(chess, chess.turn()) : null,
     });
@@ -964,7 +965,7 @@ export class CatalogView {
         if (!speechEnabled) await this.wait(350);
       } finally {
         this.clearNarrationMarks();
-        this.restoreBoardAtCurrentStep();
+        this.restoreBoardAtCurrentStep({ reverse: true });
       }
     }
   }
@@ -1133,7 +1134,7 @@ export class CatalogView {
     this.rebuildPreview();
     this.stepIndex = this.path.length;
     this.branchMenuOpen = this.tree?.length > 1;
-    this.renderDetail();
+    this.renderDetail({ reverse: true });
   }
 
   renderSource(item) {
@@ -1218,12 +1219,13 @@ export class CatalogView {
     if (!this.steps.length) return;
     const target = Math.min(this.steps.length, Math.max(0, index));
     if (target === this.stepIndex) return;
+    const reverse = target < this.stepIndex;
     this.path = this.previewNodes.slice(0, target);
     this.rebuildPreview();
     this.stepIndex = target;
     this.branchMenuOpen = Boolean(options.openMenu && this.tree?.length > 1);
     this.maybeRecordCompletion();
-    this.renderDetail();
+    this.renderDetail({ reverse });
     if (narrate) this.speakCurrent();
   }
 

@@ -245,3 +245,80 @@ test('Reiniciar partida pregunta si guardar la actual; sin guardar se pierde el 
   await expect(page.locator('.modal-restart-game')).toHaveCount(0);
   expect(await page.evaluate(() => window.ajedrezApp.activeGame.id)).toBe(activeId);
 });
+
+test('Deshacer anima el movimiento inverso de las piezas', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await startEngineGame(page);
+  await page.evaluate(() => { window.ajedrezApp.views.game.maybeEngineMove = async () => {}; });
+  await page.locator('#game-board .cb-square[data-square="e2"]').click();
+  await page.locator('#game-board .cb-square[data-square="e4"]').click();
+  await page.waitForFunction(() => window.ajedrezApp.views.game.game?.ply === 1);
+  await page.evaluate(() => {
+    window.__animations = [];
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function patchedAnimate(keyframes, options) {
+      window.__animations.push({
+        first: keyframes?.[0]?.transform ?? '',
+        piece: this.src?.split('/').pop() ?? '',
+        className: this.className,
+      });
+      return original.call(this, keyframes, options);
+    };
+  });
+  await page.locator('#btn-game-undo').click();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game?.ply)).toBe(0);
+  const animations = await page.evaluate(() => window.__animations);
+  expect(animations.some((item) => item.piece === 'wP.svg' && item.first.includes('-200%'))).toBe(true);
+  expect(await page.evaluate(() => Boolean(window.ajedrezApp.views.game.board.pieceEls.get('e2')))).toBe(true);
+});
+
+test('Comentarios: pestañas visibles, tipo de comentarios explicado y glifos en comentarios y Mejor alternativa', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await startEngineGame(page);
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.game;
+    view.game.coachEntries = [{
+      ply: 0,
+      san: 'e4',
+      color: 'w',
+      text: 'Más sólida era Nf3 y Bxc6+.',
+      quality: { key: 'mistake', symbol: '?', bestSan: 'd4' },
+      bestSan: 'd4',
+    }];
+    view.renderCoachPanel();
+    document.getElementById('game-move-count').textContent = '99';
+  });
+  await page.locator('[data-game-tab="coach"]').click();
+  await expect(page.locator('#btn-coach-hint')).toHaveCount(0);
+  await expect(page.locator('#btn-game-hint')).toBeVisible();
+  const entry = page.locator('#coach-feed .coach-entry.is-player').first();
+  await expect(entry.locator('.coach-move')).toContainText('♙e4');
+  await expect(entry.locator('p')).toContainText('♘f3');
+  await expect(entry.locator('p')).toContainText('♗xc6+');
+  await expect(entry.locator('.coach-alt strong')).toContainText('Mejor alternativa: ♙d4');
+  await expect(page.locator('#game-side-panel .coach-type-field')).toContainText('Tipo de comentarios');
+  await expect(page.locator('#game-side-panel .coach-type-help')).toContainText('No cambia la fuerza ni el nivel de Stockfish');
+  await expect(page.locator('#game-tutor-select')).toBeVisible();
+  const tabs = await page.evaluate(() => {
+    const bar = document.querySelector('#game-side-panel .tabs');
+    const bounds = bar.getBoundingClientRect();
+    return {
+      scrollWidth: bar.scrollWidth,
+      clientWidth: bar.clientWidth,
+      bounds: { left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom },
+      buttons: [...bar.querySelectorAll('[data-game-tab]')].map((button) => {
+        const rect = button.getBoundingClientRect();
+        return { text: button.textContent.trim(), hidden: button.hidden, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      }),
+    };
+  });
+  expect(tabs.scrollWidth).toBeLessThanOrEqual(tabs.clientWidth + 1);
+  expect(tabs.buttons).toHaveLength(3);
+  for (const button of tabs.buttons) {
+    expect(button.hidden).toBe(false);
+    expect(button.left).toBeGreaterThanOrEqual(tabs.bounds.left - 1);
+    expect(button.right).toBeLessThanOrEqual(tabs.bounds.right + 1);
+    expect(button.top).toBeGreaterThanOrEqual(tabs.bounds.top - 1);
+    expect(button.bottom).toBeLessThanOrEqual(tabs.bounds.bottom + 1);
+  }
+});

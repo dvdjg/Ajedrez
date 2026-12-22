@@ -213,6 +213,7 @@ export class ChessBoard {
     const previous = this.pieces;
     const move = options.move ?? null;
     const animate = options.animate !== false && this.options.animate && move;
+    const reverseAnimate = Boolean(options.reverse) && this.options.animate;
     this.pieces = next;
     this.clearSelection({ keepTargets: false });
     this.setLastMove(options.lastMove ?? (move ? { from: move.from, to: move.to } : null));
@@ -260,43 +261,94 @@ export class ChessBoard {
       }
     }
 
-    if (animate) this.animateMove(move);
+    if (reverseAnimate) this.animateTransition(previous, next);
+    else if (animate) this.animateMove(move);
   }
 
-  animateMove(move) {
-    const target = this.pieceEls.get(move.to);
-    if (!target) return;
-    const from = this.visualPosition(move.from);
-    const to = this.visualPosition(move.to);
+  slidePiece(pieceEl, fromSquare, toSquare) {
+    if (!pieceEl || !fromSquare || !toSquare || fromSquare === toSquare) return;
+    const from = this.visualPosition(fromSquare);
+    const to = this.visualPosition(toSquare);
     const dx = (from.col - to.col) * 100;
     const dy = (from.row - to.row) * 100;
-    target.classList.add('is-moving');
-    const animation = target.animate(
+    if (!dx && !dy) return;
+    pieceEl.classList.add('is-moving');
+    const animation = pieceEl.animate(
       [
         { transform: `translate(${dx}%, ${dy}%)` },
         { transform: 'translate(0, 0)' },
       ],
       { duration: 190, easing: 'cubic-bezier(.22,.61,.36,1)' },
     );
-    animation.addEventListener('finish', () => target.classList.remove('is-moving'));
+    animation.addEventListener('finish', () => pieceEl.classList.remove('is-moving'));
+  }
+
+  animateMove(move) {
+    const target = this.pieceEls.get(move.to);
+    if (!target) return;
+    this.slidePiece(target, move.from, move.to);
 
     if (move.piece?.toLowerCase() === 'k' && Math.abs(FILES.indexOf(move.from[0]) - FILES.indexOf(move.to[0])) === 2) {
       const rank = move.to[1];
       const kingside = move.to[0] === 'g';
       const rookFrom = `${kingside ? 'h' : 'a'}${rank}`;
       const rookTo = `${kingside ? 'f' : 'd'}${rank}`;
-      const rook = this.pieceEls.get(rookTo);
-      if (rook) {
-        const rf = this.visualPosition(rookFrom);
-        const rt = this.visualPosition(rookTo);
-        rook.animate(
-          [
-            { transform: `translate(${(rf.col - rt.col) * 100}%, ${(rf.row - rt.row) * 100}%)` },
-            { transform: 'translate(0, 0)' },
-          ],
-          { duration: 190, easing: 'cubic-bezier(.22,.61,.36,1)' },
-        );
+      this.slidePiece(this.pieceEls.get(rookTo), rookFrom, rookTo);
+    }
+  }
+
+  /** Anima el retroceso de todas las piezas que cambian entre la posición anterior y la nueva. */
+  animateTransition(previous, next) {
+    const squareDistance = (a, b) => (
+      Math.abs(FILES.indexOf(a[0]) - FILES.indexOf(b[0]))
+      + Math.abs(Number(a[1]) - Number(b[1]))
+    );
+    const oldByCode = new Map();
+    const newByCode = new Map();
+    const add = (map, code, square) => {
+      if (!map.has(code)) map.set(code, []);
+      map.get(code).push(square);
+    };
+    for (const [square, code] of previous) {
+      if (next.get(square) !== code) add(oldByCode, code, square);
+    }
+    for (const [square, code] of next) {
+      if (previous.get(square) !== code) add(newByCode, code, square);
+    }
+    const unmatchedOld = [];
+    const unmatchedNew = [];
+    for (const [code, newSquares] of newByCode) {
+      const available = [...(oldByCode.get(code) ?? [])];
+      for (const newSquare of newSquares) {
+        let bestIndex = -1;
+        let bestDistance = Infinity;
+        for (let index = 0; index < available.length; index += 1) {
+          const distance = squareDistance(available[index], newSquare);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestIndex = index;
+          }
+        }
+        if (bestIndex < 0) {
+          unmatchedNew.push({ square: newSquare, code });
+          continue;
+        }
+        const oldSquare = available.splice(bestIndex, 1)[0];
+        this.slidePiece(this.pieceEls.get(newSquare), oldSquare, newSquare);
       }
+      for (const oldSquare of available) unmatchedOld.push({ square: oldSquare, code });
+    }
+    for (const [code, oldSquares] of oldByCode) {
+      if (!newByCode.has(code)) {
+        for (const oldSquare of oldSquares) unmatchedOld.push({ square: oldSquare, code });
+      }
+    }
+    // Promociones al deshacer: la pieza cambia de tipo entre ambos estados.
+    for (const oldItem of unmatchedOld) {
+      const newItem = unmatchedNew.find((item) => item.code[0] === oldItem.code[0]);
+      if (!newItem) continue;
+      this.slidePiece(this.pieceEls.get(newItem.square), oldItem.square, newItem.square);
+      unmatchedNew.splice(unmatchedNew.indexOf(newItem), 1);
     }
   }
 

@@ -573,6 +573,8 @@ export default {
     coachEnableHint: 'Activa la evaluación para recibir notas y pistas.',
     coachAuto: 'Comentar cada jugada',
     coachAskHint: 'Pedir una pista',
+    coachTypeLabel: 'Tipo de comentarios',
+    coachTypeHelp: 'Elige el enfoque del tutor para los comentarios (equilibrado, táctico, posicional…). No cambia la fuerza ni el nivel de Stockfish: eso se elige en Rival.',
     coachAnalyzing: 'Stockfish está evaluando la posición…',
     coachBest: 'Mejor jugada: {san}',
     coachBestAlternative: 'Mejor alternativa: {san}',

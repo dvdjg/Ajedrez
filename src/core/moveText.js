@@ -51,6 +51,37 @@ export function figurineSan(san, color = 'b') {
   return /^[a-h]/.test(text) ? `${palette.p}${mapped}` : mapped;
 }
 
+const PIECE_SAN_RE = /(?<![A-Za-z0-9])((?:O-O-O|O-O)[+#]?|[KQRBN](?:[a-h]?[1-8])?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?![A-Za-z0-9])/g;
+const PAWN_CAPTURE_SAN_RE = /(?<![A-Za-z0-9])([a-h]x[a-h][1-8](?:=[QRBN])?[+#]?)(?![A-Za-z0-9])/g;
+
+function escapeRegExp(value) {
+  let escaped = '';
+  const special = new Set(['\\', '^', '$', '.', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|']);
+  for (const char of String(value ?? '')) {
+    escaped += special.has(char) ? '\\' + char : char;
+  }
+  return escaped;
+}
+
+/**
+ * Convierte notación SAN dentro de un comentario en glifos de ajedrez del color indicado.
+ * Sustituye piezas, enroques, capturas de peón y las jugadas conocidas indicadas en `knownSans`
+ * (por ejemplo la mejor alternativa), sin alterar referencias a casillas sueltas.
+ */
+export function figurineNotation(text, color = 'w', knownSans = []) {
+  const paletteColor = color === 'b' ? 'b' : 'w';
+  let value = String(text ?? '');
+  for (const san of Array.isArray(knownSans) ? knownSans : [knownSans]) {
+    if (!san) continue;
+    const token = String(san);
+    const pattern = new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(token)}(?![A-Za-z0-9])`);
+    value = value.replace(pattern, () => figurineSan(token, paletteColor));
+  }
+  value = value.replace(PIECE_SAN_RE, (match) => figurineSan(match, paletteColor));
+  value = value.replace(PAWN_CAPTURE_SAN_RE, (match) => figurineSan(match, paletteColor));
+  return value;
+}
+
 /**
  * Porcentaje redondeado de un valor sobre un total.
  * @param {number} value Parte del total.

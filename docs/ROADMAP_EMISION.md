@@ -230,3 +230,14 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] Añadir un botón visible para reiniciar la partida con confirmación de pérdida de progreso.
 - [x] No perder la Partida Diamante al cambiar de rival o nivel antes de empezar, ni al bajar el nivel de comentarios; aumentarlo sí la retira. Guardar y mostrar en el resumen el nivel máximo de comentarios usado.
 - [x] Unificar Nivel y Rival en un único desplegable y renombrar la pestaña Entrenador como Comentarios para aclarar su diferencia con Jugadas.
+
+## Fase 34 · Animación inversa al deshacer y avisos de amenazas persistentes
+
+- [x] Animar el retroceso de las piezas al pulsar Deshacer y en los retrocesos de Aprender (Anterior, ruta, volver a la bifurcación, volver a la teoría y rebobinados del tutor antes de mostrar alternativas).
+- [x] Mantener marcadas las piezas amenazadas en la posición actual mientras esté activo el nivel «Amenazas y debilidades», también sin voz y al cambiar de nivel, actualizando las marcas al mover o deshacer.
+
+## Fase 35 · Glifos en comentarios y claridad del panel Comentarios
+
+- [x] Mostrar glifos de ajedrez en «Mejor alternativa:», en las cabeceras de jugadas de los comentarios y en las jugadas SAN citadas dentro de los propios comentarios.
+- [x] Evitar que las pestañas laterales queden ocultas por scroll horizontal cuando la partida está avanzada.
+- [x] Quitar el botón duplicado «Pedir una pista» del panel Comentarios y explicar el selector «Tipo de comentarios» sin confundirlo con el nivel ni la fuerza de Stockfish.

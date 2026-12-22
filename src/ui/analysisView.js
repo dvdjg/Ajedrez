@@ -17,6 +17,7 @@ import { describeMove, describePositionSummary, describeAlternativeLine } from '
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
+import { figurineNotation, figurineSan } from '../core/moveText.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import {
   detectOpening,
@@ -643,8 +644,8 @@ export class AnalysisView {
     const tutor = getTutor(this.tutorProfile);
     this.tutorSelect.innerHTML = TUTORS.map((item) => `<option value="${item.id}">${t(`tutors.${item.id}.name`)}</option>`).join('');
     this.tutorSelect.value = tutor.id;
-    const label = this.tutorSelect.closest('.tutor-select');
-    if (label) label.title = t(`tutors.${tutor.id}.description`);
+    const label = this.tutorSelect.closest('.coach-type-field') ?? this.tutorSelect.closest('.tutor-select');
+    if (label) label.title = `${t('game.coachTypeLabel')}: ${t(`tutors.${tutor.id}.description`)}`;
   }
 
   renderEnginePanel() {
@@ -725,7 +726,7 @@ export class AnalysisView {
       header.className = 'coach-entry-head';
       const title = document.createElement('span');
       title.className = 'coach-move';
-      title.textContent = `${Math.floor(selected / 2) + 1}${move.color === 'w' ? '.' : '…'} ${move.san}`;
+      title.textContent = `${Math.floor(selected / 2) + 1}${move.color === 'w' ? '.' : '…'} ${figurineSan(move.san, move.color)}`;
       const side = document.createElement('span');
       side.className = 'coach-side';
       side.textContent = move.color === 'w'
@@ -768,7 +769,7 @@ export class AnalysisView {
         coachSpoken = buildStudyMoveSpeech({ san: move.san, color: move.color ?? null, coachText: text });
         const paragraph = document.createElement('p');
         paragraph.className = 'analysis-coach-text';
-        paragraph.textContent = text;
+        paragraph.textContent = figurineNotation(text, move.color, before?.bestSan ? [before.bestSan] : []);
         card.append(paragraph);
       } else {
         const pending = document.createElement('p');
@@ -808,7 +809,8 @@ export class AnalysisView {
         moves.forEach((san, index) => {
           const chip = document.createElement('span');
           chip.className = 'alt-move';
-          chip.textContent = `${index === 0 ? '→ ' : ''}${san}`;
+          const moveColor = index % 2 === 0 ? move.color : oppositeColor(move.color);
+          chip.textContent = `${index === 0 ? '→ ' : ''}${figurineSan(san, moveColor)}`;
           line.append(chip);
         });
         const demoButton = document.createElement('button');
@@ -928,7 +930,7 @@ export class AnalysisView {
     const main = document.createElement('div');
     main.className = 'key-moment-main';
     const strong = document.createElement('strong');
-    strong.textContent = `${Math.floor(moment.index / 2) + 1}${moment.move.color === 'w' ? '.' : '…'} ${moment.move.san}`;
+    strong.textContent = `${Math.floor(moment.index / 2) + 1}${moment.move.color === 'w' ? '.' : '…'} ${figurineSan(moment.move.san, moment.move.color)}`;
     const small = document.createElement('small');
     small.textContent = moment.move.color === 'w'
       ? (this.timeline.headers.White || t('common.white'))
@@ -991,10 +993,11 @@ export class AnalysisView {
     const main = document.createElement('div');
     main.className = 'key-moment-main';
     const strong = document.createElement('strong');
-    strong.textContent = `${Math.floor(moment.index / 2) + 1}${moment.move.color === 'w' ? '.' : '…'} ${moment.move.san}`;
+    strong.textContent = `${Math.floor(moment.index / 2) + 1}${moment.move.color === 'w' ? '.' : '…'} ${figurineSan(moment.move.san, moment.move.color)}`;
     const small = document.createElement('small');
     const bestSan = moment.before?.bestSan ?? '—';
-    small.textContent = `${t('analysis.keyMomentBetter', { san: bestSan })} · ${moment.cpLoss >= 5000 ? t('analysis.lossDecisive') : t('analysis.keyMomentLoss', { value: (moment.cpLoss / 100).toFixed(1) })}`;
+    const bestLabel = bestSan === '—' ? '—' : figurineSan(bestSan, moment.move.color);
+    small.textContent = `${t('analysis.keyMomentBetter', { san: bestLabel })} · ${moment.cpLoss >= 5000 ? t('analysis.lossDecisive') : t('analysis.keyMomentLoss', { value: (moment.cpLoss / 100).toFixed(1) })}`;
     main.append(strong, small);
     const evaluation = document.createElement('span');
     evaluation.className = 'key-moment-eval';

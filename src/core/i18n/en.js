@@ -573,6 +573,8 @@ export default {
     coachEnableHint: 'Enable the evaluation to receive notes and hints.',
     coachAuto: 'Comment on every move',
     coachAskHint: 'Ask for a hint',
+    coachTypeLabel: 'Commentary type',
+    coachTypeHelp: "Choose the tutor approach for comments (balanced, tactical, positional…). It does not change Stockfish's strength or level: that is selected in Opponent.",
     coachAnalyzing: 'Stockfish is evaluating the position…',
     coachBest: 'Best move: {san}',
     coachBestAlternative: 'Best alternative: {san}',
