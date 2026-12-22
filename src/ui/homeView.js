@@ -89,6 +89,7 @@ export class HomeView {
     document.getElementById('hero-start')?.addEventListener('click', () => this.quickStart());
     document.getElementById('btn-start-engine')?.addEventListener('click', () => this.quickStart());
     document.getElementById('home-open-editor').addEventListener('click', () => this.openBoardEditor());
+    document.getElementById('home-paste-game')?.addEventListener('click', () => this.app.showImportPgnDialog({ sharedOnly: true }));
     document.getElementById('card-tournaments').addEventListener('click', () => this.app.navigate('tournaments'));
     document.getElementById('card-profile').addEventListener('click', () => this.app.navigate('profile'));
     document.getElementById('card-catalog').addEventListener('click', () => this.app.navigate('catalog'));

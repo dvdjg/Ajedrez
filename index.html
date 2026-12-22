@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.25.0">
+  <meta name="ajedrez-version" content="1.26.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -247,6 +247,7 @@
           <div class="setup-actions">
             <button class="btn btn-primary" type="button" id="btn-start-engine" title="Inicia una partida nueva desde la posición estándar. Para empezar desde una apertura o FEN, usa Configurar posición." data-i18n-title="home.startEngineHint"><svg class="ic"><use href="#i-swords"></use></svg><span data-i18n="home.startEngine">Jugar</span></button>
             <button class="btn btn-ghost" type="button" id="home-open-editor"><svg class="ic"><use href="#i-edit"></use></svg><span data-i18n="boardEditor.title">Configurar posición</span></button>
+            <button class="btn btn-ghost" type="button" id="home-paste-game"><svg class="ic"><use href="#i-upload"></use></svg><span data-i18n="game.pasteGame">Pegar partida</span></button>
           </div>
         </section>
 
@@ -346,6 +347,7 @@
             <span class="engine-status-text">Stockfish</span>
             <span class="engine-depth"></span>
           </div>
+          <button class="icon-btn" type="button" id="game-copy-btn" aria-label="Copiar partida" data-i18n-aria="game.copyGame" title="Copiar partida" data-i18n-title="game.copyGameTitle"><svg class="ic"><use href="#i-copy"></use></svg></button>
           <button class="icon-btn" type="button" id="game-menu-btn" aria-label="Menú"><svg class="ic"><use href="#i-more"></use></svg></button>
         </div>
       </div>
@@ -1167,7 +1169,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.25.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.26.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

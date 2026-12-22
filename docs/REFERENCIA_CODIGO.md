@@ -81,7 +81,8 @@ Campos principales: `settings` (ajustes cargados), `lastLanguage`, `debug` (flag
 | `showLanguageOptions()` | Modal de selección de idioma. | Cabecera/ayuda | `LANGUAGES`. |
 | `showHelp()` | Modal de ayuda y atajos. | Botón de ayuda | Traducciones `help.*`. |
 | `showLicenses()` | Modal de créditos y licencias. | Ajustes/ayuda | Traducciones `settings.license*`. |
-| `showImportPgnDialog(options)` | Modal para importar PGN, opcionalmente guardarlo en biblioteca y abrirlo. | Biblioteca | `<textarea>`, lector de archivos, `Chess`. |
+| `showImportPgnDialog(options)` | Modal para importar PGN o recuperar una partida copiada (`sharedOnly`); detecta la etiqueta `AjedrezEstado`, restaura la partida activa y, en PGN normal, permite guardar en biblioteca u abrir análisis. | Biblioteca, Análisis, Inicio y menú de partida | `<textarea>`, lector de archivos, `Chess`, `Game` y `hasGameShareTag`. |
+| `async restoreSharedGame(game)` | Confirma si hay partida en curso, aplica el nivel de comentarios compartido, navega a Partida y reanuda el registro restaurado; la Partida Diamante queda perdida con motivo `restored`. | Importador | `GameView.resume`. |
 | `clearSavedGames()` | Borra biblioteca y sesión. | Ajustes | `clearGameRecords`, `clearSession`. |
 | `exportAllGames()` | Descarga todas las partidas en JSON. | Biblioteca/ajustes | `exportAllGames`. |
 | `resetAllSettings()` | Restaura ajustes por defecto y refresca la vista. | Ajustes | `resetSettings`. |
@@ -186,9 +187,10 @@ Campos: `id`, `createdAt`, `updatedAt`, `mode` (`engine`/`tutorial`/`analysis`),
 | Símbolo | Descripción | Consumidor | Requisitos |
 | --- | --- | --- | --- |
 | `constructor(options)` | Crea o restaura una partida, normaliza reloj, tutor y cabeceras. | `GameView`, `App`, importador | `Chess`, niveles, tutores. |
-| `applyHeaders(extraHeaders)` | Rellena cabeceras PGN traducidas y conserva las extra. | Constructor, `loadPgn` | i18n y `chess.js`. |
+| `applyHeaders(extraHeaders)` | Rellena cabeceras PGN traducidas y conserva las extra; en posiciones personalizadas no Chess960 añade `SetUp`/`FEN`. | Constructor, `loadPgn` | i18n y `chess.js`. |
 | `static fromPgn(pgn, options)` | Construye una partida desde PGN. | Importación, análisis, tests | PGN válido. |
-| `loadPgn(pgn, options)` | Carga PGN, reloj, tutor, modo y comentarios; reconstruye `moveLog`. | `fromPgn`, `GameView.resume` | `chess.js`. |
+| `static fromShareText(text)` | Recupera una partida desde el texto portable `AjedrezEstado`: todos los datos guardados, sin diamante (`diamond: false`, motivo `restored`). | Importador y `App.restoreSharedGame` | Texto con metadatos válidos. |
+| `loadPgn(pgn, options)` | Carga PGN, reloj, tutor, modo y comentarios; reconstruye `moveLog` y usa `options.startFen` si el PGN antiguo carece de FEN. | `fromPgn`, `GameView.resume` | `chess.js`. |
 | `legalMovesFrom(square)` / `legalMoves()` | Devuelven movimientos legales para el tablero. | `GameView`/`ChessBoard` | Turno correcto. |
 | `pieceAt(square)` | Consulta una pieza. | UI | `chess`. |
 | `inCheck()` / `kingSquare(color)` | Estado de jaque y casilla del rey. | Tablero, análisis | `chess`. |
@@ -206,9 +208,11 @@ Campos: `id`, `createdAt`, `updatedAt`, `mode` (`engine`/`tutorial`/`analysis`),
 | `setCoachEntry(ply,data)` / `getCoachEntry(ply)` | Guardan y leen comentarios por número de jugada. | Coach/UI | `ply` válido. |
 | `toPgn(options)` | Serializa PGN con comentarios y cabeceras. | Guardado, análisis | `chess.js`. |
 | `toRecord(options)` | Serializa el registro que consume la biblioteca. | `App`, `GameView` | Campos serializables. |
+| `toShareText(options)` | Genera el PGN portable con metadatos incrustados (`AjedrezEstado` en base64 UTF-8) para copiar y recuperar; omite el diamante. | Botón Copiar partida, biblioteca | `buildGameShareText`. |
 | `getCaptured()` | Agrupa piezas capturadas por color. | Barras de jugador | `moveLog`. |
 | `getMaterial()` | Calcula ventaja material. | Barras de jugador | `chess`. |
 | `getHeaders()` | Devuelve cabeceras PGN. | `GameView` | `chess`. |
+| `hasGameShareTag`, `parseGameShareMeta`, `buildGameShareText`, `encodeBase64Utf8`, `decodeBase64Utf8`, `sanitizeShareClocks`, `sanitizeShareElapsed`, `sanitizeShareCoachEntries`, `sanitizeShareTermination` | Helpers de exportación/importación del texto compartido: validan y reconstruyen metadatos, relojes, comentarios, terminación y FEN inicial. | `Game`, `App`, `LibraryView` | `TextEncoder`/`TextDecoder`, `btoa`/`atob`. |
 | `normalizeTimeControl`, `formatPgnDate`, `inferTermination`, `cloneEntries` | Helpers internos de normalización/serialización. | Módulo | Datos válidos. |
 | `hasCustomGameTitle(record)` | Distingue un título escrito por el jugador del título automático de registros antiguos (`customTitle` booleano o heurística por prefijo). | `GameView`, `AnalysisView`, `LibraryView`, `HomeView` | Registro de biblioteca. |
 
@@ -425,7 +429,7 @@ Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `set
 
 ### `src/ui/homeView.js`
 
-`HomeView` construye la portada, la configuración de partida y las tarjetas. Campos DOM cacheados y estado de color/nivel/tutor. Getter `currentLevel` devuelve el nivel seleccionado. Métodos: `constructor`, `cacheElements`, `bind`, `refreshInstall` (aviso de instalación PWA/APK), `buildHeroBoard`, `applyHeroAppearance`, `bindHeroBoardResize`, `activate`, `refresh`, `refreshLanguage`, `syncColor`, `syncLevel`, `renderTutors`, `syncTutor`, `renderTimeControls`, `refreshContinue`, `renderLibrary`, `openBoardEditor`, `quickStart`, `escape`. La tarjeta `#card-c960` y su listener se retiraron de Inicio; `openBoardEditor` activa `allowChess960` y `onPlay` pasa `chess960: Boolean(meta.chess960)` a `App.startGame`. Consumidor: `App`; requiere `settings`, `levels`, `tutors`, biblioteca y tablero de demostración.
+`HomeView` construye la portada, la configuración de partida y las tarjetas. Campos DOM cacheados y estado de color/nivel/tutor. Getter `currentLevel` devuelve el nivel seleccionado. Métodos: `constructor`, `cacheElements`, `bind`, `refreshInstall` (aviso de instalación PWA/APK), `buildHeroBoard`, `applyHeroAppearance`, `bindHeroBoardResize`, `activate`, `refresh`, `refreshLanguage`, `syncColor`, `syncLevel`, `renderTutors`, `syncTutor`, `renderTimeControls`, `refreshContinue`, `renderLibrary`, `openBoardEditor`, `quickStart`, `escape`. El botón `#home-paste-game` abre el importador en modo `sharedOnly` para recuperar una partida copiada. La tarjeta `#card-c960` y su listener se retiraron de Inicio; `openBoardEditor` activa `allowChess960` y `onPlay` pasa `chess960: Boolean(meta.chess960)` a `App.startGame`. Consumidor: `App`; requiere `settings`, `levels`, `tutors`, biblioteca y tablero de demostración.
 
 ### `src/ui/gameView.js`
 
@@ -436,7 +440,8 @@ Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `set
 | `constructor(app)` | Crea tablero, eval bar, eventos y cachea DOM. | `App.buildViews` | HTML de partida. |
 | `cacheElements`, `bind` | Referencias DOM y listeners. | Constructor | IDs. |
 | `async startNew(options)` | Crea `Game`, arranca reloj, motor y render. | `App.startGame` | `Game`, motor. |
-| `async resume(record)` | Restaura registro y continúa. | `App.continueSession`, biblioteca | Registro válido. |
+| `async resume(record)` | Restaura registro y continúa; conserva `createdAt`, `startFen`, relojes y comentarios guardados (solo genera los ausentes). | `App.continueSession`, biblioteca, `restoreSharedGame` | Registro válido. |
+| `async copyGameText` / `openPasteGameDialog` | Botón `#game-copy-btn` y acción de menú: copia `Game.toShareText({ commentaryLevel })` o abre el importador para pegar una partida. | Cabecera, menú de partida | Portapapeles/App. |
 | `activate`, `deactivate`, `handleVisibility` | Ciclo de vida de pestaña/ventana y reloj. | `App.navigate`, `visibilitychange` | Partida. |
 | `async initializeEngine` | Crea motor de juego y analista. | `startNew`/`resume` | WASM. |
 | `setEngineStatus`, `setTab` | Estado del motor y pestaña activa. | UI interna | DOM. |
@@ -480,7 +485,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Quality gates y tests
 
-- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `chess960-game` (enroque 960, PGN y restauración), `game-analysis` (pasada rápida/refinado y recuperación de Partida Diamante), `catalog` (árbol de variantes y probabilidades), `catalog-search` (buscador local, base de Lichess y árbol ampliado), `opening-transpositions` (detección FEN y aviso de transposiciones), `branch-narration` (filtro >15 %, máximo 3, continuación y transposición narradas), `narration-cues` (amenazas y sacrificios mayores), `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire`, `structure`, `position-support`, `lesson-traversal` (cobertura y orden DFS/BFS de las variantes), `stream-studio` (estado de emisión, escenas, encuestas, enlaces y parser Twitch) e `i18n` (registro de portugués de Brasil). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `narration`, `board-editor`, `repertoire`, `feedback`, `error-report`, `game-time`, `stream`, `game-tools`, `diamond`, `mobile-ui`, `stale-cache` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores, ritmo de juego, estudio de emisión integrado con pizarra/variaciones/repetición URL/OBS/remoto/evaluación Stockfish, barras simplificadas de Emitir o grabar y Configurar posición, paleta de piezas arrastrable, modo ampliado, tamaño de letra/scroll móvil y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
+- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `chess960-game` (enroque 960, PGN y restauración), `game-analysis` (pasada rápida/refinado y recuperación de Partida Diamante), `catalog` (árbol de variantes y probabilidades), `catalog-search` (buscador local, base de Lichess y árbol ampliado), `opening-transpositions` (detección FEN y aviso de transposiciones), `branch-narration` (filtro >15 %, máximo 3, continuación y transposición narradas), `narration-cues` (amenazas y sacrificios mayores), `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire`, `structure`, `position-support`, `lesson-traversal` (cobertura y orden DFS/BFS de las variantes), `stream-studio` (estado de emisión, escenas, encuestas, enlaces y parser Twitch) e `i18n` (registro de portugués de Brasil). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `narration`, `board-editor`, `repertoire`, `feedback`, `error-report`, `game-time`, `stream`, `game-tools`, `diamond`, `copy-game` (copia y recuperación completa de partida como texto), `mobile-ui`, `stale-cache` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores, ritmo de juego, estudio de emisión integrado con pizarra/variaciones/repetición URL/OBS/remoto/evaluación Stockfish, barras simplificadas de Emitir o grabar y Configurar posición, paleta de piezas arrastrable, modo ampliado, tamaño de letra/scroll móvil y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
 - `tools/test-runner.mjs`: librería asíncrona `runQualityGates({lint, unit, e2e, parallelE2e})` y `runCommand`, ejecutable con `npm test`. `.github/workflows/quality.yml` es reusable y se invoca desde `pages.yml` y `android.yml` como dependencia obligatoria antes de publicar.
 
 ### Ventana de Windows (PWA)
@@ -553,7 +558,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### `src/ui/libraryView.js`
 
-`LibraryView` lista, busca y opera sobre partidas guardadas. Campos `app`, `root`, `list`, `count`, `search`, `query`. Métodos `constructor`, `bind`, `activate`, `refresh`, `refreshLanguage`, `filteredGames`, `render`, `buildCard`, `confirmDelete`; helper `escape`. Consumidor: `App`, inicio e importador; requiere `storage` y `i18n`.
+`LibraryView` lista, busca y opera sobre partidas guardadas. Campos `app`, `root`, `list`, `count`, `search`, `query`. Métodos `constructor`, `bind`, `activate`, `refresh`, `refreshLanguage`, `filteredGames`, `render`, `buildCard`, `confirmDelete`; helper `escape`. La acción copiar usa `buildGameShareText(record)` en partidas jugables (y PGN simple en registros de análisis). Consumidor: `App`, inicio e importador; requiere `storage` y `i18n`.
 
 ### `src/ui/settingsView.js`
 

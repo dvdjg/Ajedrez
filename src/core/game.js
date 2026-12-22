@@ -13,8 +13,13 @@ import { PIECE_VALUES, oppositeColor, uid } from './util.js';
 import { t } from './i18n/index.js';
 import { detectOpening } from './openings.js';
 import { DEFAULT_TUTOR, getTutor } from './tutors.js';
+import { getRival } from './rivals.js';
 
 const RESULT_TEXT = { w: '1-0', b: '0-1', draw: '1/2-1/2' };
+const SHARE_TAG = 'AjedrezEstado';
+const SHARE_SCHEMA = 1;
+const SHARE_TAG_RE = /^\s*\[AjedrezEstado\s+"([^"]+)"\]\s*$/m;
+const SHARE_TAG_PRESENT_RE = /^\s*\[AjedrezEstado\s+"/m;
 
 export const COMMENTARY_LEVELS = ['off', 'normal', 'extended', 'threats'];
 const COMMENTARY_KEYS = {
@@ -50,6 +55,114 @@ export function isStandardStartFen(fen) {
 /** Detecta un PGN Chess960 por su etiqueta Variant. */
 export function isChess960Pgn(pgn) {
   return /^\s*\[Variant\s+"(?:Chess960|960)"\]/mi.test(String(pgn ?? ''));
+}
+
+/** Indica si un texto contiene la etiqueta de partida compartida de esta aplicación. */
+export function hasGameShareTag(text) {
+  return SHARE_TAG_PRESENT_RE.test(String(text ?? ''));
+}
+
+/** Lee los metadatos de una partida compartida; devuelve null si faltan o están corruptos. */
+export function parseGameShareMeta(text) {
+  const match = SHARE_TAG_RE.exec(String(text ?? ''));
+  if (!match) return null;
+  try {
+    const json = decodeBase64Utf8(match[1]);
+    const meta = JSON.parse(json);
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta) || meta.schema !== SHARE_SCHEMA) return null;
+    return meta;
+  } catch {
+    return null;
+  }
+}
+
+/** Construye el texto portátil de una partida: PGN válido con todos los datos salvo el diamante. */
+export function buildGameShareText(record, options = {}) {
+  if (!record || typeof record !== 'object' || !record.pgn) return '';
+  const createdAt = Number(record.createdAt);
+  const meta = {
+    schema: SHARE_SCHEMA,
+    title: typeof record.title === 'string' ? record.title : '',
+    createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
+    chess960: Boolean(record.chess960),
+    startFen: typeof record.startFen === 'string' ? record.startFen : '',
+    mode: record.mode === 'tutorial' ? 'tutorial' : 'engine',
+    levelId: getLevel(record.levelId).id,
+    playerColor: record.playerColor === 'b' ? 'b' : 'w',
+    tutorProfile: getTutor(record.tutorProfile ?? DEFAULT_TUTOR).id,
+    rivalId: getRival(record.rivalId).id,
+    commentaryMax: normalizeCommentaryLevel(record.commentaryMax ?? record.commentaryLevel),
+    commentaryLevel: normalizeCommentaryLevel(options.commentaryLevel ?? record.commentaryMax ?? record.commentaryLevel),
+    timeControl: record.timeControl ?? null,
+    clocks: record.clocks ?? null,
+    elapsed: record.elapsed ?? { w: 0, b: 0 },
+    coachEntries: Array.isArray(record.coachEntries) ? record.coachEntries : [],
+    termination: record.termination ?? null,
+  };
+  const tag = `[${SHARE_TAG} "${encodeBase64Utf8(JSON.stringify(meta))}"]`;
+  const lines = String(record.pgn).replace(/\r\n?/g, '\n').trimEnd().split('\n');
+  const hasFen = lines.some((line) => /^\s*\[FEN\s+"/i.test(line));
+  if (!meta.chess960 && meta.startFen && !isStandardStartFen(meta.startFen) && !hasFen) {
+    lines.unshift('[SetUp "1"]', `[FEN "${meta.startFen}"]`);
+  }
+  let headerEnd = 0;
+  while (headerEnd < lines.length && /^\s*\[[^\]]+\]\s*$/.test(lines[headerEnd])) headerEnd += 1;
+  lines.splice(headerEnd, 0, tag);
+  if (headerEnd + 1 < lines.length && lines[headerEnd + 1].trim() !== '') lines.splice(headerEnd + 1, 0, '');
+  else if (headerEnd + 1 === lines.length) lines.push('', '*');
+  return lines.join('\n').trimEnd();
+}
+
+function encodeBase64Utf8(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function decodeBase64Utf8(value) {
+  const binary = atob(String(value));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new TextDecoder().decode(bytes);
+}
+
+function sanitizeShareClocks(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const w = value.w == null ? null : Number(value.w);
+  const b = value.b == null ? null : Number(value.b);
+  if ((w != null && !Number.isFinite(w)) || (b != null && !Number.isFinite(b))) return undefined;
+  return { w, b };
+}
+
+function sanitizeShareElapsed(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const w = Number(value.w);
+  const b = Number(value.b);
+  return {
+    w: Number.isFinite(w) && w >= 0 ? w : 0,
+    b: Number.isFinite(b) && b >= 0 ? b : 0,
+  };
+}
+
+function sanitizeShareCoachEntries(value) {
+  if (!Array.isArray(value)) return undefined;
+  return value
+    .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry) && Number.isFinite(Number(entry.ply)))
+    .map((entry) => ({ ...entry, ply: Number(entry.ply) }));
+}
+
+function sanitizeShareTermination(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const result = ['w', 'b', 'draw'].includes(value.result)
+    ? value.result
+    : (value.winner === 'w' || value.winner === 'b' ? value.winner : null);
+  if (!result) return undefined;
+  const winner = result === 'draw' ? null : (value.winner === 'w' || value.winner === 'b' ? value.winner : result);
+  const reason = typeof value.reason === 'string' && value.reason ? value.reason : 'unknown';
+  return { winner, reason, result };
 }
 
 /**
@@ -116,6 +229,7 @@ export class Game {
     const levelName = t(`level.${level.id}.name`);
     const whiteName = this.playerColor === 'w' ? t('game.you') : t('game.engineWithLevel', { level: levelName });
     const blackName = this.playerColor === 'b' ? t('game.you') : t('game.engineWithLevel', { level: levelName });
+    const customStart = !this.chess960 && Boolean(this.startFen) && !isStandardStartFen(this.startFen);
     const headers = {
       Event: this.mode === 'tutorial' ? t('game.modeTutorial') : t('game.modeEngine'),
       Site: t('app.name'),
@@ -126,6 +240,7 @@ export class Game {
       Result: '*',
       TimeControl: this.timeControl.initial == null ? '-' : `${this.timeControl.initial}+${this.timeControl.increment}`,
       ...(this.chess960 ? { Variant: 'Chess960', SetUp: '1', FEN: this.startFen } : {}),
+      ...(customStart ? { SetUp: '1', FEN: this.startFen } : {}),
       ...extraHeaders,
     };
     for (const [key, value] of Object.entries(headers)) {
@@ -136,6 +251,34 @@ export class Game {
   static fromPgn(pgn, options = {}) {
     const game = new Game(options);
     game.loadPgn(pgn, options);
+    return game;
+  }
+
+  static fromShareText(text) {
+    const meta = parseGameShareMeta(text);
+    if (!meta) return null;
+    const startFen = typeof meta.startFen === 'string' && meta.startFen.trim() ? meta.startFen.trim() : undefined;
+    const createdAt = Number(meta.createdAt);
+    const game = Game.fromPgn(String(text), {
+      title: typeof meta.title === 'string' ? meta.title : '',
+      createdAt: Number.isFinite(createdAt) ? createdAt : undefined,
+      chess960: Boolean(meta.chess960),
+      startFen,
+      mode: meta.mode === 'tutorial' ? 'tutorial' : 'engine',
+      levelId: getLevel(meta.levelId).id,
+      playerColor: meta.playerColor === 'b' ? 'b' : 'w',
+      tutorProfile: getTutor(meta.tutorProfile ?? DEFAULT_TUTOR).id,
+      rivalId: getRival(meta.rivalId).id,
+      commentaryMax: normalizeCommentaryLevel(meta.commentaryMax),
+      timeControl: meta.timeControl ?? undefined,
+      clocks: sanitizeShareClocks(meta.clocks),
+      elapsed: sanitizeShareElapsed(meta.elapsed),
+      coachEntries: sanitizeShareCoachEntries(meta.coachEntries),
+      termination: sanitizeShareTermination(meta.termination),
+      diamond: false,
+      diamondLossReason: 'restored',
+    });
+    game.sharedCommentaryLevel = normalizeCommentaryLevel(meta.commentaryLevel ?? meta.commentaryMax);
     return game;
   }
 
@@ -151,9 +294,18 @@ export class Game {
       this.startFen = chess.startFen;
     } else {
       const chess = new Chess();
-      chess.loadPgn(pgn);
+      let source = String(pgn);
+      const customStartFen = typeof options.startFen === 'string'
+        && options.startFen.trim()
+        && !isStandardStartFen(options.startFen)
+        ? options.startFen.trim()
+        : '';
+      if (customStartFen && !/^\s*\[FEN\s+"/mi.test(source)) {
+        source = `[SetUp "1"]\n[FEN "${customStartFen}"]\n${source}`;
+      }
+      chess.loadPgn(source);
       this.chess = chess;
-      this.startFen = chess.getHeaders().FEN || new Chess().fen();
+      this.startFen = chess.getHeaders().FEN || customStartFen || new Chess().fen();
     }
     this.loading = false;
     this.started = this.chess.history().length > 0;
@@ -433,6 +585,11 @@ export class Game {
   toPgn(options = {}) {
     this.syncResultHeader();
     return this.chess.pgn({ maxWidth: options.maxWidth ?? 88, newline: '\n' });
+  }
+
+  /** Texto portátil para copiar y recuperar la partida; excluye la Partida Diamante. */
+  toShareText(options = {}) {
+    return buildGameShareText(this.toRecord(), options);
   }
 
   toRecord(options = {}) {

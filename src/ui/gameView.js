@@ -31,7 +31,7 @@ import { buildReport, formatAccuracy } from '../core/report.js';
 import { GameAnalysisRunner, GAME_ANALYSIS_QUICK, GAME_ANALYSIS_REFINE } from '../core/gameAnalysisRunner.js';
 import { moveThreatAnalysis } from '../core/narrationCues.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
-import { escapeHtml, formatClock, formatDate, oppositeColor } from '../core/util.js';
+import { copyText, escapeHtml, formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
   confirmDialog,
   EvalBar,
@@ -169,6 +169,7 @@ export class GameView {
     this.commentarySelect = document.getElementById('game-commentary-level');
     this.rivalSelect = document.getElementById('game-rival-select');
     this.restartButton = document.getElementById('btn-game-restart');
+    this.copyButton = document.getElementById('game-copy-btn');
     this.diamondBadge = document.getElementById('game-diamond-badge');
     this.diamondHelp = document.getElementById('game-diamond-help');
     this.tutorSelect = document.getElementById('game-tutor-select');
@@ -192,6 +193,7 @@ export class GameView {
   bind() {
     document.getElementById('game-back').addEventListener('click', () => this.app.navigateBack());
     document.getElementById('game-menu-btn').addEventListener('click', () => this.showGameMenu());
+    this.copyButton?.addEventListener('click', () => this.copyGameText());
     this.undoButton.addEventListener('click', () => this.undo());
     this.hintButton.addEventListener('click', () => this.showHint());
     this.flipButton.addEventListener('click', () => this.flipBoard());
@@ -226,6 +228,21 @@ export class GameView {
       const detail = event.target.closest('[data-action]');
       if (detail) this[detail.dataset.action]?.();
     });
+  }
+
+  async copyGameText() {
+    if (!this.game) return;
+    try {
+      const copied = await copyText(this.game.toShareText({ commentaryLevel: getSettings().commentaryLevel }));
+      if (!copied) throw new Error('copy-failed');
+      showToast(t('game.copiedGameToast'), 'success', 4000);
+    } catch {
+      showToast(t('game.copyGameError'), 'error', 3200);
+    }
+  }
+
+  openPasteGameDialog() {
+    this.app.showImportPgnDialog({ sharedOnly: true });
   }
 
   async startNew(options = {}) {
@@ -334,6 +351,7 @@ export class GameView {
     this.streamVariationFen = null;
     const game = Game.fromPgn(record.pgn, {
       id: record.id,
+      createdAt: record.createdAt,
       mode: record.mode === 'tutorial' ? 'tutorial' : 'engine',
       levelId: record.levelId ?? getSettings().preferredLevel,
       playerColor: record.playerColor ?? 'w',
@@ -348,6 +366,7 @@ export class GameView {
       diamond: Boolean(record.diamond),
       diamondLossReason: record.diamondLossReason ?? (record.diamond ? '' : 'other'),
       chess960: record.chess960 ?? undefined,
+      startFen: record.startFen,
     });
     game.title = hasCustomGameTitle(record) ? record.title : '';
     this.game = game;
@@ -371,7 +390,6 @@ export class GameView {
     this.board.setOrientation(this.orientation, { animate: false });
     this.evalBar.setOrientation(this.orientation);
     this.ensureCoachEntries();
-    this.regenerateCoachEntries();
     this.renderAll({ animate: false });
     this.app.saveSessionFor(game);
     if (this.analysisEnabled && game.ply > 0) this.startBackgroundGameAnalysis();
@@ -1830,6 +1848,16 @@ export class GameView {
       label: `${icon('chart')}${t('game.menuAnalyze')}`,
       variant: 'btn-ghost',
       onClick: () => this.app.openAnalysisGame(this.game, this.game.title),
+    });
+    actions.push({
+      label: `${icon('copy')}${t('game.copyGame')}`,
+      variant: 'btn-ghost',
+      onClick: () => this.copyGameText(),
+    });
+    actions.push({
+      label: `${icon('upload')}${t('game.menuPaste')}`,
+      variant: 'btn-ghost',
+      onClick: () => this.openPasteGameDialog(),
     });
     if (!this.game.isOver) {
       actions.push({

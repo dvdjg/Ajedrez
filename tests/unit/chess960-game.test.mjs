@@ -60,3 +60,19 @@ test('Game Chess960 conserva reglas, PGN, etiquetas y restauración', () => {
   assert.equal(restored.ply, 0);
   assert.equal(restored.fen, startFen);
 });
+
+test('el texto compartido conserva Chess960, el enroque y la posición', () => {
+  const startFen = '4k3/8/8/8/8/8/8/1R1K2R1 w KQ - 0 1';
+  const game = new Game({ chess960: true, startFen, playerColor: 'w', rivalId: 'club' });
+  game.move({ from: 'd1', to: 'g1' });
+  const text = game.toShareText();
+  const restored = Game.fromShareText(text);
+  assert.ok(restored);
+  assert.equal(restored.chess960, true);
+  assert.equal(restored.startFen, startFen);
+  assert.equal(restored.fen, game.fen);
+  assert.equal(restored.moveLog[0].san, 'O-O');
+  assert.equal(restored.rivalId, 'club');
+  assert.equal(restored.diamond, false);
+  assert.equal(restored.diamondLossReason, 'restored');
+});

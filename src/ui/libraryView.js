@@ -8,7 +8,7 @@
 
 import { gamesCountLabel, moveCountLabel, t } from '../core/i18n/index.js';
 import { getLevel } from '../core/levels.js';
-import { commentaryLevelLabel } from '../core/game.js';
+import { buildGameShareText, commentaryLevelLabel } from '../core/game.js';
 import { openingDisplayName } from '../core/openings.js';
 import { listGames } from '../core/storage.js';
 import { copyText, downloadText, formatDate } from '../core/util.js';
@@ -65,7 +65,14 @@ export class LibraryView {
         showToast(t('library.exportedToast'), 'success');
       }
       if (name === 'copy') {
-        copyText(record.pgn).then(() => showToast(t('library.copiedToast'), 'success'));
+        const playable = record.mode !== 'analysis';
+        const text = playable ? (buildGameShareText(record) || record.pgn) : record.pgn;
+        copyText(text)
+          .then((copied) => {
+            if (!copied) throw new Error('copy-failed');
+            showToast(t(playable ? 'game.copiedGameToast' : 'library.copiedToast'), 'success', 4000);
+          })
+          .catch(() => showToast(t('game.copyGameError'), 'error', 3200));
       }
       if (name === 'delete') this.confirmDelete(record);
     });
@@ -155,6 +162,7 @@ export class LibraryView {
     const commentary = record.commentaryMax
       ? t('library.commentarySummary', { level: commentaryLevelLabel(record.commentaryMax) })
       : '';
+    const copyLabel = t(record.mode === 'analysis' ? 'library.copyPgn' : 'game.copyGame');
     card.innerHTML = `
       <div class="game-card-top">
         <div class="game-card-title">
@@ -177,7 +185,7 @@ export class LibraryView {
       <div class="game-card-actions">
         <button class="btn btn-secondary btn-sm" type="button" data-action="analyze">${icon('chart')}<span>${t('library.analyze')}</span></button>
         ${isOpen ? `<button class="btn btn-primary btn-sm" type="button" data-action="continue">${icon('play')}<span>${t('library.continueGame')}</span></button>` : ''}
-        <button class="icon-btn" type="button" data-action="copy" title="${t('library.copyPgn')}" aria-label="${t('library.copyPgn')}">${icon('copy')}</button>
+        <button class="icon-btn" type="button" data-action="copy" title="${copyLabel}" aria-label="${copyLabel}">${icon('copy')}</button>
         <button class="icon-btn" type="button" data-action="export" title="${t('library.exportPgn')}" aria-label="${t('library.exportPgn')}">${icon('download')}</button>
         <button class="icon-btn" type="button" data-action="delete" title="${t('library.delete')}" aria-label="${t('library.delete')}">${icon('trash')}</button>
       </div>

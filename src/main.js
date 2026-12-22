@@ -14,7 +14,7 @@ import {
   setLanguage,
   t,
 } from './core/i18n/index.js';
-import { Game, isChess960Pgn } from './core/game.js';
+import { Game, hasGameShareTag, isChess960Pgn } from './core/game.js';
 import { EngineClient } from './core/engine.js';
 import { Analyst } from './core/analyst.js';
 import {
@@ -949,14 +949,33 @@ class App {
     showModal({ title: t('settings.licenseTitle'), body, actions: [{ label: t('common.close'), variant: 'btn-primary', close: true }] });
   }
 
+  async restoreSharedGame(game) {
+    if (!game) return null;
+    if (this.activeGame && this.activeGame !== game && !this.activeGame.isOver && this.activeGame.ply > 0) {
+      const confirmed = await confirmDialog({
+        title: t('game.newGameConfirmTitle'),
+        message: t('game.newGameConfirmText'),
+        confirmLabel: t('common.confirm'),
+      });
+      if (!confirmed) return null;
+    }
+    this.speech?.cancel?.();
+    if (game.sharedCommentaryLevel) updateSettings({ commentaryLevel: game.sharedCommentaryLevel });
+    const record = game.toRecord();
+    this.navigate('game');
+    await this.views.game.resume(record);
+    showToast(t('game.restoredToast'), 'success', 4000);
+    return record;
+  }
+
   showImportPgnDialog(options = {}) {
-    const { saveToLibrary = false, onLoaded = null } = options;
+    const { saveToLibrary = false, onLoaded = null, sharedOnly = false } = options;
     const body = document.createElement('div');
     body.className = 'import-dialog';
     body.innerHTML = `
-      <p class="modal-text">${t('analysis.importText')}</p>
-      <label class="field-label" for="pgn-textarea">PGN</label>
-      <textarea id="pgn-textarea" rows="8" placeholder="${escapeHtml(t('analysis.pgnPlaceholder'))}"></textarea>
+      <p class="modal-text">${t(sharedOnly ? 'game.pasteText' : 'analysis.importText')}</p>
+      <label class="field-label" for="pgn-textarea">${sharedOnly ? t('game.pasteGame') : 'PGN'}</label>
+      <textarea id="pgn-textarea" rows="8" placeholder="${escapeHtml(t(sharedOnly ? 'game.pastePlaceholder' : 'analysis.pgnPlaceholder'))}"></textarea>
       <div class="import-row">
         <label class="btn btn-ghost btn-sm file-button">
           ${icon('upload')}<span>${t('analysis.chooseFile')}</span>
@@ -964,7 +983,7 @@ class App {
         </label>
         <span class="import-error" id="pgn-error" hidden></span>
       </div>
-      <div class="import-url-block">
+      ${sharedOnly ? '' : `<div class="import-url-block">
         <label class="field-label" for="pgn-url">${t('analysis.importUrlLabel')}</label>
         <div class="import-url-row">
           <input type="url" id="pgn-url" placeholder="${escapeHtml(t('analysis.importUrlPlaceholder'))}" autocomplete="off" spellcheck="false">
@@ -972,17 +991,17 @@ class App {
         </div>
         <p class="field-help">${t('analysis.importUrlHelp')}</p>
         <span class="import-error" id="pgn-url-error" hidden></span>
-      </div>
+      </div>`}
     `;
     let modal;
     modal = showModal({
-      title: t('analysis.importTitle'),
+      title: t(sharedOnly ? 'game.pasteTitle' : 'analysis.importTitle'),
       body,
       className: 'modal-pgn',
       actions: [
         { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
         {
-          label: t('analysis.loadPgn'),
+          label: t(sharedOnly ? 'game.pasteAction' : 'analysis.loadPgn'),
           variant: 'btn-primary',
           primary: true,
           close: false,
@@ -991,7 +1010,28 @@ class App {
             const errorEl = body.querySelector('#pgn-error');
             const pgn = textarea.value.trim();
             if (!pgn) {
-              errorEl.textContent = t('analysis.invalidPgn');
+              errorEl.textContent = t(sharedOnly ? 'game.invalidShare' : 'analysis.invalidPgn');
+              errorEl.hidden = false;
+              return;
+            }
+            if (hasGameShareTag(pgn)) {
+              let sharedGame = null;
+              try {
+                sharedGame = Game.fromShareText(pgn);
+              } catch {
+                sharedGame = null;
+              }
+              if (!sharedGame) {
+                errorEl.textContent = t('game.invalidShare');
+                errorEl.hidden = false;
+                return;
+              }
+              modal.close();
+              await this.restoreSharedGame(sharedGame);
+              return;
+            }
+            if (sharedOnly) {
+              errorEl.textContent = t('game.invalidShare');
               errorEl.hidden = false;
               return;
             }
@@ -1031,35 +1071,37 @@ class App {
     const urlInput = body.querySelector('#pgn-url');
     const urlButton = body.querySelector('#pgn-url-load');
     const urlError = body.querySelector('#pgn-url-error');
-    urlButton.addEventListener('click', async () => {
-      const raw = urlInput.value.trim();
-      urlError.hidden = true;
-      if (!/^https?:\/\//i.test(raw)) {
-        urlError.textContent = t('analysis.importUrlInvalid');
-        urlError.hidden = false;
-        return;
-      }
-      urlButton.disabled = true;
-      const label = urlButton.querySelector('span');
-      if (label) label.textContent = t('analysis.importUrlLoading');
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
-      try {
-        const response = await fetch(raw, { cache: 'no-store', signal: controller.signal });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const text = (await response.text()).trim();
-        if (!text) throw new Error('empty');
-        body.querySelector('#pgn-textarea').value = text.slice(0, 500000);
-        showToast(t('analysis.importUrlFetched'), 'success', 2200);
-      } catch {
-        urlError.textContent = t('analysis.importUrlError');
-        urlError.hidden = false;
-      } finally {
-        clearTimeout(timer);
-        urlButton.disabled = false;
-        if (label) label.textContent = t('analysis.importUrlButton');
-      }
-    });
+    if (urlInput && urlButton && urlError) {
+      urlButton.addEventListener('click', async () => {
+        const raw = urlInput.value.trim();
+        urlError.hidden = true;
+        if (!/^https?:\/\//i.test(raw)) {
+          urlError.textContent = t('analysis.importUrlInvalid');
+          urlError.hidden = false;
+          return;
+        }
+        urlButton.disabled = true;
+        const label = urlButton.querySelector('span');
+        if (label) label.textContent = t('analysis.importUrlLoading');
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
+        try {
+          const response = await fetch(raw, { cache: 'no-store', signal: controller.signal });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const text = (await response.text()).trim();
+          if (!text) throw new Error('empty');
+          body.querySelector('#pgn-textarea').value = text.slice(0, 500000);
+          showToast(t('analysis.importUrlFetched'), 'success', 2200);
+        } catch {
+          urlError.textContent = t('analysis.importUrlError');
+          urlError.hidden = false;
+        } finally {
+          clearTimeout(timer);
+          urlButton.disabled = false;
+          if (label) label.textContent = t('analysis.importUrlButton');
+        }
+      });
+    }
     // No robar el foco si el usuario ya ha empezado a escribir en la URL u otro campo.
     setTimeout(() => {
       const textarea = body.querySelector('#pgn-textarea');

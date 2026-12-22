@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game } from '../../src/core/game.js';
+import { Game, buildGameShareText, hasGameShareTag, parseGameShareMeta } from '../../src/core/game.js';
 
 test('partida sin tiempo: mover, contar tiempo transcurrido y deshacer', () => {
   const game = new Game({ timeControl: { id: 'none', initial: null, increment: 0 }, playerColor: 'w' });
@@ -135,4 +135,109 @@ test('nivel máximo de comentarios: conserva el pico, no baja y persiste en el r
   assert.equal(record.commentaryMax, 'extended');
   const resumed = Game.fromPgn(record.pgn, record);
   assert.equal(resumed.commentaryMax, 'extended');
+});
+
+test('copiar partida como texto y recuperarla conserva todo salvo la Partida Diamante', () => {
+  const game = new Game({
+    mode: 'tutorial',
+    levelId: 'avanzado',
+    playerColor: 'b',
+    tutorProfile: 'tactical',
+    rivalId: 'garrulo',
+    commentaryLevel: 'extended',
+    timeControl: { id: '3-2', initial: 180, increment: 2 },
+    title: 'Mi partida compartida',
+  });
+  game.move({ from: 'e2', to: 'e4' }, { now: 1000 });
+  game.move({ from: 'e7', to: 'e5' }, { now: 2000 });
+  game.clocks = { w: 170500, b: 175250 };
+  game.elapsed = { w: 9500, b: 4750 };
+  game.coachEntries = [{
+    ply: 0,
+    san: 'e4',
+    color: 'w',
+    text: 'Comentario ♙e4',
+    quality: { key: 'best', symbol: '!' },
+    bestSan: 'e4',
+  }];
+  const text = game.toShareText();
+  const meta = parseGameShareMeta(text);
+  assert.equal(hasGameShareTag(text), true);
+  assert.equal(meta.diamond, undefined);
+  assert.equal(meta.diamondLossReason, undefined);
+  assert.equal(meta.commentaryLevel, 'extended');
+  assert.equal(game.diamond, true);
+
+  const restored = Game.fromShareText(text);
+  assert.ok(restored);
+  assert.equal(restored.fen, game.fen);
+  assert.equal(restored.ply, 2);
+  assert.equal(restored.mode, 'tutorial');
+  assert.equal(restored.levelId, 'avanzado');
+  assert.equal(restored.playerColor, 'b');
+  assert.equal(restored.tutorProfile, 'tactical');
+  assert.equal(restored.rivalId, 'garrulo');
+  assert.equal(restored.commentaryMax, 'extended');
+  assert.equal(restored.title, 'Mi partida compartida');
+  assert.equal(restored.createdAt, game.createdAt);
+  assert.deepEqual(restored.timeControl, game.timeControl);
+  assert.deepEqual(restored.clocks, game.clocks);
+  assert.deepEqual(restored.elapsed, game.elapsed);
+  assert.deepEqual(restored.coachEntries, game.coachEntries);
+  assert.equal(restored.diamond, false);
+  assert.equal(restored.diamondLossReason, 'restored');
+});
+
+test('el texto compartido recupera una posición inicial personalizada sin jugadas', () => {
+  const startFen = '7k/8/8/8/8/8/8/K7 w - - 0 1';
+  const game = new Game({
+    startFen,
+    playerColor: 'b',
+    levelId: 'maestro',
+    rivalId: 'bruto',
+    commentaryLevel: 'threats',
+    title: 'Desde una FEN',
+  });
+  const text = game.toShareText();
+  assert.match(text, /\[FEN "7k\/8\/8\/8\/8\/8\/8\/K7 w - - 0 1"\]/);
+  const restored = Game.fromShareText(text);
+  assert.ok(restored);
+  assert.equal(restored.ply, 0);
+  assert.equal(restored.fen, startFen);
+  assert.equal(restored.startFen, startFen);
+  assert.equal(restored.playerColor, 'b');
+  assert.equal(restored.levelId, 'maestro');
+  assert.equal(restored.rivalId, 'bruto');
+  assert.equal(restored.commentaryMax, 'threats');
+  assert.equal(restored.diamond, false);
+  assert.equal(restored.diamondLossReason, 'restored');
+});
+
+test('buildGameShareText comparte registros guardados y rechaza etiquetas corruptas', () => {
+  const game = new Game({ playerColor: 'w', title: 'Guardada' });
+  const record = { ...game.toRecord(), diamond: true, diamondLossReason: '' };
+  const text = buildGameShareText(record);
+  assert.equal(parseGameShareMeta(text).title, 'Guardada');
+  const restored = Game.fromShareText(text);
+  assert.equal(restored.title, 'Guardada');
+  assert.equal(restored.diamond, false);
+  assert.equal(restored.diamondLossReason, 'restored');
+
+  assert.equal(Game.fromShareText('1. e4 e5 *'), null);
+  assert.equal(hasGameShareTag('[AjedrezEstado "no-es-base64"]'), true);
+  assert.equal(Game.fromShareText('[Event "x"]\n[AjedrezEstado "%%%"]\n\n*'), null);
+});
+
+test('el texto compartido conserva el resultado y el motivo de una partida terminada', () => {
+  const game = new Game({ playerColor: 'w', title: 'Rendición' });
+  game.move({ from: 'e2', to: 'e4' });
+  game.resign('w');
+  assert.equal(game.result.pgn, '0-1');
+  const restored = Game.fromShareText(game.toShareText());
+  assert.ok(restored);
+  assert.deepEqual(restored.termination, { winner: 'b', reason: 'resignation', result: 'b' });
+  assert.equal(restored.result.pgn, '0-1');
+  assert.equal(restored.isOver, true);
+  assert.equal(restored.diamond, false);
+  assert.equal(restored.diamondLossReason, 'restored');
 });
