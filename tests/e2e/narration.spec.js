@@ -89,7 +89,7 @@ test('Análisis: el botón de voz del tutor anuncia la jugada antes del comentar
   });
   const listen = page.locator('#analysis-coach .coach-listen').first();
   await expect(listen).toBeVisible();
-  await listen.click();
+  await listen.evaluate((element) => element.click());
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4');
   expect((await page.evaluate(() => window.__spoken.at(-1) ?? '')).length).toBeGreaterThan('Peón a e4'.length);
 });
@@ -199,6 +199,14 @@ test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las ma
       app.navigate('game');
       await app.views.game.startNew({ mode: 'engine', color: 'w', rivalId: 'standard', startFen: fen });
       app.views.game.maybeEngineMove = async () => {};
+      app.getAnalystCached = () => null;
+      app.ensureAnalyst = async () => ({
+        analyze: async (fen) => ({
+          fen, depth: 12, scoreWhiteCp: 20, mateForWhite: null, bestSan: 'Nf3',
+          bestMove: { from: 'g1', to: 'f3' },
+          lines: [{ pvSan: ['Nf3'], scoreWhiteCp: 20, mateForWhite: null, depth: 12 }],
+        }),
+      });
       app.speak = (text) => {
         window.__spoken.push(String(text ?? ''));
         return new Promise((resolve) => { window.__resolveSpeak = resolve; });

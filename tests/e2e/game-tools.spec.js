@@ -125,6 +125,7 @@ test('Emitir o grabar simplificado: barra compacta bajo los botones del tablero'
 test('Configurar posición simplificado: paleta de piezas arrastrable sobre el tablero actual', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await startEngineGame(page);
+  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
   await page.locator('#btn-game-editor').click();
   await expect(page.locator('#inline-editor-bar')).toBeVisible();
   await expect(page.locator('.modal-board-editor')).toHaveCount(0);
