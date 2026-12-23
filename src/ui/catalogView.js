@@ -747,7 +747,7 @@ export class CatalogView {
       .then((entries) => {
         this.remoteOpenings = entries;
         this.openingDatabaseState = 'ready';
-        registerVariationLines(entries.map((entry) => entry.moves));
+        registerVariationLines(entries);
         if (this.searchActive) this.renderSearchResults();
         return entries;
       })

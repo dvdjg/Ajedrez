@@ -39,47 +39,55 @@ function toBranches(level) {
     }));
 }
 
-let corpusTree = null;
 const extraLines = new Map();
+const familyTrees = new Map();
 
 /** Añade líneas de una base externa al árbol común; las ya registradas se ignoran. */
 export function registerVariationLines(lines = []) {
   let changed = false;
   for (const line of lines) {
-    const sans = Array.isArray(line) ? line.map(String).filter(Boolean) : toSans(line);
-    const key = sans.join(' ');
-    if (!key || extraLines.has(key)) continue;
-    extraLines.set(key, sans);
+    const isRecord = line && typeof line === 'object' && !Array.isArray(line);
+    const sans = Array.isArray(line) ? line.map(String).filter(Boolean) : toSans(isRecord ? line.moves : line);
+    if (!sans.length) continue;
+    const label = isRecord ? line.name ?? line.title : '';
+    const family = label ? openingFamilyKey(label) : null;
+    const key = `${family ?? '*'}:${sans.join(' ')}`;
+    if (extraLines.has(key)) continue;
+    extraLines.set(key, { sans, family });
     changed = true;
   }
-  if (changed) corpusTree = null;
+  if (changed) familyTrees.clear();
   return extraLines.size;
 }
 
 export function resetVariationLinesForTests() {
   extraLines.clear();
-  corpusTree = null;
+  familyTrees.clear();
 }
 
-function getCorpusTree() {
-  if (corpusTree) return corpusTree;
+function getFamilyTree(item) {
+  const family = openingFamilyKey(item?.title);
+  if (familyTrees.has(family)) return familyTrees.get(family);
   const root = new Map();
   const seen = new Set();
-  const add = (sans) => {
+  const add = (moves, recordFamily = null) => {
+    if (recordFamily && recordFamily !== family) return;
+    const sans = Array.isArray(moves) ? moves.map(String).filter(Boolean) : toSans(moves);
     const key = sans.join(' ');
     if (!key || seen.has(key)) return;
     seen.add(key);
     addLine(root, sans);
   };
-  for (const item of CATALOG_ITEMS) {
-    if (isVariationItem(item)) add(toSans(item.moves));
+  for (const catalogItem of CATALOG_ITEMS) {
+    if (isVariationItem(catalogItem)) add(catalogItem.moves, openingFamilyKey(catalogItem.title));
   }
   for (const opening of OPENINGS) {
-    if (opening?.moves) add(toSans(opening.moves));
+    if (opening?.moves) add(opening.moves, openingFamilyKey(opening.name));
   }
-  for (const sans of extraLines.values()) add(sans);
-  corpusTree = toBranches(root);
-  return corpusTree;
+  for (const entry of extraLines.values()) add(entry.sans, entry.family);
+  const tree = toBranches(root);
+  familyTrees.set(family, tree);
+  return tree;
 }
 
 function linearTree(item) {
@@ -104,6 +112,77 @@ function normalizeTitle(value) {
 
 function titleTokens(value) {
   return normalizeTitle(value).split(' ').filter((token) => token && !FAMILY_STOP_WORDS.has(token));
+}
+
+const OPENING_GENERIC_WORDS = new Set([
+  'apertura', 'opening', 'defensa', 'defense', 'defence', 'sistema', 'system',
+  'ataque', 'attack', 'gambito', 'gambit', 'contragambito', 'variante',
+  'variation', 'juego', 'game', 'partida', 'linea', 'line', 'la', 'el',
+  'los', 'las', 'un', 'una', 'de', 'del', 'en', 'y', 'o', 'con', 'of',
+  'the', 'and', 's', 'a', 'para', 'contra',
+]);
+
+/** Clave canónica de familia de apertura; agrupa nombres ES/EN de la misma apertura. */
+export function openingFamilyKey(name) {
+  const text = normalizeTitle(name);
+  if (!text) return 'general';
+  const tokens = text.split(' ');
+  const has = (...words) => words.some((word) => tokens.includes(word));
+  if (has('nimzo', 'nimzoindia')) return 'nimzoindia';
+  if (has('semieslava') || (has('semi') && has('slav'))) return 'semieslava';
+  if (has('eslava', 'slav')) return 'eslava';
+  if (has('benoni')) return 'benoni';
+  if (has('benko')) return 'benko';
+  if (has('budapest')) return 'budapest';
+  if (has('grunfeld')) return 'grunfeld';
+  if (has('siciliana', 'sicilian')) {
+    if (has('najdorf')) return 'najdorf';
+    if (has('dragon')) return 'dragon';
+    if (has('alapin')) return 'alapin';
+    if (has('cerrada', 'closed')) return 'siciliana-cerrada';
+    if (has('grand') && has('prix')) return 'siciliana-grand-prix';
+    const specific = tokens.filter((token) => !OPENING_GENERIC_WORDS.has(token) && token !== 'siciliana' && token !== 'sicilian');
+    return specific.length ? `siciliana:${specific.join('-')}` : 'siciliana';
+  }
+  if (has('catalana', 'catalan')) return 'catalana';
+  if (has('trompowsky')) return 'trompowsky';
+  if ((has('four', 'cuatro')) && has('knights', 'caballos')) return 'cuatro-caballos';
+  if (has('escocesa', 'scotch')) return 'escocesa';
+  if (has('vienesa', 'vienes', 'vienna')) return 'vienesa';
+  if (has('stafford')) return 'stafford';
+  if (has('petrov') || (has('russian') && has('game'))) return 'petrov';
+  if (has('francesa', 'french')) return 'francesa';
+  if (has('philidor')) return 'philidor';
+  if (has('legal')) return 'legal';
+  if (has('evans')) return 'evans';
+  if (has('fried') || has('liver')) return 'fried-liver';
+  if (has('traxler')) return 'traxler';
+  if (has('danes', 'danish')) return 'danes';
+  if (has('alekhine')) return 'alekhine';
+  if (has('escandinava', 'scandinavian')) return 'escandinava';
+  if (has('pirc')) return 'pirc';
+  if (has('holandesa', 'dutch')) return 'holandesa';
+  if (has('inglesa', 'english')) return 'inglesa';
+  if (has('caro') || has('kann')) return 'caro-kann';
+  if (has('india', 'indian')) {
+    if (has('rey', 'king', 'kings')) return 'india-rey';
+    if (has('dama', 'queen', 'queens')) return 'india-dama';
+    return 'india';
+  }
+  if (has('dama', 'queen', 'queens') && has('aceptado', 'accepted')) return 'qga';
+  if (has('dama', 'queen', 'queens') && has('rehusado', 'declined')) return 'qgd';
+  if (has('dama', 'queen', 'queens') && has('gambito', 'gambit')) return 'gambito-dama';
+  if (has('blackmar', 'diemer')) return 'blackmar';
+  if (has('englund')) return 'englund';
+  if (has('londres', 'london')) return 'londres';
+  if (has('colle')) return 'colle';
+  if (has('torre')) return 'torre';
+  if (has('italiana', 'italian', 'giuoco')) return 'italiana';
+  if (has('espanola', 'spanish', 'ruy', 'lopez', 'marshall')) return 'espanola';
+  if (has('rey', 'king', 'kings') && has('gambito', 'gambit')) return 'gambito-rey';
+  if (has('moderna', 'modern')) return 'moderna';
+  const specific = tokens.filter((token) => !OPENING_GENERIC_WORDS.has(token));
+  return specific.length ? specific.join('-') : text;
 }
 
 function openingCandidates(sans) {
@@ -152,13 +231,13 @@ function scopeTree(branches, prefix, index = 0) {
 }
 
 /**
- * Devuelve las ramas iniciales de la ficha. Las aperturas usan el árbol común
- * filtrado a la familia de la ficha (su prefijo de apertura) para no mostrar
- * líneas de otras aperturas; el resto de fichas con jugadas mantiene su cadena lineal.
+ * Devuelve las ramas iniciales de la ficha. Las aperturas usan solo líneas de
+ * la misma familia (catálogo, libro local y base ampliada) y las recortan a su
+ * prefijo de apertura; el resto de fichas con jugadas mantiene su cadena lineal.
  */
 export function buildVariationTree(item) {
   if (!item?.moves || item.fen) return [];
   if (!isVariationItem(item)) return linearTree(item);
   const prefix = variationFamilyPrefix(item);
-  return scopeTree(getCorpusTree(), prefix);
+  return scopeTree(getFamilyTree(item), prefix);
 }

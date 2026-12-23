@@ -12,9 +12,11 @@ import {
   searchOpeningDatabase,
   searchQueryVariants,
 } from '../../src/core/catalogSearch.js';
+import { CATALOG_ITEMS } from '../../src/core/catalog.js';
 import {
   buildVariationTree,
   isVariationItem,
+  openingFamilyKey,
   registerVariationLines,
   resetVariationLinesForTests,
 } from '../../src/core/catalogVariations.js';
@@ -103,7 +105,7 @@ test('base de aperturas: carga los cinco TSV locales y las líneas amplían el �
   assert.ok(remoteAlien.results.some((item) => item.title === 'Caro-Kann Defense: Alien Gambit'));
 
   resetVariationLinesForTests();
-  registerVariationLines(allFiles.map((entry) => entry.moves));
+  registerVariationLines(allFiles);
   const remoteItem = remoteHalloween.results.find((item) => item.title === 'Four Knights Game: Halloween Gambit');
   assert.equal(isVariationItem(remoteItem), true);
   const tree = buildVariationTree(remoteItem);
@@ -114,5 +116,30 @@ test('base de aperturas: carga los cinco TSV locales y las líneas amplían el �
     assert.ok(node, `falta ${san} en el árbol ampliado`);
     branches = node.children;
   }
+
+  const childSans = (id, path) => {
+    const item = CATALOG_ITEMS.find((entry) => entry.id === id);
+    let nodes = buildVariationTree(item);
+    for (const san of path) {
+      const node = nodes.find((branch) => branch.san === san);
+      assert.ok(node, `${id}: falta ${san}`);
+      nodes = node.children;
+    }
+    return nodes.map((branch) => branch.san);
+  };
+  assert.equal(openingFamilyKey("Petrov's Defense: Stafford Gambit"), 'stafford');
+  assert.equal(openingFamilyKey('Sicilian Defense: Closed'), 'siciliana-cerrada');
+  assert.equal(openingFamilyKey('French Defense: Reversed Philidor Formation'), 'francesa');
+  assert.deepEqual(childSans('legal', ['e4', 'e5', 'Nf3', 'd6']), ['Bc4']);
+  assert.deepEqual(childSans('stafford', ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5']), ['Nc6']);
+  assert.ok(!childSans('petrov', ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5']).includes('Nc6'));
+  assert.ok(!childSans('evans', ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']).includes('d3'));
+  assert.deepEqual(childSans('evans', ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']), ['b4']);
+  assert.ok(!childSans('siciliana-cerrada', ['e4', 'c5', 'Nc3', 'Nc6']).includes('f4'));
+  assert.ok(!childSans('eslava', ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3']).includes('e6'));
+  const spanish = childSans('espanola', ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']);
+  assert.ok(spanish.includes('a6'));
+  assert.ok(spanish.includes('Nf6'));
+  assert.ok(!spanish.includes('Bc4'));
   resetVariationLinesForTests();
 });

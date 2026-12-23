@@ -203,32 +203,37 @@ test('Aprender avisa de transposiciones en la rama escrita y en la narración', 
   await expect(page.locator('#lessons-branches .lessons-transposition-box')).toContainText('Transposición');
   await expect(page.locator('#lessons-branches .lessons-transposition-box')).toContainText("misma posición por otro orden de jugadas");
 
-  // La ficha del catálogo usa la misma detección en sus alternativas y en el tutor.
-  await page.locator('[data-catalog-category="clasicas"]').click();
-  const catalogRootNarration = await page.evaluate(async () => {
+  // La ficha del catálogo usa la misma detección en sus alternativas de la misma familia.
+  const catalogData = await page.evaluate(async () => {
     const { searchLocalCatalog } = await import('/src/core/catalogSearch.js');
     const view = window.ajedrezApp.views.catalog;
     await view.loadSearchDatabase();
+    const bishop = searchLocalCatalog('berlin').results.find((item) => item.moves === 'e4 e5 Bc4 Nf6');
+    view.searchItemCache.set(bishop.id, bishop);
+    view.selectSearchItem(bishop.id);
+    ['e4', 'e5', 'Bc4', 'Nf6'].forEach((san) => view.playBranch(san));
+    const bishopForeignBranches = view.tree.map((node) => node.san);
+    const bishopNextDisabled = document.querySelector('#catalog-step-next').disabled;
     view.selectItem('espanola');
     const spanish = {
       text: view.branchOptionsSpeech(view.tree),
       count: view.branchNarrationOptions(view.tree).length,
     };
-    const bishop = searchLocalCatalog('berlin').results.find((item) => item.moves === 'e4 e5 Bc4 Nf6');
-    view.searchItemCache.set(bishop.id, bishop);
-    view.selectSearchItem(bishop.id);
-    ['e4', 'e5', 'Bc4', 'Nf6'].forEach((san) => view.playBranch(san));
-    return spanish;
+    view.selectItem('francesa');
+    ['e4', 'e6', 'Nc3', 'd5'].forEach((san) => view.playBranch(san));
+    return { bishopForeignBranches, bishopNextDisabled, spanish };
   });
-  expect(catalogRootNarration.count).toBeLessThanOrEqual(3);
-  expect(catalogRootNarration.text).toContain('Después, las negras seguirían con');
+  expect(catalogData.bishopForeignBranches).not.toContain('Nc3');
+  expect(catalogData.bishopNextDisabled).toBe(true);
+  expect(catalogData.spanish.count).toBeLessThanOrEqual(3);
+  expect(catalogData.spanish.text).toContain('Después, las negras seguirían con');
   await page.locator('#catalog-step-next').click();
-  const nc3 = page.locator('#catalog-branches [data-catalog-branch="Nc3"]');
-  await expect(nc3).toContainText('Transpone a Vienna Game: Stanley Variation');
+  const paulsen = page.locator('#catalog-branches [data-catalog-branch="d4"]');
+  await expect(paulsen).toContainText('Transpone a French Defense: Paulsen Variation');
   await page.evaluate(() => { window.__spoken = []; });
-  await nc3.click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Transposición a Vienna Game: Stanley Variation');
-  await expect(page.locator('#catalog-tutor-text')).toContainText('Transposición a Vienna Game: Stanley Variation');
+  await paulsen.click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Transposición a French Defense: Paulsen Variation');
+  await expect(page.locator('#catalog-tutor-text')).toContainText('Transposición a French Defense: Paulsen Variation');
   await expect(page.locator('#catalog-branches .lessons-transposition-box')).toContainText('misma posición por otro orden de jugadas');
 });
 

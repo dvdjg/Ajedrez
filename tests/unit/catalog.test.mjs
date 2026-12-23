@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { CATALOG_CATEGORIES, CATALOG_ITEMS } from '../../src/core/catalog.js';
 import { OPENINGS } from '../../src/core/openings.js';
-import { buildVariationTree, isVariationItem } from '../../src/core/catalogVariations.js';
+import { buildVariationTree, isVariationItem, openingFamilyKey, resetVariationLinesForTests } from '../../src/core/catalogVariations.js';
 import { branchProbabilities } from '../../src/core/lessonTraversal.js';
 
 test('catálogo: categorías y todas las posiciones/soluciones son legales', () => {
@@ -102,4 +102,57 @@ test('catálogo: las fichas sin árbol de aperturas mantienen su cadena lineal',
   }
   assert.equal(count, historica.moves.split(/\s+/).length);
   assert.equal(branches.length, 0);
+});
+
+const childSans = (item, path) => {
+  let nodes = buildVariationTree(item);
+  for (const san of path) {
+    const node = nodes.find((branch) => branch.san === san);
+    assert.ok(node, `${item.id}: falta ${san} tras ${path.join(' ')}`);
+    nodes = node.children;
+  }
+  return nodes.map((branch) => branch.san);
+};
+
+test('catálogo de aperturas: cada ficha restringe las alternativas a su propia familia', () => {
+  const item = (id) => CATALOG_ITEMS.find((entry) => entry.id === id);
+  resetVariationLinesForTests();
+
+  assert.deepEqual(childSans(item('legal'), ['e4', 'e5', 'Nf3', 'd6']).sort(), ['Bc4']);
+  assert.deepEqual(childSans(item('petrov'), ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5']).sort(), ['d6']);
+  assert.deepEqual(childSans(item('stafford'), ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5']).sort(), ['Nc6']);
+  assert.deepEqual(childSans(item('evans'), ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']).sort(), ['b4']);
+  assert.ok(!childSans(item('evans'), ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']).includes('d3'));
+
+  const philidorChildren = childSans(item('philidor'), ['e4', 'e5', 'Nf3', 'd6']);
+  assert.ok(philidorChildren.includes('d4'));
+  assert.ok(!philidorChildren.includes('Bc4'));
+
+  const cerradaChildren = childSans(item('siciliana-cerrada'), ['e4', 'c5', 'Nc3', 'Nc6']);
+  assert.ok(cerradaChildren.includes('g3'));
+  assert.ok(!cerradaChildren.includes('f4'));
+
+  const slavChildren = childSans(item('eslava'), ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3']);
+  assert.ok(slavChildren.includes('dxc4'));
+  assert.ok(!slavChildren.includes('e6'));
+});
+
+test('familias de apertura: claves canónicas ES/EN y sin mezclar parientes cercanos', () => {
+  assert.equal(openingFamilyKey('Apertura Española o Ruy López'), 'espanola');
+  assert.equal(openingFamilyKey('Ruy Lopez: Berlin Defense'), 'espanola');
+  assert.equal(openingFamilyKey('Ataque Marshall'), 'espanola');
+  assert.equal(openingFamilyKey('Defensa Petrov'), 'petrov');
+  assert.equal(openingFamilyKey("Petrov's Defense: Classical Attack"), 'petrov');
+  assert.equal(openingFamilyKey('Gambito Stafford'), 'stafford');
+  assert.equal(openingFamilyKey("Petrov's Defense: Stafford Gambit"), 'stafford');
+  assert.equal(openingFamilyKey('Mate de Legal'), 'legal');
+  assert.equal(openingFamilyKey('Defensa Philidor'), 'philidor');
+  assert.equal(openingFamilyKey('Defensa Eslava'), 'eslava');
+  assert.equal(openingFamilyKey('Semi-Slav Defense: Quiet Variation'), 'semieslava');
+  assert.equal(openingFamilyKey('Siciliana cerrada'), 'siciliana-cerrada');
+  assert.equal(openingFamilyKey('Sicilian Defense: Closed'), 'siciliana-cerrada');
+  assert.equal(openingFamilyKey('Siciliana, ataque Grand Prix'), 'siciliana-grand-prix');
+  assert.equal(openingFamilyKey('Gambito Evans'), 'evans');
+  assert.equal(openingFamilyKey('Italian Game: Evans Gambit'), 'evans');
+  assert.equal(openingFamilyKey('French Defense: Reversed Philidor Formation'), 'francesa');
 });
