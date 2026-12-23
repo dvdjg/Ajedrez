@@ -20,6 +20,7 @@ import {
 } from '../core/openings.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
+import { buildHintExplanation } from '../core/hintExplanation.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { buildSpokenMove, buildGameIntro, buildResultSpeech } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
@@ -1167,8 +1168,10 @@ export class GameView {
           },
         ];
         this.board.setArrows(this.arrows);
-        const san = analysis.bestSan ?? `${analysis.bestMove.from}${analysis.bestMove.to}`;
-        showToast(t('game.hintText', { san }), 'success', 3000);
+        const san = analysis.bestSan ?? analysis.bestMove.from + analysis.bestMove.to;
+        const hint = buildHintExplanation({ analysis, fen });
+        showToast(t('game.hintText', { san: hint?.san ?? san }), 'success', 3000);
+        if (hint?.speech) this.app.speak(hint.speech, { force: true, silent: true });
       } else {
         showToast(t('game.hintUnavailable'), 'info');
       }

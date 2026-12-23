@@ -44,6 +44,8 @@ test('Pista: contempla repeticiones y evita Qf8+ cuando sería tablas teniendo v
     view.arrows = [];
     view.renderAll({ animate: false });
     window.__hintCapture = null;
+    window.__hintSpeech = [];
+    app.speak = async (text) => { window.__hintSpeech.push(String(text)); return true; };
     const originalEnsure = view.ensureAnalyst.bind(view);
     view.ensureAnalyst = async () => {
       const analyst = await originalEnsure();
@@ -73,4 +75,7 @@ test('Pista: contempla repeticiones y evita Qf8+ cuando sería tablas teniendo v
   expect(`${captured.bestMove.from}${captured.bestMove.to}`).not.toBe('d6f8');
   expect(captured.bestSan).not.toBe('Qf8+');
   expect(captured.arrows[0]).toMatchObject({ from: captured.bestMove.from, to: captured.bestMove.to });
+  await expect.poll(() => page.evaluate(() => window.__hintSpeech.length)).toBe(1);
+  const speech = await page.evaluate(() => window.__hintSpeech[0]);
+  expect(speech).toMatch(/^Prueba .+\. .+/);
 });
