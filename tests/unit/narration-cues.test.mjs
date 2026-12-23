@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { describeMove } from '../../src/core/coach.js';
+import { buildAnalysisNarration, normalizeAnalysisNarrationMode, shouldNarrateAnalysisMove } from '../../src/core/analysisNarration.js';
 import { detectOpening } from '../../src/core/openings.js';
 import {
   detectMajorSacrifice,
@@ -155,4 +156,61 @@ test('amenazas: solo se comentan en nivel Amenazas; detecta descubiertos y no re
   });
   assert.doesNotMatch(maintainedText, /amenaza/i);
   assert.doesNotMatch(maintainedText, /e5/);
+});
+
+test('narración de análisis: modos, errores con alternativa y amenazas completas con descubiertos', () => {
+  assert.equal(normalizeAnalysisNarrationMode('nope'), 'key');
+  assert.equal(shouldNarrateAnalysisMove('off', { key: 'blunder' }), false);
+  assert.equal(shouldNarrateAnalysisMove('key', { key: 'good' }), false);
+  assert.equal(shouldNarrateAnalysisMove('key', { key: 'inaccuracy' }), true);
+  assert.equal(shouldNarrateAnalysisMove('key', { key: 'best' }), true);
+  assert.equal(shouldNarrateAnalysisMove('full', { key: 'good' }), true);
+
+  const chess = new Chess();
+  chess.move('e4');
+  chess.move('e5');
+  const beforeFen = chess.fen();
+  const blunderMove = chess.move('Qh5');
+  const beforeAnalysis = {
+    fen: beforeFen,
+    bestSan: 'Nf3',
+    bestMove: { from: 'g1', to: 'f3' },
+    scoreWhiteCp: 20,
+    lines: [{ pvSan: ['Nf3', 'Nc6'], scoreWhiteCp: 20 }],
+  };
+  const errorNarration = buildAnalysisNarration({
+    move: blunderMove,
+    ply: 2,
+    quality: { key: 'mistake', symbol: '?' },
+    beforeAnalysis,
+    mode: 'key',
+  });
+  assert.match(errorNarration.speech, /Juegan las blancas/);
+  assert.match(errorNarration.speech, /no vio una continuación más sólida/i);
+  assert.match(errorNarration.speech, /(Nf3|Caballo)/);
+  assert.equal(errorNarration.alternative?.moves?.[0], 'Nf3');
+  assert.ok(errorNarration.alternative?.moves?.length > 1);
+
+  const discovered = new Chess('4k3/4q3/8/8/8/8/4N3/K3R3 w - - 0 1');
+  const discoveredBefore = discovered.fen();
+  const discoveredMove = discovered.move('Nd4');
+  const full = buildAnalysisNarration({
+    move: discoveredMove,
+    ply: 0,
+    quality: null,
+    beforeAnalysis: { bestSan: 'Nd4', bestMove: null, scoreWhiteCp: 0, lines: [] },
+    mode: 'full',
+  });
+  assert.ok(full.threatSquares.includes('e7'));
+  assert.match(full.speech, /amenaza/i);
+  assert.match(full.speech, /dama en e7/i);
+  const key = buildAnalysisNarration({
+    move: discoveredMove,
+    ply: 0,
+    quality: null,
+    beforeAnalysis: { bestSan: 'Nd4', bestMove: null, scoreWhiteCp: 0, lines: [] },
+    mode: 'key',
+  });
+  assert.deepEqual(key.threatSquares, []);
+  assert.equal(discoveredBefore.length > 0, true);
 });

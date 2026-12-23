@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.30.2">
+  <meta name="ajedrez-version" content="1.31.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -576,6 +576,14 @@
                   <option value="balanced" selected data-i18n="analysis.depthBalanced">Equilibrada</option>
                   <option value="deep" data-i18n="analysis.depthDeep">Profunda</option>
                   <option value="max" data-i18n="analysis.depthMax">Máxima</option>
+                </select>
+              </label>
+              <label class="select-field analysis-depth-field analysis-narration-field" for="analysis-narration-mode">
+                <span data-i18n="analysis.narrationMode">Narración</span>
+                <select id="analysis-narration-mode">
+                  <option value="off" data-i18n="analysis.narrationOff">No narrar</option>
+                  <option value="key" selected data-i18n="analysis.narrationKey">Jugadas clave</option>
+                  <option value="full" data-i18n="analysis.narrationFull">Completo</option>
                 </select>
               </label>
               <button class="btn btn-primary btn-sm" type="button" id="btn-analysis-run"><svg class="ic"><use href="#i-cpu"></use></svg><span id="analysis-run-label" data-i18n="analysis.stopAnalysis">Detener análisis</span></button>
@@ -1209,7 +1217,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.30.2</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.31.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

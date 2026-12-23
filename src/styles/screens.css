@@ -1370,6 +1370,10 @@
   margin: 0;
 }
 
+.analysis-narration-field {
+  flex: 0 1 130px;
+}
+
 .analysis-depth-field span {
   color: var(--muted);
   font-size: calc(0.67rem + var(--text-boost, 0rem));

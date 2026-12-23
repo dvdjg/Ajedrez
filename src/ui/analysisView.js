@@ -14,6 +14,11 @@ import { buildTimeline, buildReport, formatAccuracy, resultLabelParts } from '..
 import { buildAnalysisSnapshot, restoreAnalysisSnapshot } from '../core/analysisSnapshot.js';
 import { classifyMove } from '../core/quality.js';
 import { describeMove, describePositionSummary, describeAlternativeLine } from '../core/coach.js';
+import {
+  buildAnalysisNarration,
+  normalizeAnalysisNarrationMode,
+  shouldNarrateAnalysisMove,
+} from '../core/analysisNarration.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
@@ -58,6 +63,12 @@ import {
 } from './render.js';
 
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
+const ARROW_SEQUENCE_MS = 520;
+const PLAYBACK_QUIET_MS = 720;
+const PLAYBACK_PAUSE_MS = 240;
+const PREVIEW_ENTER_MS = 360;
+const PREVIEW_FORWARD_MS = 560;
+const PREVIEW_REVERSE_MS = 360;
 
 /**
  * Vista de análisis de PGN: línea temporal, evaluación, clasificación, informe,
@@ -82,6 +93,7 @@ export class AnalysisView {
     this.analyses = [];
     this.qualities = [];
     this.currentIndex = 0;
+    this.previousIndex = 0;
     this.selectedMoveIndex = null;
     this.orientation = 'w';
     this.depthKey = 'balanced';
@@ -113,6 +125,13 @@ export class AnalysisView {
     this.autoAnalysisProgress = { done: 0, total: 0 };
     this.activeTab = 'report';
     this.animatedNext = false;
+    this.animatedReverse = false;
+    this.arrowPhase = 'both';
+    this.arrowTimer = null;
+    this.arrowSeq = 0;
+    this.narrationMode = 'key';
+    this.playbackToken = 0;
+    this.activeThreatSquares = [];
     this.reportThrottle = 0;
     const view = this;
     this.bookGameModel = {
@@ -172,6 +191,7 @@ export class AnalysisView {
     this.tutorSelect = document.getElementById('analysis-tutor-select');
     this.reportContent = document.getElementById('report-content');
     this.depthSelect = document.getElementById('analysis-depth');
+    this.narrationSelect = document.getElementById('analysis-narration-mode');
     this.tutorProfile = getSettings().preferredTutor ?? 'balanced';
     this.progress = document.getElementById('analysis-progress');
     this.progressText = document.getElementById('analysis-progress-text');
@@ -231,6 +251,9 @@ export class AnalysisView {
     this.depthSelect.addEventListener('change', () => {
       this.depthKey = this.depthSelect.value;
       this.updateAnalysisRunControls();
+    });
+    this.narrationSelect?.addEventListener('change', () => {
+      this.setNarrationMode(this.narrationSelect.value);
     });
     this.tabButtons.forEach((button) => {
       button.addEventListener('click', () => this.setTab(button.dataset.analysisTab));
@@ -377,6 +400,7 @@ export class AnalysisView {
         this.qualities = saved.qualities;
       }
       this.currentIndex = 0;
+      this.previousIndex = 0;
       this.selectedMoveIndex = null;
       this.currentAnalysis = null;
       this.preview = null;
@@ -387,6 +411,10 @@ export class AnalysisView {
       this.stopPlayback({ request: false });
       this.stopDemoPlayback();
       this.removeDemoBanner();
+      this.clearArrowSequence();
+      this.arrowPhase = 'both';
+      this.animatedReverse = false;
+      if (this.narrationSelect) this.narrationSelect.value = this.narrationMode;
       const savedDepth = saved && DEPTH_PROFILES[saved.depthKey] ? saved.depthKey : null;
       if (savedDepth) this.depthKey = savedDepth;
       else if (!DEPTH_PROFILES[this.depthKey]) this.depthKey = 'balanced';
@@ -670,7 +698,7 @@ export class AnalysisView {
         width: 0.15,
       });
     }
-    if (this.showArrows && analysis?.bestMove) {
+    if (this.showArrows && this.arrowPhase !== 'played' && analysis?.bestMove) {
       arrows.push({
         from: analysis.bestMove.from,
         to: analysis.bestMove.to,
@@ -680,15 +708,22 @@ export class AnalysisView {
     }
     const checkSquare = new Chess(fen).inCheck() ? kingSquareFromFen(fen) : null;
     const highlightLast = getSettings().highlightLastMove;
+    const reverse = !variation && this.animatedReverse;
+    const forward = !variation && this.animatedNext;
     this.board.setOrientation(this.orientation, { animate: false });
     this.board.setPosition(fen, {
-      move: !variation && this.animatedNext ? lastMove : null,
+      reverse,
+      move: forward ? lastMove : null,
       lastMove: lastMove && highlightLast ? { from: lastMove.from, to: lastMove.to } : null,
       check: checkSquare,
-      animate: !variation && this.animatedNext,
+      animate: !variation && (forward || reverse),
     });
     this.animatedNext = false;
+    this.animatedReverse = false;
     this.board.setArrows(arrows);
+    if (this.activeThreatSquares.length && !variation) {
+      this.board.setThreatSquares(this.activeThreatSquares);
+    }
     this.board.setInteractive(false);
   }
 
@@ -1241,20 +1276,226 @@ export class AnalysisView {
     this.renderBoard();
   }
 
+  setNarrationMode(mode) {
+    this.narrationMode = normalizeAnalysisNarrationMode(mode);
+    if (this.narrationSelect) this.narrationSelect.value = this.narrationMode;
+    if (this.narrationMode === 'off') {
+      this.app.speech?.cancel?.();
+      this.clearAnalysisCues();
+      if (this.preview?.auto) this.restoreAutomaticPreview();
+    }
+  }
+
+  clearArrowSequence() {
+    if (this.arrowTimer) window.clearTimeout(this.arrowTimer);
+    this.arrowTimer = null;
+    this.arrowSeq += 1;
+  }
+
+  startArrowSequence({ autoReveal = true } = {}) {
+    this.clearArrowSequence();
+    this.arrowPhase = 'played';
+    if (!autoReveal) return;
+    const seq = this.arrowSeq;
+    this.arrowTimer = window.setTimeout(() => {
+      this.arrowTimer = null;
+      if (seq !== this.arrowSeq || !this.timeline || this.preview) return;
+      this.arrowPhase = 'best';
+      this.renderBoard();
+    }, ARROW_SEQUENCE_MS);
+  }
+
+  clearAnalysisCues() {
+    this.activeThreatSquares = [];
+    clearBoardNarrationCues(this.board);
+  }
+
+  showAnalysisCues(narration, move) {
+    this.activeThreatSquares = [...(narration?.threatSquares ?? [])];
+    if (!move) return;
+    showBoardNarrationCues(this.board, {
+      text: narration.coachText,
+      move,
+      fenAfter: move.after,
+      alternatives: [],
+      threatSquares: this.activeThreatSquares,
+    });
+  }
+
+  isPlaybackTokenActive(token) {
+    return Boolean(this.playing && token === this.playbackToken && this.timeline);
+  }
+
+  waitPlayback(ms, token) {
+    if (!this.isPlaybackTokenActive(token)) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      window.setTimeout(() => resolve(this.isPlaybackTokenActive(token)), ms);
+    });
+  }
+
+  buildMoveNarration(moveIndex) {
+    if (!this.timeline) return null;
+    const move = this.timeline.moves[moveIndex];
+    if (!move) return null;
+    const quality = this.qualities[moveIndex] ?? null;
+    if (!shouldNarrateAnalysisMove(this.narrationMode, quality)) return null;
+    const historySans = this.timeline.moves.slice(0, moveIndex + 1).map((item) => item.san);
+    const opening = detectOpening(historySans);
+    const previousOpening = moveIndex > 0 ? detectOpening(historySans.slice(0, -1)) : null;
+    const transposition = moveIndex > 0
+      ? findOpeningTransposition(historySans, move.after, { previousOpening })
+      : null;
+    return buildAnalysisNarration({
+      move,
+      ply: moveIndex,
+      quality,
+      beforeAnalysis: this.analyses[moveIndex] ?? null,
+      opening,
+      previousOpening,
+      transposition,
+      tutorId: this.tutorProfile,
+      mode: this.narrationMode,
+    });
+  }
+
+  buildVariationStates(startFen, moves) {
+    const chess = new Chess(startFen);
+    const states = [{ fen: chess.fen(), lastMove: null }];
+    for (const san of moves) {
+      const applied = chess.move(san);
+      if (!applied) break;
+      states.push({ fen: applied.after, lastMove: applied });
+    }
+    return states;
+  }
+
+  async playAlternativePreview(alternative, token) {
+    if (!alternative?.startFen || !alternative.moves?.length) return;
+    const states = this.buildVariationStates(alternative.startFen, alternative.moves);
+    if (states.length < 2) return;
+    this.preview = {
+      moves: [...alternative.moves],
+      states,
+      step: 0,
+      baseIndex: this.currentIndex,
+      moveIndex: Math.max(0, this.currentIndex - 1),
+      selectedMoveIndex: this.selectedMoveIndex,
+      auto: true,
+    };
+    this.showDemoBanner();
+    this.renderPreview({ reverse: true, animate: true });
+    await this.waitPlayback(PREVIEW_ENTER_MS, token);
+    if (!this.isPlaybackTokenActive(token) || !this.preview?.auto) return;
+    for (let step = 1; step < states.length; step += 1) {
+      this.preview.step = step;
+      this.renderPreview();
+      await this.waitPlayback(PREVIEW_FORWARD_MS, token);
+      if (!this.isPlaybackTokenActive(token) || !this.preview?.auto) return;
+    }
+    await this.waitPlayback(180, token);
+    if (!this.isPlaybackTokenActive(token) || !this.preview?.auto) return;
+    for (let step = states.length - 1; step > 0; step -= 1) {
+      this.preview.step = step - 1;
+      this.renderPreview({ reverse: true, animate: true });
+      await this.waitPlayback(PREVIEW_REVERSE_MS, token);
+      if (!this.isPlaybackTokenActive(token) || !this.preview?.auto) return;
+    }
+    await this.waitPlayback(180, token);
+    if (!this.isPlaybackTokenActive(token) || !this.preview?.auto) return;
+    this.finishAutomaticPreview();
+  }
+
+  finishAutomaticPreview() {
+    if (!this.preview) return;
+    this.stopDemoPlayback();
+    this.removeDemoBanner();
+    this.preview = null;
+    this.activeThreatSquares = [];
+    this.arrowPhase = 'best';
+    this.animatedReverse = false;
+    this.animatedNext = true;
+    this.renderAll();
+  }
+
+  restoreAutomaticPreview({ animate = true } = {}) {
+    if (!this.preview?.auto) return;
+    this.stopDemoPlayback();
+    this.removeDemoBanner();
+    this.preview = null;
+    this.activeThreatSquares = [];
+    this.arrowPhase = 'best';
+    this.animatedNext = false;
+    this.animatedReverse = Boolean(animate);
+    if (this.viewActive) this.renderAll();
+    else this.renderBoard();
+  }
+
+  async runPlayback(token) {
+    while (this.isPlaybackTokenActive(token) && this.currentIndex < this.timeline.moves.length) {
+      const next = this.currentIndex + 1;
+      const moveIndex = next - 1;
+      this.goTo(next, { keepPlaying: true, sequenceArrows: false });
+      if (!this.isPlaybackTokenActive(token)) return;
+      await this.waitPlayback(ARROW_SEQUENCE_MS, token);
+      if (!this.isPlaybackTokenActive(token)) return;
+      this.arrowPhase = 'best';
+      this.renderBoard();
+      const move = this.timeline.moves[moveIndex];
+      const narration = this.narrationMode === 'off' ? null : this.buildMoveNarration(moveIndex);
+      if (narration) {
+        this.showAnalysisCues(narration, move);
+        const completed = await Promise.resolve(this.app.speak(narration.speech, { silent: true }))
+          .catch(() => false);
+        if (!this.isPlaybackTokenActive(token)) return;
+        if (completed === false && this.narrationMode !== 'off') {
+          const fallback = Math.max(1800, Math.min(6500, narration.speech.length * 45));
+          await this.waitPlayback(fallback, token);
+          if (!this.isPlaybackTokenActive(token)) return;
+        }
+        this.clearAnalysisCues();
+        if (narration.alternative && this.narrationMode !== 'off') {
+          await this.playAlternativePreview(narration.alternative, token);
+          if (!this.isPlaybackTokenActive(token)) return;
+        }
+        await this.waitPlayback(PLAYBACK_PAUSE_MS, token);
+      } else {
+        await this.waitPlayback(PLAYBACK_QUIET_MS, token);
+      }
+    }
+    if (token === this.playbackToken && this.playing) {
+      this.playing = false;
+      this.playbackToken += 1;
+      this.clearAnalysisCues();
+      this.updatePlayButton();
+      if (this.timeline && !this.isAnalysisRunning() && this.viewActive) this.requestScene();
+    }
+  }
+
   goTo(index, options = {}) {
     if (!this.timeline) return;
     this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
     if (this.streamVariation) this.app.views.stream?.clearGhostForNavigation?.();
-    if (this.preview) this.exitDemo({ silent: true });
+    if (this.preview) this.exitDemo({ silent: true, animate: false });
     if (!options.keepPlaying) this.stopPlayback({ request: false });
+    this.clearArrowSequence();
+    this.clearAnalysisCues();
     const clamped = Math.max(0, Math.min(this.timeline.moves.length, index));
     const changed = clamped !== this.currentIndex;
+    const delta = clamped - (this.previousIndex ?? clamped);
     this.currentIndex = clamped;
     if (options.moveIndex != null) this.selectedMoveIndex = options.moveIndex;
     else this.selectedMoveIndex = clamped > 0 ? clamped - 1 : null;
-    this.animatedNext = options.animate !== false && changed && Math.abs(clamped - (this.previousIndex ?? clamped)) === 1;
+    this.animatedNext = options.animate !== false && delta === 1;
+    this.animatedReverse = options.animate !== false && delta === -1;
     this.previousIndex = clamped;
+    if (options.sequenceArrows === false) {
+      this.startArrowSequence({ autoReveal: false });
+    } else if (changed) {
+      this.startArrowSequence({ autoReveal: true });
+    } else {
+      this.arrowPhase = 'both';
+    }
     this.currentAnalysis = this.analyses[clamped] ?? null;
     if (options.tab) this.setTab(options.tab);
     this.renderBoard();
@@ -1274,11 +1515,19 @@ export class AnalysisView {
   navigateStep(direction) {
     if (!this.timeline) return;
     if (this.preview) {
+      if (this.preview.auto) {
+        this.stopPlayback();
+        return;
+      }
+      const previousStep = this.preview.step;
       if (direction === 'first') this.preview.step = 0;
       else if (direction === 'last') this.preview.step = this.preview.moves.length;
       else if (direction === 'prev') this.preview.step = Math.max(0, this.preview.step - 1);
       else this.preview.step = Math.min(this.preview.moves.length, this.preview.step + 1);
-      this.renderPreview();
+      this.renderPreview({
+        reverse: this.preview.step < previousStep,
+        animate: this.preview.step !== previousStep,
+      });
       return;
     }
     if (direction === 'first') this.goTo(0);
@@ -1290,6 +1539,10 @@ export class AnalysisView {
   togglePlay() {
     if (!this.timeline) return;
     if (this.preview) {
+      if (this.preview.auto) {
+        this.stopPlayback();
+        return;
+      }
       this.toggleDemoPlayback();
       return;
     }
@@ -1297,23 +1550,24 @@ export class AnalysisView {
       this.stopPlayback();
       return;
     }
-    if (this.currentIndex >= this.timeline.moves.length) this.goTo(0, { animate: false });
+    if (this.currentIndex >= this.timeline.moves.length) this.goTo(0, { animate: false, sequenceArrows: false });
     this.playing = true;
+    const token = ++this.playbackToken;
     this.updatePlayButton();
-    this.playTimer = window.setInterval(() => {
-      if (!this.timeline) return;
-      if (this.currentIndex >= this.timeline.moves.length) {
-        this.stopPlayback();
-        return;
-      }
-      this.goTo(this.currentIndex + 1, { keepPlaying: true });
-    }, 850);
+    this.runPlayback(token).catch((error) => {
+      console.error(error);
+      if (token === this.playbackToken) this.stopPlayback();
+    });
   }
 
   stopPlayback({ request = true } = {}) {
     if (this.playTimer) window.clearInterval(this.playTimer);
     this.playTimer = null;
+    this.playbackToken += 1;
     this.playing = false;
+    this.app.speech?.cancel?.();
+    if (this.preview?.auto) this.restoreAutomaticPreview();
+    else this.clearAnalysisCues();
     this.updatePlayButton();
     if (request && this.timeline && !this.isAnalysisRunning() && this.viewActive && !this.preview) {
       this.requestScene();
@@ -1322,7 +1576,9 @@ export class AnalysisView {
 
   updatePlayButton() {
     if (!this.playButton) return;
-    const playing = this.preview ? Boolean(this.demoTimer) : this.playing;
+    const playing = this.preview
+      ? (this.preview.auto ? this.playing : Boolean(this.demoTimer))
+      : this.playing;
     this.playButton.innerHTML = `<svg class="ic"><use href="#i-${playing ? 'pause' : 'play'}"></use></svg>`;
     this.playButton.title = playing ? t('common.pause') : t('analysis.demoPlay');
   }
@@ -1700,18 +1956,14 @@ export class AnalysisView {
         showToast(t('analysis.coachNoAlternative'), 'info');
         return;
       }
-      const chess = new Chess(line.startFen);
-      const states = [{ fen: chess.fen(), lastMove: null }];
-      for (const san of line.moves) {
-        const applied = chess.move(san);
-        if (!applied) break;
-        states.push({ fen: applied.after, lastMove: applied });
-      }
+      const states = this.buildVariationStates(line.startFen, line.moves);
       if (states.length < 2) {
         showToast(t('analysis.coachNoAlternative'), 'info');
         return;
       }
       this.stopPlayback({ request: false });
+      this.clearArrowSequence();
+      this.clearAnalysisCues();
       this.preview = {
         moves: line.moves,
         states,
@@ -1719,6 +1971,7 @@ export class AnalysisView {
         baseIndex: this.currentIndex,
         moveIndex,
         selectedMoveIndex: this.selectedMoveIndex,
+        auto: false,
       };
       this.showDemoBanner();
       this.renderPreview();
@@ -1738,7 +1991,10 @@ export class AnalysisView {
       <button class="btn btn-ghost btn-xs" type="button" id="demo-exit">${icon('x')}<span>${t('analysis.demoExit')}</span></button>
     `;
     this.boardToolbar.before(banner);
-    banner.querySelector('#demo-exit').addEventListener('click', () => this.exitDemo());
+    banner.querySelector('#demo-exit').addEventListener('click', () => {
+      if (this.preview?.auto) this.stopPlayback();
+      else this.exitDemo();
+    });
     this.demoBanner = banner;
   }
 
@@ -1747,21 +2003,34 @@ export class AnalysisView {
     this.demoBanner = null;
   }
 
-  renderPreview() {
+  renderPreview({ reverse = false, animate = true } = {}) {
     if (!this.preview || !this.timeline) return;
     const { states, step, moves } = this.preview;
-    const state = states[Math.min(step, states.length - 1)];
-    const nextMove = step < moves.length ? moves[step] : null;
+    const index = Math.min(step, states.length - 1);
+    const state = states[index];
+    const nextMove = index < moves.length ? moves[index] : null;
     const checkSquare = new Chess(state.fen).inCheck() ? kingSquareFromFen(state.fen) : null;
     const highlightLast = getSettings().highlightLastMove;
+    const reverseAnimate = reverse && animate;
     this.board.setPosition(state.fen, {
-      move: step > 0 ? state.lastMove : null,
+      reverse: reverseAnimate,
+      move: !reverse && animate && index > 0 ? state.lastMove : null,
       lastMove: state.lastMove && highlightLast ? { from: state.lastMove.from, to: state.lastMove.to } : null,
       check: checkSquare,
-      animate: step > 0,
+      animate: animate && (reverse || index > 0),
     });
     const arrows = [];
-    if (nextMove) {
+    if (reverse) {
+      const undone = states[Math.min(index + 1, states.length - 1)]?.lastMove;
+      if (undone) {
+        arrows.push({
+          from: undone.from,
+          to: undone.to,
+          color: 'rgba(93, 169, 255, .95)',
+          width: 0.15,
+        });
+      }
+    } else if (nextMove) {
       const probe = new Chess(state.fen);
       const next = probe.move(nextMove);
       if (next) {
@@ -1779,13 +2048,13 @@ export class AnalysisView {
     this.evalBar.setAnalysis(null);
     this.evalText.textContent = '—';
     this.evalDepth.textContent = t('analysis.demoTitle');
-    this.moveCounter.textContent = t('analysis.demoStep', { step, total: moves.length });
+    this.moveCounter.textContent = t('analysis.demoStep', { step: index, total: moves.length });
     this.updatePlayButton();
     this.updatePositionActions();
   }
 
   toggleDemoPlayback() {
-    if (!this.preview) return;
+    if (!this.preview || this.preview.auto) return;
     if (this.demoTimer) {
       this.stopDemoPlayback();
       return;
@@ -1811,14 +2080,20 @@ export class AnalysisView {
     this.updatePlayButton();
   }
 
-  exitDemo({ silent = false } = {}) {
+  exitDemo({ silent = false, animate = true } = {}) {
     if (!this.preview) return;
     this.stopDemoPlayback();
     this.preview = null;
     this.removeDemoBanner();
+    this.activeThreatSquares = [];
+    this.arrowPhase = 'best';
+    this.animatedNext = false;
     if (!silent) {
+      this.animatedReverse = Boolean(animate);
       this.renderAll();
       this.requestScene({ immediate: true });
+    } else {
+      this.animatedReverse = false;
     }
   }
 
