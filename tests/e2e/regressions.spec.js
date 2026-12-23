@@ -127,6 +127,87 @@ test('widget de sonido: volumen seleccionable y persistente por dispositivo', as
   expect(await page.evaluate(() => window.ajedrezApp.sound.volume)).toBe(0.35);
 });
 
+test('altavoz general: silencia al narrador y su volumen se combina con el del narrador', async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.clear(); } catch {}
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => window.ajedrezApp.updateSetting({ speechVolume: 0.5 }));
+  await page.locator('#sound-toggle').click();
+  const range = page.locator('#sound-volume');
+  await range.evaluate((element) => {
+    element.value = '60';
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.speech.volume)).toBeCloseTo(0.3, 5);
+  await range.evaluate((element) => {
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const stored = await page.evaluate(() => ({
+    soundVolume: window.ajedrezApp.settings.soundVolume,
+    speechVolume: window.ajedrezApp.settings.speechVolume,
+    storage: JSON.parse(localStorage.getItem('ajedrez.settings.v1') ?? '{}').soundVolume,
+  }));
+  expect(stored.soundVolume).toBe(0.6);
+  expect(stored.speechVolume).toBe(0.5);
+  expect(stored.storage).toBe(0.6);
+
+  const before = await page.evaluate(async () => {
+    const app = window.ajedrezApp;
+    window.__speechCalls = [];
+    window.__speechCancels = 0;
+    app.speech.speak = async (text) => {
+      window.__speechCalls.push(String(text));
+      return true;
+    };
+    const cancel = app.speech.cancel.bind(app.speech);
+    app.speech.cancel = () => {
+      window.__speechCancels += 1;
+      return cancel();
+    };
+    const ok = await app.speak('Con altavoz');
+    return { ok, calls: [...window.__speechCalls], enabled: app.speech.enabled };
+  });
+  expect(before).toEqual({ ok: true, calls: ['Con altavoz'], enabled: true });
+
+  await page.locator('#sound-enabled').evaluate((element) => element.click());
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.settings.sound)).toBe(false);
+  const off = await page.evaluate(async () => {
+    const app = window.ajedrezApp;
+    const forced = await app.speak('Forzado', { force: true });
+    return {
+      forced,
+      calls: [...window.__speechCalls],
+      cancels: window.__speechCancels,
+      enabled: app.speech.enabled,
+      volume: app.speech.volume,
+    };
+  });
+  expect(off.forced).toBe(false);
+  expect(off.calls).toEqual(['Con altavoz']);
+  expect(off.cancels).toBeGreaterThan(0);
+  expect(off.enabled).toBe(false);
+  expect(off.volume).toBe(0);
+
+  await page.locator('#sound-enabled').evaluate((element) => element.click());
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.settings.sound)).toBe(true);
+  const on = await page.evaluate(async () => {
+    const app = window.ajedrezApp;
+    const ok = await app.speak('De vuelta');
+    return {
+      ok,
+      calls: [...window.__speechCalls],
+      enabled: app.speech.enabled,
+      volume: app.speech.volume,
+    };
+  });
+  expect(on.ok).toBe(true);
+  expect(on.calls).toEqual(['Con altavoz', 'De vuelta']);
+  expect(on.enabled).toBe(true);
+  expect(on.volume).toBeCloseTo(0.3, 5);
+});
+
 test('licencias y créditos mencionan al desarrollador y el objetivo del proyecto', async ({ page }) => {
   await page.addInitScript(() => {
     try { localStorage.clear(); } catch {}
@@ -221,7 +302,7 @@ test('actualización automática al arrancar cuando version.json publica una ver
   await expect(modal).toBeVisible();
   await expect(modal).toContainText('Nueva versión disponible');
   await expect(modal).toContainText('9.9.9');
-  await expect(modal).toContainText('1.32.1');
+  await expect(modal).toContainText('1.32.2');
 });
 
 test('una partida sin título propio no muestra insignia ni título inventado', async ({ page }) => {

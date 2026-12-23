@@ -139,6 +139,7 @@ export class PiperProvider {
     this.onEnd = null;
     this.onAmplitude = null;
     this.volume = 1;
+    this.playbackVolume = 1;
     this.generation = 0;
     this.chunkDone = null;
     const configuredBase = window.AJEDREZ_PIPER_VOICE_BASE || document.querySelector('meta[name="ajedrez-piper-voice-base"]')?.content || '';
@@ -154,7 +155,9 @@ export class PiperProvider {
   setVolume(value) {
     const number = Number(value);
     this.volume = Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : 1;
-    // Si una locución Piper ya está sonando, aplica el nuevo volumen al instante.
+    this.playbackVolume = this.volume;
+    // Si una locución Piper ya está sonando, aplica el nuevo volumen al instante
+    // y conserva el valor para los fragmentos que todavía quedan por reproducir.
     if (this.gainNode?.gain) {
       try { this.gainNode.gain.value = this.volume; } catch {}
     }
@@ -314,6 +317,7 @@ export class PiperProvider {
     const generation = this.generation;
     const requestedVolume = options.volume == null ? this.volume : Number(options.volume);
     const volume = Number.isFinite(requestedVolume) ? Math.min(1, Math.max(0, requestedVolume)) : this.volume;
+    this.playbackVolume = volume;
     this.loading.add(voiceId);
     let started = false;
     try {
@@ -331,7 +335,7 @@ export class PiperProvider {
         if (!wav) throw new Error('No se pudo sintetizar la voz');
         this.loaded.add(voiceId);
         this.loading.delete(voiceId);
-        const playback = await this.startChunk(wav, volume, generation, {
+        const playback = await this.startChunk(wav, this.playbackVolume, generation, {
           text: chunkMeta[index].text,
           charStart: chunkMeta[index].start,
           onBoundary: options.onBoundary,

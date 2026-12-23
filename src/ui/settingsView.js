@@ -104,7 +104,7 @@ export class SettingsView {
     this.speechVolume.addEventListener('input', () => {
       const percent = Number(this.speechVolume.value);
       this.speechVolumeValue.textContent = `${percent}%`;
-      this.app.speech.setVolume(percent / 100);
+      this.app.applySpeechOutput({ speechVolume: percent / 100 });
     });
     this.speechVolume.addEventListener('change', () => {
       updateSettings({ speechVolume: Number(this.speechVolume.value) / 100 });

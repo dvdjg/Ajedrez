@@ -249,6 +249,60 @@ test('PiperProvider encola todas las frases antes de empezar a reproducir la pri
   assert.equal(provider.finished, true);
 });
 
+test('PiperProvider conserva el volumen actualizado en los fragmentos siguientes', async () => {
+  const provider = Object.create(PiperProvider.prototype);
+  Object.assign(provider, {
+    generation: 0,
+    counter: 0,
+    pending: new Map(),
+    loaded: new Set(),
+    loading: new Set(),
+    ended: true,
+    volume: 1,
+    playbackVolume: 1,
+    worker: { postMessage() {} },
+    source: null,
+    analyser: null,
+    gainNode: null,
+    chunkDone: null,
+    amplitudeFrame: null,
+    audioContext: null,
+    onStatus: null,
+    onStart: null,
+    onEnd: null,
+    onAmplitude: null,
+  });
+  const played = [];
+  let firstStarted;
+  const firstStartedPromise = new Promise((resolve) => { firstStarted = resolve; });
+  let releaseFirst;
+  provider.requestChunk = () => Promise.resolve(new ArrayBuffer(4));
+  provider.startChunk = async (wav, volume, generation, meta) => {
+    played.push({ text: meta.text, volume });
+    if (played.length === 1) {
+      firstStarted();
+      return { started: true, done: new Promise((resolve) => { releaseFirst = resolve; }), stop() {} };
+    }
+    return { started: true, done: Promise.resolve(true), stop() {} };
+  };
+  const speaking = provider.speak('Primera frase. Segunda frase.', {
+    language: 'es',
+    voiceId: 'es_ES-davefx-medium',
+  });
+  await firstStartedPromise;
+  assert.equal(played[0].volume, 1);
+  provider.gainNode = { gain: { value: 1 } };
+  provider.setVolume(0.35);
+  assert.equal(provider.gainNode.gain.value, 0.35);
+  releaseFirst();
+  assert.equal(await speaking, true);
+  assert.equal(played.length, 2);
+  assert.deepEqual(played, [
+    { text: 'Primera frase.', volume: 1 },
+    { text: 'Segunda frase.', volume: 0.35 },
+  ]);
+});
+
 class FakeUtterance {
   constructor(text) {
     this.text = text;

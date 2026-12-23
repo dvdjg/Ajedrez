@@ -301,6 +301,7 @@ class App {
       const percent = Number(range.value);
       output.textContent = `${percent}%`;
       this.sound.setVolume(percent / 100);
+      this.applySpeechOutput({ soundVolume: percent / 100 });
       this.renderSoundIcon();
     });
     range.addEventListener('change', () => {
@@ -893,13 +894,27 @@ class App {
     this.sound.play(type);
   }
 
+  effectiveSpeechVolume(settings = this.settings, overrides = {}) {
+    const sound = overrides.sound ?? settings.sound;
+    if (!sound) return 0;
+    const speechValue = Number(overrides.speechVolume ?? settings.speechVolume ?? 1);
+    const masterValue = Number(overrides.soundVolume ?? settings.soundVolume ?? 1);
+    const speechVolume = Number.isFinite(speechValue) ? Math.min(1, Math.max(0, speechValue)) : 1;
+    const masterVolume = Number.isFinite(masterValue) ? Math.min(1, Math.max(0, masterValue)) : 1;
+    return speechVolume * masterVolume;
+  }
+
+  applySpeechOutput(preview = {}) {
+    this.speech.setVolume(this.effectiveSpeechVolume(this.settings, preview));
+  }
+
   configureSpeech(settings) {
     this.speech.setLanguage(settings.language);
-    this.speech.setEnabled(settings.speechEnabled);
+    this.speech.setEnabled(Boolean(settings.speechEnabled && settings.sound));
     this.speech.setMode(settings.speechEngine === 'system' ? 'web' : settings.speechEngine);
     this.speech.setWebVoice(settings.speechVoice);
     this.speech.setPiperVoice(settings.speechPiperVoice);
-    this.speech.setVolume(settings.speechVolume ?? 1);
+    this.speech.setVolume(this.effectiveSpeechVolume(settings));
   }
 
   speak(text, options = {}) {
@@ -907,6 +922,7 @@ class App {
       if (!options.silent) showToast(t('settings.speechUnsupported'), 'info');
       return Promise.resolve(false);
     }
+    if (!this.settings.sound) return Promise.resolve(false);
     if (!options.force && !this.settings.speechEnabled) return Promise.resolve(false);
     return this.speech.speak(text, {
       language: options.language ?? this.settings.language,
