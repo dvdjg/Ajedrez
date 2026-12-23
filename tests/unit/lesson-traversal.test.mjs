@@ -8,7 +8,9 @@ import {
   commonPrefixLength,
   depthFirstRoutes,
   leafRouteCount,
+  normalizeTraversalMode,
   routesForMode,
+  TRAVERSAL_MODES,
 } from '../../src/core/lessonTraversal.js';
 
 function allNodes(tree) {
@@ -56,6 +58,13 @@ test('la primera ruta DFS coincide con la línea principal y cada modo conserva 
     }
     assert.equal(new Set(breadth.map((route) => route.map((node) => node.san).join(' '))).size, all.length);
   }
+});
+
+test('los modos de recorrido se normalizan y mantienen las tres opciones del componente', () => {
+  assert.deepEqual(TRAVERSAL_MODES, ['depth', 'breadth', 'main']);
+  assert.equal(normalizeTraversalMode('breadth'), 'breadth');
+  assert.equal(normalizeTraversalMode('main'), 'main');
+  assert.equal(normalizeTraversalMode('desconocido'), 'depth');
 });
 
 test('el prefijo común sirve para rebobinar entre variantes', () => {

@@ -213,6 +213,9 @@ export class SettingsView {
     document.querySelectorAll('[data-language-select]').forEach((select) => {
       select.value = settings.language;
     });
+    document.querySelectorAll('[data-page-zoom-select]').forEach((select) => {
+      select.value = settings.pageZoom || '100';
+    });
   }
 
   refreshLanguage() {

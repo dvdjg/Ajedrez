@@ -91,8 +91,32 @@ html[data-appearance='dark'] {
 html {
   min-height: 100%;
   font-size: calc(19.2px * var(--ui-scale, 1));
+  zoom: var(--page-zoom, 1);
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+}
+
+html:not([data-page-zoom='100']) .app-header {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--header-h);
+  padding-top: 6px;
+  padding-bottom: 6px;
+  row-gap: 4px;
+}
+
+html:not([data-page-zoom='100']) .main-nav,
+html:not([data-page-zoom='100']) .header-tools {
+  flex-wrap: wrap;
+}
+
+html:not([data-page-zoom='100']) .header-tools {
+  justify-content: flex-end;
+}
+
+html:not([data-page-zoom='100']) .card-head {
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 html[data-text-size='small'] {
@@ -1685,6 +1709,10 @@ textarea {
   cursor: pointer;
   padding: 0;
 }
+
+.zoom-picker select {
+  max-width: 54px;
+}
 .language-picker select { font-size: calc(0.82rem + var(--text-boost, 0rem)); }
 
 .btn, .chip, .segment, .tool-btn, .stream-tool-btn, .stream-effect-btn, .stream-color-btn,
@@ -1714,11 +1742,14 @@ textarea {
 
 @media (max-width: 900px) {
   .font-picker select { max-width: 52px; }
+  .zoom-picker select { max-width: 48px; }
 }
 
 @media (max-width: 560px) {
   .font-picker { height: 36px; padding: 0 4px 0 6px; gap: 2px; }
   .font-picker select { max-width: 54px; }
+  .zoom-picker { padding: 0 3px 0 5px; }
+  .zoom-picker select { max-width: 46px; }
   .language-picker select { max-width: 54px; }
   .header-tools { gap: 4px; }
 }

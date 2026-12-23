@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatPercent, formatShare, friendlyMoveName, figurineNotation, figurineSan } from '../../src/core/moveText.js';
 import { normalizeHubBase } from '../../src/core/hub.js';
-import { WOOD_TEXTURES, getWoodTexture } from '../../src/core/settings.js';
+import { DEFAULT_SETTINGS, PAGE_ZOOMS, WOOD_TEXTURES, getWoodTexture } from '../../src/core/settings.js';
 
 test('catálogo de texturas de madera: seis vetas SVG y ninguna por defecto', () => {
   assert.deepEqual(WOOD_TEXTURES.map((wood) => wood.id), ['roble', 'nogal', 'cerezo', 'arce', 'pino', 'ebano']);
@@ -12,6 +12,12 @@ test('catálogo de texturas de madera: seis vetas SVG y ninguna por defecto', ()
   assert.equal(getWoodTexture('nogal').file, 'nogal.svg');
   assert.equal(getWoodTexture('nogal').verticalFile, 'nogal-vertical.svg');
   assert.equal(getWoodTexture('inventada'), null);
+});
+
+test('zoom de página: opciones porcentuales y valor normal por defecto', () => {
+  assert.deepEqual(PAGE_ZOOMS.map((zoom) => zoom.id), ['80', '90', '100', '110', '125', '150']);
+  assert.equal(PAGE_ZOOMS.find((zoom) => zoom.id === '100').scale, 1);
+  assert.equal(DEFAULT_SETTINGS.pageZoom, '100');
 });
 
 test('moveText genera etiquetas legibles y porcentajes coherentes', () => {

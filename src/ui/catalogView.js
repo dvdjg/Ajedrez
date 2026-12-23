@@ -26,7 +26,8 @@ import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
 import { animateBoardStep, clearBoardNarrationCues, previewBoardLine, showBoardNarrationCues } from './narrationMarks.js';
 import { createSpeechSync, findSpeechCueIndices } from './speechSync.js';
-import { branchProbabilities } from '../core/lessonTraversal.js';
+import { branchProbabilities, normalizeTraversalMode } from '../core/lessonTraversal.js';
+import { TraversalControl } from './traversalControl.js';
 import { moveLabel } from '../core/lessons.js';
 
 const AUTOPLAY_MS = 3200;
@@ -60,6 +61,7 @@ export class CatalogView {
     this.searchResultsEl = document.getElementById('catalog-search-results');
     this.nextButton = document.getElementById('catalog-step-next');
     this.endButton = document.getElementById('catalog-step-end');
+    this.traversalSelect = document.getElementById('catalog-traversal');
     this.categoryId = CATALOG_CATEGORIES[0].id;
     this.itemId = null;
     this.solutionShown = false;
@@ -77,6 +79,7 @@ export class CatalogView {
     this.stepCache = new Map();
     this.hasBranching = false;
     this.branchMenuOpen = false;
+    this.traversalMode = 'depth';
     this.currentTransposition = null;
     this.lastTransposition = null;
     this.currentSpeechAlternatives = [];
@@ -103,6 +106,10 @@ export class CatalogView {
       onMove: (move) => this.handleChallengeMove(move),
     });
     this.lessonsView = this.lessonsLayout ? new LessonsView(app) : null;
+    this.traversalControl = new TraversalControl(this.traversalSelect, {
+      value: this.traversalMode,
+      onChange: (mode) => this.setTraversalMode(mode),
+    });
     this.applyAppearance();
     this.bind();
     this.setPickerOpen(this.pickerOpen);
@@ -206,6 +213,7 @@ export class CatalogView {
 
   refreshLanguage() {
     this.applyAppearance();
+    this.traversalControl?.refreshLanguage();
     this.lessonsView?.refreshLanguage?.();
     this.renderCategories();
     this.setPickerOpen(this.pickerOpen);
@@ -269,6 +277,11 @@ export class CatalogView {
   }
 
   /** Selecciona una ficha del catálogo y reinicia su recorrido. */
+  setTraversalMode(mode) {
+    this.traversalMode = normalizeTraversalMode(mode);
+    this.traversalControl?.setValue(this.traversalMode);
+  }
+
   selectItem(id) {
     this.pause();
     this.app.speech?.cancel?.();
@@ -937,11 +950,12 @@ export class CatalogView {
     const active = () => this.playing && token === this.playToken;
     const speechEnabled = getSettings().speechEnabled;
     for (const entry of entries) {
-      if (!active()) return;
+      if (!active() || this.traversalMode === 'main') return;
       const baseFen = (this.currentPosition ?? this.chessAtStep(this.currentItem))?.fen() ?? null;
       if (!baseFen) return;
-      const text = formatBranchNarration(entry);
-      const sans = [entry.branch.san, ...(entry.continuation ?? [])];
+      const deep = this.traversalMode === 'depth';
+      const text = formatBranchNarration(deep ? entry : { ...entry, continuation: [] });
+      const sans = deep ? [entry.branch.san, ...(entry.continuation ?? [])] : [entry.branch.san];
       const cueIndices = findSpeechCueIndices(text, sans.map((san) => spokenMoveName(san)));
       this.currentSpokenText = text;
       this.currentSpeechAlternatives = [];
@@ -1249,11 +1263,11 @@ export class CatalogView {
     let moveAnnounced = false;
     const previewNext = async () => {
       moveAnnounced = false;
-      if (!(this.tree?.length > 1)) return;
+      if (this.traversalMode === 'main' || !(this.tree?.length > 1)) return;
       const options = this.branchNarrationOptions(this.tree);
       if (options.length < 2) return;
       await this.narratePlain(t('lessons.tourAlternativesIntro', { count: options.length }), token);
-      if (!active()) return;
+      if (!active() || this.traversalMode === 'main') return;
       await this.narrateAlternatives(options, token);
       if (!active()) return;
       const nextNode = this.previewNodes[this.stepIndex] ?? null;

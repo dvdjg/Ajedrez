@@ -4170,6 +4170,10 @@
   margin-left: auto;
 }
 
+.catalog-tour-mode {
+  margin-left: 0;
+}
+
 .lessons-panel {
   display: flex;
   flex-direction: column;

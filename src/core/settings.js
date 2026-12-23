@@ -38,6 +38,15 @@ export const FONT_SIZES = [
   { id: 'xxlarge', labelKey: 'settings.textSizeXXLarge', short: 'A+++' },
 ];
 
+export const PAGE_ZOOMS = [
+  { id: '80', scale: 0.8, label: '80 %', short: '80%' },
+  { id: '90', scale: 0.9, label: '90 %', short: '90%' },
+  { id: '100', scale: 1, label: '100 %', short: '100%' },
+  { id: '110', scale: 1.1, label: '110 %', short: '110%' },
+  { id: '125', scale: 1.25, label: '125 %', short: '125%' },
+  { id: '150', scale: 1.5, label: '150 %', short: '150%' },
+];
+
 export const PIECE_SETS = [
   { id: 'merida', nameKey: 'settings.piecesMerida' },
   { id: 'cburnett', nameKey: 'settings.piecesClassic' },
@@ -53,6 +62,7 @@ export const DEFAULT_SETTINGS = {
   version: 4,
   language: 'es',
   fontSize: 'normal',
+  pageZoom: '100',
   appearance: 'auto',
   boardTheme: 'bosque',
   pieceSet: 'merida',
@@ -127,6 +137,7 @@ export function loadSettings() {
   delete cache.analysisDepth;
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
   if (!FONT_SIZES.some((font) => font.id === cache.fontSize)) cache.fontSize = DEFAULT_SETTINGS.fontSize;
+  if (!PAGE_ZOOMS.some((zoom) => zoom.id === cache.pageZoom)) cache.pageZoom = DEFAULT_SETTINGS.pageZoom;
   if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodLight)) cache.woodLight = 'none';
   if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodDark)) cache.woodDark = 'none';
   if (!WOOD_GRAINS.includes(cache.woodGrain)) cache.woodGrain = 'horizontal';
@@ -178,6 +189,9 @@ export function onSettingsChange(listener) {
 export function applySettings(settings = loadSettings()) {
   document.documentElement.dataset.appearance = resolveAppearance(settings.appearance);
   document.documentElement.dataset.textSize = FONT_SIZES.some((font) => font.id === settings.fontSize) ? settings.fontSize : DEFAULT_SETTINGS.fontSize;
+  const pageZoom = PAGE_ZOOMS.find((zoom) => zoom.id === settings.pageZoom) ?? PAGE_ZOOMS.find((zoom) => zoom.id === DEFAULT_SETTINGS.pageZoom);
+  document.documentElement.dataset.pageZoom = pageZoom.id;
+  document.documentElement.style.setProperty('--page-zoom', String(pageZoom.scale));
   document.documentElement.dataset.boardTheme = settings.boardTheme;
   document.documentElement.dataset.pieceSet = settings.pieceSet;
   document.documentElement.dataset.clockDesign = settings.clockDesign || 'classic';

@@ -103,16 +103,13 @@ test('Aprender canta siempre la jugada antes del comentario en lecciones y ficha
   await expect(page.locator('#catalog-title')).toContainText('Apertura Española');
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(0);
   await expect(page.locator('#catalog-step-start')).toBeDisabled();
-  await expect(page.locator('#catalog-step-next')).toContainText('6 opciones');
+  await expect(page.locator('#catalog-step-next')).toHaveText('Siguiente');
   await page.evaluate(() => { window.__spoken = []; });
   await page.locator('#catalog-step-next').click();
-  await expect(page.locator('#catalog-branches .lesson-branch')).toHaveCount(6);
-  await page.locator('#catalog-branches [data-catalog-branch="e4"]').click();
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
   await page.locator('#catalog-listen').click();
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e4.');
   await page.locator('#catalog-step-next').click();
-  await page.locator('#catalog-branches [data-catalog-branch="e5"]').click();
   await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
   await page.evaluate(() => { window.__spoken = []; });
   await page.locator('#catalog-step-play').click();
@@ -120,7 +117,7 @@ test('Aprender canta siempre la jugada antes del comentario en lecciones y ficha
   await page.locator('#catalog-step-play').click();
 });
 
-test('Catálogo de aperturas: Siguiente ofrece alternativas con probabilidad y una rama vuelve a la bifurcación', async ({ page }) => {
+test('Catálogo de aperturas: la Española fuerza Bb5 y ofrece sus alternativas con probabilidad', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.ajedrezApp));
@@ -131,45 +128,51 @@ test('Catálogo de aperturas: Siguiente ofrece alternativas con probabilidad y u
   });
   await page.locator('#card-catalog').click();
   await page.locator('[data-catalog-category="clasicas"]').click();
-  await expect(page.locator('#catalog-step-next')).toContainText('Siguiente · 6 opciones');
+  await expect(page.locator('#catalog-title')).toContainText('Apertura Española');
+  await expect(page.locator('#catalog-step-next')).toHaveText('Siguiente');
+
+  // La ficha no ofrece d4, c4 ni Bc4: avanza por la línea que define la Española.
+  const forced = [['e4', 'Peón a e4.'], ['e5', 'Peón a e5.'], ['Nf3', 'Caballo a f3.'], ['Nc6', 'Caballo a c6.'], ['Bb5', 'Alfil a b5.']];
+  for (const [san, phrase] of forced) {
+    await page.evaluate(() => { window.__spoken = []; });
+    await page.locator('#catalog-step-next').click();
+    await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain(phrase);
+    await expect(page.locator('#catalog-branches .lesson-branch')).toHaveCount(0);
+    if (san === 'Nc6') {
+      expect(await page.evaluate(() => window.ajedrezApp.views.catalog.tree.map((node) => node.san))).toEqual(['Bb5']);
+    }
+  }
+  await expect(page.locator('#catalog-step-next')).toContainText('2 opciones');
   await page.locator('#catalog-step-next').click();
   const options = page.locator('#catalog-branches .lesson-branch');
-  await expect(options).toHaveCount(6);
+  await expect(options).toHaveCount(2);
+  await expect(page.locator('#catalog-branches')).not.toContainText('Bc4');
   const probabilities = await options.evaluateAll((buttons) => buttons.map((button) => Number(button.dataset.branchProbability)));
   expect(probabilities.reduce((sum, value) => sum + value, 0)).toBe(100);
-  await expect(options.first()).toContainText('≈60 %');
+  await expect(options.first()).toContainText('a6');
+  await expect(options.first()).toContainText('≈67 %');
+  await expect(options.nth(1)).toContainText('Nf6');
 
-  // Desviarse a la Siciliana desde la Española mantiene la ficha y continúa por la rama elegida.
-  await page.locator('#catalog-branches [data-catalog-branch="e4"]').click();
+  // Ramas de la Española y vuelta a la bifurcación.
+  await page.locator('#catalog-branches [data-catalog-branch="a6"]').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a a6.');
+  expect(await page.evaluate(() => window.ajedrezApp.views.catalog.currentPosition.fen())).toContain('p1n5/1B2p3');
+  await expect(page.locator('#catalog-step-next')).toContainText('2 opciones');
   await page.locator('#catalog-step-next').click();
-  await page.locator('#catalog-branches [data-catalog-branch="c5"]').click();
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a c5.');
-  expect(await page.evaluate(() => window.ajedrezApp.views.catalog.currentPosition.fen())).toContain('2p5/4P3');
+  const replies = page.locator('#catalog-branches .lesson-branch');
+  await expect(replies).toHaveCount(2);
+  const replyProbabilities = await replies.evaluateAll((buttons) => buttons.map((button) => Number(button.dataset.branchProbability)));
+  expect(replyProbabilities.reduce((sum, value) => sum + value, 0)).toBe(100);
+  await page.locator('#catalog-branches [data-catalog-branch="Bxc6"]').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Alfil captura en c6.');
   await page.locator('#catalog-step-end').click();
   await expect(page.locator('#catalog-branches .lessons-end-of-line')).toBeVisible();
   await expect(page.locator('#catalog-branches')).toContainText('Fin de esta variante');
   await page.locator('#catalog-branches [data-catalog-action="back-branch"]').click();
   await expect(page.locator('#catalog-branches .lesson-branch').first()).toBeVisible();
-  await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('≈');
   await expect(page.locator('#catalog-step-next')).toContainText('Ocultar alternativas');
   await expect(page.locator('#catalog-step-prev')).toBeEnabled();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.branchMenuOpen)).toBe(true);
-
-  await page.locator('#catalog-step-start').click();
-  await page.locator('#catalog-step-next').click();
-  await page.locator('#catalog-branches [data-catalog-branch="e4"]').click();
-  await page.locator('#catalog-step-next').click();
-  await page.locator('#catalog-branches [data-catalog-branch="e5"]').click();
-  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.catalog.stepIndex)).toBe(2);
-  await expect.poll(() => page.evaluate(() => window.__spoken.at(-1) ?? '')).toContain('Peón a e5.');
-  await page.locator('#catalog-step-next').click();
-  await page.locator('#catalog-branches [data-catalog-branch="Nf3"]').click();
-  await page.locator('#catalog-step-next').click();
-  await page.locator('#catalog-branches [data-catalog-branch="Nc6"]').click();
-  await page.locator('#catalog-step-next').click();
-  await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('Bb5');
-  await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('≈37 %');
-  await expect(page.locator('#catalog-branches .lesson-branch').first()).toContainText('Línea principal');
 });
 
 test('Aprender avisa de transposiciones en la rama escrita y en la narración', async ({ page }) => {
@@ -203,20 +206,22 @@ test('Aprender avisa de transposiciones en la rama escrita y en la narración', 
   // La ficha del catálogo usa la misma detección en sus alternativas y en el tutor.
   await page.locator('[data-catalog-category="clasicas"]').click();
   const catalogRootNarration = await page.evaluate(async () => {
+    const { searchLocalCatalog } = await import('/src/core/catalogSearch.js');
     const view = window.ajedrezApp.views.catalog;
     await view.loadSearchDatabase();
     view.selectItem('espanola');
-    return {
+    const spanish = {
       text: view.branchOptionsSpeech(view.tree),
       count: view.branchNarrationOptions(view.tree).length,
     };
+    const bishop = searchLocalCatalog('berlin').results.find((item) => item.moves === 'e4 e5 Bc4 Nf6');
+    view.searchItemCache.set(bishop.id, bishop);
+    view.selectSearchItem(bishop.id);
+    ['e4', 'e5', 'Bc4', 'Nf6'].forEach((san) => view.playBranch(san));
+    return spanish;
   });
   expect(catalogRootNarration.count).toBeLessThanOrEqual(3);
   expect(catalogRootNarration.text).toContain('Después, las negras seguirían con');
-  await page.evaluate(() => {
-    const view = window.ajedrezApp.views.catalog;
-    ['e4', 'e5', 'Bc4', 'Nf6'].forEach((san) => view.playBranch(san));
-  });
   await page.locator('#catalog-step-next').click();
   const nc3 = page.locator('#catalog-branches [data-catalog-branch="Nc3"]');
   await expect(nc3).toContainText('Transpone a Vienna Game: Stanley Variation');
@@ -253,7 +258,7 @@ test('Aprender: buscador por nombre en catálogo local y base ampliada de Liches
   await expect(page.locator('#catalog-layout')).toBeVisible();
   await expect(page.locator('#catalog-picker')).toBeVisible();
   await expect(page.locator('#catalog-board .cb-square')).toHaveCount(64);
-  await expect(page.locator('#catalog-step-next')).toContainText('opciones');
+  await expect(page.locator('#catalog-step-next')).toHaveText('Siguiente');
 
   await input.fill('alien');
   await expect(page.locator('#catalog-search-status')).toContainText('coincidencias');
@@ -273,7 +278,7 @@ test('Aprender: buscador por nombre en catálogo local y base ampliada de Liches
   await expect(page.locator('#catalog-search-results')).toContainText("King's Gambit Accepted");
   await localKing.click();
   await expect(page.locator('#catalog-title')).toHaveText('Gambito de Rey');
-  await expect(page.locator('#catalog-step-next')).toContainText('opciones');
+  await expect(page.locator('#catalog-step-next')).toHaveText('Siguiente');
   await expect(page.locator('#catalog-picker')).toBeVisible();
 
   await page.locator('#catalog-search-clear').click();
@@ -539,11 +544,13 @@ test('Apertura Española: narración natural, con colores y sin repetir lo reci�
   });
   expect(texts[0]).toContain('Vamos a repasar Apertura Española o Ruy López.');
   expect(texts[0]).not.toContain('Pulsa Siguiente');
-  expect(texts.some((text) => text === 'Con las blancas, lo más jugado es Peón a e4. Después, las negras seguirían con Peón a e5, luego las blancas con Caballo a f3 y las negras con Caballo a c6.')).toBe(true);
-  expect(texts.some((text) => text.startsWith('Con las negras, lo más jugado es Peón a e5.'))).toBe(true);
-  expect(texts.some((text) => text.includes('Juegan las blancas. El peón ocupa el centro y abre líneas para las piezas.'))).toBe(true);
-  expect(texts.some((text) => text.includes('Juegan las negras. Estamos en la teoría: Apertura de peón rey.'))).toBe(true);
+  expect(texts.some((text) => text.includes('Juegan las blancas: Peón a e4. El peón ocupa el centro y abre líneas para las piezas.'))).toBe(true);
+  expect(texts.some((text) => text.includes('Juegan las negras: Peón a e5. Estamos en la teoría: Apertura de peón rey.'))).toBe(true);
+  expect(texts.some((text) => text.includes('Juegan las blancas: Alfil a b5. Es una jugada de libro: Apertura Española.'))).toBe(true);
+  expect(texts.some((text) => text === 'Con las negras, lo más jugado es Peón a a6. Después, las blancas seguirían con Alfil a a4, luego las negras con Caballo a f6 y las blancas con Enrocar corto.')).toBe(true);
+  expect(texts.some((text) => text.startsWith('Con las negras, también se suele jugar Caballo a f6.'))).toBe(true);
   expect(texts.some((text) => text === 'Juegan las negras. Esta jugada amenaza el alfil en b5. El peón gana espacio.')).toBe(true);
+  expect(texts.every((text) => !/Alfil a c4|Bc4/.test(text))).toBe(true);
   const coloredTexts = texts.filter((text) => text.includes('Juegan las negras') || text.startsWith('Con las'));
   expect(coloredTexts.every((text) => /blancas|negras/.test(text))).toBe(true);
   expect(texts.some((text) => /habitual en la teoría/.test(text))).toBe(false);

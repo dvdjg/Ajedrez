@@ -9,7 +9,8 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { describeMove } from '../core/coach.js';
 import { findBranch, getLesson, getMainLine, LESSONS, lessonTitle, moveLabel, START_FEN } from '../core/lessons.js';
-import { branchProbabilities, collectLeafRoutes, commonPrefixLength, routesForMode } from '../core/lessonTraversal.js';
+import { branchProbabilities, collectLeafRoutes, commonPrefixLength, normalizeTraversalMode, routesForMode } from '../core/lessonTraversal.js';
+import { TraversalControl } from './traversalControl.js';
 import { detectOpening } from '../core/openings.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { formatBranchNarration, relevantBranchNarration } from '../core/branchNarration.js';
@@ -75,6 +76,10 @@ export class LessonsView {
     this.currentTransposition = null;
     this.lastHistoryTransposition = null;
     this.currentSpeechAlternatives = [];
+    this.traversalControl = new TraversalControl(this.traversalSelect, {
+      value: this.traversalMode,
+      onChange: (mode) => this.setTraversalMode(mode),
+    });
     this.board = new ChessBoard(this.boardEl, {
       interactive: true,
       orientation: 'w',
@@ -97,12 +102,6 @@ export class LessonsView {
     this.prevButton?.addEventListener('click', () => this.goPrevious());
     this.nextButton?.addEventListener('click', () => this.handleNextNavigation());
     this.playButton.addEventListener('click', () => this.togglePlay());
-    this.traversalSelect?.addEventListener('change', () => {
-      const mode = ['depth', 'breadth', 'main'].includes(this.traversalSelect.value) ? this.traversalSelect.value : 'depth';
-      this.pause();
-      this.traversalMode = mode;
-      this.updateTourUi();
-    });
     this.whyButton.addEventListener('click', () => this.showWhy());
     this.listenButton.addEventListener('click', () => this.listen());
     this.theoryButton.addEventListener('click', () => this.backToTheory());
@@ -140,9 +139,24 @@ export class LessonsView {
 
   refreshLanguage() {
     this.applyAppearance();
+    this.traversalControl?.refreshLanguage();
     this.renderLessonList();
     this.renderStep({ animate: false });
     this.updateTourUi();
+  }
+
+  setTraversalMode(mode) {
+    const normalized = normalizeTraversalMode(mode);
+    this.traversalControl?.setValue(normalized);
+    if (normalized === this.traversalMode) {
+      this.updateTourUi();
+      return;
+    }
+    const wasPlaying = this.playing;
+    this.pause();
+    this.traversalMode = normalized;
+    this.updateTourUi();
+    if (wasPlaying) this.togglePlay();
   }
 
   refreshAppearance() {
@@ -844,7 +858,7 @@ export class LessonsView {
   }
 
   updateTourUi() {
-    if (this.traversalSelect) this.traversalSelect.value = this.traversalMode;
+    this.traversalControl?.setValue(this.traversalMode);
     if (!this.tourProgressEl) return;
     if (this.tour && this.playing) {
       this.tourProgressEl.textContent = t('lessons.tourProgress', {

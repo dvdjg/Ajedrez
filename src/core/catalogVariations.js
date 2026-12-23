@@ -91,12 +91,74 @@ function linearTree(item) {
   return children;
 }
 
+const FAMILY_STOP_WORDS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'un', 'una', 'en', 'y', 'o', 'con', 'the', 'of', 'and']);
+
+function normalizeTitle(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function titleTokens(value) {
+  return normalizeTitle(value).split(' ').filter((token) => token && !FAMILY_STOP_WORDS.has(token));
+}
+
+function openingCandidates(sans) {
+  return OPENINGS
+    .map((opening) => ({ opening, sans: toSans(opening.moves) }))
+    .filter(({ sans: openingSans }) => openingSans.length && openingSans.every((san, index) => sans[index] === san));
+}
+
 /**
- * Devuelve las ramas iniciales de la ficha. Las aperturas comparten el árbol
- * construido con todas las líneas del catálogo y del libro de aperturas;
- * el resto de fichas con jugadas mantiene su cadena lineal.
+ * Prefijo que define la familia de la ficha (p. ej. e4 e5 Nf3 Nc6 Bb5 para la
+ * Española). Evita mezclar aperturas ajenas como la Italiana en su árbol.
+ */
+export function variationFamilyPrefix(item) {
+  const sans = toSans(item?.moves);
+  if (!sans.length) return [];
+  const candidates = openingCandidates(sans);
+  if (!candidates.length) return sans;
+  const title = normalizeTitle(item.title);
+  const titleWords = new Set(titleTokens(item.title));
+  let best = null;
+  for (const candidate of candidates) {
+    const name = normalizeTitle(candidate.opening.name);
+    const words = titleTokens(candidate.opening.name);
+    let score = 0;
+    if (title === name || title.includes(name)) score = 1000 + name.length;
+    else if (title && name.includes(title)) score = 900 + title.length;
+    else {
+      const overlap = words.filter((word) => titleWords.has(word)).length;
+      if (overlap) score = overlap * 100 + candidate.sans.length;
+    }
+    if (!score) continue;
+    if (!best || score > best.score || (score === best.score && candidate.sans.length > best.sans.length)) {
+      best = { score, sans: candidate.sans };
+    }
+  }
+  if (best) return best.sans;
+  const longest = candidates.reduce((a, b) => (b.sans.length > a.sans.length ? b : a));
+  return longest.sans.length >= 3 ? longest.sans : sans;
+}
+
+function scopeTree(branches, prefix, index = 0) {
+  if (index >= prefix.length) return branches;
+  const node = branches?.find((branch) => branch.san === prefix[index]);
+  if (!node) return [];
+  return [{ ...node, children: scopeTree(node.children, prefix, index + 1) }];
+}
+
+/**
+ * Devuelve las ramas iniciales de la ficha. Las aperturas usan el árbol común
+ * filtrado a la familia de la ficha (su prefijo de apertura) para no mostrar
+ * líneas de otras aperturas; el resto de fichas con jugadas mantiene su cadena lineal.
  */
 export function buildVariationTree(item) {
   if (!item?.moves || item.fen) return [];
-  return isVariationItem(item) ? getCorpusTree() : linearTree(item);
+  if (!isVariationItem(item)) return linearTree(item);
+  const prefix = variationFamilyPrefix(item);
+  return scopeTree(getCorpusTree(), prefix);
 }

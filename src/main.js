@@ -19,6 +19,7 @@ import { EngineClient } from './core/engine.js';
 import { Analyst } from './core/analyst.js';
 import {
   FONT_SIZES,
+  PAGE_ZOOMS,
   applySettings,
   getSettings,
   loadSettings,
@@ -114,6 +115,7 @@ class App {
     this.configureSpeech(this.settings);
     this.populateLanguageSelects();
     this.populateFontSelects();
+    this.populatePageZoomSelects();
     this.bindHeader();
     this.bindGlobalKeys();
     this.bindNavigation();
@@ -325,6 +327,11 @@ class App {
         this.updateSetting({ fontSize: select.value });
       });
     });
+    document.querySelectorAll('[data-page-zoom-select]').forEach((select) => {
+      select.addEventListener('change', () => {
+        this.updateSetting({ pageZoom: select.value });
+      });
+    });
   }
 
   populateLanguageSelects() {
@@ -355,7 +362,25 @@ class App {
     });
   }
 
+  populatePageZoomSelects() {
+    document.querySelectorAll('[data-page-zoom-select]').forEach((select) => {
+      select.innerHTML = '';
+      const compact = select.dataset.compact === 'true';
+      for (const zoom of PAGE_ZOOMS) {
+        const item = document.createElement('option');
+        item.value = zoom.id;
+        item.textContent = compact ? zoom.short : zoom.label;
+        select.append(item);
+      }
+      select.value = this.settings.pageZoom || '100';
+    });
+  }
+
   applyHeaderState() {
+    document.querySelectorAll('[data-page-zoom-select]').forEach((select) => {
+      if (select.value !== this.settings.pageZoom) select.value = this.settings.pageZoom || '100';
+      select.setAttribute('title', t('nav.pageZoom'));
+    });
     document.querySelectorAll('[data-language-select]').forEach((select) => {
       if (select.value !== this.settings.language) select.value = this.settings.language;
     });
@@ -403,6 +428,7 @@ class App {
   refreshLanguage() {
     applyStaticTranslations(document);
     this.populateFontSelects();
+    this.populatePageZoomSelects();
     this.applyHeaderState();
     for (const name of ['home', 'game', 'analysis', 'library', 'settings', 'online', 'history', 'catalog', 'profile', 'tournaments', 'stream']) {
       if (name === 'stream') this.views.stream?.refreshLanguage?.();

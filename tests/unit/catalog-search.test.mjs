@@ -107,7 +107,7 @@ test('base de aperturas: carga los cinco TSV locales y las líneas amplían el �
   const remoteItem = remoteHalloween.results.find((item) => item.title === 'Four Knights Game: Halloween Gambit');
   assert.equal(isVariationItem(remoteItem), true);
   const tree = buildVariationTree(remoteItem);
-  assert.ok(tree.length > 1);
+  assert.equal(tree.length, 1);
   let branches = tree;
   for (const san of remoteItem.moves.split(/\s+/)) {
     const node = branches.find((branch) => branch.san === san);

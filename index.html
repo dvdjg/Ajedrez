@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.31.2">
+  <meta name="ajedrez-version" content="1.32.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -132,6 +132,10 @@
       <label class="font-picker" title="Tamaño de letra" data-i18n-title="nav.textSize">
         <span class="font-picker-mark" aria-hidden="true">Aa</span>
         <select id="header-font-size-select" data-font-size-select data-compact="true" aria-label="Tamaño de letra" data-i18n-aria="nav.textSize"></select>
+      </label>
+      <label class="font-picker zoom-picker" title="Zoom de página" data-i18n-title="nav.pageZoom">
+        <span class="font-picker-mark" aria-hidden="true">%</span>
+        <select id="header-page-zoom" data-page-zoom-select data-compact="true" aria-label="Zoom de página" data-i18n-aria="nav.pageZoom"></select>
       </label>
       <div class="sound-widget" id="sound-widget">
         <button class="icon-btn" type="button" id="sound-toggle" aria-label="Sonido y volumen" data-i18n-aria="nav.soundSettings" aria-haspopup="dialog" aria-expanded="false" aria-controls="sound-panel"><svg class="ic"><use href="#i-volume"></use></svg></button>
@@ -835,6 +839,14 @@
               <button class="btn btn-ghost btn-sm" type="button" id="catalog-step-next" aria-expanded="false"><span data-i18n="catalog.stepNext">Siguiente</span><svg class="ic"><use href="#i-chevron-right"></use></svg></button>
               <button class="btn btn-ghost btn-sm" type="button" id="catalog-step-end"><span data-i18n="catalog.stepEnd">Final</span></button>
             </div>
+            <label class="lesson-tour-mode catalog-tour-mode" for="catalog-traversal">
+              <span data-i18n="lessons.traversalLabel">Recorrido</span>
+              <select id="catalog-traversal">
+                <option value="depth" data-i18n="lessons.traversalDepth">En profundidad</option>
+                <option value="breadth" data-i18n="lessons.traversalBreadth">En anchura</option>
+                <option value="main" data-i18n="lessons.traversalMain">Solo línea principal</option>
+              </select>
+            </label>
           </div>
           <div id="catalog-branches" class="lessons-branches-box catalog-branches-box"></div>
           <div id="catalog-moves-panel" class="catalog-moves-panel" hidden>
@@ -1100,6 +1112,12 @@
               <select id="settings-font-size" data-font-size-select aria-label="Tamaño de letra" data-i18n-aria="nav.textSize"></select>
             </label>
           </div>
+          <div class="setting-row">
+            <div class="setting-label"><strong data-i18n="settings.pageZoomLabel">Zoom de página</strong><small data-i18n="settings.pageZoomHelp">Amplía o reduce toda la interfaz, como el zoom del navegador con Ctrl + rueda del ratón.</small></div>
+            <label class="select-field">
+              <select id="settings-page-zoom" data-page-zoom-select aria-label="Zoom de página" data-i18n-aria="nav.pageZoom"></select>
+            </label>
+          </div>
         </section>
 
         <section class="card settings-card settings-board-card">
@@ -1217,7 +1235,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.31.2</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.32.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

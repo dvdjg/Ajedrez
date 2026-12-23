@@ -47,6 +47,12 @@ export function breadthFirstRoutes(routes) {
     .map((entry) => entry.path);
 }
 
+export const TRAVERSAL_MODES = ['depth', 'breadth', 'main'];
+
+export function normalizeTraversalMode(mode) {
+  return TRAVERSAL_MODES.includes(mode) ? mode : 'depth';
+}
+
 /**
  * Devuelve las rutas que debe recorrer el reproductor según el modo elegido.
  * @param {Array<{children?: Array}>} tree Árbol de la lección.
@@ -54,10 +60,11 @@ export function breadthFirstRoutes(routes) {
  * @returns {Array<Array<object>>} Rutas completas a narrar.
  */
 export function routesForMode(tree, mode = 'depth') {
+  const normalized = normalizeTraversalMode(mode);
   const routes = collectLeafRoutes(tree);
   if (!routes.length) return [];
-  if (mode === 'main') return [routes[0]];
-  if (mode === 'breadth') return breadthFirstRoutes(routes);
+  if (normalized === 'main') return [routes[0]];
+  if (normalized === 'breadth') return breadthFirstRoutes(routes);
   return depthFirstRoutes(routes);
 }
 

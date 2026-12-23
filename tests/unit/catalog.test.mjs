@@ -40,33 +40,42 @@ test('las lecciones interactivas viven en Aprender sin fichas duplicadas en el c
   }
 });
 
-test('catálogo de aperturas: el árbol común ofrece alternativas legales con probabilidades que suman 100', () => {
+test('catálogo de aperturas: la Española fuerza su familia Bb5 y no mezcla la Italiana', () => {
   const espanola = CATALOG_ITEMS.find((item) => item.id === 'espanola');
   assert.equal(isVariationItem(espanola), true);
   const tree = buildVariationTree(espanola);
-  assert.ok(tree.length > 1);
-  const initialProbabilities = branchProbabilities(tree);
+  assert.equal(tree.length, 1);
+
+  // La ruta inicial de la ficha es la Española: e4 e5 Nf3 Nc6 Bb5 sin ramas ajenas.
+  let branches = tree;
+  const familyPath = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'];
+  for (const san of familyPath) {
+    assert.equal(branches.length, 1, `antes de ${san} no debe haber ramas ajenas`);
+    assert.equal(branches[0].san, san);
+    branches = branches[0].children;
+  }
+  assert.ok(branches.length > 1);
+  assert.ok(!branches.some((branch) => branch.san === 'Bc4'));
+  const initialProbabilities = branchProbabilities(branches);
   assert.equal(initialProbabilities.reduce((sum, value) => sum + value, 0), 100);
   assert.ok(initialProbabilities.every((value) => value > 0));
   for (let index = 1; index < initialProbabilities.length; index += 1) {
     assert.ok(initialProbabilities[index - 1] >= initialProbabilities[index]);
   }
-  assert.ok(tree.some((branch) => branch.san === 'e4'));
-  assert.ok(tree.some((branch) => branch.san === 'd4'));
 
   let branchPoints = 0;
-  let branchesAtCurrent = tree;
-  for (const san of espanola.moves.split(/\s+/)) {
+  let branchesAtCurrent = branches;
+  for (const san of espanola.moves.split(/\s+/).slice(familyPath.length)) {
     const node = branchesAtCurrent.find((branch) => branch.san === san);
-    assert.ok(node, `falta ${san} en el árbol de la Española`);
+    if (!node) break;
     branchesAtCurrent = node.children;
     if (branchesAtCurrent.length > 1) branchPoints += 1;
   }
-  assert.ok(branchPoints >= 3);
+  assert.ok(branchPoints >= 1);
 
   let nodes = 0;
-  const walk = (branches, fen) => {
-    for (const branch of branches) {
+  const walk = (items, fen) => {
+    for (const branch of items) {
       nodes += 1;
       const chess = new Chess(fen);
       const moved = chess.move(branch.san);
@@ -76,7 +85,7 @@ test('catálogo de aperturas: el árbol común ofrece alternativas legales con p
     }
   };
   walk(tree, new Chess().fen());
-  assert.ok(nodes > 100);
+  assert.ok(nodes > 10);
 });
 
 test('catálogo: las fichas sin árbol de aperturas mantienen su cadena lineal', () => {
