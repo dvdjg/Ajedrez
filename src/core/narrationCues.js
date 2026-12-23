@@ -130,9 +130,105 @@ export function moveThreatAnalysis({ move = null, fenBefore = null, fenAfter = n
   };
 }
 
+const FILES = 'abcdefgh';
+const PIN_AXES = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
+function pieceOnRay(chess, square, df, dr) {
+  let file = FILES.indexOf(square[0]);
+  let rank = Number(square[1]);
+  for (let step = 1; step < 8; step += 1) {
+    file += df;
+    rank += dr;
+    if (file < 0 || file > 7 || rank < 1 || rank > 8) return null;
+    const name = `${FILES[file]}${rank}`;
+    const cell = chess.get(name);
+    if (cell) return { ...cell, square: name };
+  }
+  return null;
+}
+
+function isPinSlider(type, df, dr) {
+  const diagonal = df !== 0 && dr !== 0;
+  return diagonal ? (type === 'q' || type === 'b') : (type === 'q' || type === 'r');
+}
+
+function pinsForColor(chess, attackerColor) {
+  const defenderColor = attackerColor === 'w' ? 'b' : 'w';
+  const pins = new Map();
+  for (let file = 0; file < 8; file += 1) {
+    for (let rank = 1; rank <= 8; rank += 1) {
+      const square = `${FILES[file]}${rank}`;
+      const cell = chess.get(square);
+      if (!cell || cell.color !== defenderColor || cell.type === 'k') continue;
+      for (const [df, dr] of PIN_AXES) {
+        const forward = pieceOnRay(chess, square, df, dr);
+        const backward = pieceOnRay(chess, square, -df, -dr);
+        if (!forward || !backward) continue;
+        const forwardAttacker = forward.color === attackerColor && isPinSlider(forward.type, df, dr);
+        const backwardAttacker = backward.color === attackerColor && isPinSlider(backward.type, df, dr);
+        let attacker = null;
+        let target = null;
+        if (forwardAttacker && backward.color === defenderColor && ['k', 'q'].includes(backward.type)) {
+          attacker = forward;
+          target = backward;
+        } else if (backwardAttacker && forward.color === defenderColor && ['k', 'q'].includes(forward.type)) {
+          attacker = backward;
+          target = forward;
+        }
+        if (!attacker || !target) continue;
+        const type = target.type === 'k' ? 'absolute' : 'partial';
+        const existing = pins.get(square);
+        if (existing && (existing.type === 'absolute' || type === 'partial')) continue;
+        pins.set(square, {
+          piece: cell.type,
+          square,
+          attacker: attacker.type,
+          attackerSquare: attacker.square,
+          target: target.type,
+          type,
+          color: attackerColor,
+        });
+      }
+    }
+  }
+  return [...pins.values()];
+}
+
+function pinKey(pin) {
+  return `${pin.square}|${pin.attackerSquare}|${pin.target}|${pin.type}`;
+}
+
+/**
+ * Detecta clavadas absolutas (pieza interpuesta con el rey detrás) y parciales
+ * (pieza interpuesta con la dama detrás) creadas por la jugada. La información
+ * sale del tablero y las reglas de chess.js; no depende de Stockfish.
+ */
+export function pinAnalysis({ move = null, fenBefore = null, fenAfter = null } = {}) {
+  const beforeFen = fenBefore ?? move?.before;
+  const afterFen = fenAfter ?? move?.after;
+  const color = move?.color;
+  if (!color || !beforeFen || !afterFen) return { all: [], created: [], maintained: [] };
+  let before;
+  let after;
+  try {
+    before = new Chess(beforeFen);
+    after = new Chess(afterFen);
+  } catch {
+    return { all: [], created: [], maintained: [] };
+  }
+  const all = pinsForColor(after, color);
+  const beforeKeys = new Set(pinsForColor(before, color).map(pinKey));
+  return {
+    all,
+    created: all.filter((pin) => !beforeKeys.has(pinKey(pin))),
+    maintained: all.filter((pin) => beforeKeys.has(pinKey(pin))),
+  };
+}
+
 export function narrationCuesForMove({ move = null, fenAfter = null, text = '', threatSquares = null } = {}) {
   return {
     threatSquares: threatSquares ?? threatSquaresFromText(text),
     majorSacrifice: detectMajorSacrifice(move, fenAfter || move?.after),
+    pins: pinAnalysis({ move, fenAfter: fenAfter || move?.after }),
   };
 }

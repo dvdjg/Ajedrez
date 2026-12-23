@@ -8,8 +8,8 @@
 
 import { describeMove, describeAlternativeLine } from './coach.js';
 import { buildStudyMoveSpeech } from './tutorSpeech.js';
-import { moveThreatAnalysis } from './narrationCues.js';
-import { t } from './i18n/index.js';
+import { moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
+import { piece, t } from './i18n/index.js';
 
 export const ANALYSIS_NARRATION_MODES = ['off', 'key', 'full'];
 const KEY_QUALITIES = new Set(['brilliant', 'best', 'inaccuracy', 'mistake', 'blunder']);
@@ -69,7 +69,14 @@ export function buildAnalysisNarration({
     forceThreats: full,
   });
   const intro = qualityIntro(quality);
-  const coachText = [intro, described].filter(Boolean).join(' ').trim();
+  const pins = full
+    ? pinAnalysis({ move, fenBefore: move.before, fenAfter: move.after })
+    : { all: [], created: [], maintained: [] };
+  const pinNotes = pins.created.slice(0, 2).map((pin) => t(
+    pin.type === 'absolute' ? 'analysis.narrPinAbsolute' : 'analysis.narrPinPartial',
+    { piece: piece(pin.piece, 'nom'), square: pin.square },
+  )).join(' ');
+  const coachText = [intro, described, pinNotes].filter(Boolean).join(' ').trim();
   if (!coachText) return null;
   const speech = buildStudyMoveSpeech({
     san: move.san,
@@ -92,6 +99,7 @@ export function buildAnalysisNarration({
     coachText,
     threatSquares,
     threatAnalysis,
+    pins,
     alternative,
   };
 }

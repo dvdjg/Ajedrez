@@ -8,6 +8,7 @@ import {
   detectMajorSacrifice,
   moveThreatAnalysis,
   narrationCuesForMove,
+  pinAnalysis,
   threatSquaresFromText,
 } from '../../src/core/narrationCues.js';
 
@@ -213,4 +214,49 @@ test('narración de análisis: modos, errores con alternativa y amenazas complet
   });
   assert.deepEqual(key.threatSquares, []);
   assert.equal(discoveredBefore.length > 0, true);
+});
+
+test('narración de análisis: detecta y canta clavadas absolutas al rey y parciales a la dama', () => {
+  const absolute = new Chess('4k3/8/8/2b5/8/8/3N4/4K3 b - - 0 1');
+  const absoluteBefore = absolute.fen();
+  const absoluteMove = absolute.move('Bb4');
+  const absolutePins = pinAnalysis({
+    move: absoluteMove,
+    fenBefore: absoluteBefore,
+    fenAfter: absoluteMove.after,
+  });
+  const absolutePin = absolutePins.created.find((pin) => pin.square === 'd2');
+  assert.equal(absolutePin?.type, 'absolute');
+  assert.equal(absolutePin?.target, 'k');
+  assert.equal(absolutePin?.attackerSquare, 'b4');
+  const absoluteNarration = buildAnalysisNarration({
+    move: absoluteMove, ply: 2, quality: null, beforeAnalysis: null, mode: 'full',
+  });
+  assert.ok(absoluteNarration.pins.created.some((pin) => pin.square === 'd2' && pin.type === 'absolute'));
+  assert.match(absoluteNarration.speech, /clavada absoluta/i);
+  assert.match(absoluteNarration.speech, /caballo en d2/i);
+  assert.match(absoluteNarration.speech, /rey/i);
+
+  const partial = new Chess('k7/8/8/2b5/8/8/3N4/4Q2K b - - 0 1');
+  const partialBefore = partial.fen();
+  const partialMove = partial.move('Bb4');
+  const partialPins = pinAnalysis({
+    move: partialMove,
+    fenBefore: partialBefore,
+    fenAfter: partialMove.after,
+  });
+  const partialPin = partialPins.created.find((pin) => pin.square === 'd2');
+  assert.equal(partialPin?.type, 'partial');
+  assert.equal(partialPin?.target, 'q');
+  const partialNarration = buildAnalysisNarration({
+    move: partialMove, ply: 2, quality: null, beforeAnalysis: null, mode: 'full',
+  });
+  assert.ok(partialNarration.pins.created.some((pin) => pin.square === 'd2' && pin.type === 'partial'));
+  assert.match(partialNarration.speech, /clavada parcial/i);
+  assert.match(partialNarration.speech, /dama/i);
+  const keyNarration = buildAnalysisNarration({
+    move: partialMove, ply: 2, quality: null, beforeAnalysis: null, mode: 'key',
+  });
+  assert.deepEqual(keyNarration.pins, { all: [], created: [], maintained: [] });
+  assert.doesNotMatch(keyNarration.speech, /clavada/i);
 });

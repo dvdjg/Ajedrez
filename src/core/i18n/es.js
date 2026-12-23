@@ -883,6 +883,8 @@ export default {
     narrMistake: 'Esta jugada es un error: no vio una continuación más sólida.',
     narrBlunder: 'Este es un error grave: no vio una alternativa mucho mejor.',
     narrBrilliant: '¡Jugada brillante! Es una de las más interesantes de la partida.',
+    narrPinAbsolute: 'Atención: hay una clavada absoluta; {piece} en {square} no puede moverse sin dejar el rey expuesto.',
+    narrPinPartial: 'Atención: hay una clavada parcial; {piece} en {square} no puede moverse sin dejar expuesta la dama.',
     terminalPosition: 'La posición es final: jaque mate o tablas.',
   },
   library: {

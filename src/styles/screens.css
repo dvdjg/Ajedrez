@@ -1374,6 +1374,12 @@
   flex: 0 1 130px;
 }
 
+.coach-toolbar .coach-type-field {
+  flex: 1 1 170px;
+  width: auto;
+  min-width: 0;
+}
+
 .analysis-depth-field span {
   color: var(--muted);
   font-size: calc(0.67rem + var(--text-boost, 0rem));

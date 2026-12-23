@@ -884,6 +884,8 @@ export default {
     narrMistake: 'This move is a mistake: a sounder continuation was missed.',
     narrBlunder: 'This is a blunder: a much better alternative was missed.',
     narrBrilliant: 'A brilliant move! One of the most interesting moments of the game.',
+    narrPinAbsolute: 'Watch out: an absolute pin; {piece} on {square} cannot move without exposing the king.',
+    narrPinPartial: 'Watch out: a partial pin; {piece} on {square} cannot move without exposing the queen.',
     terminalPosition: 'This is a final position: checkmate or draw.',
     analyzePosition: 'Analyse position',
   },

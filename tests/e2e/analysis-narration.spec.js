@@ -12,6 +12,18 @@ const DEMO_PGN = `[Event "Clase"]
 
 1. e4 e5 *`;
 
+const PIN_PGN = `[Event "Clavada"]
+[Site "Ajedrez"]
+[Date "2026.12.23"]
+[Round "-"]
+[White "Blancas"]
+[Black "Negras"]
+[SetUp "1"]
+[FEN "4k3/8/8/2b5/8/8/3N4/4K3 b - - 0 1"]
+[Result "*"]
+
+1... Bb4 *`;
+
 const DISCOVERED_PGN = `[Event "Descubierto"]
 [Site "Ajedrez"]
 [Date "2026.12.23"]
@@ -37,6 +49,8 @@ async function loadAnalysis(page, pgn) {
     app.navigate('analysis');
   }, pgn);
   await expect(page.locator('#analysis-content')).toBeVisible();
+  await page.locator('[data-analysis-tab="coach"]').click();
+  await expect(page.locator('#analysis-narration-mode')).toBeVisible();
 }
 
 const analysis = (fen, bestMove = { from: 'g1', to: 'f3' }, bestSan = 'Nf3') => ({
@@ -183,6 +197,37 @@ test('Análisis: modo completo muestra piezas amenazadas, también por descubier
   expect(speech).toMatch(/dama en e7/i);
   await expect(page.locator('#analysis-board .cb-threat-mark[data-square="e7"]')).toHaveCount(1);
   expect(await page.evaluate(() => window.ajedrezApp.views.analysis.activeThreatSquares)).toContain('e7');
+  await page.evaluate(() => { window.__resolveSpeech?.(true); });
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.analysis.playing), { timeout: 10000 }).toBe(false);
+});
+
+test('Análisis: modo completo canta la clavada absoluta al rey', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await waitApp(page);
+  await loadAnalysis(page, PIN_PGN);
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.analysis;
+    window.__speech = [];
+    window.__resolveSpeech = null;
+    window.ajedrezApp.speak = (text) => {
+      window.__speech.push(String(text ?? ''));
+      return new Promise((resolve) => { window.__resolveSpeech = resolve; });
+    };
+    view.qualities = [null];
+    view.analyses = [null, null];
+    view.analysisComplete = true;
+    view.analyzedDepthKey = view.depthKey;
+    view.analysisDirty = false;
+    view.renderAll();
+  });
+  await page.locator('#analysis-narration-mode').selectOption('full');
+  await page.locator('#btn-nav-play').click();
+  await expect.poll(() => page.evaluate(() => window.__speech.length), { timeout: 10000 }).toBeGreaterThan(0);
+  const speech = await page.evaluate(() => window.__speech[0] ?? '');
+  expect(speech).toMatch(/clavada absoluta/i);
+  expect(speech).toMatch(/caballo en d2/i);
+  expect(speech).toMatch(/rey/i);
   await page.evaluate(() => { window.__resolveSpeech?.(true); });
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.analysis.playing), { timeout: 10000 }).toBe(false);
 });
