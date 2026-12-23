@@ -52,6 +52,8 @@ test('pista: justifica una captura limpia con evaluación y MultiPV', () => {
   assert.match(hint.support, /claramente mejor para ti/i);
   assert.match(hint.support, /siguiente mejor opción queda claramente por detrás/i);
   assert.match(hint.speech, /^Prueba Peón captura en d5\. Captura la dama en d5/i);
+  assert.deepEqual(hint.alternatives, []);
+  assert.doesNotMatch(hint.speech, /También es buena alternativa|También son buenas alternativas/);
 });
 
 test('pista: detecta una doble amenaza del peón', () => {
@@ -69,6 +71,28 @@ test('pista: detecta una doble amenaza del peón', () => {
   assert.match(hint.reason, /caballo en c6/i);
   assert.match(hint.reason, /alfil en e6/i);
   assert.match(hint.support, /diferencia con la siguiente opción es pequeña/i);
+  assert.equal(hint.alternatives.length, 1);
+  assert.equal(hint.alternatives[0].san, 'Kd2');
+  assert.match(hint.speech, /También es buena alternativa: Rey a d2\./i);
+});
+
+test('pista: comenta hasta tres jugadas buenas y descarta las que no están cerca', () => {
+  const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const analysis = makeAnalysis(fen, {
+    move: 'g1f3',
+    san: 'Nf3',
+    lines: [
+      { multipv: 1, scoreWhiteCp: 25, mateForWhite: null, pvSan: ['Nf3'] },
+      { multipv: 2, scoreWhiteCp: 20, mateForWhite: null, pvSan: ['d4'] },
+      { multipv: 3, scoreWhiteCp: 0, mateForWhite: null, pvSan: ['e4'] },
+      { multipv: 4, scoreWhiteCp: -5, mateForWhite: null, pvSan: ['c4'] },
+    ],
+  });
+  const hint = buildHintExplanation({ analysis, fen });
+  assert.deepEqual(hint.alternatives.map((item) => item.san), ['d4', 'e4']);
+  assert.deepEqual(hint.alternatives.map((item) => item.lossCp), [5, 25]);
+  assert.match(hint.speech, /También son buenas alternativas: Peón a d4, Peón a e4\./i);
+  assert.doesNotMatch(hint.speech, /Peón a c4/);
 });
 
 test('pista: explica cuando la jugada resuelve una amenaza propia', () => {

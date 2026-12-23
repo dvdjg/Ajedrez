@@ -16,6 +16,8 @@ import { isBookMove } from './openings.js';
 import { spokenMoveName } from './tutorSpeech.js';
 
 const CENTER_SQUARES = new Set(['d4', 'e4', 'd5', 'e5']);
+const HINT_ALTERNATIVE_GAP_CP = 35;
+const HINT_MAX_ALTERNATIVES = 2;
 
 function moveFlags(move) {
   const flags = move?.flags;
@@ -63,7 +65,7 @@ function supportText({ mateForMover, moverCp, gapCp, directMate }) {
   else support = t('game.hintSupportDifficult');
   if (!Number.isFinite(gapCp) || gapCp <= 0) return support;
   if (gapCp >= 120) return `${support} ${t('game.hintGapLarge')}`;
-  if (gapCp >= 35) return `${support} ${t('game.hintGapClear')}`;
+  if (gapCp > HINT_ALTERNATIVE_GAP_CP) return `${support} ${t('game.hintGapClear')}`;
   return `${support} ${t('game.hintGapSmall')}`;
 }
 
@@ -107,6 +109,28 @@ export function buildHintExplanation({ analysis, fen } = {}) {
   const second = lines.slice(1).find((line) => Number.isFinite(line?.scoreWhiteCp));
   const gapCp = second ? moverCp - scoreForColor(second.scoreWhiteCp, color) : null;
   const directMate = san.includes('#');
+  const sign = color === 'w' ? 1 : -1;
+  const alternatives = [];
+  if (Number.isFinite(mateForMover) && mateForMover > 0) {
+    for (const line of lines.slice(1)) {
+      if (alternatives.length >= HINT_MAX_ALTERNATIVES) break;
+      const altSan = line?.pvSan?.[0];
+      const altMate = Number.isFinite(line?.mateForWhite) ? line.mateForWhite * sign : null;
+      if (!altSan || altSan === san || !(altMate > 0)) continue;
+      alternatives.push({ san: altSan, moveName: spokenMoveName(altSan), lossCp: 0, mateIn: altMate });
+    }
+  } else if (!Number.isFinite(mateForMover)) {
+    for (const line of lines.slice(1)) {
+      if (alternatives.length >= HINT_MAX_ALTERNATIVES) break;
+      const altSan = line?.pvSan?.[0];
+      if (!altSan || altSan === san || Number.isFinite(line?.mateForWhite)) continue;
+      if (!Number.isFinite(line?.scoreWhiteCp)) continue;
+      const lossCp = Math.max(0, moverCp - scoreForColor(line.scoreWhiteCp, color));
+      if (lossCp <= HINT_ALTERNATIVE_GAP_CP) {
+        alternatives.push({ san: altSan, moveName: spokenMoveName(altSan), lossCp });
+      }
+    }
+  }
 
   const reasons = [];
   const addReason = (text) => {
@@ -184,7 +208,13 @@ export function buildHintExplanation({ analysis, fen } = {}) {
   }
 
   const support = supportText({ mateForMover, moverCp, gapCp, directMate });
-  const explanation = [...reasons.slice(0, 2), support].filter(Boolean).join(' ').trim();
+  const alternativeText = alternatives.length
+    ? t(alternatives.length === 1 ? 'game.hintAlternativeSingle' : 'game.hintAlternativeMultiple', {
+        move: alternatives[0].moveName,
+        moves: alternatives.map((item) => item.moveName).join(', '),
+      })
+    : '';
+  const explanation = [...reasons.slice(0, 2), support, alternativeText].filter(Boolean).join(' ').trim();
   const moveName = spokenMoveName(san);
   const speech = t('game.hintSpeech', { move: moveName, explanation });
   return {
@@ -192,6 +222,7 @@ export function buildHintExplanation({ analysis, fen } = {}) {
     moveName,
     reason: reasons.slice(0, 2).join(' '),
     support,
+    alternatives,
     explanation,
     speech,
     moverCp,

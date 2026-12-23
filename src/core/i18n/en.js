@@ -607,6 +607,8 @@ export default {
     hintGapLarge: 'The next best option is clearly behind.',
     hintGapClear: 'It is clearly better than the next option.',
     hintGapSmall: 'The difference from the next option is small.',
+    hintAlternativeSingle: 'It is also a good alternative: {move}.',
+    hintAlternativeMultiple: 'Other good alternatives are: {moves}.',
     hintUnavailable: 'A hint is not available right now.',
     coachTitle: 'Coach',
     coachEmpty: 'Make your first move and you will receive a comment on every move.',

@@ -607,6 +607,8 @@ export default {
     hintGapLarge: 'La siguiente mejor opción queda claramente por detrás.',
     hintGapClear: 'Es claramente superior a la siguiente opción.',
     hintGapSmall: 'La diferencia con la siguiente opción es pequeña.',
+    hintAlternativeSingle: 'También es buena alternativa: {move}.',
+    hintAlternativeMultiple: 'También son buenas alternativas: {moves}.',
     hintUnavailable: 'La pista no está disponible en este momento.',
     coachTitle: 'Entrenador',
     coachEmpty: 'Haz tu primera jugada y recibirás un comentario de cada movimiento.',
