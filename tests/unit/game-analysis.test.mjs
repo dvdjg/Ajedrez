@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameAnalysisRunner } from '../../src/core/gameAnalysisRunner.js';
+import { Analyst } from '../../src/core/analyst.js';
 import { Game } from '../../src/core/game.js';
 
 test('GameAnalysisRunner hace pasada rápida completa y después refinado', async () => {
@@ -81,4 +82,49 @@ test('la Partida Diamante se recupera al deshacer hasta la posición inicial vá
   chess960.breakDiamond('flip');
   assert.equal(chess960.restoreDiamondAtStart(), true);
   assert.equal(chess960.diamond, true);
+});
+
+test('Game.engineHistory entrega posición inicial y jugadas UCI para reglas de repetición', () => {
+  const game = new Game({ playerColor: 'w' });
+  game.move({ from: 'e2', to: 'e4' });
+  game.move({ from: 'd7', to: 'd5' });
+  assert.deepEqual(game.engineHistory(), {
+    fen: new Game({ playerColor: 'w' }).startFen,
+    moves: ['e2e4', 'd7d5'],
+  });
+  const chess960 = new Game({
+    playerColor: 'w', chess960: true, startFen: '4k3/8/8/8/8/8/8/1R1K2R1 w KQ - 0 1',
+  });
+  assert.deepEqual(chess960.engineHistory(), { fen: chess960.fen, moves: [] });
+});
+
+test('Analyst envía el historial al motor y separa la caché por contexto de repetición', async () => {
+  const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+  const calls = [];
+  const engine = {
+    async search(options) {
+      calls.push(options);
+      return {
+        bestmove: 'g1f3',
+        depth: 12,
+        lines: [{ multipv: 1, depth: 12, cp: 20, pv: ['g1f3', 'b8c6'] }],
+      };
+    },
+  };
+  const analyst = new Analyst(engine);
+  const history = { fen: startFen, moves: ['e2e4', 'e7e5'] };
+  const withHistory = await analyst.analyze(fen, { profile: 'game', history });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].fen, startFen);
+  assert.deepEqual(calls[0].moves, ['e2e4', 'e7e5']);
+  assert.equal(withHistory.bestSan, 'Nf3');
+  const currentOnly = await analyst.analyze(fen, { profile: 'game' });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].fen, fen);
+  assert.deepEqual(calls[1].moves, []);
+  assert.equal(currentOnly.bestSan, 'Nf3');
+  const cachedHistory = await analyst.analyze(fen, { profile: 'game', history });
+  assert.equal(cachedHistory, withHistory);
+  assert.equal(calls.length, 2);
 });

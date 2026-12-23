@@ -216,6 +216,7 @@ Campos: `id`, `createdAt`, `updatedAt`, `mode` (`engine`/`tutorial`/`analysis`),
 | `getCaptured()` | Agrupa piezas capturadas por color. | Barras de jugador | `moveLog`. |
 | `getMaterial()` | Calcula ventaja material. | Barras de jugador | `chess`. |
 | `getHeaders()` | Devuelve cabeceras PGN. | `GameView` | `chess`. |
+| `engineHistory()` | Devuelve `{ fen, moves }` con la posición inicial y las jugadas UCI de la partida para que Stockfish contemple repeticiones, regla de 50 movimientos y tablas; en Chess960 devuelve solo la FEN actual sin `moves`. | `GameView.maybeEngineMove`, `showHint` | `moveLog`, `startFen`. |
 | `hasGameShareTag`, `parseGameShareMeta`, `buildGameShareText`, `encodeBase64Utf8`, `decodeBase64Utf8`, `sanitizeShareClocks`, `sanitizeShareElapsed`, `sanitizeShareCoachEntries`, `sanitizeShareTermination` | Helpers de exportación/importación del texto compartido: validan y reconstruyen metadatos, relojes, comentarios, terminación y FEN inicial. | `Game`, `App`, `LibraryView` | `TextEncoder`/`TextDecoder`, `btoa`/`atob`. |
 | `normalizeTimeControl`, `formatPgnDate`, `inferTermination`, `cloneEntries` | Helpers internos de normalización/serialización. | Módulo | Datos válidos. |
 | `hasCustomGameTitle(record)` | Distingue un título escrito por el jugador del título automático de registros antiguos (`customTitle` booleano o heurística por prefijo). | `GameView`, `AnalysisView`, `LibraryView`, `HomeView` | Registro de biblioteca. |
@@ -240,7 +241,7 @@ Campos: `name`, `variant`, `engineUrl`, `worker`, `ready`, `waiters`, `activeSea
 | `async setOption(name,value)` / `async setSkill(skill)` | Configuran `setoption`. | Init/analista | Motor. |
 | `async newGame()` | Envía `ucinewgame` y resincroniza. | Nueva partida | Motor. |
 | `async cancelActive()` | Detiene una búsqueda y resuelve con resultado parcial. | Undo/nueva búsqueda | Búsqueda activa. |
-| `async search({...})` | Valida la FEN con `enginePositionIssue` antes de enviarla al Worker (las posiciones no admitidas se rechazan con `code: 'unsupported-position'` sin cerrar Stockfish); después ejecuta búsqueda con FEN, movimientos, MultiPV, profundidad/tiempo y timeout y devuelve líneas. | `Analyst`, `GameView` | Motor listo. |
+| `async search({...})` | Valida la FEN con `enginePositionIssue` antes de enviarla al Worker (las posiciones no admitidas se rechazan con `code: 'unsupported-position'` sin cerrar Stockfish); después ejecuta búsqueda con FEN, `moves` UCI opcionales (para conservar el historial de repeticiones y regla de 50 movimientos), MultiPV, profundidad/tiempo y timeout y devuelve líneas. | `Analyst`, `GameView` | Motor listo. |
 | `async stop()` | Cancela búsqueda activa. | Vistas | Motor. |
 | `terminate()` | Detiene y libera el Worker. | Cierre | Worker. |
 | `buildGo(depth, movetime)` | Construye la línea `go`. | `search` | Parámetros numéricos. |
@@ -251,19 +252,19 @@ Campos: `name`, `variant`, `engineUrl`, `worker`, `ready`, `waiters`, `activeSea
 
 `Analyst` prioriza y cachea búsquedas del motor de análisis.
 
-Campos: `engine`, `cache` (Map), `queue`, `current`, `counter`.
+Campos: `engine`, `cache` (Map), `queue`, `current`, `counter`; cada trabajo guarda `positionFen`, `positionMoves` y `historyKey` además de la FEN actual.
 
 | Símbolo | Descripción | Consumidor | Requisitos |
 | --- | --- | --- | --- |
 | `constructor(engine)` | Guarda el motor y crea cola/caché. | App | `EngineClient`. |
 | `async init()` | Inicializa motor y fija Skill 20. | App | Motor. |
-| `clearCache()` / `invalidate(fen)` | Vacían caché total o por FEN. | Vistas | — |
-| `getCached(fen,depth,multipv)` | Busca resultado suficientemente profundo. | `analyze` | Caché. |
-| `analyze(fen, options)` | Deduplica, prioriza y encola un análisis; devuelve promesa. | `GameView`, `AnalysisView` | Motor y FEN válido. |
-| `#pump()` | Ejecuta la siguiente búsqueda y publica actualizaciones. | `analyze` | Motor libre. |
+| `clearCache()` / `invalidate(fen)` | Vacían caché total o por FEN (incluidas las entradas con historial). | Vistas | — |
+| `getCached(fen,depth,multipv,chess960,historyKey)` | Busca resultado suficientemente profundo para la FEN y el contexto de repetición indicado. | `analyze` | Caché. |
+| `analyze(fen, options)` | Deduplica por FEN, MultiPV, variante e `historyKey`; acepta `options.history = { fen, moves }`, envía a Stockfish la posición inicial con las jugadas UCI y separa la caché del análisis sin historial. | `GameView`, `AnalysisView` | Motor y FEN válido. |
+| `#pump()` | Ejecuta la siguiente búsqueda con `positionFen` y `positionMoves` y publica actualizaciones. | `analyze` | Motor libre. |
 | `#linesOf(job)` | Obtiene líneas parciales de la búsqueda activa. | `#pump` | Búsqueda activa. |
 | `cancelQueued()` | Cancela trabajos pendientes. | Vistas/reinicio | Cola. |
-| `cacheKey`, `buildAnalysis`, `uciPvToSan`, `analysisToEvalInfo`, `terminalAnalysis` | Normalizan FEN/PV/evaluaciones y resuelven posiciones terminales. | Analista/UI/tests | `chess.js`. |
+| `cacheKey`, `buildAnalysis`, `uciPvToSan`, `analysisToEvalInfo`, `terminalAnalysis` | Normalizan FEN/PV/evaluaciones y resuelven posiciones terminales; `cacheKey` añade el sufijo `|h:` cuando hay historial. | Analista/UI/tests | `chess.js`. |
 | `ANALYSIS_PROFILES` | Perfiles `quick/balanced/deep/max`. | Ajustes/análisis | — |
 
 ### `src/core/quality.js`
@@ -453,8 +454,8 @@ Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `set
 | `handleSelect`, `handleBoardMove`, `afterMove` | Flujo de jugada humana y efectos. | Tablero | Turno legal. |
 | `generateCoachEntry`, `ensureCoachEntries` | Genera comentarios del tutor. | Después de jugada | Coach/analista. |
 | `startAnalysisPipeline`, `ensureAnalyst`, `requestCurrentAnalysis`, `applyCurrentAnalysis`, `updateEvalDisplay`, `shouldAnnotate`, `annotateMove` | Cola de evaluación y clasificación. | Jugadas y motor | Analista. |
-| `async maybeEngineMove` | Pide y aplica la jugada de Stockfish. | Turno del motor | Motor listo. |
-| `async showHint`, `toggleAnalysis`, `updateCoachToggle` | Pista, evaluación y control del tutor. | Botones/atajos | Motor/analista. |
+| `async maybeEngineMove` | Pide y aplica la jugada de Stockfish usando `game.engineHistory()` (`startFen` + jugadas UCI) para que el rival contemple repeticiones y tablas; en Chess960 busca solo la FEN actual. | Turno del motor | Motor listo. |
+| `async showHint`, `toggleAnalysis`, `updateCoachToggle` | Pista con historial completo de la partida (`game.engineHistory()`) para evitar tablas por repetición cuando hay ventaja o buscarlas cuando conviene; descarta el resultado si la posición, partida o pantalla cambian durante la búsqueda y no toca una pista obsoleta. | Botones/atajos | Motor/analista. |
 | `async undo` | Deshace jugada, restaura reloj y comentarios; llama a `renderAll({ reverse: true })` para animar el retroceso. | Botón/tecla | Historial. |
 | `flipBoard`, `handleKey` | Orientación y atajos. | UI | Partida. |
 | `startTimer`, `stopTimer`, `renderClocks` | Relojes por intervalo y render. | Ciclo de vida | Reloj activo. |
@@ -492,7 +493,7 @@ Helpers locales: `materialFromFen`, `kingSquareFromFen`, `clampEval`, `analysisD
 
 ### Quality gates y tests
 
-- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `chess960-game` (enroque 960, PGN y restauración), `game-analysis` (pasada rápida/refinado y recuperación de Partida Diamante), `catalog` (árbol de variantes y probabilidades), `catalog-search` (buscador local, base de Lichess y árbol ampliado), `opening-transpositions` (detección FEN y aviso de transposiciones), `branch-narration` (filtro >15 %, máximo 3, continuación y transposición narradas), `narration-cues` (amenazas y sacrificios mayores), `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire`, `structure`, `position-support`, `lesson-traversal` (cobertura y orden DFS/BFS de las variantes), `stream-studio` (estado de emisión, escenas, encuestas, enlaces y parser Twitch) e `i18n` (registro de portugués de Brasil). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `narration` (incluye jugadas rápidas: solo comenta la última y no silencia al narrador), `board-editor`, `repertoire`, `feedback`, `error-report`, `game-time`, `stream`, `game-tools`, `diamond`, `copy-game` (copia y recuperación completa de partida como texto), `wood-textures`, `analysis-flow` (landing de Análisis, flujo único con Detener/Recalcular, auto-guardado, Jugadas reales, filtros y acciones de posición), `endgame-analysis`, `mobile-ui`, `stale-cache` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores, ritmo de juego, estudio de emisión integrado con pizarra/variaciones/repetición URL/OBS/remoto/evaluación Stockfish, barras simplificadas de Emitir o grabar y Configurar posición, paleta de piezas arrastrable, modo ampliado, tamaño de letra/scroll móvil y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
+- `eslint.config.js`: reglas de errores con `no-undef` y globals browser/node/serviceworker. `tests/unit/*.test.mjs` (node:test): `game`, `chess960-game` (enroque 960, PGN y restauración), `game-analysis` (pasada rápida/refinado y recuperación de Partida Diamante), `catalog` (árbol de variantes y probabilidades), `catalog-search` (buscador local, base de Lichess y árbol ampliado), `opening-transpositions` (detección FEN y aviso de transposiciones), `branch-narration` (filtro >15 %, máximo 3, continuación y transposición narradas), `narration-cues` (amenazas y sacrificios mayores), `catalog-notes`, `rivals`, `tutor-speech`, `analysis-snapshot`, `update-check`, `error-report`, `repertoire`, `structure`, `position-support`, `lesson-traversal` (cobertura y orden DFS/BFS de las variantes), `stream-studio` (estado de emisión, escenas, encuestas, enlaces y parser Twitch) e `i18n` (registro de portugués de Brasil). `tests/e2e/` (Playwright): `smoke`, `learn`, `explorer`, `narration` (incluye jugadas rápidas: solo comenta la última y no silencia al narrador), `hint` (la Pista envía el historial UCI y evita Qf8+ cuando sería la tercera repetición), `board-editor`, `repertoire`, `feedback`, `error-report`, `game-time`, `stream`, `game-tools`, `diamond`, `copy-game` (copia y recuperación completa de partida como texto), `wood-textures`, `analysis-flow` (landing de Análisis, flujo único con Detener/Recalcular, auto-guardado, Jugadas reales, filtros y acciones de posición), `endgame-analysis`, `mobile-ui`, `stale-cache` y `regressions`; cubren motor, catálogo/lecciones, explorador, editor, repertorio, feedback, errores, ritmo de juego, estudio de emisión integrado con pizarra/variaciones/repetición URL/OBS/remoto/evaluación Stockfish, barras simplificadas de Emitir o grabar y Configurar posición, paleta de piezas arrastrable, modo ampliado, tamaño de letra/scroll móvil y análisis guardado. `playwright.config.js` usa Chrome local visible y Chromium headless en CI.
 - `tools/test-runner.mjs`: librería asíncrona `runQualityGates({lint, unit, e2e, parallelE2e})` y `runCommand`, ejecutable con `npm test`. `.github/workflows/quality.yml` es reusable y se invoca desde `pages.yml` y `android.yml` como dependencia obligatoria antes de publicar.
 
 ### Ventana de Windows (PWA)

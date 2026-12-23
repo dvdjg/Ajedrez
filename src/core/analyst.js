@@ -56,8 +56,8 @@ export class Analyst {
     }
   }
 
-  getCached(fen, depth = 0, multipv = 3, chess960 = false) {
-    const entry = this.cache.get(cacheKey(fen, multipv, chess960));
+  getCached(fen, depth = 0, multipv = 3, chess960 = false, historyKey = '') {
+    const entry = this.cache.get(cacheKey(fen, multipv, chess960, historyKey));
     if (entry && entry.depth >= depth) return entry;
     return null;
   }
@@ -79,15 +79,28 @@ export class Analyst {
     const multipv = options.multipv ?? profile.multipv;
     const movetime = options.movetime ?? profile.movetime;
     const priority = options.priority ?? 5;
-    const cached = this.getCached(fen, depth, multipv, chess960);
+    const rawHistory = Array.isArray(options.history?.moves) ? options.history.moves.filter(Boolean).map(String) : [];
+    const positionFen = rawHistory.length && options.history?.fen ? String(options.history.fen) : fen;
+    const positionMoves = rawHistory.length ? rawHistory : [];
+    const historyKey = positionMoves.length ? `${positionFen}|${positionMoves.join(' ')}` : '';
+    const cached = this.getCached(fen, depth, multipv, chess960, historyKey);
     if (cached) return Promise.resolve(cached);
-    const runningSame = this.current && this.current.fen === fen && this.current.multipv === multipv && this.current.chess960 === chess960 && this.current.depth >= depth;
+    const runningSame = this.current
+      && this.current.fen === fen
+      && this.current.multipv === multipv
+      && this.current.chess960 === chess960
+      && this.current.historyKey === historyKey
+      && this.current.depth >= depth;
     if (runningSame) {
       if (options.onUpdate) this.current.onUpdate = options.onUpdate;
       return this.current.promise;
     }
     const queued = this.queue.find(
-      (job) => job.fen === fen && job.multipv === multipv && job.chess960 === chess960 && job.depth >= depth,
+      (job) => job.fen === fen
+        && job.multipv === multipv
+        && job.chess960 === chess960
+        && job.historyKey === historyKey
+        && job.depth >= depth,
     );
     if (queued) {
       queued.priority = Math.max(queued.priority, priority);
@@ -98,6 +111,9 @@ export class Analyst {
     const job = {
       id: ++this.counter,
       fen,
+      positionFen,
+      positionMoves,
+      historyKey,
       depth,
       multipv,
       movetime,
@@ -125,7 +141,8 @@ export class Analyst {
     let lastEmit = 0;
     try {
       const result = await this.engine.search({
-        fen: job.fen,
+        fen: job.positionFen,
+        moves: job.positionMoves,
         depth: job.depth,
         movetime: job.movetime,
         multipv: job.multipv,
@@ -140,8 +157,8 @@ export class Analyst {
         },
       });
       const analysis = buildAnalysis(job.fen, result.lines, job, result);
-      this.cache.set(cacheKey(job.fen, job.multipv, job.chess960), analysis);
-      this.cache.set(cacheKey(job.fen, 1, job.chess960), analysis);
+      this.cache.set(cacheKey(job.fen, job.multipv, job.chess960, job.historyKey), analysis);
+      this.cache.set(cacheKey(job.fen, 1, job.chess960, job.historyKey), analysis);
       job.resolve(analysis);
     } catch (error) {
       job.reject(error);
@@ -166,8 +183,9 @@ export class Analyst {
   }
 }
 
-function cacheKey(fen, multipv, chess960 = false) {
-  return `${fen}|${multipv}|${chess960 ? '960' : 'std'}`;
+function cacheKey(fen, multipv, chess960 = false, historyKey = '') {
+  const base = `${fen}|${multipv}|${chess960 ? '960' : 'std'}`;
+  return historyKey ? `${base}|h:${historyKey}` : base;
 }
 
 function turnOf(fen, chess960 = false) {

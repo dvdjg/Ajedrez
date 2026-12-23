@@ -359,6 +359,19 @@ export class Game {
     return history.length ? history[history.length - 1] : null;
   }
 
+  /**
+   * Posición inicial y movimientos UCI de la partida para que Stockfish conozca
+   * repeticiones, regla de 50 movimientos y demás historial antes de buscar.
+   */
+  engineHistory() {
+    if (this.chess960 || !this.startFen) return { fen: this.fen, moves: [] };
+    const moves = this.moveLog.map((move) => {
+      const promotion = move.promotion ? String(move.promotion).toLowerCase() : '';
+      return `${move.from}${move.to}${promotion}`;
+    });
+    return moves.length ? { fen: this.startFen, moves } : { fen: this.fen, moves: [] };
+  }
+
   get isHumanTurn() {
     if (this.mode === 'analysis') return false;
     return this.playerColor == null || this.playerColor === this.turn;

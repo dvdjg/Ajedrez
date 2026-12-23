@@ -133,6 +133,7 @@ export class GameView {
     this.gameAnalysisPhase = 'idle';
     this.gameAnalysisProgress = { done: 0, total: 0 };
     this.narrationCueToken = 0;
+    this.hintToken = 0;
     this.gameAnalysisRunId = 0;
     this.finishedAnalysisTimer = null;
     this.loadedGame = false;
@@ -249,6 +250,7 @@ export class GameView {
 
   async startNew(options = {}) {
     this.app.speech?.cancel?.();
+    this.hintToken += 1;
     this.closeInlineEditor({ restore: false });
     const startFen = options.startFen ?? STANDARD_START_FEN;
     const chess960 = Boolean(options.chess960);
@@ -338,6 +340,7 @@ export class GameView {
 
   async resume(record) {
     this.app.speech?.cancel?.();
+    this.hintToken += 1;
     this.closeInlineEditor({ restore: false });
     this.stopTimer();
     this.searchToken += 1;
@@ -429,6 +432,7 @@ export class GameView {
 
   deactivate() {
     this.app.speech?.cancel?.();
+    this.hintToken += 1;
     this.clearNarrationBoardCues();
     this.closeInlineEditor({ restore: false });
     if (this.game?.isOver) this.saveFinishedGameAnalysis();
@@ -552,6 +556,7 @@ export class GameView {
 
   afterMove(move, { byEngine }) {
     if (!this.game) return;
+    this.hintToken += 1;
     // Cualquier jugada nueva invalida la locución anterior: se corta de inmediato.
     this.app.speech?.cancel?.();
     this.clearNarrationBoardCues();
@@ -1087,8 +1092,10 @@ export class GameView {
       const searchConfig = humanRival
         ? { depth: rival.depth, movetime: rival.movetime, multipv: rival.multipv, skill: 20 }
         : { depth: null, movetime: level.movetime, multipv: 1, skill: level.skill };
+      const history = this.game.engineHistory();
       const result = await engine.search({
-        fen: this.game.fen,
+        fen: history.fen,
+        moves: history.moves,
         ...searchConfig,
         chess960: Boolean(this.game.chess960),
         timeout: 60000,
@@ -1127,12 +1134,29 @@ export class GameView {
   async showHint() {
     if (!this.game || this.game.isOver || !this.game.isHumanTurn) return;
     this.breakDiamond('hint');
+    const token = ++this.hintToken;
+    const gameRef = this.game;
+    const fen = gameRef.fen;
     this.hintButton.disabled = true;
     showToast(t('game.hintSearching'), 'info', 1600);
     try {
       const analyst = await this.ensureAnalyst();
-      const analysis = await analyst.analyze(this.game.fen, { profile: 'game', priority: 12, chess960: Boolean(this.game.chess960) });
-      if (!this.game || this.game.isOver) return;
+      const history = gameRef.engineHistory();
+      const analysis = await analyst.analyze(fen, {
+        profile: 'game',
+        priority: 12,
+        chess960: Boolean(gameRef.chess960),
+        history: history.moves.length ? history : null,
+      });
+      if (
+        token !== this.hintToken
+        || this.game !== gameRef
+        || !this.game
+        || this.game.isOver
+        || this.game.fen !== fen
+        || !this.game.isHumanTurn
+        || !this.viewActive
+      ) return;
       if (analysis.bestMove) {
         this.arrows = [
           {
@@ -1149,9 +1173,9 @@ export class GameView {
         showToast(t('game.hintUnavailable'), 'info');
       }
     } catch {
-      showToast(t('game.hintUnavailable'), 'info');
+      if (token === this.hintToken && this.viewActive) showToast(t('game.hintUnavailable'), 'info');
     } finally {
-      this.hintButton.disabled = false;
+      if (token === this.hintToken) this.updateButtons();
     }
   }
 
@@ -1179,6 +1203,7 @@ export class GameView {
       return;
     }
     this.app.speech?.cancel?.();
+    this.hintToken += 1;
     this.clearNarrationBoardCues();
     this.breakDiamond('undo');
     this.searchToken += 1;
