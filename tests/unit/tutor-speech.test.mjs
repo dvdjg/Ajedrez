@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSpokenMove, buildStudyMoveSpeech, buildGameIntro, buildResultSpeech, buildRivalIntro, buildTimeControlSpeech } from '../../src/core/tutorSpeech.js';
 import { describeMove } from '../../src/core/coach.js';
-import { normalizeSpeechText } from '../../src/ui/speech.js';
+import { normalizeSpeechText, SpeechPlayer, WebSpeechProvider } from '../../src/ui/speech.js';
 import { PiperProvider, splitSpeechChunks } from '../../src/ui/piper.js';
 
 test('amenazas y debilidades se orientan según quién mueve', () => {
@@ -236,4 +236,198 @@ test('PiperProvider encola todas las frases antes de empezar a reproducir la pri
     'play:Segunda frase. Tercera frase.',
   ]);
   assert.equal(provider.finished, true);
+});
+
+class FakeUtterance {
+  constructor(text) {
+    this.text = text;
+    FakeUtterance.created.push(this);
+  }
+}
+FakeUtterance.created = [];
+
+function installFakeSynth() {
+  FakeUtterance.created = [];
+  const spoken = [];
+  const events = { cancels: 0 };
+  const synth = {
+    speaking: false,
+    paused: false,
+    getVoices: () => [{ voiceURI: 'es-local', name: 'Español', lang: 'es-ES', localService: true }],
+    addEventListener() {},
+    cancel() {
+      events.cancels += 1;
+      this.speaking = false;
+    },
+    resume() {
+      this.paused = false;
+      return Promise.resolve();
+    },
+    speak(utterance) {
+      spoken.push(utterance.text);
+      this.speaking = true;
+    },
+  };
+  const previousWindow = globalThis.window;
+  const previousUtterance = globalThis.SpeechSynthesisUtterance;
+  const previousDocument = globalThis.document;
+  globalThis.window = { speechSynthesis: synth, SpeechSynthesisUtterance: FakeUtterance };
+  globalThis.SpeechSynthesisUtterance = FakeUtterance;
+  if (previousDocument === undefined) globalThis.document = { querySelector: () => null };
+  return {
+    synth,
+    spoken,
+    events,
+    restore() {
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+      if (previousUtterance === undefined) delete globalThis.SpeechSynthesisUtterance;
+      else globalThis.SpeechSynthesisUtterance = previousUtterance;
+      if (previousDocument === undefined) delete globalThis.document;
+      else globalThis.document = previousDocument;
+    },
+  };
+}
+
+test('WebSpeechProvider encadena jugadas rápidas solo con la última y aísla eventos viejos', async () => {
+  const fake = installFakeSynth();
+  try {
+    const provider = new WebSpeechProvider();
+    const ends = [];
+    provider.onEnd = (completed) => ends.push(completed);
+    assert.equal(provider.speak('Primera jugada.', { language: 'es' }), true);
+    assert.equal(provider.speak('Segunda jugada.', { language: 'es' }), true);
+    assert.deepEqual(ends, [false]);
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    assert.deepEqual(fake.spoken, ['Segunda jugada.']);
+    const [first, second] = FakeUtterance.created;
+    first.onstart?.();
+    assert.equal(provider.speaking, false);
+    first.onend?.();
+    assert.deepEqual(ends, [false]);
+    second.onstart?.();
+    assert.equal(provider.speaking, true);
+    second.onend?.();
+    assert.deepEqual(ends, [false, true]);
+    assert.equal(provider.speaking, false);
+    assert.equal(provider.active, false);
+  } finally {
+    fake.restore();
+  }
+});
+
+test('WebSpeechProvider no se queda colgado si falla antes de empezar y acepta la siguiente', async () => {
+  const fake = installFakeSynth();
+  try {
+    const provider = new WebSpeechProvider();
+    const ends = [];
+    provider.onEnd = (completed) => ends.push(completed);
+    provider.speak('Locución fallida.', { language: 'es' });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const failed = FakeUtterance.created.at(-1);
+    failed.onerror?.({ error: 'synthesis-failed' });
+    assert.deepEqual(ends, [false]);
+    assert.equal(provider.active, false);
+    assert.equal(provider.speak('Locución recuperada.', { language: 'es' }), true);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.deepEqual(fake.spoken, ['Locución fallida.', 'Locución recuperada.']);
+    const recovered = FakeUtterance.created.at(-1);
+    recovered.onstart?.();
+    recovered.onend?.();
+    assert.deepEqual(ends, [false, true]);
+    assert.equal(provider.active, false);
+  } finally {
+    fake.restore();
+  }
+});
+
+test('PiperProvider cancela la locución anterior y reproduce solo la última', async () => {
+  const provider = Object.create(PiperProvider.prototype);
+  Object.assign(provider, {
+    generation: 0,
+    counter: 0,
+    pending: new Map(),
+    loaded: new Set(),
+    loading: new Set(),
+    ended: true,
+    volume: 1,
+    worker: { postMessage() {} },
+    source: null,
+    analyser: null,
+    gainNode: null,
+    chunkDone: null,
+    amplitudeFrame: null,
+    audioContext: null,
+    onStart: null,
+    onEnd: null,
+    onAmplitude: null,
+  });
+  const controls = [];
+  const played = [];
+  provider.requestChunk = (text) => {
+    const id = ++provider.counter;
+    const promise = new Promise((resolve, reject) => {
+      provider.pending.set(id, { resolve, reject, voiceId: 'x' });
+      controls.push({ id, text, resolve });
+    });
+    return promise.then((result) => (result && result.wav ? result.wav : false));
+  };
+  provider.startChunk = async (wav, volume, generation, meta) => {
+    played.push(meta.text);
+    return { started: true, done: Promise.resolve(true), stop() {} };
+  };
+  const first = provider.speak('Primera frase.', { language: 'es', voiceId: 'es_ES-davefx-medium' });
+  const second = provider.speak('Segunda frase.', { language: 'es', voiceId: 'es_ES-davefx-medium' });
+  assert.equal(controls.length, 2);
+  controls[1].resolve({ wav: new ArrayBuffer(4) });
+  assert.equal(await first, false);
+  assert.equal(await second, true);
+  assert.deepEqual(played, ['Segunda frase.']);
+});
+
+test('PiperProvider reinicia el Worker caído y rechaza pendientes para recuperarse', async () => {
+  const provider = Object.create(PiperProvider.prototype);
+  Object.assign(provider, {
+    pending: new Map(),
+    loaded: new Set(['es_ES-davefx-medium']),
+    loading: new Set(['es_ES-davefx-medium']),
+    source: null,
+    chunkDone: null,
+    ended: false,
+    onEnd: null,
+  });
+  let terminated = 0;
+  let rejected = null;
+  let ended = null;
+  provider.worker = { terminate() { terminated += 1; } };
+  provider.onEnd = (completed) => { ended = completed; };
+  provider.pending.set(1, { reject: (error) => { rejected = error; } });
+  provider.handleWorkerFailure(new Error('Worker caído'));
+  assert.equal(provider.worker, null);
+  assert.equal(terminated, 1);
+  assert.equal(provider.loaded.size, 0);
+  assert.equal(provider.loading.size, 0);
+  assert.equal(provider.pending.size, 0);
+  assert.match(rejected?.message ?? '', /Worker caído/);
+  assert.equal(ended, false);
+});
+
+test('SpeechPlayer resuelve como cancelada una locución reemplazada y completa la última', async () => {
+  const fake = installFakeSynth();
+  try {
+    const player = new SpeechPlayer();
+    assert.equal(player.resolveEngine('es'), 'web');
+    const first = player.speak('Primera locución.', { language: 'es' });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = player.speak('Segunda locución.', { language: 'es' });
+    assert.equal(await first, false);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const latest = FakeUtterance.created.at(-1);
+    assert.equal(latest.text, 'Segunda locución.');
+    latest.onstart?.();
+    latest.onend?.();
+    assert.equal(await second, true);
+  } finally {
+    fake.restore();
+  }
 });

@@ -17,6 +17,13 @@ export class WebSpeechProvider {
     this.onVoicesChanged = null;
     this.lastError = null;
     this.speaking = false;
+    this.active = false;
+    this.activeToken = 0;
+    this.token = 0;
+    this.currentUtterance = null;
+    this.startTimer = null;
+    this.noStartTimer = null;
+    this.watchdogTimer = null;
     this.onStart = null;
     this.onEnd = null;
     if (this.supported) {
@@ -32,6 +39,7 @@ export class WebSpeechProvider {
   }
 
   loadVoices() {
+    if (!this.supported) return;
     this.voices = window.speechSynthesis.getVoices() ?? [];
     if (this.onVoicesChanged) this.onVoicesChanged(this.voices);
   }
@@ -44,36 +52,67 @@ export class WebSpeechProvider {
     });
   }
 
+  clearTimers() {
+    if (this.startTimer) clearTimeout(this.startTimer);
+    if (this.noStartTimer) clearTimeout(this.noStartTimer);
+    if (this.watchdogTimer) clearTimeout(this.watchdogTimer);
+    this.startTimer = null;
+    this.noStartTimer = null;
+    this.watchdogTimer = null;
+  }
+
   speak(text, options = {}) {
     if (!this.supported) return false;
     const clean = normalizeSpeechText(text);
     if (!clean) return false;
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(clean);
-      const explicit = options.voiceId
-        ? this.getVoices().find((item) => item.voiceURI === options.voiceId)
-        : null;
-      const voice = explicit && voiceMatchesLanguage(explicit, options.language)
-        ? explicit
-        : this.pickVoice(options.language);
-      if (!voice) {
-        this.lastError = new Error('no-voice-for-language');
-        options.onStatus?.({ engine: 'system', state: 'error', code: 'no-voice' });
-        return false;
+    const explicit = options.voiceId
+      ? this.getVoices().find((item) => item.voiceURI === options.voiceId)
+      : null;
+    const voice = explicit && voiceMatchesLanguage(explicit, options.language)
+      ? explicit
+      : this.pickVoice(options.language);
+    if (!voice) {
+      this.lastError = new Error('no-voice-for-language');
+      options.onStatus?.({ engine: 'system', state: 'error', code: 'no-voice' });
+      return false;
+    }
+    // Cancela la locución anterior y deja un turno del navegador entre cancel y speak:
+    // Chrome/Android puede descartar utterances encadenados en el mismo tick.
+    this.cancel();
+    const token = this.token;
+    const synth = window.speechSynthesis;
+    const webVolume = Number(options.volume ?? 1);
+    this.active = true;
+    this.activeToken = token;
+    this.speaking = false;
+    this.lastError = null;
+
+    const schedule = (attempt) => {
+      if (token !== this.activeToken) return;
+      let utterance;
+      try {
+        utterance = new SpeechSynthesisUtterance(clean);
+      } catch (error) {
+        this.lastError = error;
+        this.finishSpeaking(token, false);
+        return;
       }
       utterance.voice = voice;
       utterance.lang = voice.lang;
       utterance.rate = options.rate ?? 0.98;
       utterance.pitch = 1;
-      const webVolume = Number(options.volume ?? 1);
       utterance.volume = Number.isFinite(webVolume) ? Math.min(1, Math.max(0, webVolume)) : 1;
       utterance.onstart = () => {
+        if (token !== this.activeToken || this.currentUtterance !== utterance) return;
+        if (this.noStartTimer) clearTimeout(this.noStartTimer);
+        this.noStartTimer = null;
         this.speaking = true;
+        this.armWatchdog(token, utterance, clean.length);
         this.onStart?.();
         options.onStart?.();
       };
       utterance.onboundary = (event) => {
+        if (token !== this.activeToken || this.currentUtterance !== utterance) return;
         if (event?.name && event.name !== 'word') return;
         options.onBoundary?.({
           charIndex: Number.isFinite(event?.charIndex) ? event.charIndex : 0,
@@ -81,40 +120,98 @@ export class WebSpeechProvider {
           name: event?.name ?? 'word',
         });
       };
-      utterance.onend = () => this.finishSpeaking();
-      utterance.onerror = () => this.finishSpeaking();
-      window.speechSynthesis.speak(utterance);
-      this.lastError = null;
-      options.onStatus?.({ engine: 'system', state: 'ready' });
-      return true;
+      utterance.onend = () => {
+        if (token !== this.activeToken || this.currentUtterance !== utterance) return;
+        this.finishSpeaking(token, true);
+      };
+      utterance.onerror = (event) => {
+        if (token !== this.activeToken || this.currentUtterance !== utterance) return;
+        this.lastError = new Error(event?.error || 'speech-error');
+        const completed = Boolean(this.speaking);
+        this.finishSpeaking(token, completed);
+      };
+      this.currentUtterance = utterance;
+      this.speaking = false;
+      if (this.startTimer) clearTimeout(this.startTimer);
+      this.startTimer = setTimeout(() => {
+        this.startTimer = null;
+        if (token !== this.activeToken || this.currentUtterance !== utterance) return;
+        try {
+          if (typeof synth.resume === 'function') synth.resume();
+          synth.speak(utterance);
+        } catch (error) {
+          this.lastError = error;
+          this.finishSpeaking(token, false);
+          return;
+        }
+        if (this.noStartTimer) clearTimeout(this.noStartTimer);
+        this.noStartTimer = setTimeout(() => {
+          this.noStartTimer = null;
+          if (token !== this.activeToken || this.currentUtterance !== utterance || this.speaking) return;
+          this.lastError = this.lastError ?? new Error('speech-start-timeout');
+          try { synth.cancel(); } catch {}
+          if (attempt < 1) {
+            schedule(attempt + 1);
+            return;
+          }
+          this.finishSpeaking(token, false);
+        }, 3500);
+      }, 50);
+    };
+    try {
+      schedule(0);
     } catch (error) {
       this.lastError = error;
+      this.finishSpeaking(token, false);
       return false;
     }
+    options.onStatus?.({ engine: 'system', state: 'ready' });
+    return true;
   }
 
   pickVoice(language) {
     const voices = this.getVoices();
-    const wanted = (language ?? '').toLowerCase();
     const candidates = voices.filter((voice) => voiceMatchesLanguage(voice, language));
     if (!candidates.length) return null;
     return candidates.find((voice) => voice.localService) ?? candidates[0];
   }
 
-  finishSpeaking() {
-    if (!this.speaking) return;
+  armWatchdog(token, utterance, length) {
+    if (this.watchdogTimer) clearTimeout(this.watchdogTimer);
+    const maxMs = Math.max(15000, Math.min(120000, 8000 + length * 120));
+    this.watchdogTimer = setTimeout(() => {
+      this.watchdogTimer = null;
+      if (token !== this.activeToken || this.currentUtterance !== utterance) return;
+      try { window.speechSynthesis.cancel(); } catch {}
+      this.finishSpeaking(token, true);
+    }, maxMs);
+  }
+
+  finishSpeaking(token = this.activeToken, completed = true) {
+    if (!this.active || token !== this.activeToken) return;
+    this.clearTimers();
+    this.active = false;
+    this.activeToken = 0;
     this.speaking = false;
-    this.onEnd?.();
+    this.currentUtterance = null;
+    this.onEnd?.(completed);
   }
 
   cancel() {
     if (!this.supported) return;
+    const wasActive = this.active;
+    this.token += 1;
+    this.active = false;
+    this.activeToken = 0;
+    this.speaking = false;
+    this.currentUtterance = null;
+    this.clearTimers();
     try {
       window.speechSynthesis.cancel();
     } catch {
       this.lastError = new Error('speech-cancel-failed');
     }
-    this.finishSpeaking();
+    if (wasActive) this.onEnd?.(false);
   }
 
   isSpeaking() {
@@ -144,10 +241,11 @@ export class SpeechPlayer {
     this.onSpeakEnd = null;
     this.onAmplitude = null;
     this.endWaiters = new Set();
+    this.requestId = 0;
     const start = () => this.onSpeakStart?.();
-    const end = () => {
+    const end = (completed = true) => {
       this.onSpeakEnd?.();
-      for (const waiter of [...this.endWaiters]) waiter();
+      for (const waiter of [...this.endWaiters]) waiter(completed);
     };
     this.web.onStart = start;
     this.web.onEnd = end;
@@ -223,6 +321,10 @@ export class SpeechPlayer {
     const engine = this.resolveEngine(language);
     const provider = this.providers.get(engine);
     if (!provider) return Promise.reject(new Error(`Motor de voz no registrado: ${engine}`));
+    const requestId = ++this.requestId;
+    for (const [id, item] of this.providers) {
+      if (id !== engine) item.cancel?.();
+    }
     const voiceId = engine === 'piper'
       ? (this.piperVoiceId || this.piper.voiceForLanguage(language))
       : this.webVoiceURI;
@@ -242,19 +344,16 @@ export class SpeechPlayer {
       volume: effectiveVolume,
     };
     const speakWithWeb = () => {
-      const waiter = this.waitForSpeechEnd(120000);
+      if (requestId !== this.requestId) return Promise.resolve(false);
       let started = false;
       try {
         started = this.web.speak(cleanText, webOptions);
       } catch (error) {
-        waiter.cancel();
         return Promise.reject(error);
       }
-      if (!started) {
-        waiter.cancel();
-        return Promise.resolve(false);
-      }
-      return waiter.promise.then(() => true);
+      if (!started) return Promise.resolve(false);
+      const waiter = this.waitForSpeechEnd(120000);
+      return waiter.promise.then((completed) => requestId === this.requestId && completed === true);
     };
     if (engine === 'web') return speakWithWeb();
     return Promise.resolve(provider.speak(cleanText, {
@@ -266,7 +365,8 @@ export class SpeechPlayer {
       onBoundary: options.onBoundary,
       rate: options.rate,
       volume: effectiveVolume,
-    })).catch((error) => {
+    })).then((ok) => (requestId === this.requestId ? ok : false)).catch((error) => {
+      if (requestId !== this.requestId) return false;
       if (this.mode === 'auto' && this.web.supported) return speakWithWeb();
       throw error;
     });
@@ -280,14 +380,14 @@ export class SpeechPlayer {
         this.endWaiters.delete(done);
         resolve(false);
       }, timeoutMs);
-      done = () => {
+      done = (completed = true) => {
         clearTimeout(timer);
         this.endWaiters.delete(done);
-        resolve(true);
+        resolve(completed !== false);
       };
       this.endWaiters.add(done);
     });
-    return { promise, cancel: () => done() };
+    return { promise, cancel: () => done(false) };
   }
 
   /** Devuelve el género aproximado de la voz activa para el avatar del tutor. */
@@ -310,6 +410,7 @@ export class SpeechPlayer {
   }
 
   cancel() {
+    this.requestId += 1;
     for (const provider of this.providers.values()) provider.cancel?.();
   }
 

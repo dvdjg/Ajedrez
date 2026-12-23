@@ -999,6 +999,9 @@ export class GameView {
       }
       if (
         this.viewActive
+        && this.game === gameRef
+        && ply === gameRef.ply - 1
+        && gameRef.fen === move.after
         && getSettings().speechEnabled
         && this.shouldNarrateMove(move)
       ) {
@@ -1016,23 +1019,11 @@ export class GameView {
 
   speakCoachFallback(gameRef, ply, move) {
     if (!this.viewActive || !getSettings().speechEnabled || !this.shouldNarrateMove(move)) return;
+    if (gameRef !== this.game || ply !== gameRef.ply - 1 || gameRef.fen !== move.after) return;
     const entry = gameRef.getCoachEntry(ply);
     const raw = entry?.text;
     const text = this.dedupeAdvice(raw) ?? '';
     const opening = gameRef.chess960 ? null : detectOpening(gameRef.chess.history().slice(0, ply + 1));
-    if (!this.game || gameRef !== this.game) {
-      const spoken = buildSpokenMove({
-        san: move.san,
-        move,
-        neutral: true,
-        quality: entry?.quality ?? null,
-        opening,
-        commentaryLevel: getSettings().commentaryLevel,
-        coachText: text,
-      });
-      this.app.speak(spoken, { silent: true });
-      return;
-    }
     const previous = this.game.moveLog[ply - 1] ?? null;
     const playerColor = this.game.playerColor;
     const spoken = buildSpokenMove({

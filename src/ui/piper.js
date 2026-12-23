@@ -236,11 +236,34 @@ export class PiperProvider {
     this.worker = new Worker(new URL('../../vendor/piper/piper-worker.js', import.meta.url));
     this.worker.onmessage = (event) => this.handleMessage(event.data);
     this.worker.onerror = (event) => {
-      const error = new Error(event.message || 'Error del motor de voz');
-      for (const pending of this.pending.values()) pending.reject(error);
-      this.pending.clear();
+      this.handleWorkerFailure(new Error(event.message || 'Error del motor de voz'));
+    };
+    this.worker.onmessageerror = () => {
+      this.handleWorkerFailure(new Error('No se pudo recibir la respuesta del motor de voz'));
     };
     return this.worker;
+  }
+
+  /** Reinicia un Worker caído para que la siguiente locución pueda recuperarse. */
+  handleWorkerFailure(error) {
+    const failed = this.worker;
+    this.worker = null;
+    try { failed?.terminate?.(); } catch {}
+    const pending = [...this.pending.values()];
+    this.pending.clear();
+    this.loaded.clear();
+    this.loading.clear();
+    if (this.source) {
+      const source = this.source;
+      this.source = null;
+      try { source.stop(); } catch {}
+    }
+    const done = this.chunkDone;
+    this.chunkDone = null;
+    if (done) done();
+    this.finishSpeaking(false);
+    const reason = error instanceof Error ? error : new Error(String(error || 'Error del motor de voz'));
+    for (const item of pending) item.reject(reason);
   }
 
   unlockAudio() {
@@ -331,7 +354,7 @@ export class PiperProvider {
         if (generation !== this.generation) return false;
       }
       if (generation !== this.generation) return false;
-      this.finishSpeaking();
+      this.finishSpeaking(true);
       return true;
     } catch (error) {
       if (generation !== this.generation) return false;
@@ -343,10 +366,12 @@ export class PiperProvider {
   async startChunk(wav, volume, generation, { text = '', charStart = 0, onBoundary = null } = {}) {
     const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
     if (!AudioContextClass) throw new Error('AudioContext no disponible');
-    this.audioContext = this.audioContext ?? new AudioContextClass();
+    if (!this.audioContext || this.audioContext.state === 'closed') {
+      this.audioContext = new AudioContextClass();
+    }
     await Promise.race([
-      this.audioContext.resume(),
-      new Promise((resolve) => setTimeout(resolve, 300)),
+      Promise.resolve(this.audioContext.resume?.()).catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 900)),
     ]);
     if (generation !== this.generation) return { started: false };
     if (this.audioContext.state !== 'running') return { started: false };
@@ -410,11 +435,11 @@ export class PiperProvider {
         this.source = null;
         this.analyser = null;
         this.gainNode = null;
+        if (this.amplitudeFrame) cancelAnimationFrame(this.amplitudeFrame);
+        this.amplitudeFrame = null;
+        this.onAmplitude?.(0);
+        if (this.chunkDone === resolveDone) this.chunkDone = null;
       }
-      if (this.amplitudeFrame) cancelAnimationFrame(this.amplitudeFrame);
-      this.amplitudeFrame = null;
-      this.onAmplitude?.(0);
-      if (this.chunkDone === resolveDone) this.chunkDone = null;
       resolveDone(true);
     };
     this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
@@ -548,7 +573,7 @@ export class PiperProvider {
     return true;
   }
 
-  finishSpeaking() {
+  finishSpeaking(completed = true) {
     if (this.ended) return;
     this.ended = true;
     if (this.amplitudeFrame) cancelAnimationFrame(this.amplitudeFrame);
@@ -557,7 +582,7 @@ export class PiperProvider {
     this.gainNode = null;
     this.chunkDone = null;
     this.onAmplitude?.(0);
-    this.onEnd?.();
+    this.onEnd?.(completed);
   }
 
   cancel() {
@@ -575,7 +600,7 @@ export class PiperProvider {
     const done = this.chunkDone;
     this.chunkDone = null;
     if (done) done();
-    this.finishSpeaking();
+    this.finishSpeaking(false);
     for (const pending of this.pending.values()) {
       pending.resolve(false);
     }

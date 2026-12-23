@@ -259,3 +259,82 @@ test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las ma
   await releaseSpeech();
   await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
 });
+
+test('Partida: movimientos rápidos no silencian al narrador y solo comenta la última', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({
+        version: 4, speechEnabled: true, commentaryLevel: 'normal', narratePlayerMoves: true,
+      }));
+    } catch {}
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
+  await page.locator('#btn-start-engine').click();
+  await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
+  await page.evaluate(() => {
+    const app = window.ajedrezApp;
+    const view = app.views.game;
+    window.__spoken = [];
+    window.__pendingAnalyses = [];
+    app.speak = async (text) => { window.__spoken.push(String(text ?? '')); return true; };
+    app.getAnalystCached = () => null;
+    view.ensureAnalyst = async () => ({
+      analyze: (fen) => new Promise((resolve) => {
+        window.__pendingAnalyses.push({ fen, resolve });
+      }),
+    });
+    view.startAnalysisPipeline = () => {};
+    view.startBackgroundGameAnalysis = () => {};
+    view.handleGameAnalysisState = () => {};
+    view.renderGameAnalysis = () => {};
+    view.maybeEngineMove = async () => {};
+    view.analysisEnabled = true;
+    view.annotated = new Set();
+    const apply = (from, to, byEngine = false) => {
+      const game = view.game;
+      const move = game.move({ from, to });
+      if (!move) throw new Error(`Movimiento inválido ${from}${to}`);
+      view.afterMove(move, { byEngine });
+      return { before: move.before, after: move.after, san: move.san };
+    };
+    window.__rapidMoves = [
+      apply('e2', 'e4'),
+      apply('e7', 'e5', true),
+      apply('g1', 'f3'),
+    ];
+  });
+  await page.waitForFunction(() => window.__pendingAnalyses.length >= 6);
+  const latestSpeech = await page.evaluate(async () => {
+    const view = window.ajedrezApp.views.game;
+    const pending = window.__pendingAnalyses;
+    const latest = window.__rapidMoves.at(-1);
+    const analysis = (fen) => ({
+      fen, depth: 12, scoreWhiteCp: 20, mateForWhite: null, bestSan: 'Nf3',
+      bestMove: { from: 'g1', to: 'f3' },
+      lines: [{ pvSan: ['Nf3'], scoreWhiteCp: 20, mateForWhite: null, depth: 12 }],
+    });
+    const resolveFor = (move) => {
+      for (let index = pending.length - 1; index >= 0; index -= 1) {
+        if (pending[index].fen === move.before || pending[index].fen === move.after) {
+          pending[index].resolve(analysis(pending[index].fen));
+          pending.splice(index, 1);
+        }
+      }
+    };
+    resolveFor(latest);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const first = [...window.__spoken];
+    resolveFor(window.__rapidMoves[0]);
+    resolveFor(window.__rapidMoves[1]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return { first, after: [...window.__spoken] };
+  });
+  expect(latestSpeech.first.some((text) => /Caballo a f3/.test(text))).toBe(true);
+  expect(latestSpeech.after).toEqual(latestSpeech.first);
+  expect(latestSpeech.after).toHaveLength(1);
+});
