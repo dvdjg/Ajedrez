@@ -60,6 +60,17 @@ test('flags de chess.js como string no rompen la narración (jaque mate final)',
 });
 
 
+test('el narrador ampliado no añade coletillas genéricas sin contenido', () => {
+  const spoken = buildSpokenMove({
+    san: 'e4',
+    isPlayer: true,
+    commentaryLevel: 'extended',
+    coachText: 'Toma el centro y abre líneas para las piezas.',
+  });
+  assert.doesNotMatch(spoken, /mirar un poco|profundizar un poco|detalles de la posición/i);
+  assert.match(spoken, /Toma el centro/);
+});
+
 test('el narrador no lee las aclaraciones entre paréntesis', () => {
   const spoken = normalizeSpeechText('Avanza el caballo a d7. Más sólida era dxe4 capturando el peón de e4 (+0,5).');
   assert.equal(spoken, 'Avanza el caballo a d7. Más sólida era dxe4 capturando el peón de, e4.');

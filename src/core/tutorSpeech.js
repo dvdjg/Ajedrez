@@ -179,8 +179,7 @@ export function buildSpokenMove({
   if (highlight) extras.push(highlight);
   const spokenCoachText = cleanSpokenCoachText(coachText, { san, move, isPlayer, neutral });
   const tempting = temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang, isPlayer, neutral });
-  const extended = commentaryLevel !== 'normal' ? pick(lang, 'extended', phrases.extended) : '';
-  return [opener, ...extras, spokenCoachText, tempting, extended].filter(Boolean).join(' ');
+  return [opener, ...extras, spokenCoachText, tempting].filter(Boolean).join(' ');
 }
 
 const STUDY_REWRITES = {

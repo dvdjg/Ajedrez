@@ -34,12 +34,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "¡Ojo, que esto se pone interesante!",
       "Fíjate bien en lo que pasa ahora.",
       "Atención, porque aquí hay tema."
-    ],
-    "extended": [
-      "Vamos a mirar un poco más allá.",
-      "Fijémonos en los detalles de la posición.",
-      "Vamos a profundizar un poco."
-    ],
+    ],
     "moveTo": "{piece} a {square}",
     "moveCapture": "{piece} captura en {square}",
     "castleShort": "Enrocar corto",
@@ -92,12 +87,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "Watch out, this is getting interesting!",
       "Look closely at what happens now.",
       "Pay attention, there is something here."
-    ],
-    "extended": [
-      "Let us look a little deeper.",
-      "Let us inspect the details of the position.",
-      "Let us dig a bit further."
-    ],
+    ],
     "moveTo": "{piece} to {square}",
     "moveCapture": "{piece} captures on {square}",
     "castleShort": "Castle kingside",
@@ -146,11 +136,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Waouh, situation intéressante !",
       "Regardez attentivement ce qui se passe maintenant."
-    ],
-    "extended": [
-      "Regardons un peu plus loin.",
-      "Faites attention aux détails du poste."
-    ],
+    ],
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Roque court",
@@ -195,11 +181,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Wow, interessante Situation!",
       "Schauen Sie sich genau an, was jetzt passiert."
-    ],
-    "extended": [
-      "Schauen wir etwas weiter.",
-      "Achten Sie auf die Details der Position."
-    ],
+    ],
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Rochade kurz",
@@ -244,11 +226,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Wow, situazione interessante!",
       "Guarda attentamente cosa succede ora."
-    ],
-    "extended": [
-      "Guardiamo un po' oltre.",
-      "Presta attenzione ai dettagli della posizione."
-    ],
+    ],
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Arrocco breve",
@@ -293,11 +271,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Ого, интересная ситуация!",
       "Посмотрите внимательно, что происходит сейчас."
-    ],
-    "extended": [
-      "Давайте посмотрим немного дальше.",
-      "Обратите внимание на детали позиции."
-    ],
+    ],
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Короткая рокировка",
@@ -342,11 +316,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Wow, interesanta situatie!",
       "Privește cu atenție ce se întâmplă acum."
-    ],
-    "extended": [
-      "Să privim puțin mai departe.",
-      "Acordați atenție detaliilor postului."
-    ],
+    ],
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Rocarea scurtă",
@@ -391,11 +361,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Compte, situació interessant!",
       "Fixa't bé en què passa ara."
-    ],
-    "extended": [
-      "Mirarem una mica més enllà.",
-      "Atent els detalls de la posició."
-    ],
+    ],
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Enrocar curt",
@@ -440,11 +406,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Wow, interesante situación!",
       "Mire detidamente o que pasa agora."
-    ],
-    "extended": [
-      "Vexamos un pouco máis alá.",
-      "Preste atención aos detalles da posición."
-    ],
+    ],
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Enroque curto",
@@ -489,11 +451,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Aupa, egoera interesgarria!",
       "Begiratu ondo zer gertatzen den orain."
-    ],
-    "extended": [
-      "Ikus dezagun pixka bat gehiago.",
-      "Erreparatu postuaren xehetasunei."
-    ],
+    ],
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Roku motza",
@@ -539,11 +497,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Olha, a situação ficou interessante!",
       "Observe bem o que acontece agora."
-    ],
-    "extended": [
-      "Vamos olhar um pouco mais longe.",
-      "Preste atenção aos detalhes da posição."
-    ],
+    ],
     "moveTo": "{piece} para {square}",
     "moveCapture": "{piece} captura em {square}",
     "castleShort": "Roque curto",
