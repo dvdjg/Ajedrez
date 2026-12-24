@@ -1,0 +1,308 @@
+# Historial de cambios
+
+Cambios publicados desde la versión 1.0.49 hasta la 1.35.2. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.35.2] - 2026-12-24
+
+- Clarificar instalación PWA en Edge Android y conservar la voz al cambiar nivel de comentarios
+
+## [1.35.1] - 2026-12-24
+
+- Aclarar el aviso de recaptura del tutor
+
+## [1.35.0] - 2026-12-24
+
+- Flechas temporales de 0,5 s para las alternativas de la pista sincronizadas con la voz
+
+## [1.34.0] - 2026-12-24
+
+- La pista narra hasta dos alternativas MultiPV casi igual de buenas
+
+## [1.33.0] - 2026-12-23
+
+- Narrador explica la pista con motivos tácticos y evaluación
+
+## [1.32.2] - 2026-12-23
+
+- El altavoz general silencia y regula al narrador, también en Piper
+
+## [1.32.1] - 2026-12-23
+
+- Restringir alternativas del catálogo a la familia de cada apertura
+
+## [1.32.0] - 2026-12-23
+
+- Zoom de página, recorrido configurable y árboles por familia
+
+## [1.31.2] - 2026-12-23
+
+- Quitar coletillas genéricas del narrador ampliado
+
+## [1.31.1] - 2026-12-23
+
+- Narración de análisis en Comentarios y aviso de clavadas
+
+## [1.31.0] - 2026-12-23
+
+- Análisis narrado con modos, variantes animadas y amenazas
+
+## [1.30.2] - 2026-12-23
+
+- Pistas y rivales consideran repeticiones y tablas
+
+## [1.30.1] - 2026-12-23
+
+- Narrador estable ante jugadas rápidas
+
+## [1.30.0] - 2026-12-23
+
+- Análisis sin duplicaciones y con autoguardado
+- Detener el análisis antes de crear el analista no reactiva la fase
+
+## [1.29.0] - 2026-12-22
+
+- Veta de madera horizontal o vertical
+
+## [1.28.0] - 2026-12-22
+
+- Texturas de madera por color para los tableros
+
+## [1.27.0] - 2026-12-22
+
+- Primera frase Piper prioritaria y resto encolado en el Worker
+
+## [1.26.0] - 2026-12-22
+
+- Copiar y recuperar la partida completa como texto
+
+## [1.25.0] - 2026-12-22
+
+- Deshacer animado, amenazas persistentes y panel Comentarios claro
+
+## [1.24.0] - 2026-12-22
+
+- Amenazas por nivel con descubiertos, reinicio visible, diamante con comentarios y resumen
+
+## [1.23.0] - 2026-12-22
+
+- Rival en partida, diamante al girar y turno/piezas del usuario en Configurar posición
+
+## [1.22.1] - 2026-12-22
+
+- Glifos de ajedrez un 20 % mayores en listas y Aprender
+
+## [1.22.0] - 2026-12-22
+
+- Voz sincronizada con las piezas, color narrado, textos naturales y figurinas blancas/negras
+
+## [1.21.0] - 2026-12-21
+
+- Mover piezas y previsualizar alternativas mientras narra Aprender
+
+## [1.20.0] - 2026-12-21
+
+- Transposiciones precisas y narración natural sin porcentajes
+
+## [1.19.0] - 2026-12-21
+
+- Pistas visuales de narración (alternativas, amenazas y bombazo) en el tablero
+
+## [1.18.1] - 2026-12-21
+
+- Pulir la redacción de las variantes narradas con continuación
+
+## [1.18.0] - 2026-12-21
+
+- Narrador selectivo de variantes relevantes con continuación y transposición
+
+## [1.17.0] - 2026-12-21
+
+- Avisar de transposiciones en Aprender y aumentar un 20 % los tamaños de letra
+
+## [1.16.0] - 2026-12-21
+
+- Buscador de aperturas y gambitos en Aprender con base ampliada, panel explícito y scroll móvil
+
+## [1.15.0] - 2026-12-21
+
+- Navegación en árbol de aperturas, defensas y gambitos en el catálogo
+
+## [1.14.1] - 2026-12-21
+
+- Mostrar las alternativas de Siguiente desplegadas junto a los controles de la lección
+
+## [1.14.0] - 2026-12-21
+
+- Navegador de lecciones con Anterior/Siguiente, probabilidades por alternativa y narración natural del recorrido
+
+## [1.13.1] - 2026-12-21
+
+- Mostrar la flecha de la jugada seleccionada en Análisis y Aprender
+
+## [1.13.0] - 2026-12-21
+
+- Análisis de la partida en la interfaz normal con gráfica, pasada rápida y refinado en workers; recuperar Partida Diamante al volver al inicio
+
+## [1.12.0] - 2026-12-21
+
+- Notación figurina en la lista de jugadas, Partida Diamante y tamaño de letra Gigante
+
+## [1.11.1] - 2026-12-21
+
+- Presentación hablada, diamante y clasificación de Chess960
+
+## [1.11.0] - 2026-12-21
+
+- Jugar Chess960 en la partida normal con VariantChess, Stockfish 960 y retirada de la vista antigua
+
+## [1.10.0] - 2026-12-20
+
+- Integrar Chess960 en Configurar posición y retirar su tarjeta de Inicio
+
+## [1.9.1] - 2026-12-20
+
+- Navegación clara por el árbol de lecciones con ruta, ramas y fin de variante
+
+## [1.9.0] - 2026-12-20
+
+- Recorrido guiado de todas las variantes de cada lección en profundidad o anchura
+- No robar el foco al importar PGN por URL mientras se escribe
+
+## [1.8.1] - 2026-12-20
+
+- Símbolos de peón y panel lateral derecho colapsable en Aprender
+
+## [1.8.0] - 2026-12-20
+
+- Integrar Explorador en Jugadas reales y ampliar históricas de Lichess con notación figurina
+
+## [1.7.2] - 2026-12-20
+
+- Narrar la jugada en Explorador, Análisis, Chess960 y comentarios de partida
+
+## [1.7.1] - 2026-12-20
+
+- Aprender anuncia siempre la jugada antes del comentario
+
+## [1.7.0] - 2026-12-20
+
+- Posición inicial por partida en Configurar posición con aperturas y FEN
+
+## [1.6.2] - 2026-12-20
+
+- Reiniciar partida con diálogo para guardar o descartar el progreso
+
+## [1.6.1] - 2026-12-20
+
+- Retirar el tipo de tutor del menú de Nueva partida
+
+## [1.6.0] - 2026-12-20
+
+- Jugada Diamante, cambio de nivel en partida, botón Pizarra y alineación del panel
+
+## [1.5.0] - 2026-12-20
+
+- Voz Piper por fragmentos con cancelación, reloj desde el primer movimiento y avisos de opciones online
+
+## [1.4.0] - 2026-12-20
+
+- Modo único de partida con evaluación y profundidad de comentarios en directo; pestaña Jugadas reales de Lichess
+
+## [1.3.0] - 2026-12-20
+
+- Barras simplificadas de Emitir o grabar y Configurar posición sobre el tablero, con modo ampliado en Ajustes
+
+## [1.2.3] - 2026-12-20
+
+- Volumen Piper en vivo y refresco de caché del service worker
+
+## [1.2.2] - 2026-12-20
+
+- Control de volumen del narrador en Ajustes de voz
+
+## [1.2.1] - 2026-12-20
+
+- Trazo libre por arrastre, efectos por colocación, pausa TTS selectiva y sin chip de evaluación sobre el tablero
+
+## [1.2.0] - 2026-12-20
+
+- Estudio de emisión integrado sobre partida/análisis, repetición PGN con URL, variaciones y evaluación Stockfish
+
+## [1.1.4] - 2026-12-20
+
+- Narración inicial completa, pausa antes de casillas y sin alternativas del rival
+
+## [1.1.3] - 2026-12-20
+
+- Tolerar HTML antiguo cacheado al cargar Modo emisión
+
+## [1.1.2] - 2026-12-19
+
+- Tamaño de letra, scroll móvil sin saltos y portugués (Brasil)
+
+## [1.1.1] - 2026-12-18
+
+- Arrastrar una casilla vacía del tablero desplaza la página
+- Restaurar package-lock y actualizar solo la versión raíz
+
+## [1.1.0] - 2026-12-18
+
+- Modo emisión con pizarra, fantasmas, efectos, OBS y mando remoto
+
+## [1.0.63] - 2026-12-18
+
+- Validar posiciones compatibles con Stockfish antes de jugar o analizar
+
+## [1.0.62] - 2026-12-18
+
+- Mostrar y narrar el ritmo de juego al iniciar la partida
+
+## [1.0.61] - 2026-12-18
+
+- Configurar posición en Inicio, Partida, Análisis y Sala online
+
+## [1.0.60] - 2026-12-18
+
+- Extraer utilidades, documentar módulos y actualizar docs
+
+## [1.0.59] - 2026-12-18
+
+- Casillas cuadradas y arrastre libre en el editor de posiciones
+
+## [1.0.58] - 2026-12-18
+
+- Explorador de jugadas y editor visual de posiciones
+
+## [1.0.57] - 2026-12-18
+
+- Repertorio con práctica y repetición espaciada
+
+## [1.0.56] - 2026-12-18
+
+- Explorador en árbol con evaluación Stockfish y pestaña Base en partidas
+
+## [1.0.55] - 2026-12-18
+
+- Feedback con respuestas y panel admin con ADMIN_TOKEN
+
+## [1.0.54] - 2026-12-18
+
+- Distinguir títulos propios de los automáticos y publicar 1.0.54
+
+## [1.0.53] - 2026-12-18
+
+- Informe de errores detallado con envío y caché offline v2
+
+## [1.0.52] - 2026-12-18
+
+- Restaurar avisos de actualización y publicar versión 1.0.52
+
+## [1.0.51] - 2026-12-18
+
+- Normalizar flags de jugada en la narración para no bloquear el jaque mate
+- Finales gráficos, análisis guardado, volumen y cierre de partida
+- Unificar catálogo y lecciones interactivas en Aprender
+
+## [1.0.50] - 2026-12-18
+
+- Orientar amenazas y debilidades del narrador según quién mueve
