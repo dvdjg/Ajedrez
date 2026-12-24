@@ -748,7 +748,7 @@ Configuración declarativa: nombre, cuenta, main, compatibility date/flags, asse
 - `tools/prepare-web.mjs`: genera `www/` para Capacitor/APK con `index.html`, `src`, `assets`, `vendor`, manifest, service worker y lista offline. No excluye Piper.
 - `tools/build-offline.mjs`: recorre `src`, piezas (SVG y WebP), texturas de madera, fuentes, iconos, chess.js y Stockfish con `walk` y escribe `offline-assets.json`; lo usa la PWA y `prepare:web`.
 - `tools/config-injection.mjs`: `injectRuntimeConfig` inyecta `AJEDREZ_HUB_URL`, `AJEDREZ_PIPER_VOICE_BASE` y `AJEDREZ_PIPER_BUNDLED` en copias de `index.html`; `escapeAttribute` protege los valores.
-- `tools/build-android.mjs`: `run` ejecuta procesos, `exists` comprueba rutas, genera `www` lite/full, sincroniza Capacitor, parchea `noCompress` y compila el APK en `artifacts/android/`.
+- `tools/build-android.mjs`: `run` ejecuta procesos, `exists` comprueba rutas, genera `www` lite/full, sincroniza Capacitor, parchea `noCompress`, fija `versionCode` (`major*1000000 + minor*1000 + patch`) y `versionName` desde `package.json` (también cuando CI genera `android/` desde cero) y compila el APK en `artifacts/android/`.
 - `tools/validate-openings.mjs`: recorre `OPENINGS` y valida SAN con chess.js; se ejecuta con `npm run check:openings`.
 - `deploy/cloudflare/build.mjs` se documenta arriba.
 - `docs/APK.md`: PWA, APK lite/full, voz opcional, GitHub Pages/R2 y app compacta de PC.

@@ -63,8 +63,16 @@ const gradleFile = join(android, 'app', 'build.gradle');
 let gradle = await readFile(gradleFile, 'utf8');
 if (!gradle.includes('androidResources')) {
   gradle = gradle.replace('    buildTypes {\n', "    androidResources {\n        noCompress += ['onnx', 'wasm', 'data']\n    }\n    buildTypes {\n");
-  await writeFile(gradleFile, gradle, 'utf8');
 }
+const version = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version;
+const [major, minor, patch] = version.split('.').map(Number);
+const versionCode = major * 1000000 + minor * 1000 + patch;
+gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`);
+gradle = gradle.replace(/versionName\s+["'][^"']+["']/, `versionName "${version}"`);
+if (!gradle.includes(`versionCode ${versionCode}`) || !gradle.includes(`versionName "${version}"`)) {
+  throw new Error('No se pudo fijar versionCode/versionName en el proyecto Android');
+}
+await writeFile(gradleFile, gradle, 'utf8');
 
 const gradleCommand = isWindows ? 'gradlew.bat' : './gradlew';
 run(gradleCommand, ['clean', 'assembleDebug', '--no-daemon'], { cwd: android, shell: isWindows });
