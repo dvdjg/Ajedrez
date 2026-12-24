@@ -1797,7 +1797,7 @@ export default {
     queenActive: 'La dama se activa en {square}.',
     kingMove: 'Mueve el rey a {square} buscando una casilla más segura.',
     genericMove: 'Avanza {piece} a {square}.',
-    recaptureRisk: 'La pieza puede ser recapturada, así que conviene contar el intercambio antes de seguir.',
+    recaptureRisk: 'Pueden recapturar esa pieza: comprueba cómo queda el balance de material antes de dar la captura por buena.',
     captureNoComp: 'La pieza desaparece del tablero sin compensación inmediata.',
     doubleThreat: 'Crea una doble amenaza sobre {list}.',
     pieceAt: '{piece} de {square}',
