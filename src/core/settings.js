@@ -56,7 +56,23 @@ export const PIECE_SETS = [
   { id: 'spatial', nameKey: 'settings.piecesSpatial' },
   { id: 'kiwen-suwi', nameKey: 'settings.piecesKiwen' },
   { id: 'mpchess', nameKey: 'settings.piecesMpchess' },
+  { id: 'tatiana', nameKey: 'settings.piecesTatiana' },
+  { id: 'staunty', nameKey: 'settings.piecesStaunty' },
+  { id: 'monarchy', nameKey: 'settings.piecesMonarchy' },
+  { id: 'governor', nameKey: 'settings.piecesGovernor' },
+  { id: 'gioco', nameKey: 'settings.piecesGioco' },
+  { id: 'fresca', nameKey: 'settings.piecesFresca' },
 ];
+
+export const PIECE_SET_EXTENSIONS = Object.freeze({ monarchy: 'webp' });
+
+export function pieceFileExtension(pieceSet) {
+  return PIECE_SET_EXTENSIONS[pieceSet] ?? 'svg';
+}
+
+export function pieceAssetName(pieceSet, code) {
+  return `${pieceSet}/${code}.${pieceFileExtension(pieceSet)}`;
+}
 
 export const DEFAULT_SETTINGS = {
   version: 4,
@@ -138,6 +154,7 @@ export function loadSettings() {
   if (!isSupportedLanguage(cache.language)) cache.language = DEFAULT_SETTINGS.language;
   if (!FONT_SIZES.some((font) => font.id === cache.fontSize)) cache.fontSize = DEFAULT_SETTINGS.fontSize;
   if (!PAGE_ZOOMS.some((zoom) => zoom.id === cache.pageZoom)) cache.pageZoom = DEFAULT_SETTINGS.pageZoom;
+  if (!PIECE_SETS.some((set) => set.id === cache.pieceSet)) cache.pieceSet = DEFAULT_SETTINGS.pieceSet;
   if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodLight)) cache.woodLight = 'none';
   if (!WOOD_TEXTURES.some((wood) => wood.id === cache.woodDark)) cache.woodDark = 'none';
   if (!WOOD_GRAINS.includes(cache.woodGrain)) cache.woodGrain = 'horizontal';

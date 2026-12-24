@@ -7,6 +7,7 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { piece, t } from '../core/i18n/index.js';
+import { pieceAssetName } from '../core/settings.js';
 import { escapeHtml } from '../core/util.js';
 import { START_POSITIONS, STANDARD_START_FEN } from '../core/startPositions.js';
 import { generate960Position } from '../core/chess960.js';
@@ -170,7 +171,7 @@ export class InlineBoardEditor {
 
   pieceImage(code) {
     const image = document.createElement('img');
-    image.src = `assets/pieces/${this.pieceSet}/${code}.svg`;
+    image.src = `assets/pieces/${pieceAssetName(this.pieceSet, code)}`;
     image.alt = '';
     image.draggable = false;
     return image;

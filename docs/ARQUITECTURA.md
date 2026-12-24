@@ -182,5 +182,5 @@ Navegador real (Chromium), escritorio 1280×900 y móvil 390×844:
 - Cambio entre los cinco tutores y regeneración de comentarios.
 - Web Speech API con voces españolas del sistema, botones por comentario y narración automática sin errores de consola.
 - Piper local en español e inglés desde el Worker, con progreso de carga, reproducción de audio y selector de motor/voz.
-- Filtrado estricto de voces por idioma y ocho conjuntos de piezas SVG verificados en ajustes y tablero.
+- Filtrado estricto de voces por idioma y catorce conjuntos de piezas verificados en ajustes y tablero (trece SVG y Monarchy WebP).
 - Motor Stockfish 19 WASM cargado desde el servidor local.

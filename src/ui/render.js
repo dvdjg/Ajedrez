@@ -7,7 +7,7 @@
  */
 
 import { t, piece } from '../core/i18n/index.js';
-import { getBoardTheme, getWoodTexture } from '../core/settings.js';
+import { getBoardTheme, getWoodTexture, pieceAssetName } from '../core/settings.js';
 import { formatClock, oppositeColor } from '../core/util.js';
 import { rivalAvatarSvg } from './rivalAvatar.js';
 import { figurineNotation, figurineSan } from '../core/moveText.js';
@@ -80,7 +80,7 @@ export function renderPlayerBar(container, data) {
     avatar.innerHTML = rivalAvatarSvg(rivalId);
   } else {
     const avatarImg = document.createElement('img');
-    avatarImg.src = `assets/pieces/${pieceSet}/${color}K.svg`;
+    avatarImg.src = `assets/pieces/${pieceAssetName(pieceSet, `${color}K`)}`;
     avatarImg.alt = '';
     avatar.append(avatarImg);
   }
@@ -98,7 +98,7 @@ export function renderPlayerBar(container, data) {
   const sorted = [...captured].sort((a, b) => PIECE_ORDER[a] - PIECE_ORDER[b]);
   for (const type of sorted) {
     const img = document.createElement('img');
-    img.src = `assets/pieces/${pieceSet}/${oppositeColor(color)}${type.toUpperCase()}.svg`;
+    img.src = `assets/pieces/${pieceAssetName(pieceSet, `${oppositeColor(color)}${type.toUpperCase()}`)}`;
     img.alt = piece(type, 'nom');
     capturedEl.append(img);
   }

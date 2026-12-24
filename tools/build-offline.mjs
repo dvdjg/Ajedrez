@@ -14,7 +14,7 @@ const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
 
 const groups = [
   ['src', /\.(js|css)$/],
-  ['assets/pieces', /\.svg$/],
+  ['assets/pieces', /\.(svg|webp)$/],
   ['assets/fonts', /\.woff2$/],
   ['assets/icons', /\.png$/],
   ['assets/history', /\.webp$/],

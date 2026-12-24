@@ -7,7 +7,7 @@
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
-import { WOOD_GRAINS, WOOD_TEXTURES } from './settings.js';
+import { PIECE_SETS, WOOD_GRAINS, WOOD_TEXTURES } from './settings.js';
 
 export const STREAM_LIVE_KEY = 'ajedrez.stream.live.v1';
 export const STREAM_SCENES_KEY = 'ajedrez.stream.scenes.v1';
@@ -34,7 +34,7 @@ export const STREAM_EFFECTS = [
 export const EFFECT_DURATIONS = { short: 650, normal: 1150, long: 1900 };
 export const EFFECT_INTENSITIES = { soft: 1, normal: 2, strong: 3 };
 export const DEFAULT_STREAM_PREFS = { effectDuration: 'normal', effectIntensity: 'normal', effectSound: true };
-const PIECE_SETS = ['merida', 'cburnett', 'chessnut', 'rhosgfx', 'firi', 'spatial', 'kiwen-suwi', 'mpchess'];
+const PIECE_SET_IDS = PIECE_SETS.map((set) => set.id);
 const WOOD_IDS = WOOD_TEXTURES.map((wood) => wood.id);
 const DEFAULT_BOARD = { pieceSet: 'merida', light: '#ebecd0', dark: '#779556', accent: '#e3c56b', label: '#1f2b22', woodLight: 'none', woodDark: 'none', woodGrain: 'horizontal' };
 const DEFAULT_STAGE = {
@@ -344,7 +344,7 @@ function normalizeStage(value) {
 function normalizeBoard(value) {
   const board = { ...DEFAULT_BOARD, ...(value && typeof value === 'object' ? value : {}) };
   return {
-    pieceSet: PIECE_SETS.includes(board.pieceSet) ? board.pieceSet : DEFAULT_BOARD.pieceSet,
+    pieceSet: PIECE_SET_IDS.includes(board.pieceSet) ? board.pieceSet : DEFAULT_BOARD.pieceSet,
     light: color(board.light, DEFAULT_BOARD.light),
     dark: color(board.dark, DEFAULT_BOARD.dark),
     accent: color(board.accent, DEFAULT_BOARD.accent),

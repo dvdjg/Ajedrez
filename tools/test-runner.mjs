@@ -43,6 +43,7 @@ const UNIT_FILES = [
   'tests/unit/position-support.test.mjs',
   'tests/unit/lesson-traversal.test.mjs',
   'tests/unit/stream-studio.test.mjs',
+  'tests/unit/piece-sets.test.mjs',
   'tests/unit/i18n.test.mjs',
 ];
 

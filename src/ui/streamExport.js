@@ -7,6 +7,7 @@
  */
 
 import { displayFen } from '../core/streamStudio.js';
+import { pieceAssetName } from '../core/settings.js';
 
 const PIECE_BASE = new URL('../../assets/pieces/', import.meta.url);
 const imageCache = new Map();
@@ -229,7 +230,7 @@ export async function drawSceneToCanvas(canvas, state, size = 1024) {
   }
   const pieces = parsePieces(displayFen(state));
   const pieceSet = board.pieceSet || 'merida';
-  const images = await Promise.all(pieces.map((item) => loadImage(`${PIECE_BASE}${pieceSet}/${item.code}.svg`)));
+  const images = await Promise.all(pieces.map((item) => loadImage(new URL(pieceAssetName(pieceSet, item.code), PIECE_BASE).href)));
   ctx.save();
   ctx.globalAlpha = state.ghostIndex > 0 ? 0.78 : 1;
   pieces.forEach((item, index) => {

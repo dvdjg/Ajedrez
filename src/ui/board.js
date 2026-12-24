@@ -1,20 +1,21 @@
 /**
  * @file src/ui/board.js
  * @summary Tablero interactivo: capas, piezas, orientación, selección, arrastre, animaciones, jaque y flechas.
- * @requires DOM, assets SVG y lista de movimientos legales del llamador.
+ * @requires DOM, assets de piezas (SVG/WebP) y lista de movimientos legales del llamador.
  * @usedBy GameView, AnalysisView, OnlineView y HomeView (preview).
  * @see docs/REFERENCIA_CODIGO.md
  */
 
 import { FILES } from '../core/util.js';
 import { piece, t } from '../core/i18n/index.js';
+import { pieceAssetName } from '../core/settings.js';
 
 const PIECE_BASE = new URL('../../assets/pieces/', import.meta.url);
 const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 /**
  * Tablero interactivo sin reglas propias. Recibe FEN y movimientos legales ya
- * calculados por el llamador; emite onSelect/onMove. Requiere los SVG de assets/pieces.
+ * calculados por el llamador; emite onSelect/onMove. Requiere los archivos de assets/pieces.
  */
 export class ChessBoard {
   constructor(root, options = {}) {
@@ -755,7 +756,7 @@ export class ChessBoard {
   }
 
   pieceUrl(piece) {
-    return `${PIECE_BASE}${this.pieceSet}/${piece}.svg`;
+    return new URL(pieceAssetName(this.pieceSet, piece), PIECE_BASE).href;
   }
 
   destroy() {

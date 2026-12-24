@@ -9,7 +9,7 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { t } from '../core/i18n/index.js';
 import { getSettings, updateSettings, resetSettings } from '../core/settings.js';
-import { BOARD_THEMES, PIECE_SETS, WOOD_TEXTURES } from '../core/settings.js';
+import { BOARD_THEMES, PIECE_SETS, WOOD_TEXTURES, pieceAssetName } from '../core/settings.js';
 import { confirmDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -333,8 +333,8 @@ export class SettingsView {
       button.className = 'piece-option';
       button.dataset.pieces = set.id;
       button.innerHTML = `
-        <img src="assets/pieces/${set.id}/wN.svg" alt="">
-        <img src="assets/pieces/${set.id}/bK.svg" alt="">
+        <img src="assets/pieces/${pieceAssetName(set.id, 'wN')}" alt="">
+        <img src="assets/pieces/${pieceAssetName(set.id, 'bK')}" alt="">
         <span>${t(set.nameKey)}</span>
       `;
       this.piecesGrid.append(button);

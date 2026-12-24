@@ -157,7 +157,7 @@ Funciones puras y constantes compartidas por todo el proyecto.
 
 ### `src/core/settings.js`
 
-- `BOARD_THEMES` / `PIECE_SETS`: catálogos de temas y estilos SVG.
+- `BOARD_THEMES` / `PIECE_SETS`: catálogos de temas y estilos de piezas (trece SVG y Monarchy en WebP). `PIECE_SET_EXTENSIONS`, `pieceFileExtension(id)` y `pieceAssetName(id, code)` resuelven la extensión y la ruta relativa dentro de `assets/pieces/` para tablero, editores, promoción, barras de jugador, resultado y exportación.
 - `WOOD_TEXTURES`: texturas de madera (`roble`, `nogal`, `cerezo`, `arce`, `pino`, `ebano`) con archivo horizontal y `verticalFile` en `assets/textures/wood/`; `WOOD_GRAINS` admite `horizontal`/`vertical`; `getWoodTexture(id)` devuelve la textura o `null` para `none`. `DEFAULT_SETTINGS.woodLight` y `woodDark` son `none`, `woodGrain` es `horizontal`, y `loadSettings()` valida los tres; las texturas se pueden usar por separado o con la misma en ambos colores.
 - `FONT_SIZES`: opciones `small`, `normal`, `large`, `xlarge` y `xxlarge` (Gigante, `A+++`) con clave de etiqueta y símbolo compacto para cabecera; `DEFAULT_SETTINGS.fontSize` es `normal` y `loadSettings` lo valida. `applySettings(settings)` aplica `data-text-size` en `<html>`.
 - `PAGE_ZOOMS`: `80`, `90`, `100`, `110`, `125` y `150` con `scale` y etiqueta compacta/porcentual; `DEFAULT_SETTINGS.pageZoom` es `100` y `loadSettings` lo valida. `applySettings(settings)` escribe `data-page-zoom` y `--page-zoom` en `<html>`; `base.css` aplica `zoom: var(--page-zoom, 1)` (zoom interno de la interfaz equivalente al del navegador sin depender de Ctrl + rueda) y permite que cabecera, herramientas y cabeceras de tarjeta se envuelvan cuando el zoom no es 100 %.
@@ -746,7 +746,7 @@ Configuración declarativa: nombre, cuenta, main, compatibility date/flags, asse
 ## Herramientas
 
 - `tools/prepare-web.mjs`: genera `www/` para Capacitor/APK con `index.html`, `src`, `assets`, `vendor`, manifest, service worker y lista offline. No excluye Piper.
-- `tools/build-offline.mjs`: recorre `src`, piezas, texturas de madera, fuentes, iconos, chess.js y Stockfish con `walk` y escribe `offline-assets.json`; lo usa la PWA y `prepare:web`.
+- `tools/build-offline.mjs`: recorre `src`, piezas (SVG y WebP), texturas de madera, fuentes, iconos, chess.js y Stockfish con `walk` y escribe `offline-assets.json`; lo usa la PWA y `prepare:web`.
 - `tools/config-injection.mjs`: `injectRuntimeConfig` inyecta `AJEDREZ_HUB_URL`, `AJEDREZ_PIPER_VOICE_BASE` y `AJEDREZ_PIPER_BUNDLED` en copias de `index.html`; `escapeAttribute` protege los valores.
 - `tools/build-android.mjs`: `run` ejecuta procesos, `exists` comprueba rutas, genera `www` lite/full, sincroniza Capacitor, parchea `noCompress` y compila el APK en `artifacts/android/`.
 - `tools/validate-openings.mjs`: recorre `OPENINGS` y valida SAN con chess.js; se ejecuta con `npm run check:openings`.

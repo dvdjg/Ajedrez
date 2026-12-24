@@ -1008,6 +1008,7 @@ class App {
           <li>${t('settings.licensePiper')}</li>
           <li>${t('settings.licenseChessjs')}</li>
           <li>${t('settings.licensePieces')}</li>
+          <li>${t('settings.licensePiecesNonCommercial')}</li>
           <li>${t('settings.licenseFonts')}</li>
           <li>${t('settings.licenseIcons')}</li>
           <li>${t('settings.licenseProject')}</li>

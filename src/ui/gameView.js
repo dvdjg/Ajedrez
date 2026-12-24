@@ -25,7 +25,7 @@ import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { buildSpokenMove, buildGameIntro, buildResultSpeech } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
 import { hasCustomGameTitle } from '../core/titles.js';
-import { getSettings, updateSettings } from '../core/settings.js';
+import { getSettings, updateSettings, pieceAssetName } from '../core/settings.js';
 import { STANDARD_START_FEN } from '../core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from '../core/positionSupport.js';
 import { buildReport, formatAccuracy } from '../core/report.js';
@@ -1897,8 +1897,8 @@ export class GameView {
     const pieceSet = getSettings().pieceSet;
     const kingColor = info.tone === 'loss' ? oppositeColor(game.playerColor) : game.playerColor;
     const pieces = info.draw
-      ? `<img class="result-piece" src="assets/pieces/${pieceSet}/wK.svg" alt=""><span class="result-piece-sep"></span><img class="result-piece" src="assets/pieces/${pieceSet}/bK.svg" alt="">`
-      : `<img class="result-piece is-winner" src="assets/pieces/${pieceSet}/${kingColor}K.svg" alt="">`;
+      ? `<img class="result-piece" src="assets/pieces/${pieceAssetName(pieceSet, 'wK')}" alt=""><span class="result-piece-sep"></span><img class="result-piece" src="assets/pieces/${pieceAssetName(pieceSet, 'bK')}" alt="">`
+      : `<img class="result-piece is-winner" src="assets/pieces/${pieceAssetName(pieceSet, `${kingColor}K`)}" alt="">`;
     const body = document.createElement('div');
     body.className = `game-result-body is-${info.tone} reason-${info.reasonKey}`;
     body.innerHTML = `

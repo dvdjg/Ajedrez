@@ -7,6 +7,7 @@
  */
 
 import { t } from '../core/i18n/index.js';
+import { pieceAssetName } from '../core/settings.js';
 import { clamp } from '../core/util.js';
 
 const modalStack = [];
@@ -173,7 +174,7 @@ export function promotionDialog(color, pieceSet) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'promotion-option';
-      button.innerHTML = `<img src="assets/pieces/${pieceSet}/${color}${type.toUpperCase()}.svg" alt="${pieceNames[type]}"><span>${marks[type]}</span>`;
+      button.innerHTML = `<img src="assets/pieces/${pieceAssetName(pieceSet, `${color}${type.toUpperCase()}`)}" alt="${pieceNames[type]}"><span>${marks[type]}</span>`;
       button.addEventListener('click', () => {
         settled = true;
         modal.close();

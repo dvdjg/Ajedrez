@@ -6,7 +6,7 @@
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
-import { getBoardTheme, getSettings } from '../core/settings.js';
+import { getBoardTheme, getSettings, pieceAssetName } from '../core/settings.js';
 import { applyBoardWood } from './render.js';
 import { piece, t } from '../core/i18n/index.js';
 import { escapeHtml } from '../core/util.js';
@@ -185,7 +185,7 @@ export function openBoardEditorDialog({
 
   const pieceImage = (code) => {
     const image = document.createElement('img');
-    image.src = `assets/pieces/${pieceSet}/${code}.svg`;
+    image.src = `assets/pieces/${pieceAssetName(pieceSet, code)}`;
     image.alt = '';
     image.draggable = false;
     return image;
