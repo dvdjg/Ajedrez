@@ -354,6 +354,21 @@ function installFakeSynth() {
   };
 }
 
+test('SpeechPlayer.setEnabled solo cancela al desactivar una voz que estaba activa', () => {
+  const player = Object.create(SpeechPlayer.prototype);
+  player.enabled = false;
+  let cancels = 0;
+  player.cancel = () => { cancels += 1; };
+  player.setEnabled(false);
+  assert.equal(cancels, 0);
+  player.setEnabled(true);
+  assert.equal(cancels, 0);
+  player.setEnabled(true);
+  assert.equal(cancels, 0);
+  player.setEnabled(false);
+  assert.equal(cancels, 1);
+});
+
 test('WebSpeechProvider encadena jugadas rápidas solo con la última y aísla eventos viejos', async () => {
   const fake = installFakeSynth();
   try {

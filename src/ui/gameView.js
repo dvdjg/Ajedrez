@@ -924,14 +924,15 @@ export class GameView {
     this.analysisEnabled = this.needsAnalysis();
     this.syncLiveOptions();
     const commentary = this.commentaryEnabled();
+    const commentsStarted = levelChanged && previousLevel === 'off' && commentary;
     if (commentary && (depthChanged || levelChanged)) this.regenerateCoachEntries();
     this.syncPersistentThreatMarks();
     this.updateEvalDisplay();
     this.updateCoachToggle();
     this.renderCoachPanel();
     if (this.analysisEnabled && (!wasEnabled || depthChanged || levelChanged)) {
-      this.startAnalysisPipeline({ annotateLast: commentary });
-      if (commentary && this.game.ply > 0) this.annotateMove(this.game.ply - 1);
+      this.startAnalysisPipeline({ annotateLast: commentsStarted });
+      if (commentary && this.game.ply > 0 && commentsStarted) this.annotateMove(this.game.ply - 1);
     } else if (!this.analysisEnabled) {
       this.currentAnalysis = null;
       this.updateEvalDisplay();

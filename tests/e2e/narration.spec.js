@@ -338,3 +338,68 @@ test('Partida: movimientos rápidos no silencian al narrador y solo comenta la �
   expect(latestSpeech.after).toEqual(latestSpeech.first);
   expect(latestSpeech.after).toHaveLength(1);
 });
+
+test('Partida: cambiar el nivel de comentarios no corta la voz ni bloquea la siguiente narración', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({
+        version: 4, language: 'es', speechEnabled: true, commentaryLevel: 'normal', narratePlayerMoves: true, showEval: false,
+      }));
+    } catch {}
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(async () => {
+    const app = window.ajedrezApp;
+    const { Game } = await import('/src/core/game.js');
+    const view = app.views.game;
+    app.navigate('game');
+    const game = Game.fromPgn('[Event "Test"]\n\n1. e4 e5 2. Nf3 Nc6 *', {
+      mode: 'engine', playerColor: 'w', levelId: 'intermedio', rivalId: 'standard',
+    });
+    view.game = game;
+    app.activeGame = game;
+    view.analysisEnabled = true;
+    view.resultHandled = false;
+    view.startAnalysisPipeline = () => {};
+    view.startBackgroundGameAnalysis = () => {};
+    view.maybeEngineMove = async () => {};
+    view.annotated = new Set();
+    app.getAnalystCached = () => null;
+    view.ensureAnalyst = async () => ({
+      analyze: async (fen) => ({
+        fen, depth: 12, scoreWhiteCp: 20, mateForWhite: null, bestSan: 'Nf3',
+        bestMove: { from: 'g1', to: 'f3' },
+        lines: [{ pvSan: ['Nf3'], scoreWhiteCp: 20, mateForWhite: null, depth: 12 }],
+      }),
+    });
+    window.__speaks = [];
+    window.__cancels = 0;
+    const originalCancel = app.speech.cancel.bind(app.speech);
+    app.speech.cancel = () => {
+      window.__cancels += 1;
+      return originalCancel();
+    };
+    app.speech.speak = (text) => {
+      window.__speaks.push(String(text ?? ''));
+      return new Promise(() => {});
+    };
+    view.renderAll({ animate: false });
+    const move = game.move({ from: 'f1', to: 'c4' });
+    view.afterMove(move, { byEngine: false });
+  });
+  await expect.poll(() => page.evaluate(() => window.__speaks.length)).toBe(1);
+  await page.evaluate(() => { window.__cancels = 0; });
+  await page.locator('#game-commentary-level').selectOption('extended');
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.settings.commentaryLevel)).toBe('extended');
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(() => ({ cancels: window.__cancels, speaks: window.__speaks.length }))).toEqual({ cancels: 0, speaks: 1 });
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.game;
+    const move = view.game.move({ from: 'g8', to: 'f6' });
+    view.afterMove(move, { byEngine: true });
+  });
+  await expect.poll(() => page.evaluate(() => window.__speaks.length)).toBe(2);
+  await page.evaluate(() => window.ajedrezApp.speech.cancel());
+});

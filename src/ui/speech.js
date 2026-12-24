@@ -278,7 +278,9 @@ export class SpeechPlayer {
   }
 
   setEnabled(value) {
-    this.enabled = Boolean(value);
+    const next = Boolean(value);
+    if (this.enabled === next) return;
+    this.enabled = next;
     if (!this.enabled) this.cancel();
   }
 

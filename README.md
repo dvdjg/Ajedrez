@@ -11,7 +11,7 @@ El modo local no necesita internet ni instalar dependencias: el motor, las pieza
 - **Android offline ligero**: `ajedrez-lite-debug.apk` (~8,6 MB). Incluye Stockfish, tutor, análisis y PWA; usa las voces del sistema y no necesita red. El online es opcional si el build tiene hub configurado.
 - **Android offline completo**: `ajedrez-full-debug.apk` (~157 MB). Incluye las dos voces Piper y todo el runtime de voz para jugar y narrar sin internet.
 - **Android desde el navegador**: descarga `/downloads/ajedrez.apk` desde el despliegue web del proyecto o usa los artefactos de GitHub Actions.
-- **PWA para Android y PC**: abre https://dvdjg.github.io/Ajedrez/ en Chrome o Edge y elige **Instalar aplicación**. La app queda disponible sin red; el online solo se usa si hay un hub configurado.
+- **PWA para Android y PC**: abre https://dvdjg.github.io/Ajedrez/ en Chrome o Edge y elige **Instalar aplicación**. La app queda disponible sin red; el online solo se usa si hay un hub configurado. En Android, Chrome/Samsung instalan una app WebAPK; Edge crea un acceso directo con su distintivo y puede pedir permisos de accesos directos en la pantalla de inicio. Si no aparece el icono en Edge, revisa esos permisos, usa el menú ⋮ → Añadir a pantalla principal o instala el APK.
 - **PC con servidor local**: `git clone https://github.com/dvdjg/Ajedrez.git`, entra en la carpeta y ejecuta `node server.mjs` o `iniciar.cmd`.
 - **Código y documentación**: el repositorio incluye la guía de [APK/PWA/voz](docs/APK.md), el tutorial de [Cloudflare](docs/CLOUDFLARE.md), la guía [iPhone/iPad PWA](docs/IOS.md), la [referencia del código](docs/REFERENCIA_CODIGO.md) y el [roadmap del Modo emisión](docs/ROADMAP_EMISION.md).
 

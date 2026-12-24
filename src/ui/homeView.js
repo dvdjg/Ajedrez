@@ -67,23 +67,46 @@ export class HomeView {
     this.installButton = document.getElementById('install-pwa');
     this.installHint = document.getElementById('install-pwa-hint');
     this.deferredInstall = null;
+    this.installAttempted = false;
   }
 
   bind() {
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
       this.deferredInstall = event;
+      this.installAttempted = false;
       this.refreshInstall();
     });
     window.addEventListener('appinstalled', () => {
       this.deferredInstall = null;
+      this.installAttempted = false;
       this.refreshInstall();
+      showToast(t('install.installedToast'), 'success', 3200);
     });
     this.installButton.addEventListener('click', async () => {
-      if (!this.deferredInstall) return;
-      this.deferredInstall.prompt();
-      try { await this.deferredInstall.userChoice; } catch {}
+      const promptEvent = this.deferredInstall;
+      if (!promptEvent) return;
+      this.installButton.disabled = true;
+      let choice = null;
+      try {
+        await Promise.resolve(promptEvent.prompt?.());
+        choice = await Promise.resolve(promptEvent.userChoice ?? null);
+      } catch {
+        this.deferredInstall = null;
+        this.installAttempted = true;
+        this.installButton.disabled = false;
+        showToast(t('install.promptError'), 'error', 4200);
+        this.refreshInstall();
+        return;
+      }
+      this.installButton.disabled = false;
       this.deferredInstall = null;
+      if (choice?.outcome === 'accepted') {
+        showToast(t('install.startedToast'), 'info', 3400);
+      } else {
+        this.installAttempted = true;
+        showToast(t('install.dismissedToast'), 'info', 4200);
+      }
       this.refreshInstall();
     });
     document.getElementById('hero-start')?.addEventListener('click', () => this.quickStart());
@@ -171,13 +194,18 @@ export class HomeView {
       }
       return;
     }
+    const userAgent = navigator.userAgent ?? '';
+    const edgeAndroid = /Android/i.test(userAgent) && /EdgA\/|Edg\//.test(userAgent);
     const title = this.installCard.querySelector('[data-i18n="install.title"]');
     if (title) title.textContent = t('install.title');
     if (apkLink) apkLink.hidden = false;
     this.installButton.hidden = !this.deferredInstall;
     if (this.installHint) {
-      this.installHint.textContent = t('install.pwaHint');
-      this.installHint.hidden = Boolean(this.deferredInstall);
+      const hintKey = edgeAndroid
+        ? (this.installAttempted ? 'install.edgeAndroidDismissed' : 'install.edgeAndroidHint')
+        : 'install.pwaHint';
+      this.installHint.textContent = t(hintKey);
+      this.installHint.hidden = Boolean(this.deferredInstall) && !edgeAndroid;
     }
   }
 

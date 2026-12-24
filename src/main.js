@@ -408,12 +408,15 @@ class App {
   }
 
   handleSettingsChange(settings) {
+    const previousSettings = this.settings ?? {};
+    const speechChanged = ['language', 'speechEnabled', 'speechEngine', 'speechVoice', 'speechPiperVoice', 'speechVolume', 'sound', 'soundVolume']
+      .some((key) => previousSettings[key] !== settings[key]);
     const languageChanged = settings.language !== this.lastLanguage;
     this.settings = settings;
     this.lastLanguage = settings.language;
     this.sound.setEnabled(settings.sound);
     this.sound.setVolume(settings.soundVolume ?? 1);
-    this.configureSpeech(settings);
+    if (speechChanged) this.configureSpeech(settings);
     this.views.game?.renderTutorAvatar?.();
     this.applyHeaderState();
     if (languageChanged) this.refreshLanguage();

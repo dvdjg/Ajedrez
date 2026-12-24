@@ -52,7 +52,7 @@ test('ayuda ofrece enviar sugerencia con nick y ver la respuesta en Mis mensajes
   expect(posts[0].nickname).toBe('Lucía');
   expect(posts[0].category).toBe('bug');
   expect(posts[0].message).toBe('Estaría bien poder ordenar los torneos.');
-  expect(posts[0].version).toBe('1.35.1');
+  expect(posts[0].version).toBe('1.35.2');
   expect(posts[0].page).toBe('home');
   expect(posts[0].website).toBe('');
   expect(authHeaders[0]).toMatch(/^Bearer [a-f0-9]{48}$/);

@@ -1601,6 +1601,12 @@ export default {
     pwaButton: "Install app",
     apkButton: "Download APK",
     pwaHint: "If the button does not appear, open the browser menu and choose “Install app”.",
+    edgeAndroidHint: "In Edge for Android, “Install app” creates a home-screen shortcut and may open Edge permissions: enable “Home screen shortcut” or “Create shortcuts” and try again. If no icon appears, use ⋮ → Add to home screen, Chrome or the APK.",
+    edgeAndroidDismissed: "The icon was not installed. If Edge opened its permissions, enable “Home screen shortcut” and repeat “Install app”; you can also use ⋮ → Add to home screen, Chrome or download the APK.",
+    startedToast: "Installation started. If no icon appears, check Edge's shortcut permissions.",
+    dismissedToast: "The app was not installed. Check Edge permissions or use the browser menu.",
+    promptError: "The browser installer could not be opened. Use ⋮ → Install app or Add to home screen.",
+    installedToast: "App installed.",
   },
 
   online: {

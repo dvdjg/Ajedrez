@@ -122,7 +122,7 @@ La versión evita condiciones de carrera: si llega un movimiento con una versió
 
 ### PWA, APK y voz opcional
 
-`manifest.webmanifest`, `sw.js` y `offline-assets.json` convierten la app en una PWA instalable. El service worker precarga el shell, Stockfish, piezas y fuentes; no intercepta `/ws` ni `/api/` y no incluye Piper por tamaño. `App.registerOfflineWorker` se omite en Capacitor.
+`manifest.webmanifest`, `sw.js` y `offline-assets.json` convierten la app en una PWA instalable. El service worker precarga el shell, Stockfish, piezas y fuentes; no intercepta `/ws` ni `/api/` y no incluye Piper por tamaño. `App.registerOfflineWorker` se omite en Capacitor. En Android, Chrome/Samsung instalan WebAPK; Edge crea un acceso directo y puede abrir sus permisos de accesos directos, que `HomeView.refreshInstall` explica junto con el menú del navegador y el APK.
 
 `tools/build-android.mjs` genera `www`, sincroniza Capacitor y compila APK lite/full. El lite (sin Piper) se publica en `/downloads/ajedrez.apk` del Worker; el full incluye las voces y se distribuye como artefacto/release. `tools/config-injection.mjs` permite apuntar a un hub o a un CDN de voces sin editar el código. La guía completa está en [`APK.md`](APK.md).
 

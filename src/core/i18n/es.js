@@ -1597,6 +1597,12 @@ export default {
     pwaButton: "Instalar aplicación",
     apkButton: "Descargar APK",
     pwaHint: "Si no aparece el botón, abre el menú del navegador y elige «Instalar aplicación».",
+    edgeAndroidHint: "En Edge para Android, «Instalar aplicación» crea un acceso directo y puede abrir los permisos de Edge: activa «Acceso directo en la pantalla de inicio» o «Crear accesos directos» y vuelve a intentarlo. Si no aparece el icono, usa el menú ⋮ → Añadir a pantalla principal, Chrome o el APK.",
+    edgeAndroidDismissed: "No se instaló el icono. Si Edge abrió sus permisos, activa «Acceso directo en la pantalla de inicio» y repite «Instalar aplicación»; también puedes usar el menú ⋮ → Añadir a pantalla principal, Chrome o descargar el APK.",
+    startedToast: "Instalación iniciada. Si no aparece el icono, revisa los permisos de accesos directos de Edge.",
+    dismissedToast: "No se instaló la aplicación. Revisa los permisos de Edge o usa el menú del navegador.",
+    promptError: "No se pudo abrir el instalador del navegador. Usa el menú ⋮ → Instalar aplicación o Añadir a pantalla principal.",
+    installedToast: "Aplicación instalada.",
   },
 
   online: {
