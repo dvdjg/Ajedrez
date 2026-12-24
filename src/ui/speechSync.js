@@ -25,7 +25,7 @@ export function findSpeechCueIndices(text, phrases = []) {
  * Lanza la locución y expone esperas por posición del texto. Si el motor no emite
  * límites de palabra, estima el instante según los caracteres hasta la jugada.
  */
-export function createSpeechSync(app, text, { enabled = true, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
+export function createSpeechSync(app, text, { enabled = true, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), speakOptions = {} } = {}) {
   const state = { started: false, finished: false, boundarySeen: false, lastBoundary: -1, result: null };
   const startWaiters = new Set();
   const checkWaiters = new Set();
@@ -53,7 +53,7 @@ export function createSpeechSync(app, text, { enabled = true, wait = (ms) => new
     speechPromise = Promise.resolve(false);
   } else {
     try {
-      speechPromise = Promise.resolve(app.speak(text, { silent: true, onStart, onBoundary })).catch(() => false);
+      speechPromise = Promise.resolve(app.speak(text, { silent: true, ...speakOptions, onStart, onBoundary })).catch(() => false);
     } catch {
       speechPromise = Promise.resolve(false);
     }
@@ -139,5 +139,5 @@ export function createSpeechSync(app, text, { enabled = true, wait = (ms) => new
     });
   };
 
-  return { speech: speechPromise, waitForCue };
+  return { speech: speechPromise, waitForCue, state };
 }

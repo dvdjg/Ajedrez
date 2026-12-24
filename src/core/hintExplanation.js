@@ -45,6 +45,21 @@ function hangingPieces(chess, color) {
   return result.sort((a, b) => (PIECE_VALUES[b.piece] ?? 0) - (PIECE_VALUES[a.piece] ?? 0) || a.square.localeCompare(b.square));
 }
 
+function alternativeMove(fen, san) {
+  try {
+    const chess = new Chess(fen);
+    const move = chess.move(san);
+    if (!move) return null;
+    return {
+      from: move.from,
+      to: move.to,
+      ...(move.promotion ? { promotion: move.promotion } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function isBookPosition(fen, san) {
   try {
     return isBookMove(fen, san);
@@ -117,7 +132,7 @@ export function buildHintExplanation({ analysis, fen } = {}) {
       const altSan = line?.pvSan?.[0];
       const altMate = Number.isFinite(line?.mateForWhite) ? line.mateForWhite * sign : null;
       if (!altSan || altSan === san || !(altMate > 0)) continue;
-      alternatives.push({ san: altSan, moveName: spokenMoveName(altSan), lossCp: 0, mateIn: altMate });
+      alternatives.push({ san: altSan, moveName: spokenMoveName(altSan), move: alternativeMove(fen, altSan), lossCp: 0, mateIn: altMate });
     }
   } else if (!Number.isFinite(mateForMover)) {
     for (const line of lines.slice(1)) {
@@ -127,7 +142,7 @@ export function buildHintExplanation({ analysis, fen } = {}) {
       if (!Number.isFinite(line?.scoreWhiteCp)) continue;
       const lossCp = Math.max(0, moverCp - scoreForColor(line.scoreWhiteCp, color));
       if (lossCp <= HINT_ALTERNATIVE_GAP_CP) {
-        alternatives.push({ san: altSan, moveName: spokenMoveName(altSan), lossCp });
+        alternatives.push({ san: altSan, moveName: spokenMoveName(altSan), move: alternativeMove(fen, altSan), lossCp });
       }
     }
   }

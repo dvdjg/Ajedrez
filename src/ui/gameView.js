@@ -33,6 +33,7 @@ import { buildAnalysisSnapshot } from '../core/analysisSnapshot.js';
 import { GameAnalysisRunner, GAME_ANALYSIS_QUICK, GAME_ANALYSIS_REFINE } from '../core/gameAnalysisRunner.js';
 import { moveThreatAnalysis } from '../core/narrationCues.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
+import { createSpeechSync, findSpeechCueIndices } from './speechSync.js';
 import { copyText, escapeHtml, formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
   confirmDialog,
@@ -135,6 +136,8 @@ export class GameView {
     this.gameAnalysisProgress = { done: 0, total: 0 };
     this.narrationCueToken = 0;
     this.hintToken = 0;
+    this.hintArrowToken = 0;
+    this.hintArrowTimer = null;
     this.gameAnalysisRunId = 0;
     this.finishedAnalysisTimer = null;
     this.loadedGame = false;
@@ -1132,9 +1135,59 @@ export class GameView {
     }
   }
 
+  clearHintAlternativeArrow() {
+    this.hintArrowToken += 1;
+    if (this.hintArrowTimer) window.clearTimeout(this.hintArrowTimer);
+    this.hintArrowTimer = null;
+    this.board?.setNarrationArrows?.([]);
+  }
+
+  showHintAlternativeArrow(alternative) {
+    const move = alternative?.move;
+    if (!move?.from || !move?.to) return;
+    const token = this.hintArrowToken;
+    if (this.hintArrowTimer) window.clearTimeout(this.hintArrowTimer);
+    this.board.setNarrationArrows([{ from: move.from, to: move.to }]);
+    this.hintArrowTimer = window.setTimeout(() => {
+      this.hintArrowTimer = null;
+      if (token === this.hintArrowToken) this.board?.setNarrationArrows?.([]);
+    }, 500);
+  }
+
+  speakHintWithAlternativeArrows(hint, token, fen) {
+    if (!hint?.speech) return;
+    const alternatives = (hint.alternatives ?? []).filter((item) => item?.move?.from && item?.move?.to);
+    if (!alternatives.length) {
+      this.app.speak(hint.speech, { force: true, silent: true });
+      return;
+    }
+    const cues = findSpeechCueIndices(hint.speech, alternatives.map((item) => item.moveName));
+    const sync = createSpeechSync(this.app, hint.speech, {
+      enabled: true,
+      speakOptions: { force: true },
+    });
+    const run = async () => {
+      for (let index = 0; index < alternatives.length; index += 1) {
+        const cue = cues[index];
+        if (!Number.isFinite(cue)) continue;
+        await sync.waitForCue(cue);
+        if (
+          token !== this.hintToken
+          || !this.viewActive
+          || this.game?.fen !== fen
+          || !sync.state.started
+          || sync.state.result === false
+        ) return;
+        this.showHintAlternativeArrow(alternatives[index]);
+      }
+    };
+    run().catch(() => {});
+  }
+
   async showHint() {
     if (!this.game || this.game.isOver || !this.game.isHumanTurn) return;
     this.breakDiamond('hint');
+    this.clearHintAlternativeArrow();
     const token = ++this.hintToken;
     const gameRef = this.game;
     const fen = gameRef.fen;
@@ -1171,7 +1224,7 @@ export class GameView {
         const san = analysis.bestSan ?? analysis.bestMove.from + analysis.bestMove.to;
         const hint = buildHintExplanation({ analysis, fen });
         showToast(t('game.hintText', { san: hint?.san ?? san }), 'success', 3000);
-        if (hint?.speech) this.app.speak(hint.speech, { force: true, silent: true });
+        this.speakHintWithAlternativeArrows(hint, token, fen);
       } else {
         showToast(t('game.hintUnavailable'), 'info');
       }

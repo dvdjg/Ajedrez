@@ -79,3 +79,81 @@ test('Pista: contempla repeticiones y evita Qf8+ cuando sería tablas teniendo v
   const speech = await page.evaluate(() => window.__hintSpeech[0]);
   expect(speech).toMatch(/^Prueba .+\. .+/);
 });
+
+test('Pista: marca cada alternativa con una flecha temporal al nombrarla', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(async () => {
+    const app = window.ajedrezApp;
+    const { Game } = await import('/src/core/game.js');
+    const view = app.views.game;
+    view.startAnalysisPipeline = () => {};
+    view.startBackgroundGameAnalysis = () => {};
+    view.maybeEngineMove = async () => {};
+    const game = new Game({ mode: 'engine', playerColor: 'w', levelId: 'intermedio', rivalId: 'standard' });
+    view.game = game;
+    app.activeGame = game;
+    view.viewActive = true;
+    view.analysisEnabled = true;
+    view.resultHandled = false;
+    view.orientation = 'w';
+    view.board.setOrientation('w', { animate: false });
+    view.arrows = [];
+    view.renderAll({ animate: false });
+    view.updateButtons?.();
+    view.ensureAnalyst = async () => ({
+      analyze: async (fen) => ({
+        fen,
+        turn: 'w',
+        bestMove: { from: 'g1', to: 'f3' },
+        bestSan: 'Nf3',
+        bestUci: 'g1f3',
+        scoreWhiteCp: 25,
+        mateForWhite: null,
+        top: { multipv: 1, scoreWhiteCp: 25, mateForWhite: null, pvSan: ['Nf3'] },
+        lines: [
+          { multipv: 1, scoreWhiteCp: 25, mateForWhite: null, pvSan: ['Nf3'] },
+          { multipv: 2, scoreWhiteCp: 20, mateForWhite: null, pvSan: ['d4'] },
+          { multipv: 3, scoreWhiteCp: 0, mateForWhite: null, pvSan: ['e4'] },
+        ],
+        depth: 12,
+      }),
+    });
+    window.__hintSpeak = null;
+    window.__resolveHintSpeech = null;
+    app.speak = (text, options) => {
+      window.__hintSpeak = { text, options };
+      return new Promise((resolve) => { window.__resolveHintSpeech = resolve; });
+    };
+  });
+  await page.evaluate(() => window.ajedrezApp.navigate('game'));
+  await page.locator('#btn-game-hint').click();
+  await expect.poll(() => page.evaluate(() => Boolean(window.__hintSpeak))).toBe(true);
+  const cues = await page.evaluate(async () => {
+    const { findSpeechCueIndices } = await import('/src/ui/speechSync.js');
+    return findSpeechCueIndices(window.__hintSpeak.text, ['Peón a d4', 'Peón a e4']);
+  });
+  expect(cues).toHaveLength(2);
+  expect(cues.every((cue) => Number.isFinite(cue))).toBe(true);
+  const arrowState = () => page.evaluate(() => window.ajedrezApp.views.game.board.narrationArrows ?? []);
+  expect(await arrowState()).toEqual([]);
+
+  await page.evaluate((cue) => {
+    const options = window.__hintSpeak.options;
+    options.onStart?.();
+    options.onBoundary?.({ charIndex: 0 });
+    options.onBoundary?.({ charIndex: cue });
+  }, cues[0]);
+  await expect.poll(async () => (await arrowState())[0] ?? null).toEqual({ from: 'd2', to: 'd4' });
+  await page.waitForTimeout(600);
+  expect(await arrowState()).toEqual([]);
+
+  await page.evaluate((cue) => {
+    window.__hintSpeak.options.onBoundary?.({ charIndex: cue });
+  }, cues[1]);
+  await expect.poll(async () => (await arrowState())[0] ?? null).toEqual({ from: 'e2', to: 'e4' });
+  await page.waitForTimeout(600);
+  expect(await arrowState()).toEqual([]);
+  await page.evaluate(() => window.__resolveHintSpeech?.(true));
+});

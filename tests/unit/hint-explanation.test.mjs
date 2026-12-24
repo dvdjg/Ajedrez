@@ -73,6 +73,7 @@ test('pista: detecta una doble amenaza del peón', () => {
   assert.match(hint.support, /diferencia con la siguiente opción es pequeña/i);
   assert.equal(hint.alternatives.length, 1);
   assert.equal(hint.alternatives[0].san, 'Kd2');
+  assert.deepEqual(hint.alternatives[0].move, { from: 'e1', to: 'd2' });
   assert.match(hint.speech, /También es buena alternativa: Rey a d2\./i);
 });
 
@@ -90,6 +91,10 @@ test('pista: comenta hasta tres jugadas buenas y descarta las que no están cerc
   });
   const hint = buildHintExplanation({ analysis, fen });
   assert.deepEqual(hint.alternatives.map((item) => item.san), ['d4', 'e4']);
+  assert.deepEqual(hint.alternatives.map((item) => item.move), [
+    { from: 'd2', to: 'd4' },
+    { from: 'e2', to: 'e4' },
+  ]);
   assert.deepEqual(hint.alternatives.map((item) => item.lossCp), [5, 25]);
   assert.match(hint.speech, /También son buenas alternativas: Peón a d4, Peón a e4\./i);
   assert.doesNotMatch(hint.speech, /Peón a c4/);
