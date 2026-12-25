@@ -32,6 +32,7 @@ const UNIT_FILES = [
   'tests/unit/branch-narration.test.mjs',
   'tests/unit/narration-cues.test.mjs',
   'tests/unit/rivals.test.mjs',
+  'tests/unit/human-rival.test.mjs',
   'tests/unit/tutor-speech.test.mjs',
   'tests/unit/speech-sync.test.mjs',
   'tests/unit/hint-explanation.test.mjs',

@@ -1,5 +1,5 @@
 {
-  "version": "6611cb4c079f",
+  "version": "ff5bc59fdc69",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -228,6 +228,7 @@
     "src/core/hintExplanation.js",
     "src/core/history.js",
     "src/core/hub.js",
+    "src/core/humanRival.js",
     "src/core/i18n/ca.js",
     "src/core/i18n/de.js",
     "src/core/i18n/en.js",

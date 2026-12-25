@@ -14,29 +14,39 @@ export const RIVALS = [
     bookDepth: 14, bookChance: 0.72, schemaConfusion: 0, habits: [],
   },
   {
-    id: 'bruto', elo: '~600', avatar: 'bruto', depth: 1, movetime: 80, multipv: 6,
-    temperature: 340, maxLossCp: 320, blunderChance: 0.34, blunderMaxLossCp: 950,
-    bookDepth: 2, bookChance: 0.08, schemaConfusion: 0.65, habits: ['checks', 'captures', 'lateCastle'],
+    id: 'humano', elo: null, rating: 1400, avatar: 'humano', depth: 5, movetime: 280, multipv: 5,
+    temperature: 130, maxLossCp: 130, blunderChance: 0.1, blunderMaxLossCp: 460,
+    memoryPlies: 14, memoryChance: 0.85, habits: ['checks', 'captures', 'activity', 'kingSafety'],
   },
   {
-    id: 'garrulo', elo: '~900', avatar: 'garrulo', depth: 3, movetime: 150, multipv: 6,
-    temperature: 210, maxLossCp: 220, blunderChance: 0.2, blunderMaxLossCp: 720,
-    bookDepth: 4, bookChance: 0.25, schemaConfusion: 0.45, habits: ['checks', 'captures', 'lateCastle'],
+    id: 'bruto', elo: '~600', rating: 0, avatar: 'bruto', depth: 1, movetime: 70, multipv: 6,
+    temperature: 380, maxLossCp: 340, blunderChance: 0.3, blunderMaxLossCp: 1000,
+    memoryPlies: 6, memoryChance: 0.55, bookDepth: 2, bookChance: 0.08, schemaConfusion: 0.65,
+    habits: ['checks', 'captures', 'lateCastle'],
   },
   {
-    id: 'aficionado', elo: '~1250', avatar: 'aficionado', depth: 5, movetime: 280, multipv: 5,
-    temperature: 120, maxLossCp: 145, blunderChance: 0.1, blunderMaxLossCp: 450,
-    bookDepth: 7, bookChance: 0.44, schemaConfusion: 0.25, habits: ['checks', 'captures', 'activity'],
+    id: 'garrulo', elo: '~900', rating: 0, avatar: 'garrulo', depth: 2, movetime: 110, multipv: 6,
+    temperature: 240, maxLossCp: 230, blunderChance: 0.2, blunderMaxLossCp: 760,
+    memoryPlies: 8, memoryChance: 0.65, bookDepth: 4, bookChance: 0.25, schemaConfusion: 0.45,
+    habits: ['checks', 'captures', 'lateCastle'],
   },
   {
-    id: 'club', elo: '~1600', avatar: 'club', depth: 8, movetime: 500, multipv: 4,
-    temperature: 60, maxLossCp: 80, blunderChance: 0.04, blunderMaxLossCp: 280,
-    bookDepth: 10, bookChance: 0.64, schemaConfusion: 0.1, habits: ['checks', 'activity', 'kingSafety'],
+    id: 'aficionado', elo: '~1250', rating: 1200, avatar: 'aficionado', depth: 4, movetime: 220, multipv: 5,
+    temperature: 140, maxLossCp: 150, blunderChance: 0.11, blunderMaxLossCp: 480,
+    memoryPlies: 10, memoryChance: 0.75, bookDepth: 7, bookChance: 0.44, schemaConfusion: 0.25,
+    habits: ['checks', 'captures', 'activity'],
   },
   {
-    id: 'veterano', elo: '~1900', avatar: 'veterano', depth: 10, movetime: 800, multipv: 4,
-    temperature: 35, maxLossCp: 50, blunderChance: 0.015, blunderMaxLossCp: 180,
-    bookDepth: 12, bookChance: 0.76, schemaConfusion: 0.05, habits: ['activity', 'kingSafety', 'captures'],
+    id: 'club', elo: '~1600', rating: 1600, avatar: 'club', depth: 7, movetime: 420, multipv: 4,
+    temperature: 70, maxLossCp: 85, blunderChance: 0.045, blunderMaxLossCp: 280,
+    memoryPlies: 14, memoryChance: 0.85, bookDepth: 10, bookChance: 0.64, schemaConfusion: 0.1,
+    habits: ['checks', 'activity', 'kingSafety'],
+  },
+  {
+    id: 'veterano', elo: '~1900', rating: 1800, avatar: 'veterano', depth: 10, movetime: 800, multipv: 4,
+    temperature: 40, maxLossCp: 50, blunderChance: 0.018, blunderMaxLossCp: 180,
+    memoryPlies: 18, memoryChance: 0.92, bookDepth: 12, bookChance: 0.76, schemaConfusion: 0.05,
+    habits: ['activity', 'kingSafety', 'captures'],
   },
 ];
 
@@ -79,7 +89,7 @@ function habitBonus(fen, uci, habits) {
  * Elige una jugada humana simulada a partir de las líneas MultiPV de Stockfish.
  * `lines` son objetos parseados de UCI con `pv[0]`, `cp` o `mate`.
  */
-export function chooseRivalMove({ lines, fen, profile, random = Math.random }) {
+export function chooseRivalMove({ lines, fen, profile, random = Math.random, timePressure = 0 }) {
   const candidates = (lines ?? [])
     .filter((line) => line?.pv?.[0])
     .map((line) => ({ uci: line.pv[0], score: scoreOf(line) }));
@@ -87,7 +97,9 @@ export function chooseRivalMove({ lines, fen, profile, random = Math.random }) {
   const bestScore = Math.max(...candidates.map((item) => item.score));
   for (const item of candidates) item.loss = Math.max(0, bestScore - item.score);
 
-  const blunder = random() < (profile.blunderChance ?? 0);
+  const pressure = Math.min(1, Math.max(0, Number(timePressure) || 0));
+  const blunderChance = (profile.blunderChance ?? 0) * (1 + pressure * 1.1);
+  const blunder = random() < blunderChance;
   const allowed = blunder ? (profile.blunderMaxLossCp ?? 500) : (profile.maxLossCp ?? 100);
   let pool = candidates.filter((item) => item.loss <= allowed);
   if (blunder) {
@@ -95,7 +107,7 @@ export function chooseRivalMove({ lines, fen, profile, random = Math.random }) {
     if (mistakes.length) pool = mistakes;
   }
   if (!pool.length) pool = candidates.slice(0, 1);
-  const temp = Math.max(8, profile.temperature ?? 60);
+  const temp = Math.max(8, (profile.temperature ?? 60) * (1 + pressure * 0.65));
   const weights = pool.map((item) => Math.exp(-item.loss / temp) * habitBonus(fen, item.uci, profile.habits));
   const total = weights.reduce((sum, value) => sum + value, 0);
   let roll = random() * total;

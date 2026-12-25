@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.37.0">
+  <meta name="ajedrez-version" content="1.38.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -1227,6 +1227,14 @@
         <section class="card settings-card">
           <header class="card-head"><div><h2 data-i18n="settings.dataTitle">Datos y partidas</h2></div><span class="card-icon"><svg class="ic"><use href="#i-save"></use></svg></span></header>
           <p class="field-help" data-i18n="settings.storageNote">Tus partidas y preferencias se guardan solo en este navegador.</p>
+          <div class="setting-row compact-row settings-token-row">
+            <div class="setting-label">
+              <strong data-i18n="settings.lichessToken">Token de Lichess (opcional)</strong>
+              <small data-i18n="settings.lichessTokenHelp">Solo para el rival «Humano Lichess»: se guarda en este dispositivo y permite consultar aperturas reales por nivel. Sin token se usa el libro local.</small>
+            </div>
+            <input class="text-input settings-token-input" id="settings-lichess-token" type="password" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Token personal" data-i18n-placeholder="settings.lichessTokenPlaceholder" aria-label="Token de Lichess" data-i18n-aria="settings.lichessToken">
+          </div>
+          <p class="field-meta" id="settings-lichess-token-status" aria-live="polite"></p>
           <div class="settings-actions">
             <button class="btn btn-ghost btn-sm" type="button" id="settings-export"><svg class="ic"><use href="#i-download"></use></svg><span data-i18n="common.export">Exportar</span></button>
             <button class="btn btn-ghost btn-sm danger" type="button" id="settings-clear-games"><svg class="ic"><use href="#i-trash"></use></svg><span data-i18n="settings.clearGames">Borrar todas las partidas</span></button>
@@ -1236,7 +1244,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.37.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.38.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

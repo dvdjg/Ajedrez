@@ -13,7 +13,13 @@ import { LEVELS, getLevel, getTimeControl } from '../core/levels.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
 import { RIVALS, getRival, chooseRivalMove } from '../core/rivals.js';
 import {
-  bookMoveForPosition,
+  HUMAN_RIVAL_ID,
+  chooseHumanMemoryMove,
+  humanProfileForGame,
+  humanRatingLabel,
+  timePressureFactor,
+} from '../core/humanRival.js';
+import {
   detectOpening,
   openingDisplayName,
   openingIdea,
@@ -900,9 +906,7 @@ export class GameView {
     if (this.showEvalToggle) this.showEvalToggle.checked = Boolean(settings.showEval);
     if (this.commentarySelect) this.commentarySelect.value = settings.commentaryLevel || 'normal';
     if (this.rivalSelect && this.game) {
-      this.rivalSelect.value = this.game.rivalId === 'standard'
-        ? `standard:${this.game.levelId}`
-        : this.game.rivalId;
+      this.rivalSelect.value = this.rivalSelectValue();
     }
     const streamLabel = t(settings.expandedGameTools ? 'stream.openButton' : 'stream.compactTitle');
     const streamSpan = this.streamButton?.querySelector('span');
@@ -1074,23 +1078,22 @@ export class GameView {
       const engine = this.playEngine?.ready ? this.playEngine : await this.app.ensurePlayEngine();
       this.playEngine = engine;
       if (token !== this.searchToken || !this.game?.isEngineTurn) return;
-      const tutor = getTutor(this.game.tutorProfile);
       const rival = getRival(this.game.rivalId);
       const humanRival = rival.id !== 'standard';
-      const bookDepth = humanRival ? rival.bookDepth : 14;
-      const bookChance = humanRival ? rival.bookChance : tutor.bookChance;
-      const schemaConfusion = humanRival && this.game.ply < 10 && Math.random() < rival.schemaConfusion;
-      const book = !this.game.chess960 && this.game.ply < bookDepth && !schemaConfusion ? bookMoveForPosition(this.game.fen) : null;
-      if (book && Math.random() < bookChance) {
-        await new Promise((resolve) => setTimeout(resolve, 260));
+      const profile = humanRival ? humanProfileForGame(rival, this.game.levelId) : null;
+      if (humanRival && !this.game.chess960) {
+        const memoryMove = await chooseHumanMemoryMove({
+          fen: this.game.fen,
+          profile,
+          ply: this.game.ply,
+          timeControlId: this.game.timeControl.id,
+        });
         if (token !== this.searchToken || !this.game?.isEngineTurn) return;
-        const probe = new Chess(this.game.fen);
-        const bookMove = probe.move(book.san);
-        if (bookMove) {
+        if (memoryMove) {
           const applied = this.game.move({
-            from: bookMove.from,
-            to: bookMove.to,
-            promotion: bookMove.promotion,
+            from: memoryMove.from,
+            to: memoryMove.to,
+            promotion: memoryMove.promotion,
           });
           if (applied) {
             this.setEngineStatus('ready');
@@ -1100,7 +1103,7 @@ export class GameView {
         }
       }
       const searchConfig = humanRival
-        ? { depth: rival.depth, movetime: rival.movetime, multipv: rival.multipv, skill: 20 }
+        ? { depth: profile.depth, movetime: profile.movetime, multipv: profile.multipv, skill: 20 }
         : { depth: null, movetime: level.movetime, multipv: 1, skill: level.skill };
       const history = this.game.engineHistory();
       const result = await engine.search({
@@ -1118,7 +1121,11 @@ export class GameView {
       if (token !== this.searchToken || !this.game || this.game.isOver || !this.game.isEngineTurn) return;
       let chosenMove = result.move;
       if (humanRival) {
-        const chosen = chooseRivalMove({ lines: result.lines, fen: this.game.fen, profile: rival });
+        const timed = this.game.timeControl.initial != null;
+        const timePressure = timed
+          ? timePressureFactor(this.game.clocks[this.game.turn], this.game.timeControl.initial)
+          : 0;
+        const chosen = chooseRivalMove({ lines: result.lines, fen: this.game.fen, profile, timePressure });
         if (chosen) chosenMove = { from: chosen.from, to: chosen.to, promotion: chosen.promotion };
       }
       if (!chosenMove) throw new Error('El motor no devolvió una jugada');
@@ -1584,8 +1591,11 @@ export class GameView {
     const level = getLevel(game.levelId);
     const rival = getRival(game.rivalId);
     const humanRival = rival.id !== 'standard';
+    const rivalDetail = rival.id === HUMAN_RIVAL_ID
+      ? `${humanRatingLabel(game.levelId)} Lichess`
+      : `${rival.elo} Elo`;
     this.modePill.textContent = game.chess960 ? 'Chess960' : t('game.modeEngine');
-    this.levelPill.textContent = humanRival ? `${t(`rivals.${rival.id}.name`)} · ${rival.elo} Elo` : t(`level.${level.id}.name`);
+    this.levelPill.textContent = humanRival ? `${t(`rivals.${rival.id}.name`)} · ${rivalDetail}` : t(`level.${level.id}.name`);
     this.titleEl.textContent = humanRival ? t(`rivals.${rival.id}.name`) : t('game.vsEngine');
     const timeLabel = game.timeControl.initial == null
       ? t('time.none')
@@ -1648,10 +1658,13 @@ export class GameView {
       const timed = game.timeControl.initial != null;
       const low = showClock && timed && game.turn === color && (game.clocks[color] ?? 0) < 20000;
       const name = isPlayer ? t('game.you') : humanRival ? t(`rivals.${rival.id}.name`) : t('game.engineName');
+      const rivalDetail = rival.id === HUMAN_RIVAL_ID
+        ? `${humanRatingLabel(game.levelId)} Lichess`
+        : `${rival.elo} Elo`;
       const subtitle = isPlayer
         ? t(color === 'w' ? 'common.white' : 'common.black')
         : humanRival
-          ? `${rival.elo} Elo · ${t('game.humanSimulated')}`
+          ? `${rivalDetail} · ${t('game.humanSimulated')}`
           : `${t(`level.${level.id}.name`)} · ${t('game.stockfishBadge')}`;
       renderPlayerBar(container, {
         name,
@@ -2055,6 +2068,14 @@ export class GameView {
     this.startNew(this.gameConfig ?? {});
   }
 
+  rivalSelectValue() {
+    if (!this.game) return '';
+    if (this.game.rivalId === 'standard' || this.game.rivalId === HUMAN_RIVAL_ID) {
+      return `${this.game.rivalId}:${this.game.levelId}`;
+    }
+    return this.game.rivalId;
+  }
+
   populateRivalSelect() {
     if (!this.rivalSelect) return;
     this.rivalSelect.replaceChildren();
@@ -2064,18 +2085,19 @@ export class GameView {
       option.textContent = `${t('rivals.standard.name')} · ${t(`level.${level.id}.name`)}`;
       this.rivalSelect.append(option);
     }
-    for (const rival of RIVALS.filter((item) => item.id !== 'standard')) {
+    for (const level of LEVELS) {
       const option = document.createElement('option');
-      option.value = rival.id;
-      const name = t(`rivals.${rival.id}.name`);
-      option.textContent = rival.elo ? `${name} · ${rival.elo} Elo` : name;
+      option.value = `${HUMAN_RIVAL_ID}:${level.id}`;
+      option.textContent = `${t('rivals.humano.name')} · ${t(`level.${level.id}.name`)} (${humanRatingLabel(level.id)} Lichess)`;
       this.rivalSelect.append(option);
     }
-    if (this.game) {
-      this.rivalSelect.value = this.game.rivalId === 'standard'
-        ? `standard:${this.game.levelId}`
-        : this.game.rivalId;
+    for (const rival of RIVALS.filter((item) => item.id !== 'standard' && item.id !== HUMAN_RIVAL_ID)) {
+      const option = document.createElement('option');
+      option.value = rival.id;
+      option.textContent = `${t(`rivals.${rival.id}.name`)} · ${rival.elo} Elo`;
+      this.rivalSelect.append(option);
     }
+    if (this.game) this.rivalSelect.value = this.rivalSelectValue();
   }
 
   diamondReasonLabel(reason) {
@@ -2142,20 +2164,22 @@ export class GameView {
   changeRivalSelection(value) {
     if (!this.game) return;
     const selection = String(value ?? '');
-    if (selection.startsWith('standard:')) {
-      const levelId = selection.slice('standard:'.length);
+    for (const rivalId of ['standard', HUMAN_RIVAL_ID]) {
+      const prefix = `${rivalId}:`;
+      if (!selection.startsWith(prefix)) continue;
+      const levelId = selection.slice(prefix.length);
       if (!LEVELS.some((level) => level.id === levelId)) return;
-      const rivalChanged = this.game.rivalId !== 'standard';
+      const rivalChanged = this.game.rivalId !== rivalId;
       const levelChanged = this.game.levelId !== levelId;
       if (!rivalChanged && !levelChanged) return;
       if (this.game.ply > 0) this.breakDiamond(rivalChanged ? 'rival' : 'level');
-      this.game.rivalId = 'standard';
+      this.game.rivalId = rivalId;
       this.game.levelId = levelId;
       if (this.gameConfig) {
-        this.gameConfig.rivalId = 'standard';
+        this.gameConfig.rivalId = rivalId;
         this.gameConfig.levelId = levelId;
       }
-      updateSettings({ preferredRival: 'standard', preferredLevel: levelId }, { silent: true });
+      updateSettings({ preferredRival: rivalId, preferredLevel: levelId }, { silent: true });
       this.afterOpponentChange();
       return;
     }

@@ -4786,6 +4786,12 @@
 .c960-narrator-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 4px; }
 .c960-narrator-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: calc(0.8rem + var(--text-boost, 0rem)); color: var(--ink-soft); cursor: pointer; }
 
+.settings-token-row .settings-token-input {
+  flex: 1 1 190px;
+  min-width: 0;
+  max-width: 260px;
+}
+
 /* Rivales humanos simulados */
 .rival-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .rival-option { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer; }

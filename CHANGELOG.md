@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.37.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.38.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.38.0] - 2026-12-25
+
+- Añadir el rival Humano Lichess con ocho niveles por franja de rating: memoria de aperturas real de Lichess con token personal y caché, libro local offline con las líneas Lichess/OPENINGS, modelo humano calibrado y perfiles clásicos recalibrados; selector de rival y nivel unificado
 
 ## [1.37.0] - 2026-12-25
 

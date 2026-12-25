@@ -17,6 +17,7 @@ import { listGames } from '../core/storage.js';
 import { hasCustomGameTitle } from '../core/titles.js';
 import { DEFAULT_TUTOR } from '../core/tutors.js';
 import { DEFAULT_RIVAL, RIVALS, getRival } from '../core/rivals.js';
+import { HUMAN_RIVAL_ID, humanRatingLabel } from '../core/humanRival.js';
 import { rivalAvatarSvg } from './rivalAvatar.js';
 import { loadProfile, loadProgress, getProgressStats } from '../core/profile.js';
 import { renderProfileAvatar } from './avatar.js';
@@ -264,7 +265,10 @@ export class HomeView {
     this.levelRange.style.setProperty('--fill', `${((this.levelIndex - 1) / (LEVELS.length - 1)) * 100}%`);
     this.levelName.textContent = t(`level.${level.id}.name`);
     this.levelDescription.textContent = t(`level.${level.id}.description`);
-    this.levelElo.textContent = t('home.levelStrength', { elo: level.elo });
+    const rival = getRival(this.rivalId);
+    this.levelElo.textContent = rival.id === HUMAN_RIVAL_ID
+      ? t('home.humanLevelStrength', { band: humanRatingLabel(level.id) })
+      : t('home.levelStrength', { elo: level.elo });
   }
 
   refreshProfileCard() {
@@ -305,11 +309,12 @@ export class HomeView {
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-checked', String(active));
     });
-    this.rivalName.textContent = `${t(`rivals.${rival.id}.name`)}${rival.elo ? ` · ${rival.elo} Elo` : ''}`;
+    this.rivalName.textContent = `${t(`rivals.${rival.id}.name`)}${rival.elo ? ` · ${rival.elo} Elo` : ''}${rival.id === HUMAN_RIVAL_ID ? ` · ${humanRatingLabel(this.currentLevel.id)} Lichess` : ''}`;
     this.rivalDescription.textContent = t(`rivals.${rival.id}.description`);
-    const humanRival = rival.id !== 'standard';
-    this.levelBlock.hidden = humanRival;
-    this.rivalNote.hidden = !humanRival;
+    const flexibleLevel = rival.id === 'standard' || rival.id === HUMAN_RIVAL_ID;
+    this.levelBlock.hidden = !flexibleLevel;
+    this.rivalNote.hidden = flexibleLevel;
+    this.syncLevel();
   }
 
   renderTimeControls() {

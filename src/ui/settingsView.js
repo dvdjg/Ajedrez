@@ -10,6 +10,7 @@ import { Chess } from '../../vendor/chessjs/chess.js';
 import { t } from '../core/i18n/index.js';
 import { getSettings, updateSettings, resetSettings } from '../core/settings.js';
 import { BOARD_THEMES, PIECE_SETS, WOOD_TEXTURES, pieceAssetName } from '../core/settings.js';
+import { getLichessToken, setLichessToken } from '../core/lichess.js';
 import { confirmDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -49,6 +50,8 @@ export class SettingsView {
     this.downloadVoiceId = null;
     this.downloadingVoice = false;
     this.downloadCheck = 0;
+    this.lichessToken = document.getElementById('settings-lichess-token');
+    this.lichessTokenStatus = document.getElementById('settings-lichess-token-status');
     this.bind();
     this.buildPreview();
     this.renderThemes();
@@ -95,6 +98,12 @@ export class SettingsView {
         updateSettings({ [key]: event.target.checked });
       });
     }
+    this.lichessToken?.addEventListener('change', () => {
+      const saved = setLichessToken(this.lichessToken.value);
+      this.lichessToken.value = saved;
+      this.refreshLichessTokenStatus(saved);
+      showToast(t(saved ? 'settings.lichessTokenSaved' : 'settings.lichessTokenCleared'), 'success', 2800);
+    });
     this.speechToggle.addEventListener('change', () => {
       updateSettings({ speechEnabled: this.speechToggle.checked });
     });
@@ -195,6 +204,7 @@ export class SettingsView {
     this.refreshThemes(settings);
     this.refreshPieces(settings);
     this.refreshWoodTextures(settings);
+    this.refreshLichessToken();
     this.refreshAppearanceButtons(settings);
     this.refreshToggles(settings);
     this.commentaryLevel.value = settings.commentaryLevel;
@@ -339,6 +349,16 @@ export class SettingsView {
       `;
       this.piecesGrid.append(button);
     }
+  }
+
+  refreshLichessTokenStatus(saved = '') {
+    if (!this.lichessTokenStatus) return;
+    this.lichessTokenStatus.textContent = t(saved ? 'settings.lichessTokenSavedNote' : 'settings.lichessTokenEmpty');
+  }
+
+  refreshLichessToken() {
+    if (this.lichessToken) this.lichessToken.value = getLichessToken();
+    this.refreshLichessTokenStatus(getLichessToken());
   }
 
   refreshSpeechVoices(settings = getSettings()) {
