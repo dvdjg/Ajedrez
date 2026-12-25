@@ -653,7 +653,7 @@ export class AnalysisView {
     const captured = { w: [], b: [] };
     for (let i = 0; i < this.currentIndex; i += 1) {
       const move = timeline.moves[i];
-      if (move.captured) captured[oppositeColor(move.color)].push(move.captured);
+      if (move.captured) captured[move.color].push(move.captured);
     }
     const material = materialFromFen(position.fen);
     const diff = material.w - material.b;

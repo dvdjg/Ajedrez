@@ -241,3 +241,28 @@ test('el texto compartido conserva el resultado y el motivo de una partida termi
   assert.equal(restored.diamond, false);
   assert.equal(restored.diamondLossReason, 'restored');
 });
+test('capturas por bando y actualización al deshacer jugadas', () => {
+  const game = new Game({ playerColor: 'w' });
+  const play = (from, to) => {
+    const move = game.move({ from, to });
+    assert.ok(move, `${from}${to} debe ser legal`);
+    return move;
+  };
+  play('e2', 'e4');
+  play('d7', 'd5');
+  play('e4', 'd5');
+  assert.deepEqual(game.getCaptured(), { w: ['p'], b: [] });
+  play('d8', 'd5');
+  assert.deepEqual(game.getCaptured(), { w: ['p'], b: ['p'] });
+  play('b1', 'c3');
+  play('d5', 'd2');
+  assert.deepEqual(game.getCaptured(), { w: ['p'], b: ['p', 'p'] });
+  game.undo();
+  assert.deepEqual(game.getCaptured(), { w: ['p'], b: ['p'] });
+  game.undo();
+  assert.deepEqual(game.getCaptured(), { w: ['p'], b: ['p'] });
+  game.undo();
+  assert.deepEqual(game.getCaptured(), { w: ['p'], b: [] });
+  game.undo();
+  assert.deepEqual(game.getCaptured(), { w: [], b: [] });
+});

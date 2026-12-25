@@ -217,7 +217,7 @@ Campos: `id`, `createdAt`, `updatedAt`, `mode` (`engine`/`tutorial`/`analysis`),
 | `toPgn(options)` | Serializa PGN con comentarios y cabeceras. | Guardado, análisis | `chess.js`. |
 | `toRecord(options)` | Serializa el registro que consume la biblioteca. | `App`, `GameView` | Campos serializables. |
 | `toShareText(options)` | Genera el PGN portable con metadatos incrustados (`AjedrezEstado` en base64 UTF-8) para copiar y recuperar; omite el diamante. | Botón Copiar partida, biblioteca | `buildGameShareText`. |
-| `getCaptured()` | Agrupa piezas capturadas por color. | Barras de jugador | `moveLog`. |
+| `getCaptured()` | Agrupa las piezas capturadas por el bando que las capturó (`captured[move.color]`, ordenadas por valor) y se recalcula desde `moveLog`, por lo que deshacer elimina las capturas de las jugadas deshechas. | Barras de jugador | `moveLog`. |
 | `getMaterial()` | Calcula ventaja material. | Barras de jugador | `chess`. |
 | `getHeaders()` | Devuelve cabeceras PGN. | `GameView` | `chess`. |
 | `engineHistory()` | Devuelve `{ fen, moves }` con la posición inicial y las jugadas UCI de la partida para que Stockfish contemple repeticiones, regla de 50 movimientos y tablas; en Chess960 devuelve solo la FEN actual sin `moves`. | `GameView.maybeEngineMove`, `showHint` | `moveLog`, `startFen`. |

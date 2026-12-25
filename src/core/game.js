@@ -645,7 +645,7 @@ export class Game {
   getCaptured() {
     const captured = { w: [], b: [] };
     for (const move of this.moveLog) {
-      if (move.captured) captured[oppositeColor(move.color)].push(move.captured);
+      if (move.captured) captured[move.color].push(move.captured);
     }
     const order = { q: 0, r: 1, b: 2, n: 3, p: 4 };
     captured.w.sort((a, b) => order[a] - order[b]);

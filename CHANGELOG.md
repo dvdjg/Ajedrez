@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.36.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.36.2. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.36.2] - 2026-12-24
+
+- Corregir los marcadores de piezas capturadas: cada bando muestra las piezas que ha capturado, ordenadas por valor, también en Análisis y al deshacer jugadas
 
 ## [1.36.1] - 2026-12-24
 
