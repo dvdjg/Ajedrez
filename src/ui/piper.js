@@ -142,6 +142,8 @@ export class PiperProvider {
     this.playbackVolume = 1;
     this.generation = 0;
     this.chunkDone = null;
+    this.requestTimeoutMs = 45000;
+    this.workerWatchdogTimer = null;
     const configuredBase = window.AJEDREZ_PIPER_VOICE_BASE || document.querySelector('meta[name="ajedrez-piper-voice-base"]')?.content || '';
     this.voiceBase = configuredBase
       ? new URL(configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`, location.href).href
@@ -249,6 +251,8 @@ export class PiperProvider {
 
   /** Reinicia un Worker caído para que la siguiente locución pueda recuperarse. */
   handleWorkerFailure(error) {
+    this.clearWorkerWatchdog();
+    this.generation += 1;
     const failed = this.worker;
     this.worker = null;
     try { failed?.terminate?.(); } catch {}
@@ -256,11 +260,7 @@ export class PiperProvider {
     this.pending.clear();
     this.loaded.clear();
     this.loading.clear();
-    if (this.source) {
-      const source = this.source;
-      this.source = null;
-      try { source.stop(); } catch {}
-    }
+    this.stopCurrentSource();
     const done = this.chunkDone;
     this.chunkDone = null;
     if (done) done();
@@ -269,11 +269,74 @@ export class PiperProvider {
     for (const item of pending) item.reject(reason);
   }
 
+  stopCurrentSource() {
+    const source = this.source;
+    const gain = this.gainNode;
+    const analyser = this.analyser;
+    this.source = null;
+    this.gainNode = null;
+    this.analyser = null;
+    if (this.amplitudeFrame) cancelAnimationFrame(this.amplitudeFrame);
+    this.amplitudeFrame = null;
+    if (source) {
+      try { source.stop(); } catch {}
+      try { source.disconnect?.(); } catch {}
+    }
+    try { gain?.disconnect?.(); } catch {}
+    try { analyser?.disconnect?.(); } catch {}
+  }
+
+  requestTimeout() {
+    return Number.isFinite(this.requestTimeoutMs) ? Math.max(1, this.requestTimeoutMs) : 45000;
+  }
+
+  clearWorkerWatchdog() {
+    if (!this.workerWatchdogTimer) return;
+    clearTimeout(this.workerWatchdogTimer);
+    this.workerWatchdogTimer = null;
+  }
+
+  armWorkerWatchdog() {
+    if (this.workerWatchdogTimer || !this.worker) return;
+    this.workerWatchdogTimer = setTimeout(() => {
+      this.workerWatchdogTimer = null;
+      if (!this.worker) return;
+      this.handleWorkerFailure(new Error('speech-worker-timeout'));
+    }, this.requestTimeout());
+  }
+
+  syncWorkerWatchdog() {
+    this.clearWorkerWatchdog();
+    if (this.pending.size && this.worker) this.armWorkerWatchdog();
+  }
+
+  async ensureAudioRunning() {
+    const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error('AudioContext no disponible');
+    const open = async () => {
+      if (!this.audioContext || this.audioContext.state === 'closed') {
+        this.audioContext = new AudioContextClass();
+      }
+      if (this.audioContext.state === 'running') return true;
+      await Promise.race([
+        Promise.resolve(this.audioContext.resume?.()).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 900)),
+      ]);
+      return this.audioContext.state === 'running';
+    };
+    if (await open()) return true;
+    try { this.audioContext?.close?.(); } catch {}
+    this.audioContext = new AudioContextClass();
+    return open();
+  }
+
   unlockAudio() {
     const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
     if (!AudioContextClass) return;
-    this.audioContext = this.audioContext ?? new AudioContextClass();
-    if (this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
+    if (!this.audioContext || this.audioContext.state === 'closed') {
+      this.audioContext = new AudioContextClass();
+    }
+    if (this.audioContext.state !== 'running') this.audioContext.resume().catch(() => {});
   }
 
   requestChunk(text, voiceId, options = {}) {
@@ -287,8 +350,13 @@ export class PiperProvider {
         onProgress: options.onProgress,
         voiceId,
       });
+      this.armWorkerWatchdog();
     });
-    worker.postMessage({ type: 'speak', id, text, voiceId, voiceBase: this.voiceBase || undefined });
+    try {
+      worker.postMessage({ type: 'speak', id, text, voiceId, voiceBase: this.voiceBase || undefined });
+    } catch (error) {
+      this.handleWorkerFailure(error);
+    }
     return promise.then((result) => (result && result.wav ? result.wav : false));
   }
 
@@ -368,22 +436,11 @@ export class PiperProvider {
   }
 
   async startChunk(wav, volume, generation, { text = '', charStart = 0, onBoundary = null } = {}) {
-    const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
-    if (!AudioContextClass) throw new Error('AudioContext no disponible');
-    if (!this.audioContext || this.audioContext.state === 'closed') {
-      this.audioContext = new AudioContextClass();
-    }
-    await Promise.race([
-      Promise.resolve(this.audioContext.resume?.()).catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 900)),
-    ]);
+    if (!(await this.ensureAudioRunning())) return { started: false };
     if (generation !== this.generation) return { started: false };
-    if (this.audioContext.state !== 'running') return { started: false };
     const buffer = await this.audioContext.decodeAudioData(wav.slice(0));
     if (generation !== this.generation) return { started: false };
-    if (this.source) {
-      try { this.source.stop(); } catch { this.source = null; }
-    }
+    if (this.source) this.stopCurrentSource();
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
     const analyser = this.audioContext.createAnalyser();
@@ -435,6 +492,9 @@ export class PiperProvider {
       this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
     };
     source.onended = () => {
+      try { source.disconnect?.(); } catch {}
+      try { gain.disconnect?.(); } catch {}
+      try { analyser.disconnect?.(); } catch {}
       if (this.source === source) {
         this.source = null;
         this.analyser = null;
@@ -465,16 +525,30 @@ export class PiperProvider {
     const id = ++this.counter;
     const worker = this.ensureWorker();
     const result = new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject, onStatus: options.onStatus, onProgress: options.onProgress, voiceId });
+      this.pending.set(id, {
+        resolve,
+        reject,
+        onStatus: options.onStatus,
+        onProgress: options.onProgress,
+        voiceId,
+      });
+      this.armWorkerWatchdog();
     });
-    worker.postMessage({ type: 'preload', id, voiceId, voiceBase: this.voiceBase || undefined });
+    try {
+      worker.postMessage({ type: 'preload', id, voiceId, voiceBase: this.voiceBase || undefined });
+    } catch (error) {
+      this.handleWorkerFailure(error);
+    }
     return result;
   }
 
   async handleMessage(message) {
     if (!message || typeof message !== 'object') return;
     const pending = this.pending.get(message.id);
-    if (!pending) return;
+    if (!pending) {
+      if (this.pending.size) this.syncWorkerWatchdog();
+      return;
+    }
     if (message.type === 'progress') {
       const progress = message.total ? message.loaded / message.total : null;
       this.emitStatus({
@@ -485,29 +559,31 @@ export class PiperProvider {
         progress,
       });
       pending.onProgress?.(message.loaded, message.total);
+      this.syncWorkerWatchdog();
       return;
     }
     if (message.type === 'status') {
       this.emitStatus({ state: message.state, voiceId: pending.voiceId });
+      this.syncWorkerWatchdog();
       return;
     }
     if (message.type === 'preloaded') {
       this.loaded.add(pending.voiceId);
       this.loading.delete(pending.voiceId);
       this.pending.delete(message.id);
+      this.syncWorkerWatchdog();
       this.emitStatus({ state: 'ready', voiceId: pending.voiceId });
       pending.resolve(true);
       return;
     }
     if (message.type === 'error') {
-      this.loading.delete(pending.voiceId);
-      this.pending.delete(message.id);
       this.emitStatus({ state: 'error', voiceId: pending.voiceId, error: message.error });
-      pending.reject(new Error(message.error));
+      this.handleWorkerFailure(new Error(message.error || 'worker-error'));
       return;
     }
     if (message.type === 'cancelled') {
       this.pending.delete(message.id);
+      this.syncWorkerWatchdog();
       pending.resolve(false);
       return;
     }
@@ -515,6 +591,7 @@ export class PiperProvider {
       this.loaded.add(pending.voiceId);
       this.loading.delete(pending.voiceId);
       this.pending.delete(message.id);
+      this.syncWorkerWatchdog();
       pending.resolve({ wav: message.wav });
     }
   }
@@ -524,26 +601,13 @@ export class PiperProvider {
   }
 
   async play(wav, volume = this.volume) {
-    const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
-    if (!AudioContextClass) throw new Error('AudioContext no disponible');
-    this.audioContext = this.audioContext ?? new AudioContextClass();
-    await Promise.race([
-      this.audioContext.resume(),
-      new Promise((resolve) => setTimeout(resolve, 300)),
-    ]);
-    if (this.audioContext.state !== 'running') {
+    if (!(await this.ensureAudioRunning())) {
       // Sin gesto de usuario el navegador puede dejar el contexto suspendido.
       this.onEnd?.();
       return false;
     }
     const buffer = await this.audioContext.decodeAudioData(wav.slice(0));
-    if (this.source) {
-      try {
-        this.source.stop();
-      } catch {
-        this.source = null;
-      }
-    }
+    if (this.source) this.stopCurrentSource();
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
     const analyser = this.audioContext.createAnalyser();
@@ -551,12 +615,12 @@ export class PiperProvider {
     const gain = this.audioContext.createGain();
     const level = Number(volume);
     gain.gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1;
-    this.gainNode = gain;
     source.connect(gain);
     gain.connect(analyser);
     analyser.connect(this.audioContext.destination);
     this.source = source;
     this.analyser = analyser;
+    this.gainNode = gain;
     this.ended = false;
     const data = new Uint8Array(analyser.fftSize);
     const tickAmplitude = () => {
@@ -570,7 +634,12 @@ export class PiperProvider {
       this.onAmplitude?.(Math.min(1, Math.sqrt(sum / data.length) * 4.5));
       this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
     };
-    source.onended = () => this.finishSpeaking();
+    source.onended = () => {
+      try { source.disconnect?.(); } catch {}
+      try { gain.disconnect?.(); } catch {}
+      try { analyser.disconnect?.(); } catch {}
+      if (this.source === source) this.finishSpeaking(true);
+    };
     this.onStart?.();
     this.amplitudeFrame = requestAnimationFrame(tickAmplitude);
     source.start();
@@ -592,24 +661,21 @@ export class PiperProvider {
   cancel() {
     this.generation += 1;
     this.latestId = ++this.counter;
+    const pendingList = [...this.pending.values()];
     const ids = [...this.pending.keys()];
+    this.pending.clear();
     if (this.worker && ids.length) {
       try { this.worker.postMessage({ type: 'cancel', ids }); } catch {}
     }
-    if (this.source) {
-      const source = this.source;
-      this.source = null;
-      try { source.stop(); } catch {}
+    for (const pending of pendingList) {
+      pending.resolve(false);
     }
+    this.loading.clear();
+    this.stopCurrentSource();
     const done = this.chunkDone;
     this.chunkDone = null;
     if (done) done();
     this.finishSpeaking(false);
-    for (const pending of this.pending.values()) {
-      pending.resolve(false);
-    }
-    this.pending.clear();
-    this.loading.clear();
   }
 
   voiceForLanguage(language) {

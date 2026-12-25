@@ -30,31 +30,39 @@ function finishCancelled(id) {
 
 function getPhonemizer() {
   if (!phonemizerPromise) {
-    phonemizerPromise = createPiperPhonemize({
-      locateFile: (file) => new URL(
-        file.endsWith('.wasm') ? 'piper_phonemize.wasm' : 'piper_phonemize.data',
-        BASE,
-      ).href,
-      print: (line) => {
-        if (!pendingPhonemes) return;
-        try {
-          const parsed = JSON.parse(line);
-          const resolve = pendingPhonemes.resolve;
-          pendingPhonemes = null;
-          resolve(parsed.phoneme_ids ?? []);
-        } catch (error) {
+    try {
+      phonemizerPromise = Promise.resolve(createPiperPhonemize({
+        locateFile: (file) => new URL(
+          file.endsWith('.wasm') ? 'piper_phonemize.wasm' : 'piper_phonemize.data',
+          BASE,
+        ).href,
+        print: (line) => {
+          if (!pendingPhonemes) return;
+          try {
+            const parsed = JSON.parse(line);
+            const resolve = pendingPhonemes.resolve;
+            pendingPhonemes = null;
+            resolve(parsed.phoneme_ids ?? []);
+          } catch (error) {
+            const reject = pendingPhonemes.reject;
+            pendingPhonemes = null;
+            reject(error);
+          }
+        },
+        printErr: (line) => {
+          if (!pendingPhonemes) return;
           const reject = pendingPhonemes.reject;
           pendingPhonemes = null;
-          reject(error);
-        }
-      },
-      printErr: (line) => {
-        if (!pendingPhonemes) return;
-        const reject = pendingPhonemes.reject;
-        pendingPhonemes = null;
-        reject(new Error(line));
-      },
-    });
+          reject(new Error(line));
+        },
+      })).catch((error) => {
+        phonemizerPromise = null;
+        throw error;
+      });
+    } catch (error) {
+      phonemizerPromise = null;
+      throw error;
+    }
   }
   return phonemizerPromise;
 }

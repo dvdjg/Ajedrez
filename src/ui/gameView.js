@@ -254,6 +254,7 @@ export class GameView {
 
   async startNew(options = {}) {
     this.app.speech?.cancel?.();
+    this.app.speech?.recover?.();
     this.hintToken += 1;
     this.closeInlineEditor({ restore: false });
     const startFen = options.startFen ?? STANDARD_START_FEN;
@@ -344,6 +345,7 @@ export class GameView {
 
   async resume(record) {
     this.app.speech?.cancel?.();
+    this.app.speech?.recover?.();
     this.hintToken += 1;
     this.closeInlineEditor({ restore: false });
     this.stopTimer();
@@ -457,6 +459,7 @@ export class GameView {
   handleVisibility(visible) {
     if (!this.viewActive || !this.game) return;
     if (visible) {
+      this.app.speech?.recover?.();
       this.game.resumeClock();
       this.startTimer();
       this.renderClocks();

@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.36.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.36.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.36.1] - 2026-12-24
+
+- Recuperar el narrador tras varias partidas: reintentos y autorrecuperación de Web Speech, respaldo mutuo entre voz del sistema y Piper, reciclado del Worker Piper ante errores o bloqueos aunque haya cancelaciones y recreación/limpieza del audio
 
 ## [1.36.0] - 2026-12-24
 

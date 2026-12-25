@@ -24,6 +24,12 @@ export class WebSpeechProvider {
     this.startTimer = null;
     this.noStartTimer = null;
     this.watchdogTimer = null;
+    this.startDelayMs = 50;
+    this.noStartTimeoutMs = 6000;
+    this.maxStartAttempts = 3;
+    this.failureCount = 0;
+    this.unhealthyUntil = 0;
+    this.unstartedCancelAt = 0;
     this.onStart = null;
     this.onEnd = null;
     if (this.supported) {
@@ -42,6 +48,42 @@ export class WebSpeechProvider {
     if (!this.supported) return;
     this.voices = window.speechSynthesis.getVoices() ?? [];
     if (this.onVoicesChanged) this.onVoicesChanged(this.voices);
+  }
+
+  isHealthy() {
+    return this.failureCount < 2 || Date.now() >= this.unhealthyUntil;
+  }
+
+  noteFailure() {
+    this.failureCount += 1;
+    if (this.failureCount >= 2) this.unhealthyUntil = Date.now() + 30000;
+  }
+
+  noteSuccess() {
+    this.failureCount = 0;
+    this.unhealthyUntil = 0;
+    this.unstartedCancelAt = 0;
+  }
+
+  consumeStalledCancel() {
+    if (!this.unstartedCancelAt) return;
+    const stalledFor = Date.now() - this.unstartedCancelAt;
+    this.unstartedCancelAt = 0;
+    if (stalledFor <= 3000) this.noteFailure();
+  }
+
+  recoverSynth() {
+    if (!this.supported) return;
+    const synth = window.speechSynthesis;
+    try {
+      if (synth.paused && typeof synth.resume === 'function') synth.resume();
+    } catch {}
+    try {
+      synth.cancel();
+    } catch {}
+    try {
+      if (typeof synth.resume === 'function') synth.resume();
+    } catch {}
   }
 
   hasVoiceForLanguage(language) {
@@ -79,6 +121,7 @@ export class WebSpeechProvider {
     // Cancela la locución anterior y deja un turno del navegador entre cancel y speak:
     // Chrome/Android puede descartar utterances encadenados en el mismo tick.
     this.cancel();
+    this.consumeStalledCancel();
     const token = this.token;
     const synth = window.speechSynthesis;
     const webVolume = Number(options.volume ?? 1);
@@ -122,13 +165,14 @@ export class WebSpeechProvider {
       };
       utterance.onend = () => {
         if (token !== this.activeToken || this.currentUtterance !== utterance) return;
+        this.noteSuccess();
         this.finishSpeaking(token, true);
       };
       utterance.onerror = (event) => {
         if (token !== this.activeToken || this.currentUtterance !== utterance) return;
         this.lastError = new Error(event?.error || 'speech-error');
-        const completed = Boolean(this.speaking);
-        this.finishSpeaking(token, completed);
+        this.noteFailure();
+        this.finishSpeaking(token, false);
       };
       this.currentUtterance = utterance;
       this.speaking = false;
@@ -141,6 +185,7 @@ export class WebSpeechProvider {
           synth.speak(utterance);
         } catch (error) {
           this.lastError = error;
+          this.noteFailure();
           this.finishSpeaking(token, false);
           return;
         }
@@ -148,20 +193,25 @@ export class WebSpeechProvider {
         this.noStartTimer = setTimeout(() => {
           this.noStartTimer = null;
           if (token !== this.activeToken || this.currentUtterance !== utterance || this.speaking) return;
-          this.lastError = this.lastError ?? new Error('speech-start-timeout');
-          try { synth.cancel(); } catch {}
-          if (attempt < 1) {
+          this.lastError = new Error('speech-start-timeout');
+          this.noteFailure();
+          this.currentUtterance = null;
+          const maxAttempts = Number.isFinite(this.maxStartAttempts) ? Math.max(1, this.maxStartAttempts) : 3;
+          if (attempt + 1 < maxAttempts) {
+            this.recoverSynth();
             schedule(attempt + 1);
             return;
           }
+          this.recoverSynth();
           this.finishSpeaking(token, false);
-        }, 3500);
-      }, 50);
+        }, Number.isFinite(this.noStartTimeoutMs) ? this.noStartTimeoutMs : 6000);
+      }, Number.isFinite(this.startDelayMs) ? this.startDelayMs : 50);
     };
     try {
       schedule(0);
     } catch (error) {
       this.lastError = error;
+      this.noteFailure();
       this.finishSpeaking(token, false);
       return false;
     }
@@ -182,8 +232,10 @@ export class WebSpeechProvider {
     this.watchdogTimer = setTimeout(() => {
       this.watchdogTimer = null;
       if (token !== this.activeToken || this.currentUtterance !== utterance) return;
+      this.lastError = new Error('speech-watchdog-timeout');
+      this.noteFailure();
       try { window.speechSynthesis.cancel(); } catch {}
-      this.finishSpeaking(token, true);
+      this.finishSpeaking(token, false);
     }, maxMs);
   }
 
@@ -200,6 +252,8 @@ export class WebSpeechProvider {
   cancel() {
     if (!this.supported) return;
     const wasActive = this.active;
+    const wasUnstarted = Boolean(wasActive && !this.speaking && this.currentUtterance && !this.startTimer);
+    if (wasUnstarted) this.unstartedCancelAt = Date.now();
     this.token += 1;
     this.active = false;
     this.activeToken = 0;
@@ -299,17 +353,39 @@ export class SpeechPlayer {
     this.piperVoiceId = voiceId ?? '';
   }
 
-  /** En modo auto prefiere una voz del sistema del idioma y cae a Piper si existe para ese idioma. */
+  /** En modo auto prefiere una voz del sistema sana del idioma y cae a Piper si existe. */
   resolveEngine(language = this.language) {
     if (this.mode === 'piper') {
       if (this.piper.supported && (this.piperVoiceId || this.piper.hasVoiceForLanguage(language))) return 'piper';
-      if (this.web.supported) return 'web';
       return 'web';
     }
     if (this.mode !== 'auto' && this.providers.has(this.mode)) return this.mode;
-    if (this.web.hasVoiceForLanguage(language)) return 'web';
-    if (this.piper.hasVoiceForLanguage(language)) return 'piper';
+    const webVoice = this.web.supported && this.web.hasVoiceForLanguage(language);
+    const webHealthy = webVoice && (this.web.isHealthy?.() ?? true);
+    if (webHealthy) return 'web';
+    if (this.piper.supported && this.piper.hasVoiceForLanguage(language)) return 'piper';
     return 'web';
+  }
+
+  candidateEngines(language = this.language) {
+    const engines = [this.resolveEngine(language)];
+    if (this.piper.supported && this.piper.hasVoiceForLanguage(language) && !engines.includes('piper')) {
+      engines.push('piper');
+    }
+    if (this.web.supported && this.web.hasVoiceForLanguage(language) && !engines.includes('web')) {
+      engines.push('web');
+    }
+    return engines;
+  }
+
+  /** Reanuda el audio o el sintetizador del sistema tras volver de segundo plano o cambiar de motor. */
+  recover() {
+    try {
+      if (this.web.supported && window.speechSynthesis?.paused && typeof window.speechSynthesis.resume === 'function') {
+        window.speechSynthesis.resume();
+      }
+    } catch {}
+    this.piper.unlockAudio?.();
   }
 
   willUsePiper(language = this.language) {
@@ -320,19 +396,9 @@ export class SpeechPlayer {
     const cleanText = normalizeSpeechText(text);
     if (!cleanText) return Promise.resolve(false);
     const language = options.language ?? this.language;
-    const engine = this.resolveEngine(language);
-    const provider = this.providers.get(engine);
-    if (!provider) return Promise.reject(new Error(`Motor de voz no registrado: ${engine}`));
     const requestId = ++this.requestId;
-    for (const [id, item] of this.providers) {
-      if (id !== engine) item.cancel?.();
-    }
-    const voiceId = engine === 'piper'
-      ? (this.piperVoiceId || this.piper.voiceForLanguage(language))
-      : this.webVoiceURI;
-    if (engine === 'piper' && !voiceId) {
-      return Promise.reject(new Error('No hay voz Piper para este idioma'));
-    }
+    this.web.consumeStalledCancel?.();
+    const engines = this.candidateEngines(language);
     const effectiveVolume = options.volume == null ? this.volume : (() => {
       const number = Number(options.volume);
       return Number.isFinite(number) ? Math.min(1, Math.max(0, number)) : this.volume;
@@ -345,33 +411,56 @@ export class SpeechPlayer {
       onBoundary: options.onBoundary,
       volume: effectiveVolume,
     };
-    const speakWithWeb = () => {
-      if (requestId !== this.requestId) return Promise.resolve(false);
+    const tryWeb = async () => {
+      if (requestId !== this.requestId) return false;
       let started = false;
       try {
         started = this.web.speak(cleanText, webOptions);
       } catch (error) {
-        return Promise.reject(error);
+        this.web.lastError = error;
+        return false;
       }
-      if (!started) return Promise.resolve(false);
+      if (!started) return false;
       const waiter = this.waitForSpeechEnd(120000);
-      return waiter.promise.then((completed) => requestId === this.requestId && completed === true);
+      const completed = await waiter.promise;
+      return requestId === this.requestId && completed === true;
     };
-    if (engine === 'web') return speakWithWeb();
-    return Promise.resolve(provider.speak(cleanText, {
-      language,
-      voiceId,
-      onStatus: options.onStatus,
-      onProgress: options.onProgress,
-      onStart: options.onStart,
-      onBoundary: options.onBoundary,
-      rate: options.rate,
-      volume: effectiveVolume,
-    })).then((ok) => (requestId === this.requestId ? ok : false)).catch((error) => {
+    const tryPiper = async () => {
       if (requestId !== this.requestId) return false;
-      if (this.mode === 'auto' && this.web.supported) return speakWithWeb();
-      throw error;
-    });
+      const voiceId = this.piperVoiceId || this.piper.voiceForLanguage(language);
+      if (!voiceId) return false;
+      try {
+        const ok = await this.piper.speak(cleanText, {
+          language,
+          voiceId,
+          onStatus: options.onStatus,
+          onProgress: options.onProgress,
+          onStart: options.onStart,
+          onBoundary: options.onBoundary,
+          rate: options.rate,
+          volume: effectiveVolume,
+        });
+        return requestId === this.requestId && ok === true;
+      } catch (error) {
+        if (requestId === this.requestId) {
+          this.onStatus?.({ engine: 'piper', state: 'error', error: error?.message ?? String(error) });
+        }
+        return false;
+      }
+    };
+    const run = async () => {
+      for (const engine of engines) {
+        if (requestId !== this.requestId) return false;
+        for (const [id, item] of this.providers) {
+          if (id !== engine) item.cancel?.();
+        }
+        const ok = engine === 'web' ? await tryWeb() : await tryPiper();
+        if (requestId !== this.requestId) return false;
+        if (ok) return true;
+      }
+      return false;
+    };
+    return run();
   }
 
   /** Espera al evento real de fin de habla; Web Speech no devuelve promesa por sí solo. */
