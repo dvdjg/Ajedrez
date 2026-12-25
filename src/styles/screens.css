@@ -4792,11 +4792,19 @@
   max-width: 260px;
 }
 
-/* Rivales humanos simulados */
+/* Rivales humanos */
+.rival-groups { display: flex; flex-direction: column; gap: 10px; }
+.rival-group { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.rival-group-label { color: var(--muted); font-size: calc(0.68rem + var(--text-boost, 0rem)); font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
 .rival-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rival-group[data-rival-group="engine"] .rival-grid,
+.rival-group[data-rival-group="human"] .rival-grid { grid-template-columns: minmax(0, 1fr); }
 .rival-option { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer; }
 .rival-option:hover { border-color: var(--line-strong); }
 .rival-option.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.rival-option-human { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.rival-option-text { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.rival-option-meta { color: var(--muted); font-size: calc(0.65rem + var(--text-boost, 0rem)); font-weight: 550; line-height: 1.25; overflow-wrap: anywhere; }
 .rival-avatar { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--surface-3); }
 .rival-avatar svg, .player-avatar.is-rival svg { display: block; width: 100%; height: 100%; }
 .rival-option-name { font-size: calc(0.76rem + var(--text-boost, 0rem)); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }

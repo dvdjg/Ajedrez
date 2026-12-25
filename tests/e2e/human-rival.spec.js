@@ -26,9 +26,17 @@ test('Inicio: rival Humano Lichess con nivel visible, franjas y token opcional e
   const human = page.locator('#home-rival [data-rival="humano"]');
   await expect(human).toBeVisible();
   await expect(page.locator('#home-rival [data-rival]')).toHaveCount(7);
+  await expect(page.locator('#home-rival [data-rival-group]')).toHaveCount(3);
+  await expect(page.locator('[data-rival-group="engine"] .rival-group-label')).toHaveText('Motor');
+  await expect(page.locator('[data-rival-group="human"] .rival-group-label')).toHaveText('Humano con niveles');
+  await expect(page.locator('[data-rival-group="styles"] .rival-group-label')).toHaveText('Humanos con estilo fijo');
+  await expect(page.locator('[data-rival-group="human"] .rival-option-meta')).toContainText('8 niveles');
+  await expect(page.locator('[data-rival-group="human"] .rival-option-meta')).toContainText('Lichess');
+  await expect(page.locator('#home-rival-pick-help')).toContainText('Humano Lichess');
   await human.click();
   await expect(human).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#home-level-block')).toBeVisible();
+  await expect(page.locator('#home-level-label')).toHaveText('Nivel de Humano Lichess');
   await expect(page.locator('#home-rival-note')).toBeHidden();
   await expect(page.locator('#home-rival-description')).toContainText('Lichess');
   await expect(page.locator('#home-level-elo')).toContainText('Franja Lichess');

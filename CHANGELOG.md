@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.38.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.38.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.38.1] - 2026-12-25
+
+- Aclarar el menú de Nueva partida: rival agrupado en Motor, Humano con niveles y Humanos de estilo fijo, con descripciones; el nivel se elige después del rival y se etiqueta como Nivel de Humano Lichess cuando corresponde
 
 ## [1.38.0] - 2026-12-25
 

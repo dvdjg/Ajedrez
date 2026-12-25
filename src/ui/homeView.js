@@ -57,7 +57,9 @@ export class HomeView {
     this.levelElo = document.getElementById('home-level-elo');
     this.timeChips = document.getElementById('home-time');
     this.levelBlock = document.getElementById('home-level-block');
+    this.levelLabel = document.getElementById('home-level-label');
     this.rivalNote = document.getElementById('home-rival-note');
+    this.rivalPickHelp = document.getElementById('home-rival-pick-help');
     this.rivalGrid = document.getElementById('home-rival');
     this.rivalName = document.getElementById('home-rival-name');
     this.rivalDescription = document.getElementById('home-rival-description');
@@ -261,11 +263,12 @@ export class HomeView {
 
   syncLevel() {
     const level = this.currentLevel;
+    const rival = getRival(this.rivalId);
     this.levelRange.value = String(this.levelIndex);
     this.levelRange.style.setProperty('--fill', `${((this.levelIndex - 1) / (LEVELS.length - 1)) * 100}%`);
+    this.levelLabel.textContent = rival.id === HUMAN_RIVAL_ID ? t('home.humanLevelLabel') : t('home.levelLabel');
     this.levelName.textContent = t(`level.${level.id}.name`);
     this.levelDescription.textContent = t(`level.${level.id}.description`);
-    const rival = getRival(this.rivalId);
     this.levelElo.textContent = rival.id === HUMAN_RIVAL_ID
       ? t('home.humanLevelStrength', { band: humanRatingLabel(level.id) })
       : t('home.levelStrength', { elo: level.elo });
@@ -284,21 +287,46 @@ export class HomeView {
 
   renderRivals() {
     this.rivalGrid.innerHTML = '';
-    for (const rival of RIVALS) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'rival-option';
-      button.dataset.rival = rival.id;
-      button.setAttribute('role', 'radio');
-      button.setAttribute('aria-checked', String(rival.id === this.rivalId));
-      const avatar = document.createElement('span');
-      avatar.className = 'rival-avatar';
-      avatar.innerHTML = rivalAvatarSvg(rival.avatar);
-      const name = document.createElement('span');
-      name.className = 'rival-option-name';
-      name.textContent = t(`rivals.${rival.id}.name`);
-      button.append(avatar, name);
-      this.rivalGrid.append(button);
+    const fixedIds = RIVALS.filter((rival) => rival.id !== 'standard' && rival.id !== HUMAN_RIVAL_ID).map((rival) => rival.id);
+    const groups = [
+      { id: 'engine', labelKey: 'home.rivalGroupEngine', metaKey: 'home.rivalMetaEngine', ids: ['standard'] },
+      { id: 'human', labelKey: 'home.rivalGroupHuman', metaKey: 'home.rivalMetaHuman', ids: [HUMAN_RIVAL_ID] },
+      { id: 'styles', labelKey: 'home.rivalGroupStyles', metaKey: 'home.rivalMetaFixed', ids: fixedIds },
+    ];
+    for (const group of groups) {
+      const section = document.createElement('div');
+      section.className = 'rival-group';
+      section.dataset.rivalGroup = group.id;
+      const label = document.createElement('span');
+      label.className = 'rival-group-label';
+      label.textContent = t(group.labelKey);
+      const grid = document.createElement('div');
+      grid.className = 'rival-grid';
+      for (const rivalId of group.ids) {
+        const rival = getRival(rivalId);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `rival-option rival-option-${group.id}`;
+        button.dataset.rival = rival.id;
+        button.setAttribute('role', 'radio');
+        button.setAttribute('aria-checked', String(rival.id === this.rivalId));
+        const avatar = document.createElement('span');
+        avatar.className = 'rival-avatar';
+        avatar.innerHTML = rivalAvatarSvg(rival.avatar);
+        const text = document.createElement('span');
+        text.className = 'rival-option-text';
+        const name = document.createElement('span');
+        name.className = 'rival-option-name';
+        name.textContent = t(`rivals.${rival.id}.name`);
+        const meta = document.createElement('small');
+        meta.className = 'rival-option-meta';
+        meta.textContent = t(group.metaKey);
+        text.append(name, meta);
+        button.append(avatar, text);
+        grid.append(button);
+      }
+      section.append(label, grid);
+      this.rivalGrid.append(section);
     }
   }
 
@@ -314,6 +342,7 @@ export class HomeView {
     const flexibleLevel = rival.id === 'standard' || rival.id === HUMAN_RIVAL_ID;
     this.levelBlock.hidden = !flexibleLevel;
     this.rivalNote.hidden = flexibleLevel;
+    this.rivalPickHelp.hidden = false;
     this.syncLevel();
   }
 
