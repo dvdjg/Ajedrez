@@ -99,7 +99,7 @@ test('el reloj no corre hasta el primer movimiento y se congela al deshacer hast
   assert.equal(game.tick(9000), 'stopped');
 });
 
-test('Partida Diamante: empieza en la posición estándar, se pierde con ayudas y persiste en el registro', () => {
+test('Partida Brillante: empieza en la posición estándar, se pierde con ayudas y persiste en el registro', () => {
   const standard = new Game({ playerColor: 'w' });
   assert.equal(standard.diamond, true);
   assert.equal(standard.diamondLossReason, '');
@@ -137,7 +137,7 @@ test('nivel máximo de comentarios: conserva el pico, no baja y persiste en el r
   assert.equal(resumed.commentaryMax, 'extended');
 });
 
-test('copiar partida como texto y recuperarla conserva todo salvo la Partida Diamante', () => {
+test('copiar partida como texto y recuperarla conserva todo salvo la Partida Brillante', () => {
   const game = new Game({
     mode: 'tutorial',
     levelId: 'avanzado',

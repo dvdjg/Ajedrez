@@ -115,7 +115,7 @@ test('Chess960: la interfaz normal de partida anuncia la jugada', async ({ page 
   expect(intro).not.toContain('posición personalizada');
   expect(intro).not.toContain('enroque');
   await expect(page.locator('#game-mode-pill')).toHaveText('Chess960');
-  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Brillante');
   await page.evaluate(() => {
     window.ajedrezApp.views.game.maybeEngineMove = async () => {};
     window.__spoken = [];

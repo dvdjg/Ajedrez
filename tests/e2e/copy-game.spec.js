@@ -16,7 +16,7 @@ async function clickBoardSquare(page, square) {
   );
 }
 
-test('Copiar partida y recuperarla pegándola conserva todo salvo la Partida Diamante', async ({ page, context }) => {
+test('Copiar partida y recuperarla pegándola conserva todo salvo la Partida Brillante', async ({ page, context }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
   await page.goto('/');
@@ -151,7 +151,7 @@ test('Copiar partida y recuperarla pegándola conserva todo salvo la Partida Dia
   expect(Math.abs(after.elapsed.b - before.elapsed.b)).toBeLessThan(3000);
   expect(after.diamond).toBe(false);
   expect(after.diamondLossReason).toBe('restored');
-  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Brillante');
   await expect(page.locator('#game-diamond-badge')).toHaveAttribute('title', /partida restaurada/);
   await expect(page.locator('#game-diamond-help')).toContainText('Premio perdido: partida restaurada.');
   expect(await page.evaluate(() => window.ajedrezApp.views.game.commentarySelect.value)).toBe('extended');

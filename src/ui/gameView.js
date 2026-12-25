@@ -2129,7 +2129,7 @@ export class GameView {
     }
   }
 
-  /** Retira la Partida Diamante al usar una ayuda y avisa al jugador. */
+  /** Retira la Partida Brillante al usar una ayuda y avisa al jugador. */
   breakDiamond(reason = 'other') {
     if (!this.game || !this.game.diamond) return;
     const changed = this.game.breakDiamond(reason);
@@ -2139,7 +2139,7 @@ export class GameView {
     showToast(t('diamond.lostToast', { reason: this.diamondReasonLabel(reason) }), 'info', 3200);
   }
 
-  /** Cambia el nivel de Stockfish durante la partida; solo invalida el diamante si ya empezó. */
+  /** Cambia el nivel de Stockfish durante la partida; solo invalida la Partida Brillante si ya empezó. */
   changeLevel(levelId) {
     if (!this.game || !LEVELS.some((level) => level.id === levelId) || this.game.levelId === levelId) return;
     if (this.game.ply > 0) this.breakDiamond('level');
@@ -2149,7 +2149,7 @@ export class GameView {
     this.afterOpponentChange();
   }
 
-  /** Cambia el rival durante la partida; solo invalida el diamante si ya empezó. */
+  /** Cambia el rival durante la partida; solo invalida la Partida Brillante si ya empezó. */
   changeRival(rivalId) {
     const rival = getRival(rivalId);
     if (!this.game || this.game.rivalId === rival.id) return;

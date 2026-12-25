@@ -62,7 +62,7 @@ test('GameAnalysisRunner.stop descarta el arranque pendiente antes de crear el a
   assert.equal(runner.phase, 'idle');
 });
 
-test('la Partida Diamante se recupera al deshacer hasta la posición inicial válida', () => {
+test('la Partida Brillante se recupera al deshacer hasta la posición inicial válida', () => {
   const game = new Game({ playerColor: 'w' });
   game.breakDiamond('hint');
   assert.equal(game.diamond, false);

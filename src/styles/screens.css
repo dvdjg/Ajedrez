@@ -5536,7 +5536,7 @@ body.editor-dragging { user-select: none; cursor: grabbing; }
 }
 
 
-/* Alineación de opciones en directo, Partida Diamante y Jugadas reales */
+/* Alineación de opciones en directo, Partida Brillante y Jugadas reales */
 .game-live-options {
   display: flex; flex-direction: column; align-items: stretch; gap: 6px;
   padding: 10px 14px 9px; border-bottom: 1px solid var(--line); margin-bottom: 0;

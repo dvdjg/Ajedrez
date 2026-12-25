@@ -1,6 +1,6 @@
 /**
  * @file src/ui/diamondBadge.js
- * @summary Insignia reutilizable de Partida Diamante para listados y resultados.
+ * @summary Insignia reutilizable de Partida Brillante para listados y resultados.
  * @requires i18n, util y componentes.
  * @usedBy LibraryView, HomeView y GameView.
  */

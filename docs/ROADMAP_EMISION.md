@@ -81,11 +81,11 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 - [x] El reloj de la partida no empieza a contar hasta el primer movimiento de pieza y se congela de nuevo al deshacer hasta el inicio.
 - [x] Cualquier opción online (salas, Jugadas reales, chat de Twitch) muestra un mensaje informativo si no está disponible en ese momento.
 
-## Fase 12 · Partida Diamante, nivel en directo y acabado visual
+## Fase 12 · Partida Brillante, nivel en directo y acabado visual
 
 - [x] Botón compacto de anotaciones renombrado a «Pizarra»; recupera «Emitir o grabar» al activar las versiones ampliadas.
-- [x] Concepto de Partida Diamante con insignia propia en partida, resultado, biblioteca e Inicio; se pierde al usar pistas, «Jugadas reales», girar, configurar posición, deshacer o cambiar nivel, o al iniciar desde una posición no estándar, indicando siempre el motivo.
-- [x] Selector de nivel de juego durante la partida, con efecto inmediato en las siguientes jugadas del motor y pérdida de la Partida Diamante.
+- [x] Concepto de Partida Brillante con insignia propia en partida, resultado, biblioteca e Inicio; se pierde al usar pistas, «Jugadas reales», girar, configurar posición, deshacer o cambiar nivel, o al iniciar desde una posición no estándar, indicando siempre el motivo.
+- [x] Selector de nivel de juego durante la partida, con efecto inmediato en las siguientes jugadas del motor y pérdida de la Partida Brillante.
 - [x] Alineación uniforme de las opciones en directo, la insignia y el contenido de «Jugadas reales» dentro del panel lateral.
 
 ## Fase 13 · Reiniciar partida con guardado opcional
@@ -137,21 +137,21 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 ## Fase 18 · Chess960: narrador, diamante y clasificación
 
 - [x] El narrador solo presenta la partida al pulsar «Jugar desde aquí»: en Normal anuncia Chess960 y en Ampliado explica el enroque 960.
-- [x] Las partidas Chess960 generadas conservan la Partida Diamante como las estándar y se clasifican como Chess960 en partida, biblioteca, Inicio, resultado y PGN.
+- [x] Las partidas Chess960 generadas conservan la Partida Brillante como las estándar y se clasifican como Chess960 en partida, biblioteca, Inicio, resultado y PGN.
 
 
-## Fase 19 · Notación figurina en jugadas, Partida Diamante y tamaño Gigante
+## Fase 19 · Notación figurina en jugadas, Partida Brillante y tamaño Gigante
 
 - [x] Las listas de jugadas de partida, análisis y online usan símbolos de pieza (`♞`, `♟`, `♚`, etc.) en lugar de letras.
-- [x] Renombrar la insignia «Jugada Diamante» a «Partida Diamante» en todos los textos.
+- [x] Renombrar la insignia «Jugada Diamante» a «Partida Brillante» en todos los textos.
 - [x] Añadir el tamaño de letra «Gigante» (`A+++`) junto a los cuatro existentes, con adaptación móvil sin desbordes.
 
 
-## Fase 20 · Análisis visible en la partida y recuperación de Partida Diamante
+## Fase 20 · Análisis visible en la partida y recuperación de Partida Brillante
 
 - [x] Mostrar al final de la partida normal la gráfica de evaluación y la precisión cuando la evaluación Stockfish está activa.
 - [x] Al cargar o reanudar una partida completa, ejecutar en workers una pasada rápida de todas las posiciones y refinarla después en segundo plano con Stockfish 19.
-- [x] Recuperar la Partida Diamante al deshacer hasta una posición inicial válida, como si empezara una partida nueva.
+- [x] Recuperar la Partida Brillante al deshacer hasta una posición inicial válida, como si empezara una partida nueva.
 
 
 ## Fase 21 · Flecha de la jugada seleccionada
@@ -221,14 +221,14 @@ Objetivo: convertir Ajedrez en una herramienta de directo para creadores de cont
 ## Fase 32 · Rival en plena partida, diamante sin castigo al girar y posición configurable
 
 - [x] Añadir al panel de partida un selector de rival para cambiar en pleno juego entre Stockfish y los perfiles humanos simulados, actualizando nombre, avatar y jugadas siguientes.
-- [x] Conservar la Partida Diamante al girar el tablero; el cambio de rival sí la retira con el motivo correspondiente.
+- [x] Conservar la Partida Brillante al girar el tablero; el cambio de rival sí la retira con el motivo correspondiente.
 - [x] Permitir en «Configurar posición» (ventana y barra compacta) elegir el turno siguiente y el color de las piezas del usuario por separado.
 
 ## Fase 33 · Amenazas por nivel, reinicio visible, diamante matizado y resumen de comentarios
 
 - [x] Limitar el aviso hablado y visual de piezas amenazadas al nivel «Amenazas y debilidades», incluir descubiertos y marcar las amenazas mantenidas sin anunciarlas como nuevas.
 - [x] Añadir un botón visible para reiniciar la partida con confirmación de pérdida de progreso.
-- [x] No perder la Partida Diamante al cambiar de rival o nivel antes de empezar, ni al bajar el nivel de comentarios; aumentarlo sí la retira. Guardar y mostrar en el resumen el nivel máximo de comentarios usado.
+- [x] No perder la Partida Brillante al cambiar de rival o nivel antes de empezar, ni al bajar el nivel de comentarios; aumentarlo sí la retira. Guardar y mostrar en el resumen el nivel máximo de comentarios usado.
 - [x] Unificar Nivel y Rival en un único desplegable y renombrar la pestaña Entrenador como Comentarios para aclarar su diferencia con Jugadas.
 
 ## Fase 34 · Animación inversa al deshacer y avisos de amenazas persistentes

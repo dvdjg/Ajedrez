@@ -24,14 +24,14 @@ async function diamondState(page) {
   }));
 }
 
-test('Partida Diamante: se conserva limpia, se pierde con ayudas y se distingue en la biblioteca', async ({ page }) => {
+test('Partida Brillante: se conserva limpia, se pierde con ayudas y se distingue en la biblioteca', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await page.goto('/');
   await waitApp(page);
   await page.locator('#btn-start-engine').scrollIntoViewIfNeeded();
   await page.locator('#btn-start-engine').click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'game' && Boolean(window.ajedrezApp.views.game?.game));
-  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Brillante');
   await expect(page.locator('#game-diamond-help')).toContainText('Sin ayudas');
   await expect(page.locator('#game-level-select')).toHaveCount(0);
   await expect(page.locator('#game-rival-select option[value="standard:avanzado"]')).toHaveCount(1);
@@ -54,22 +54,22 @@ test('Partida Diamante: se conserva limpia, se pierde con ayudas y se distingue 
   await page.waitForFunction(() => window.ajedrezApp.views.game.game?.ply === 1);
   await page.locator('#game-rival-select').selectOption('standard:avanzado');
   await expect(page.locator('#game-level-pill')).toHaveText('Avanzado');
-  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Brillante');
   await expect(page.locator('#game-diamond-help')).toContainText('Premio perdido: cambiar el nivel.');
   expect(await diamondState(page)).toEqual({ diamond: false, reason: 'level', commentaryMax: 'normal' });
   await page.evaluate(() => window.ajedrezApp.saveGame(window.ajedrezApp.activeGame));
   await page.locator('[data-nav="library"]').first().click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'library');
-  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Sin Partida Diamante · cambiar el nivel');
+  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Sin Partida Brillante · cambiar el nivel');
   await expect(page.locator('.game-card .game-card-commentary').first()).toContainText('Comentarios: Normal');
 
   // Una partida estándar sin ayudas conserva la insignia también al guardarse.
   await freshGame(page);
-  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Brillante');
   await page.evaluate(() => window.ajedrezApp.saveGame(window.ajedrezApp.activeGame));
   await page.locator('[data-nav="library"]').first().click();
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'library');
-  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Partida Diamante');
+  await expect(page.locator('.game-card .diamond-badge').first()).toContainText('Partida Brillante');
   await expect(page.locator('.game-card .diamond-badge').first()).toHaveAttribute('title', /posición estándar/);
   await expect(page.locator('.game-card .game-card-commentary').first()).toContainText('Comentarios: Normal');
 
@@ -78,7 +78,7 @@ test('Partida Diamante: se conserva limpia, se pierde con ayudas y se distingue 
   await page.locator('#btn-game-flip').click();
   expect(await diamondState(page)).toEqual({ diamond: true, reason: '', commentaryMax: 'normal' });
   expect(await page.evaluate(() => window.ajedrezApp.views.game.orientation)).toBe('b');
-  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Brillante');
   await page.locator('#btn-game-flip').click();
   expect(await page.evaluate(() => window.ajedrezApp.views.game.orientation)).toBe('w');
 
@@ -98,11 +98,11 @@ test('Partida Diamante: se conserva limpia, se pierde con ayudas y se distingue 
   await freshGame(page);
   await page.locator('#game-commentary-level').selectOption('off');
   expect(await diamondState(page)).toEqual({ diamond: true, reason: '', commentaryMax: 'normal' });
-  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Brillante');
 
   await freshGame(page);
   await page.locator('#game-commentary-level').selectOption('threats');
-  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Brillante');
   await expect(page.locator('#game-diamond-help')).toContainText('aumentar el nivel de comentarios');
   expect(await diamondState(page)).toEqual({ diamond: false, reason: 'commentary', commentaryMax: 'threats' });
   await page.locator('#game-commentary-level').selectOption('normal');
@@ -112,7 +112,7 @@ test('Partida Diamante: se conserva limpia, se pierde con ayudas y se distingue 
   await page.waitForFunction(() => window.ajedrezApp.currentScreen === 'library');
   await expect(page.locator('.game-card .game-card-commentary').first()).toContainText('Comentarios: Amenazas y debilidades');
 
-  // Cada ayuda permitida retira la Partida Diamante con su motivo.
+  // Cada ayuda permitida retira la Partida Brillante con su motivo.
   await freshGame(page);
   await page.locator('[data-game-tab="book"]').click();
   expect(await diamondState(page)).toEqual({ diamond: false, reason: 'book', commentaryMax: 'normal' });
@@ -132,9 +132,9 @@ test('Partida Diamante: se conserva limpia, se pierde con ayudas y se distingue 
   await page.locator('#btn-game-undo').click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.ply)).toBe(0);
   expect(await diamondState(page)).toEqual({ diamond: true, reason: '', commentaryMax: 'normal' });
-  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Partida Brillante');
 
   await freshGame(page, { mode: 'engine', color: 'w', startFen: '7k/8/8/8/8/8/8/K7 w - - 0 1' });
   expect(await diamondState(page)).toEqual({ diamond: false, reason: 'customStart', commentaryMax: 'normal' });
-  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Diamante');
+  await expect(page.locator('#game-diamond-badge')).toContainText('Sin Partida Brillante');
 });

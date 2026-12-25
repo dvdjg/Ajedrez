@@ -76,7 +76,7 @@ export function parseGameShareMeta(text) {
   }
 }
 
-/** Construye el texto portátil de una partida: PGN válido con todos los datos salvo el diamante. */
+/** Construye el texto portátil de una partida: PGN válido con todos los datos salvo la Partida Brillante. */
 export function buildGameShareText(record, options = {}) {
   if (!record || typeof record !== 'object' || !record.pgn) return '';
   const createdAt = Number(record.createdAt);
@@ -490,12 +490,12 @@ export class Game {
     return undone;
   }
 
-  /** Indica si la posición inicial de esta partida permite optar a la Partida Diamante. */
+  /** Indica si la posición inicial de esta partida permite optar a la Partida Brillante. */
   isDiamondStartEligible() {
     return this.chess960 || isStandardStartFen(this.startFen);
   }
 
-  /** Al volver a la posición inicial se considera una partida nueva y se recupera la Partida Diamante. */
+  /** Al volver a la posición inicial se considera una partida nueva y se recupera la Partida Brillante. */
   restoreDiamondAtStart() {
     if (this.mode === 'analysis' || this.ply !== 0 || !this.isDiamondStartEligible()) return false;
     if (this.diamond && !this.diamondLossReason) return false;
@@ -514,7 +514,7 @@ export class Game {
     return true;
   }
 
-  /** Pierde la insignia Partida Diamante en cuanto se usa una ayuda; no se recupera en la misma partida. */
+  /** Pierde la insignia Partida Brillante en cuanto se usa una ayuda; no se recupera en la misma partida. */
   breakDiamond(reason = 'other') {
     if (!this.diamond) return false;
     this.diamond = false;
@@ -600,7 +600,7 @@ export class Game {
     return this.chess.pgn({ maxWidth: options.maxWidth ?? 88, newline: '\n' });
   }
 
-  /** Texto portátil para copiar y recuperar la partida; excluye la Partida Diamante. */
+  /** Texto portátil para copiar y recuperar la partida; excluye la Partida Brillante. */
   toShareText(options = {}) {
     return buildGameShareText(this.toRecord(), options);
   }
