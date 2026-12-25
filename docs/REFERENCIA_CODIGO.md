@@ -480,7 +480,7 @@ Métodos: `setSelfId`, `enable`, `disable`, `setLocalMuted`, `setDeafened`, `set
 | `renderAll`, `applyAppearance`, `renderHeader`, `renderBoard`, `renderPlayerBars`, `renderMoveList`, `renderTutorSelect`, `renderCoachPanel`, `renderOpening`, `renderStatus`, `updateButtons` | Render de la pantalla. `renderMoveList` desplaza solo el scrollTop interno de `.move-list` para mostrar la jugada activa, sin `scrollIntoView` ni mover la página; CSS desactiva `overflow-anchor` en juego/análisis. `updateButtons` desenfoca el botón antes de deshabilitarlo. | Cambios de estado | DOM. |
 | `renderTutorAvatar`, `setTutorSpeaking`, `setTutorAmplitude` | Actualizan el avatar SVG y su boca con el perfil de voz y la amplitud/estado de habla. | `renderCoachPanel`, `App.speech` | `TutorAvatar`, `SpeechPlayer.getAvatarProfile`. |
 | `resultSentence`, `handleGameOver`, `showGameOverDialog` | Resultado y archivado automático. | Fin de partida | `App.autoSaveGame`. |
-| `showGameMenu`, `showSaveDialog`, `refresh`, `refreshAppearance`, `refreshLanguage`, `regenerateCoachEntries` | Menús y actualización global. | App/ajustes/idioma | Vistas y datos. |
+| `showGameMenu`, `showSaveDialog`, `refresh`, `refreshAppearance`, `refreshLanguage`, `regenerateCoachEntries` | Menús y actualización global. `showSaveDialog` (también abierto por `#btn-game-save` en la barra del tablero) guarda la posición actual con nombre opcional y ofrece Guardar y seguir jugando, Guardar y analizar o Guardar y salir; `saveGame` actualiza la copia de Biblioteca con el mismo id. | App/ajustes/idioma | Vistas y datos. |
 
 ### `src/ui/analysisView.js`
 

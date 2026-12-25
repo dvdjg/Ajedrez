@@ -182,6 +182,7 @@ export class GameView {
     this.tutorSelect = document.getElementById('game-tutor-select');
     this.undoButton = document.getElementById('btn-game-undo');
     this.hintButton = document.getElementById('btn-game-hint');
+    this.saveButton = document.getElementById('btn-game-save');
     this.flipButton = document.getElementById('btn-game-flip');
     this.editorButton = document.getElementById('btn-game-editor');
     this.streamButton = document.getElementById('btn-game-stream');
@@ -203,6 +204,7 @@ export class GameView {
     this.copyButton?.addEventListener('click', () => this.copyGameText());
     this.undoButton.addEventListener('click', () => this.undo());
     this.hintButton.addEventListener('click', () => this.showHint());
+    this.saveButton?.addEventListener('click', () => this.showSaveDialog());
     this.flipButton.addEventListener('click', () => this.flipBoard());
     this.editorButton.addEventListener('click', () => this.handleEditorButton());
     this.streamButton.addEventListener('click', () => this.handleStreamButton());
@@ -2360,36 +2362,63 @@ export class GameView {
   showSaveDialog() {
     if (!this.game) return;
     const body = document.createElement('div');
+    const note = document.createElement('p');
+    note.className = 'modal-text';
+    note.textContent = t('game.savePositionText');
     const label = document.createElement('label');
     label.className = 'field-label';
     label.textContent = t('game.saveNameLabel');
+    label.htmlFor = 'game-save-title';
     const input = document.createElement('input');
+    input.id = 'game-save-title';
     input.type = 'text';
     input.value = this.game.title ?? '';
     input.placeholder = t('game.saveNamePlaceholder');
     label.append(input);
-    body.append(label);
+    body.append(note, label);
     let modal;
+    const saveCurrent = () => {
+      const title = input.value.trim();
+      const record = this.app.saveGame(this.game, title || undefined);
+      if (!record) showToast(t('library.saveFailed'), 'error');
+      return record;
+    };
     modal = showModal({
       title: t('game.saveDialogTitle'),
       body,
-      className: 'modal-small',
+      className: 'modal-small modal-save-position',
       actions: [
-        { label: t('common.cancel'), variant: 'btn-ghost', onClick: () => {} },
+        { label: t('common.cancel'), variant: 'btn-ghost', close: false, onClick: () => modal.close() },
         {
-          label: t('common.save'),
+          label: t('game.saveAndExit'),
+          variant: 'btn-ghost',
+          close: false,
+          onClick: async () => {
+            if (!saveCurrent()) return;
+            modal.close();
+            const closed = await this.app.closeActiveGame('save');
+            if (closed) showToast(t('game.closeSavedToast'), 'success');
+          },
+        },
+        {
+          label: t('game.saveAndAnalyze'),
+          variant: 'btn-secondary',
+          close: false,
+          onClick: () => {
+            if (!saveCurrent()) return;
+            modal.close();
+            this.app.openAnalysisGame(this.game, this.game.title);
+          },
+        },
+        {
+          label: t('game.saveAndStay'),
           variant: 'btn-primary',
           primary: true,
           close: false,
           onClick: () => {
-            const title = input.value.trim();
-            const record = this.app.saveGame(this.game, title || undefined);
-            if (record) {
-              showToast(t('game.saveSuccess'), 'success');
-              modal.close();
-            } else {
-              showToast(t('library.saveFailed'), 'error');
-            }
+            if (!saveCurrent()) return;
+            modal.close();
+            showToast(t('game.savePositionSuccess'), 'success');
           },
         },
       ],

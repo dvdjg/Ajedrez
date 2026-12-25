@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.36.2. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.37.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.37.0] - 2026-12-25
+
+- Añadir el botón Guardar en la barra del tablero: guarda la posición actual con nombre opcional y permite Guardar y seguir jugando, Guardar y analizar o Guardar y salir para retomarla o analizarla desde Biblioteca
 
 ## [1.36.2] - 2026-12-24
 
