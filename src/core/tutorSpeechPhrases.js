@@ -9,7 +9,7 @@ export const TUTOR_SPEECH_PHRASES = {
     "reply": [
       "Has jugado {prev}; yo te respondo con {move}.",
       "Después de tu {prev}, he decidido jugar {move}.",
-      "Tú has movido {prev} y yo contesto {move}; fíjate bien."
+      "Tú has movido {prev} y yo contesto con {move}."
     ],
     "tutor": [
       "He decidido jugar {move}.",
@@ -32,7 +32,7 @@ export const TUTOR_SPEECH_PHRASES = {
     ],
     "special": [
       "¡Ojo, que esto se pone interesante!",
-      "Fíjate bien en lo que pasa ahora.",
+      "Hay un detalle importante que comentar.",
       "Atención, porque aquí hay tema."
     ],
     "moveTo": "{piece} a {square}",

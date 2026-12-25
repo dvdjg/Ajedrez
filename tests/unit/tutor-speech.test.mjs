@@ -4,6 +4,7 @@ import { buildSpokenMove, buildStudyMoveSpeech, buildGameIntro, buildResultSpeec
 import { describeMove } from '../../src/core/coach.js';
 import { normalizeSpeechText, SpeechPlayer, WebSpeechProvider } from '../../src/ui/speech.js';
 import { PiperProvider, splitSpeechChunks } from '../../src/ui/piper.js';
+import { TUTOR_SPEECH_PHRASES } from '../../src/core/tutorSpeechPhrases.js';
 
 test('amenazas y debilidades se orientan según quién mueve', () => {
   const tutor = buildSpokenMove({
@@ -510,4 +511,13 @@ test('SpeechPlayer resuelve como cancelada una locución reemplazada y completa 
   } finally {
     fake.restore();
   }
+});
+
+test('las frases del tutor en español no dejan coletillas sueltas como «fíjate bien»', () => {
+  const phrases = TUTOR_SPEECH_PHRASES.es;
+  for (const value of [...phrases.reply, ...phrases.special]) {
+    assert.doesNotMatch(value, /fíjate bien/i);
+  }
+  assert.match(phrases.reply.join(' '), /contesto con \{move\}/);
+  assert.ok(phrases.special.includes('Hay un detalle importante que comentar.'));
 });
