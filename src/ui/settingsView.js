@@ -11,6 +11,7 @@ import { t } from '../core/i18n/index.js';
 import { getSettings, updateSettings, resetSettings } from '../core/settings.js';
 import { BOARD_THEMES, PIECE_SETS, WOOD_TEXTURES, pieceAssetName } from '../core/settings.js';
 import { getLichessToken, setLichessToken } from '../core/lichess.js';
+import { getDiagnosticsSnapshot } from '../core/diagnostics.js';
 import { confirmDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
@@ -52,6 +53,7 @@ export class SettingsView {
     this.downloadCheck = 0;
     this.lichessToken = document.getElementById('settings-lichess-token');
     this.lichessTokenStatus = document.getElementById('settings-lichess-token-status');
+    this.diagnosticsStatus = document.getElementById('settings-diagnostics-status');
     this.bind();
     this.buildPreview();
     this.renderThemes();
@@ -104,6 +106,8 @@ export class SettingsView {
       this.refreshLichessTokenStatus(saved);
       showToast(t(saved ? 'settings.lichessTokenSaved' : 'settings.lichessTokenCleared'), 'success', 2800);
     });
+    document.getElementById('settings-diagnostics-download')?.addEventListener('click', () => this.app.exportDiagnostics?.());
+    document.getElementById('settings-diagnostics-clear')?.addEventListener('click', () => this.app.clearDiagnosticsLog?.());
     this.speechToggle.addEventListener('change', () => {
       updateSettings({ speechEnabled: this.speechToggle.checked });
     });
@@ -205,6 +209,7 @@ export class SettingsView {
     this.refreshPieces(settings);
     this.refreshWoodTextures(settings);
     this.refreshLichessToken();
+    this.refreshDiagnostics();
     this.refreshAppearanceButtons(settings);
     this.refreshToggles(settings);
     this.commentaryLevel.value = settings.commentaryLevel;
@@ -359,6 +364,24 @@ export class SettingsView {
   refreshLichessToken() {
     if (this.lichessToken) this.lichessToken.value = getLichessToken();
     this.refreshLichessTokenStatus(getLichessToken());
+  }
+
+  refreshDiagnostics() {
+    if (!this.diagnosticsStatus) return;
+    const snapshot = getDiagnosticsSnapshot();
+    if (!snapshot) {
+      this.diagnosticsStatus.textContent = '';
+      return;
+    }
+    if (snapshot.previousUnclean) {
+      this.diagnosticsStatus.textContent = t('settings.diagnosticsPreviousAbnormal');
+      return;
+    }
+    const last = snapshot.memory?.at(-1);
+    this.diagnosticsStatus.textContent = t('settings.diagnosticsStatus', {
+      events: snapshot.events.length,
+      memory: last?.usedMB != null ? `${last.usedMB} MB` : '—',
+    });
   }
 
   refreshSpeechVoices(settings = getSettings()) {

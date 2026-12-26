@@ -1,6 +1,11 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.38.3. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.39.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.39.0] - 2026-12-26
+
+- Añadir diagnóstico local de bloqueos: registra en el navegador las últimas acciones, eventos de partida y motor, errores de voz, tareas lentas y uso de memoria cada 15 s; detecta cierres anormales y avisa al arrancar. En Ajustes → Datos y partidas se puede descargar el informe JSON o borrar el registro; no se envía automáticamente
+- Instrumentar el arranque, la navegación, `GameView` (partidas, jugadas, deshacer, pistas, análisis y final), `EngineClient` (errores, búsquedas lentas y timeouts), la inicialización de Stockfish y los errores de voz para facilitar el diagnóstico de futuros bloqueos
 
 ## [1.38.3] - 2026-12-25
 

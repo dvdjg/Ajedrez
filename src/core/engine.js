@@ -8,6 +8,7 @@
 
 import { uciToMove } from './util.js';
 import { enginePositionIssue } from './positionSupport.js';
+import { recordDiagnostic } from './diagnostics.js';
 
 const DEFAULT_FILES = {
   wasm: new URL('../../vendor/stockfish/stockfish-19-lite-single.js', import.meta.url),
@@ -52,6 +53,7 @@ export class EngineClient {
       event.preventDefault?.();
       const error = new Error(event.message || 'No se pudo cargar el motor');
       error.code = 'engine-worker-error';
+      recordDiagnostic('engine_worker_error', { name: this.name, message: error.message });
       this.#failAll(error);
       const worker = this.worker;
       this.worker = null;
@@ -125,6 +127,17 @@ export class EngineClient {
     const lines = [...search.lines.values()].sort((a, b) => (a.multipv ?? 1) - (b.multipv ?? 1));
     clearTimeout(search.timer);
     this.activeSearch = null;
+    const elapsed = search.startedAt ? Math.round(performance.now() - search.startedAt) : 0;
+    if (elapsed > 5000) {
+      recordDiagnostic('engine_slow', {
+        name: this.name,
+        ms: elapsed,
+        depth: search.depth,
+        movetime: search.movetime,
+        multipv: search.multipv,
+        resultDepth: Math.max(0, ...lines.map((item) => item.depth ?? 0)),
+      });
+    }
     search.resolve({
       bestmove,
       ponder,
@@ -255,6 +268,10 @@ export class EngineClient {
       timer: null,
       aborted: false,
       done: null,
+      startedAt: performance.now(),
+      depth,
+      movetime,
+      multipv,
     };
     const result = new Promise((resolve, reject) => {
       searchInfo.resolve = resolve;
@@ -265,6 +282,13 @@ export class EngineClient {
     // El timeout no mata el Worker: primero pide stop para conservar el mejor resultado parcial.
     searchInfo.timer = setTimeout(() => {
       if (this.activeSearch === searchInfo) {
+        recordDiagnostic('engine_timeout', {
+          name: this.name,
+          depth: searchInfo.depth,
+          movetime: searchInfo.movetime,
+          multipv: searchInfo.multipv,
+          elapsed: Math.round(performance.now() - searchInfo.startedAt),
+        });
         this.post('stop');
         setTimeout(() => {
           if (this.activeSearch === searchInfo) {

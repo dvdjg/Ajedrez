@@ -46,6 +46,13 @@ import { SoundPlayer } from './ui/sounds.js';
 import { SpeechPlayer } from './ui/speech.js';
 import { showErrorReportDialog } from './ui/errorReportView.js';
 import { openFeedbackDialog } from './ui/feedbackView.js';
+import {
+  buildDiagnosticsReport,
+  clearDiagnosticLog,
+  hasPreviousAbnormalDiagnostics,
+  initDiagnostics,
+  recordDiagnostic,
+} from './core/diagnostics.js';
 import { HomeView } from './ui/homeView.js';
 import { GameView } from './ui/gameView.js';
 import { AnalysisView } from './ui/analysisView.js';
@@ -112,6 +119,17 @@ class App {
     }
     this.sound.setEnabled(this.settings.sound);
     this.sound.setVolume(this.settings.soundVolume ?? 1);
+    initDiagnostics({
+      version: document.querySelector('meta[name="ajedrez-version"]')?.content ?? '',
+      language: this.settings.language,
+      userAgent: navigator.userAgent,
+      platform: navigator.platform,
+      standalone: window.matchMedia?.('(display-mode: standalone)')?.matches ?? false,
+      capacitor: Boolean(window.Capacitor?.isNativePlatform?.()),
+      hardwareConcurrency: navigator.hardwareConcurrency ?? null,
+      deviceMemory: navigator.deviceMemory ?? null,
+      screen: typeof screen !== 'undefined' ? `${screen.width}x${screen.height}` : '',
+    });
     this.configureSpeech(this.settings);
     this.populateLanguageSelects();
     this.populateFontSelects();
@@ -143,6 +161,9 @@ class App {
     window.setInterval(() => this.checkForUpdates(), 30 * 60 * 1000);
     this.applyHeaderState();
     if (new URLSearchParams(location.search).get('sala')) this.navigate('online');
+    if (hasPreviousAbnormalDiagnostics()) {
+      showToast(t('settings.diagnosticsPreviousToast'), 'info', 6500);
+    }
     window.addEventListener('pagehide', () => {
       this.flushSession();
       this.views.online?.handlePageHide?.();
@@ -469,6 +490,7 @@ class App {
       options = { ...options, category: 'lecciones' };
     }
     if (!this.views[name]) name = 'home';
+    recordDiagnostic('screen', { name });
     const fromHistory = Boolean(options.fromHistory);
     // Salir de una sala online exige confirmación antes de tocar el historial:
     // si el usuario cancela, navigateBack debe conservar la pila intacta.
@@ -874,9 +896,22 @@ class App {
 
   async createEngine(name) {
     const tryEngine = async (variant, timeout) => {
-      const engine = new EngineClient({ name, variant, debug: this.debug });
-      await engine.init({ timeout });
-      return engine;
+      const startedAt = performance.now();
+      recordDiagnostic('engine_init_start', { name, variant });
+      try {
+        const engine = new EngineClient({ name, variant, debug: this.debug });
+        await engine.init({ timeout });
+        recordDiagnostic('engine_init_ok', { name, variant, ms: Math.round(performance.now() - startedAt) });
+        return engine;
+      } catch (error) {
+        recordDiagnostic('engine_init_error', {
+          name,
+          variant,
+          ms: Math.round(performance.now() - startedAt),
+          message: error?.message ?? String(error),
+        });
+        throw error;
+      }
     };
     try {
       return await tryEngine('wasm', 30000);
@@ -938,6 +973,7 @@ class App {
       return ok;
     }).catch((error) => {
       console.error(error);
+      recordDiagnostic('speech_error', { message: error?.message ?? String(error) });
       if (!options.silent) showToast(t('settings.speechError'), 'error');
       return false;
     });
@@ -1203,6 +1239,18 @@ class App {
     showToast(t('toast.saved'), 'success');
   }
 
+  exportDiagnostics() {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    downloadText(`ajedrez-diagnostico-${stamp}.json`, buildDiagnosticsReport(), 'application/json');
+    showToast(t('settings.diagnosticsDownloaded'), 'success');
+  }
+
+  clearDiagnosticsLog() {
+    clearDiagnosticLog();
+    this.views.settings?.refreshDiagnostics?.();
+    showToast(t('settings.diagnosticsCleared'), 'success');
+  }
+
   resetAllSettings() {
     resetSettings();
     this.settings = getSettings();
@@ -1225,6 +1273,11 @@ function reportApplicationError(error, context, title) {
   if (errorDialogOpen || isIgnorableRuntimeError(error)) return;
   errorDialogOpen = true;
   const normalized = error instanceof Error ? error : new Error(String(error ?? 'Error'));
+  recordDiagnostic('app_error', {
+    message: normalized.message,
+    context,
+    stack: normalized.stack?.slice(0, 600) ?? '',
+  });
   showErrorReportDialog(normalized, {
     context,
     title,

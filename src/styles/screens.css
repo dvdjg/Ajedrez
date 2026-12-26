@@ -4792,6 +4792,16 @@
   max-width: 260px;
 }
 
+.settings-diagnostics {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-diagnostics .field-help {
+  margin: 0 0 4px;
+}
+
 /* Rivales humanos */
 .rival-groups { display: flex; flex-direction: column; gap: 10px; }
 .rival-group { display: flex; flex-direction: column; gap: 5px; min-width: 0; }

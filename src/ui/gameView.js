@@ -40,6 +40,7 @@ import { GameAnalysisRunner, GAME_ANALYSIS_QUICK, GAME_ANALYSIS_REFINE } from '.
 import { moveThreatAnalysis } from '../core/narrationCues.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { createSpeechSync, findSpeechCueIndices } from './speechSync.js';
+import { recordDiagnostic } from '../core/diagnostics.js';
 import { copyText, escapeHtml, formatClock, formatDate, oppositeColor } from '../core/util.js';
 import {
   confirmDialog,
@@ -301,6 +302,13 @@ export class GameView {
     });
     this.game = game;
     this.app.activeGame = game;
+    recordDiagnostic('game_start', {
+      rival: game.rivalId,
+      level: game.levelId,
+      chess960,
+      timeControl: timeControl.id,
+      playerColor: color,
+    });
     this.lastCommentaryLevel = normalizeCommentaryLevel(getSettings().commentaryLevel || 'normal');
     this.orientation = color === 'b' ? 'b' : 'w';
     this.gameConfig = {
@@ -390,6 +398,12 @@ export class GameView {
     game.title = hasCustomGameTitle(record) ? record.title : '';
     this.game = game;
     this.app.activeGame = game;
+    recordDiagnostic('game_resume', {
+      rival: game.rivalId,
+      level: game.levelId,
+      ply: game.ply,
+      timeControl: game.timeControl.id,
+    });
     this.lastCommentaryLevel = normalizeCommentaryLevel(getSettings().commentaryLevel || 'normal');
     this.orientation = game.playerColor === 'b' ? 'b' : 'w';
     this.gameConfig = {
@@ -587,6 +601,15 @@ export class GameView {
 
     this.currentAnalysis = this.app.getAnalystCached(this.game.fen, Boolean(this.game.chess960));
     if (this.currentAnalysis) this.storeGameAnalysis(this.game.ply, this.currentAnalysis);
+    recordDiagnostic('move', {
+      san: move.san,
+      ply: this.game.ply,
+      color: move.color,
+      byEngine: Boolean(byEngine),
+      rival: this.game.rivalId,
+      level: this.game.levelId,
+      over,
+    });
     this.generateCoachEntry(this.game.ply - 1, move);
     this.renderAll({ animate: true, lastMove: move });
     this.app.saveSessionFor(this.game);
@@ -1070,6 +1093,8 @@ export class GameView {
     }
     const token = ++this.searchToken;
     this.engineBusy = true;
+    const startedAt = performance.now();
+    recordDiagnostic('engine_move_start', { rival: this.game.rivalId, level: this.game.levelId, ply: this.game.ply });
     this.arrows = [];
     this.board.setArrows([]);
     this.setEngineStatus('thinking');
@@ -1096,6 +1121,11 @@ export class GameView {
             promotion: memoryMove.promotion,
           });
           if (applied) {
+            recordDiagnostic('engine_move_done', {
+              source: memoryMove.source ?? 'memory',
+              san: applied.san,
+              ms: Math.round(performance.now() - startedAt),
+            });
             this.setEngineStatus('ready');
             this.afterMove(applied, { byEngine: true });
             return;
@@ -1131,11 +1161,17 @@ export class GameView {
       if (!chosenMove) throw new Error('El motor no devolvió una jugada');
       const applied = this.game.move(chosenMove);
       if (applied) {
+        recordDiagnostic('engine_move_done', {
+          source: humanRival ? 'stockfish-human' : 'stockfish',
+          san: applied.san,
+          ms: Math.round(performance.now() - startedAt),
+        });
         this.setEngineStatus('ready');
         this.afterMove(applied, { byEngine: true });
       }
     } catch (error) {
       console.error(error);
+      recordDiagnostic('engine_move_error', { message: error?.message ?? String(error) });
       if (token === this.searchToken) {
         this.setEngineStatus('error');
         const message = error?.code === 'unsupported-position'
@@ -1199,6 +1235,7 @@ export class GameView {
 
   async showHint() {
     if (!this.game || this.game.isOver || !this.game.isHumanTurn) return;
+    recordDiagnostic('hint_start', { ply: this.game.ply, rival: this.game.rivalId, level: this.game.levelId });
     this.breakDiamond('hint');
     this.clearHintAlternativeArrow();
     const token = ++this.hintToken;
@@ -1225,6 +1262,7 @@ export class GameView {
         || !this.viewActive
       ) return;
       if (analysis.bestMove) {
+        recordDiagnostic('hint_done', { ply: gameRef.ply, depth: analysis.depth ?? null, bestSan: analysis.bestSan ?? '' });
         this.arrows = [
           {
             from: analysis.bestMove.from,
@@ -1241,7 +1279,8 @@ export class GameView {
       } else {
         showToast(t('game.hintUnavailable'), 'info');
       }
-    } catch {
+    } catch (error) {
+      recordDiagnostic('hint_error', { message: error?.message ?? String(error) });
       if (token === this.hintToken && this.viewActive) showToast(t('game.hintUnavailable'), 'info');
     } finally {
       if (token === this.hintToken) this.updateButtons();
@@ -1274,6 +1313,7 @@ export class GameView {
     this.app.speech?.cancel?.();
     this.hintToken += 1;
     this.clearNarrationBoardCues();
+    recordDiagnostic('undo', { fromPly: this.game.ply, rival: this.game.rivalId, level: this.game.levelId });
     this.breakDiamond('undo');
     this.searchToken += 1;
     this.analysisToken += 1;
@@ -1508,6 +1548,7 @@ export class GameView {
     const { positions } = this.gameAnalysisTimeline();
     if (!positions.length) return;
     this.gameAnalysisPhase = 'quick';
+    this.diagAnalysisPhase = null;
     this.gameAnalysisProgress = { done: 0, total: positions.length };
     this.renderGameAnalysis();
     this.gameAnalysisRunner.start({
@@ -1527,6 +1568,10 @@ export class GameView {
       },
       onPhase: (state) => {
         if (this.game !== gameRef || runId !== this.gameAnalysisRunId) return;
+        if (state.phase !== this.diagAnalysisPhase) {
+          this.diagAnalysisPhase = state.phase;
+          recordDiagnostic('game_analysis_phase', { phase: state.phase, done: state.done, total: state.total });
+        }
         this.gameAnalysisPhase = state.phase;
         this.gameAnalysisProgress = { done: state.done, total: state.total };
         this.renderGameAnalysis();
@@ -1893,6 +1938,7 @@ export class GameView {
   handleGameOver() {
     if (!this.game || this.resultHandled) return;
     this.resultHandled = true;
+    recordDiagnostic('game_over', { result: this.game.result.pgn, reason: this.game.result.reason, ply: this.game.ply });
     this.searchToken += 1;
     this.engineBusy = false;
     this.stopTimer();
