@@ -99,6 +99,65 @@ test('el reloj no corre hasta el primer movimiento y se congela al deshacer hast
   assert.equal(game.tick(9000), 'stopped');
 });
 
+test('deshacer y rehacer restauran jugadas, relojes y limpian la pila al mover', () => {
+  const game = new Game({ timeControl: { id: 'test', initial: 60, increment: 2 }, playerColor: 'w' });
+  game.started = true;
+  game.clockRunning = true;
+  game.lastTick = 1000;
+  game.move({ from: 'e2', to: 'e4' }, { now: 1500 });
+  game.move({ from: 'e7', to: 'e5' }, { now: 2000 });
+  const clocksAfter = { ...game.clocks };
+  const elapsedAfter = { ...game.elapsed };
+  const logEntry = game.moveLog[1];
+
+  game.undo();
+  assert.equal(game.ply, 1);
+  assert.equal(game.redoLog.length, 1);
+  assert.equal(game.redo().san, 'e5');
+  assert.equal(game.ply, 2);
+  assert.deepEqual(game.clocks, clocksAfter);
+  assert.deepEqual(game.elapsed, elapsedAfter);
+  assert.equal(game.moveLog.length, 2);
+  assert.equal(game.moveLog[1], logEntry);
+  assert.equal(game.redoLog.length, 0);
+  assert.equal(game.redo(), null);
+
+  game.undo();
+  game.undo();
+  assert.equal(game.ply, 0);
+  assert.equal(game.redoLog.length, 2);
+  assert.equal(game.redo().san, 'e4');
+  assert.equal(game.ply, 1);
+  assert.equal(game.redo().san, 'e5');
+  assert.equal(game.ply, 2);
+
+  game.undo();
+  game.move({ from: 'c7', to: 'c5' });
+  assert.equal(game.redoLog.length, 0);
+  assert.equal(game.redo(), null);
+  assert.equal(game.moveLog.at(-1).san, 'c5');
+});
+
+test('rehacer recupera el final de la partida y loadPgn limpia la pila', () => {
+  const game = new Game({ playerColor: 'w' });
+  game.move({ from: 'f2', to: 'f3' });
+  game.move({ from: 'e7', to: 'e5' });
+  game.move({ from: 'g2', to: 'g4' });
+  game.move({ from: 'd8', to: 'h4' });
+  assert.equal(game.isOver, true);
+  assert.equal(game.result.reason, 'checkmate');
+  game.undo();
+  assert.equal(game.isOver, false);
+  assert.equal(game.redoLog.length, 1);
+  assert.equal(game.redo().san, 'Qh4#');
+  assert.equal(game.isOver, true);
+  assert.equal(game.result.reason, 'checkmate');
+
+  const restored = Game.fromPgn(game.toPgn(), { playerColor: 'w' });
+  assert.equal(restored.redoLog.length, 0);
+  assert.equal(restored.ply, 4);
+});
+
 test('Partida Brillante: empieza en la posición estándar, se pierde con ayudas y persiste en el registro', () => {
   const standard = new Game({ playerColor: 'w' });
   assert.equal(standard.diamond, true);

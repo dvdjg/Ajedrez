@@ -27,6 +27,7 @@ import {
 import { analyzeEndgame } from '../core/endgames.js';
 import { describeMove } from '../core/coach.js';
 import { buildHintExplanation } from '../core/hintExplanation.js';
+import { buildHintWalkthrough, findKeyReplies } from '../core/hintWalkthrough.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { buildSpokenMove, buildGameIntro, buildResultSpeech } from '../core/tutorSpeech.js';
 import { classifyMove } from '../core/quality.js';
@@ -145,6 +146,10 @@ export class GameView {
     this.hintToken = 0;
     this.hintArrowToken = 0;
     this.hintArrowTimer = null;
+    this.redoStack = [];
+    this.lastHint = null;
+    this.hintWalkthrough = null;
+    this.walkthroughToken = 0;
     this.gameAnalysisRunId = 0;
     this.finishedAnalysisTimer = null;
     this.loadedGame = false;
@@ -188,7 +193,14 @@ export class GameView {
     this.diamondHelp = document.getElementById('game-diamond-help');
     this.tutorSelect = document.getElementById('game-tutor-select');
     this.undoButton = document.getElementById('btn-game-undo');
+    this.redoButton = document.getElementById('btn-game-redo');
     this.hintButton = document.getElementById('btn-game-hint');
+    this.hintExplainButton = document.getElementById('btn-game-hint-explain');
+    this.hintWalkthroughPanel = document.getElementById('game-hint-walkthrough');
+    this.hintWalkthroughTitle = document.getElementById('hint-walkthrough-title');
+    this.hintWalkthroughProgress = document.getElementById('hint-walkthrough-progress');
+    this.hintWalkthroughCaption = document.getElementById('hint-walkthrough-caption');
+    this.hintWalkthroughReturn = document.getElementById('btn-hint-walkthrough-return');
     this.saveButton = document.getElementById('btn-game-save');
     this.flipButton = document.getElementById('btn-game-flip');
     this.editorButton = document.getElementById('btn-game-editor');
@@ -210,7 +222,10 @@ export class GameView {
     document.getElementById('game-menu-btn').addEventListener('click', () => this.showGameMenu());
     this.copyButton?.addEventListener('click', () => this.copyGameText());
     this.undoButton.addEventListener('click', () => this.undo());
+    this.redoButton?.addEventListener('click', () => this.redo());
     this.hintButton.addEventListener('click', () => this.showHint());
+    this.hintExplainButton?.addEventListener('click', () => this.explainHint());
+    this.hintWalkthroughReturn?.addEventListener('click', () => this.closeHintWalkthrough());
     this.saveButton?.addEventListener('click', () => this.showSaveDialog());
     this.flipButton.addEventListener('click', () => this.flipBoard());
     this.editorButton.addEventListener('click', () => this.handleEditorButton());
@@ -262,6 +277,9 @@ export class GameView {
   }
 
   async startNew(options = {}) {
+    this.stopHintWalkthrough({ restore: false });
+    this.redoStack = [];
+    this.lastHint = null;
     this.app.speech?.cancel?.();
     this.app.speech?.recover?.();
     this.hintToken += 1;
@@ -360,6 +378,9 @@ export class GameView {
   }
 
   async resume(record) {
+    this.stopHintWalkthrough({ restore: false });
+    this.redoStack = [];
+    this.lastHint = null;
     this.app.speech?.cancel?.();
     this.app.speech?.recover?.();
     this.hintToken += 1;
@@ -459,6 +480,7 @@ export class GameView {
   }
 
   deactivate() {
+    this.stopHintWalkthrough({ restore: false });
     this.app.speech?.cancel?.();
     this.hintToken += 1;
     this.clearNarrationBoardCues();
@@ -482,6 +504,10 @@ export class GameView {
     if (!this.viewActive || !this.game) return;
     if (visible) {
       this.app.speech?.recover?.();
+      if (this.hintWalkthrough) {
+        this.renderClocks();
+        return;
+      }
       this.game.resumeClock();
       this.startTimer();
       this.renderClocks();
@@ -553,13 +579,13 @@ export class GameView {
   }
 
   handleSelect(square) {
-    if (!this.game || !this.game.isHumanTurn || this.game.isOver || this.promotionOpen) return;
+    if (!this.game || !this.game.isHumanTurn || this.game.isOver || this.promotionOpen || this.hintWalkthrough) return;
     const moves = this.game.legalMovesFrom(square);
     this.board.setLegalMoves(moves);
   }
 
   async handleBoardMove(payload) {
-    if (!this.game || !this.game.isHumanTurn || this.game.isOver || this.promotionOpen) return;
+    if (!this.game || !this.game.isHumanTurn || this.game.isOver || this.promotionOpen || this.hintWalkthrough) return;
     let promotion = payload.promotion;
     if (payload.needsPromotion) {
       this.promotionOpen = true;
@@ -585,6 +611,9 @@ export class GameView {
 
   afterMove(move, { byEngine }) {
     if (!this.game) return;
+    if (this.hintWalkthrough) this.stopHintWalkthrough({ restore: false });
+    this.redoStack = [];
+    this.lastHint = null;
     this.hintToken += 1;
     // Cualquier jugada nueva invalida la locución anterior: se corta de inmediato.
     this.app.speech?.cancel?.();
@@ -1234,10 +1263,12 @@ export class GameView {
   }
 
   async showHint() {
-    if (!this.game || this.game.isOver || !this.game.isHumanTurn) return;
+    if (!this.game || this.game.isOver || !this.game.isHumanTurn || this.hintWalkthrough) return;
     recordDiagnostic('hint_start', { ply: this.game.ply, rival: this.game.rivalId, level: this.game.levelId });
     this.breakDiamond('hint');
     this.clearHintAlternativeArrow();
+    this.lastHint = null;
+    this.updateButtons();
     const token = ++this.hintToken;
     const gameRef = this.game;
     const fen = gameRef.fen;
@@ -1274,9 +1305,11 @@ export class GameView {
         this.board.setArrows(this.arrows);
         const san = analysis.bestSan ?? analysis.bestMove.from + analysis.bestMove.to;
         const hint = buildHintExplanation({ analysis, fen });
+        this.lastHint = { analysis, hint, fen, game: gameRef };
         showToast(t('game.hintText', { san: hint?.san ?? san }), 'success', 3000);
         this.speakHintWithAlternativeArrows(hint, token, fen);
       } else {
+        this.lastHint = null;
         showToast(t('game.hintUnavailable'), 'info');
       }
     } catch (error) {
@@ -1285,6 +1318,234 @@ export class GameView {
     } finally {
       if (token === this.hintToken) this.updateButtons();
     }
+  }
+
+  checkSquareForFen(fen) {
+    try {
+      const chess = new Chess(fen);
+      if (!chess.inCheck()) return null;
+      const color = chess.turn();
+      for (const row of chess.board()) {
+        for (const cell of row) {
+          if (cell?.type === 'k' && cell.color === color) return cell.square;
+        }
+      }
+    } catch {
+    }
+    return null;
+  }
+
+  captureRedoSnapshot() {
+    return {
+      coachEntries: (this.game?.coachEntries ?? []).map((entry) => ({ ...entry })),
+      annotated: new Set(this.annotated),
+      gameAnalyses: [...(this.gameAnalyses ?? [])],
+      gameQualities: [...(this.gameQualities ?? [])],
+    };
+  }
+
+  applyRedoSnapshot(snapshot) {
+    if (!snapshot) return;
+    this.game.coachEntries = snapshot.coachEntries.map((entry) => ({ ...entry }));
+    this.annotated = new Set(snapshot.annotated);
+    this.gameAnalyses = [...snapshot.gameAnalyses];
+    this.gameQualities = [...snapshot.gameQualities];
+  }
+
+  stopHintWalkthrough({ restore = true } = {}) {
+    const state = this.hintWalkthrough;
+    if (!state) return;
+    this.walkthroughToken += 1;
+    this.hintWalkthrough = null;
+    this.app.speech?.cancel?.();
+    this.board?.setNarrationArrows?.([]);
+    if (this.hintWalkthroughPanel) this.hintWalkthroughPanel.hidden = true;
+    this.root?.classList.remove('is-hint-walkthrough');
+    if (restore && this.game === state.game && this.viewActive) {
+      this.renderAll({ animate: false });
+      if (state.wasClockRunning && this.game && !this.game.isOver) {
+        this.game.resumeClock();
+        this.startTimer();
+      }
+    } else {
+      this.updateButtons();
+    }
+  }
+
+  closeHintWalkthrough() {
+    this.stopHintWalkthrough({ restore: true });
+  }
+
+  async explainHint() {
+    if (!this.game || this.hintWalkthrough || !this.viewActive || this.game.isOver || !this.game.isHumanTurn) return;
+    const hintState = this.lastHint;
+    if (
+      !hintState
+      || hintState.game !== this.game
+      || hintState.fen !== this.game.fen
+      || !hintState.analysis?.bestMove
+    ) return;
+    const gameRef = this.game;
+    const fen = gameRef.fen;
+    recordDiagnostic('hint_explain_start', { ply: gameRef.ply, san: hintState.hint?.san ?? '' });
+    this.breakDiamond('hint');
+    this.clearHintAlternativeArrow();
+    this.hintToken += 1;
+    this.app.speech?.cancel?.();
+    const token = ++this.walkthroughToken;
+    const wasClockRunning = Boolean(gameRef.clockRunning && !gameRef.isOver);
+    if (gameRef.clockRunning) gameRef.pauseClock();
+    this.stopTimer();
+    const state = { game: gameRef, fen, wasClockRunning, token, ready: false, finished: false, walkthrough: null };
+    this.hintWalkthrough = state;
+    this.root.classList.add('is-hint-walkthrough');
+    this.board.setInteractive(false);
+    this.board.setArrows([]);
+    this.board.setNarrationArrows?.([]);
+    if (this.hintWalkthroughPanel) this.hintWalkthroughPanel.hidden = false;
+    if (this.hintWalkthroughTitle) {
+      this.hintWalkthroughTitle.textContent = t('game.hintWalkthroughTitle', { san: hintState.hint?.san ?? '' });
+    }
+    if (this.hintWalkthroughProgress) this.hintWalkthroughProgress.textContent = '';
+    if (this.hintWalkthroughCaption) this.hintWalkthroughCaption.textContent = t('game.hintExplainPreparing');
+    this.updateButtons();
+    const isCurrent = () => (
+      this.hintWalkthrough === state
+      && state.token === token
+      && this.viewActive
+      && this.game === gameRef
+      && gameRef.fen === fen
+    );
+    try {
+      const keyReplies = findKeyReplies({ analysis: hintState.analysis, fen });
+      let keyReplyAnalyses = null;
+      if (keyReplies.length) {
+        try {
+          const analyst = await this.ensureAnalyst();
+          if (!isCurrent()) return;
+          const reply = keyReplies[0];
+          const replyAnalysis = await analyst.analyze(reply.fenAfter, {
+            profile: 'game',
+            priority: 14,
+            depth: 12,
+            movetime: 500,
+            multipv: 1,
+            chess960: Boolean(gameRef.chess960),
+          });
+          if (!isCurrent()) return;
+          keyReplyAnalyses = { [reply.san]: replyAnalysis };
+        } catch (error) {
+          recordDiagnostic('hint_explain_reply_error', { message: error?.message ?? String(error) });
+        }
+      }
+      if (!isCurrent()) return;
+      const walkthrough = buildHintWalkthrough({
+        analysis: hintState.analysis,
+        fen,
+        hint: hintState.hint,
+        keyReplyAnalyses,
+      });
+      if (!walkthrough) {
+        showToast(t('game.hintExplainUnavailable'), 'info');
+        this.stopHintWalkthrough({ restore: true });
+        return;
+      }
+      state.walkthrough = walkthrough;
+      state.ready = true;
+      recordDiagnostic('hint_explain_ready', { steps: walkthrough.totalSteps });
+      await this.playHintWalkthrough(state, token);
+    } catch (error) {
+      recordDiagnostic('hint_explain_error', { message: error?.message ?? String(error) });
+      if (this.hintWalkthrough?.token === token) {
+        showToast(t('game.hintExplainUnavailable'), 'info');
+        this.stopHintWalkthrough({ restore: true });
+      }
+    }
+  }
+
+  async playHintWalkthrough(state, token) {
+    const walkthrough = state.walkthrough;
+    if (!walkthrough) return;
+    const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    const isCurrent = () => (
+      this.hintWalkthrough === state
+      && state.token === token
+      && this.viewActive
+      && this.game === state.game
+      && this.game?.fen === state.fen
+    );
+    const total = Math.max(1, walkthrough.totalSteps);
+    let current = 0;
+    const updatePanel = (caption, progress = null) => {
+      if (this.hintWalkthroughCaption) this.hintWalkthroughCaption.textContent = caption;
+      if (this.hintWalkthroughProgress && progress != null) this.hintWalkthroughProgress.textContent = progress;
+    };
+    const animateStep = async (step) => {
+      if (!isCurrent()) return false;
+      if (step.quiet) {
+        this.board.setPosition(step.fenBefore, {
+          animate: false,
+          lastMove: null,
+          check: this.checkSquareForFen(step.fenBefore),
+        });
+        this.board.setNarrationArrows?.([{ from: step.move.from, to: step.move.to }]);
+        await wait(120);
+        if (!isCurrent()) return false;
+        this.board.setPosition(step.fenAfter, {
+          move: step.move,
+          lastMove: { from: step.move.from, to: step.move.to },
+          check: this.checkSquareForFen(step.fenAfter),
+          animate: true,
+        });
+        this.board.setNarrationArrows?.([{ from: step.move.from, to: step.move.to }]);
+        await wait(520);
+        return isCurrent();
+      }
+      current += 1;
+      updatePanel(step.caption, t('game.hintWalkthroughProgress', { current: Math.min(current, total), total }));
+      const speechPromise = this.app.speak(step.speech, { force: true, silent: true });
+      await wait(180);
+      if (!isCurrent()) return false;
+      this.board.setPosition(step.fenAfter, {
+        move: step.move,
+        lastMove: { from: step.move.from, to: step.move.to },
+        check: this.checkSquareForFen(step.fenAfter),
+        animate: true,
+      });
+      this.board.setNarrationArrows?.([{ from: step.move.from, to: step.move.to }]);
+      const spoken = await speechPromise;
+      if (!isCurrent()) return false;
+      await wait(spoken ? 300 : 1700);
+      return isCurrent();
+    };
+    const playScene = async (steps) => {
+      if (!isCurrent()) return false;
+      this.board.setPosition(walkthrough.startFen, {
+        animate: false,
+        lastMove: null,
+        check: this.checkSquareForFen(walkthrough.startFen),
+      });
+      this.board.setNarrationArrows?.([]);
+      await wait(160);
+      for (const step of steps) {
+        if (!(await animateStep(step))) return false;
+      }
+      return isCurrent();
+    };
+    if (!(await playScene(walkthrough.mainSteps))) return;
+    if (walkthrough.keyBranch?.steps?.length && !(await playScene(walkthrough.keyBranch.steps))) return;
+    for (const alternative of walkthrough.alternatives ?? []) {
+      if (!(await playScene([alternative]))) return;
+    }
+    if (!isCurrent()) return;
+    updatePanel(walkthrough.closingSpeech, t('game.hintWalkthroughProgress', { current: total, total }));
+    const closing = this.app.speak(walkthrough.closingSpeech, { force: true, silent: true });
+    const closingSpoken = await closing;
+    if (!isCurrent()) return;
+    if (!closingSpoken) await wait(300);
+    if (!isCurrent()) return;
+    state.finished = true;
+    updatePanel(t('game.hintWalkthroughDone'));
   }
 
   toggleAnalysis() {
@@ -1310,9 +1571,14 @@ export class GameView {
       showToast(t('game.undoEmpty'), 'info');
       return;
     }
+    if (this.hintWalkthrough) return;
+    const beforePly = this.game.ply;
+    const snapshot = this.captureRedoSnapshot();
     this.app.speech?.cancel?.();
     this.hintToken += 1;
     this.clearNarrationBoardCues();
+    this.clearHintAlternativeArrow();
+    this.lastHint = null;
     recordDiagnostic('undo', { fromPly: this.game.ply, rival: this.game.rivalId, level: this.game.levelId });
     this.breakDiamond('undo');
     this.searchToken += 1;
@@ -1326,6 +1592,8 @@ export class GameView {
       if (this.game.isHumanTurn || this.game.isOver) break;
       if (undone >= 2) break;
     }
+    const removed = beforePly - this.game.ply;
+    if (removed > 0) this.redoStack.push({ plies: removed, ...snapshot });
     if (!this.game.isHumanTurn && this.game.ply === 0 && this.game.isEngineTurn) {
       this.game.started = true;
     }
@@ -1355,6 +1623,64 @@ export class GameView {
     if (this.analysisEnabled && this.game.ply > 0) this.startBackgroundGameAnalysis({ restart: true });
   }
 
+  async redo() {
+    if (!this.game || this.hintWalkthrough) return;
+    if (!this.redoStack?.length || !(this.game.redoLog?.length)) {
+      showToast(t('game.redoEmpty'), 'info');
+      return;
+    }
+    const batch = this.redoStack[this.redoStack.length - 1];
+    this.app.speech?.cancel?.();
+    this.hintToken += 1;
+    this.clearNarrationBoardCues();
+    this.clearHintAlternativeArrow();
+    this.lastHint = null;
+    this.searchToken += 1;
+    this.analysisToken += 1;
+    this.engineBusy = false;
+    this.playEngine?.cancelActive?.();
+    let redone = 0;
+    for (let index = 0; index < batch.plies && this.game.redoLog.length; index += 1) {
+      if (!this.game.redo()) break;
+      redone += 1;
+    }
+    if (!redone) {
+      this.updateButtons();
+      return;
+    }
+    this.redoStack.pop();
+    if (redone === batch.plies) this.applyRedoSnapshot(batch);
+    this.breakDiamond('redo');
+    this.resultHandled = false;
+    this.arrows = [];
+    this.board.setArrows([]);
+    this.currentAnalysis = this.app.getAnalystCached(this.game.fen, Boolean(this.game.chess960));
+    this.ensureGameAnalysisArrays();
+    recordDiagnostic('redo', {
+      toPly: this.game.ply,
+      plies: redone,
+      rival: this.game.rivalId,
+      level: this.game.levelId,
+    });
+    this.renderAll({ animate: false });
+    this.updateEvalDisplay();
+    this.app.saveSessionFor(this.game);
+    this.app.playSound('move');
+    showToast(t('game.redoDone'), 'info', 1800);
+    if (this.game.isOver) {
+      this.handleGameOver();
+      return;
+    }
+    this.game.resumeClock();
+    this.startTimer();
+    if (this.game.isEngineTurn) {
+      this.maybeEngineMove();
+    } else {
+      this.startAnalysisPipeline();
+    }
+    if (this.analysisEnabled && this.game.ply > 0) this.startBackgroundGameAnalysis({ restart: true });
+  }
+
   flipBoard() {
     this.orientation = this.orientation === 'w' ? 'b' : 'w';
     this.board.setOrientation(this.orientation);
@@ -1367,6 +1693,13 @@ export class GameView {
     if (!this.game) return false;
     if (this.inlineEditor) {
       if (event.key === 'Escape') { this.closeInlineEditor(); return true; }
+      return false;
+    }
+    if (this.hintWalkthrough) {
+      if (event.key === 'Escape') {
+        this.closeHintWalkthrough();
+        return true;
+      }
       return false;
     }
     const key = event.key.toLowerCase();
@@ -1899,16 +2232,44 @@ export class GameView {
 
   updateButtons() {
     if (!this.game) return;
-    const disableUndo = this.game.ply === 0;
+    const busy = Boolean(this.hintWalkthrough);
+    const redoPlies = (this.redoStack ?? []).reduce((total, batch) => total + (batch.plies ?? 1), 0);
+    const hasRedo = redoPlies > 0 && (this.game.redoLog?.length ?? 0) > 0;
+    if (this.redoButton) {
+      this.redoButton.hidden = !hasRedo;
+      this.redoButton.disabled = busy || !hasRedo;
+      if (!hasRedo && document.activeElement === this.redoButton) this.redoButton.blur();
+      const redoTitle = hasRedo ? t('game.redoTitle', { count: redoPlies }) : t('common.redo');
+      this.redoButton.title = redoTitle;
+      this.redoButton.setAttribute('aria-label', redoTitle);
+    }
+    const disableUndo = busy || this.game.ply === 0;
     // Desenfocar antes de deshabilitar evita que el navegador desplace la página al perder el foco.
     if (disableUndo && document.activeElement === this.undoButton) this.undoButton.blur();
     this.undoButton.disabled = disableUndo;
-    const disableHint = this.game.isOver || !this.game.isHumanTurn;
+    const canExplain = Boolean(
+      this.lastHint
+      && this.lastHint.game === this.game
+      && this.lastHint.fen === this.game.fen
+      && !this.game.isOver
+      && this.game.isHumanTurn
+      && !busy,
+    );
+    if (this.hintExplainButton) {
+      this.hintExplainButton.hidden = !canExplain;
+      this.hintExplainButton.disabled = !canExplain;
+      if (!canExplain && document.activeElement === this.hintExplainButton) this.hintExplainButton.blur();
+    }
+    const disableHint = busy || this.game.isOver || !this.game.isHumanTurn;
     if (disableHint) {
       if (document.activeElement === this.hintButton) this.hintButton.blur();
     }
     this.hintButton.disabled = disableHint;
-    if (this.restartButton) this.restartButton.disabled = false;
+    if (this.saveButton) this.saveButton.disabled = busy;
+    if (this.flipButton) this.flipButton.disabled = busy;
+    if (this.editorButton) this.editorButton.disabled = busy;
+    if (this.streamButton) this.streamButton.disabled = busy;
+    if (this.restartButton) this.restartButton.disabled = busy;
   }
 
   resultSentence(result) {

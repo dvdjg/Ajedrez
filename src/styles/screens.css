@@ -821,6 +821,51 @@
   margin-left: auto;
 }
 
+.hint-walkthrough {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.hint-walkthrough[hidden] {
+  display: none;
+}
+
+.hint-walkthrough-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hint-walkthrough-head strong {
+  color: var(--accent-ink);
+  font-size: calc(0.94rem + var(--text-boost, 0rem));
+}
+
+.hint-walkthrough-progress {
+  color: var(--muted);
+  font-size: calc(0.78rem + var(--text-boost, 0rem));
+  white-space: nowrap;
+}
+
+.hint-walkthrough-caption {
+  margin: 7px 0 11px;
+  color: var(--ink);
+  font-size: calc(0.86rem + var(--text-boost, 0rem));
+  line-height: 1.45;
+}
+
+.hint-walkthrough-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .side-panel {
   position: sticky;
   top: calc(var(--header-h) + 18px);

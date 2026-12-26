@@ -220,6 +220,7 @@ export class Game {
     this.elapsed = { w: options.elapsed?.w ?? 0, b: options.elapsed?.b ?? 0 };
 
     this.moveLog = [];
+    this.redoLog = [];
     this.applyHeaders(options.headers);
   }
 
@@ -314,6 +315,7 @@ export class Game {
       clocksBefore: null,
       annotation: null,
     }));
+    this.redoLog = [];
     if (options.title) this.title = options.title;
     if (options.levelId) this.levelId = options.levelId;
     if (options.mode) this.mode = options.mode;
@@ -461,6 +463,7 @@ export class Game {
       return null;
     }
     if (!move) return null;
+    this.redoLog = [];
     this.started = true;
     this.updatedAt = Date.now();
     if (this.timeControl.initial && this.clocks[move.color] != null) {
@@ -475,9 +478,26 @@ export class Game {
   }
 
   undo() {
+    const entry = this.moveLog[this.moveLog.length - 1];
+    const clocksAfter = { ...this.clocks };
+    const elapsedAfter = { ...this.elapsed };
+    const terminationAfter = this.termination ? { ...this.termination } : null;
+    const clockRunningAfter = this.clockRunning;
     const undone = this.chess.undo();
     if (!undone) return null;
-    const entry = this.moveLog.pop();
+    if (entry) {
+      this.moveLog.pop();
+      this.redoLog.push({
+        from: entry.from,
+        to: entry.to,
+        promotion: entry.promotion,
+        entry,
+        clocksAfter,
+        elapsedAfter,
+        terminationAfter,
+        clockRunningAfter,
+      });
+    }
     if (entry?.clocksBefore) this.clocks = { ...entry.clocksBefore };
     if (entry?.elapsedBefore) this.elapsed = { ...entry.elapsedBefore };
     this.termination = null;
@@ -488,6 +508,36 @@ export class Game {
     this.lastTick = performance.now();
     this.syncResultHeader();
     return undone;
+  }
+
+  /** Rehace la última jugada deshecha; un movimiento nuevo limpia esta pila. */
+  redo() {
+    if (this.isOver || !this.redoLog.length) return null;
+    const saved = this.redoLog.pop();
+    let move;
+    try {
+      move = this.chess.move({
+        from: saved.from,
+        to: saved.to,
+        promotion: saved.promotion,
+      });
+    } catch {
+      move = null;
+    }
+    if (!move) {
+      this.redoLog.push(saved);
+      return null;
+    }
+    if (saved.entry) this.moveLog.push(saved.entry);
+    this.clocks = { ...saved.clocksAfter };
+    this.elapsed = { ...saved.elapsedAfter };
+    this.termination = saved.terminationAfter ? { ...saved.terminationAfter } : null;
+    this.started = true;
+    this.clockRunning = Boolean(saved.clockRunningAfter) && !this.isOver;
+    this.lastTick = performance.now();
+    this.updatedAt = Date.now();
+    this.syncResultHeader();
+    return move;
   }
 
   /** Indica si la posición inicial de esta partida permite optar a la Partida Brillante. */

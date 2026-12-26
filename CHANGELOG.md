@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.39.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.40.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.40.0] - 2026-12-26
+
+- Añadir el botón Rehacer tras deshacer: reaparece cuando hay jugadas deshechas, restaura la jugada o tanda deshecha con relojes y análisis guardados, avanza por tandas y se limpia al hacer una jugada nueva; rehacer invalida la Partida Brillante con motivo `redo`
+- Añadir **Explicar pista** después de pedir una pista: pausa el reloj, narra y anima la línea principal de Stockfish, una respuesta incómoda del rival (por ejemplo, un doblete aunque la pieza esté defendida) y las alternativas consideradas; el panel indica el paso, mantiene el tablero bloqueado y ofrece **Volver a la posición** para reanudar la partida
+- Añadir `src/core/hintWalkthrough.js` y los textos naturales en español e inglés para la explicación de la pista, con pruebas unitarias y E2E
 
 ## [1.39.0] - 2026-12-26
 
