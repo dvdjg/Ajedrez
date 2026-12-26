@@ -11,6 +11,7 @@ import { piece, t } from './i18n/index.js';
 import { PIECE_VALUES } from './util.js';
 import { moveThreatAnalysis } from './narrationCues.js';
 import { buildHintExplanation } from './hintExplanation.js';
+import { hintPhraser } from './hintPhraser.js';
 import { spokenMoveName } from './tutorSpeech.js';
 
 const MAX_MAIN_PLIES = 4;
@@ -73,44 +74,25 @@ function describeMoveEffect({ move, san, fenBefore, fenAfter }) {
   const chessBefore = new Chess(fenBefore);
   const chessAfter = new Chess(fenAfter);
   const flags = flagsText(move.flags);
-  const clauses = [];
+  const facts = [];
   if (String(san).includes('#')) {
     return {
-      text: t('game.hintWalkthroughEffectCheckmate'),
+      text: hintPhraser().effect([{ type: 'checkmate' }]),
+      facts: [],
       threats: [],
       primaryThreat: null,
       defender: null,
     };
   }
-  if (move.captured) {
-    clauses.push(t('game.hintWalkthroughEffectCapture', {
-      piece: piece(move.captured, 'acc'),
-      square: move.to,
-    }));
-  }
-  if (move.promotion) {
-    clauses.push(t('game.hintWalkthroughEffectPromotion', {
-      piece: piece(move.promotion, 'nom'),
-      square: move.to,
-    }));
-  }
-  if (flags.includes('k') || flags.includes('q')) {
-    clauses.push(t('game.hintWalkthroughEffectCastle'));
-  }
-  if (chessBefore.inCheck() && !chessAfter.inCheck()) {
-    clauses.push(t('game.hintWalkthroughEffectEscapeCheck'));
-  } else if (String(san).includes('+')) {
-    clauses.push(t('game.hintWalkthroughEffectCheck'));
-  }
-  if (!clauses.length) {
+  if (move.captured) facts.push({ type: 'capture', piece: move.captured, square: move.to });
+  if (move.promotion) facts.push({ type: 'promotion', piece: move.promotion, square: move.to });
+  if (flags.includes('k') || flags.includes('q')) facts.push({ type: 'castle' });
+  if (chessBefore.inCheck() && !chessAfter.inCheck()) facts.push({ type: 'escapeCheck' });
+  else if (String(san).includes('+')) facts.push({ type: 'check' });
+  if (!facts.length) {
     const enemyColor = move.color === 'w' ? 'b' : 'w';
     const wasAttacked = (chessBefore.attackers(move.from, enemyColor) ?? []).length > 0;
-    if (wasAttacked) {
-      clauses.push(t('game.hintWalkthroughEffectLeavesAttack', {
-        piece: piece(move.piece, 'acc'),
-        square: move.from,
-      }));
-    }
+    if (wasAttacked) facts.push({ type: 'leavesAttack', piece: move.piece, square: move.from });
   }
   const threatAnalysis = moveThreatAnalysis({
     move: { ...move, before: fenBefore, after: fenAfter },
@@ -120,34 +102,19 @@ function describeMoveEffect({ move, san, fenBefore, fenAfter }) {
   const threats = (threatAnalysis.created ?? [])
     .filter((item) => item?.square && item.piece !== 'k')
     .sort((a, b) => (PIECE_VALUES[b.piece] ?? 0) - (PIECE_VALUES[a.piece] ?? 0));
-  let defender = null;
-  if (threats.length >= 2) {
-    clauses.push(t('game.hintWalkthroughEffectDoubleThreat', {
-      pieceA: piece(threats[0].piece, 'nom'),
-      squareA: threats[0].square,
-      pieceB: piece(threats[1].piece, 'nom'),
-      squareB: threats[1].square,
-    }));
-  } else if (threats.length === 1) {
-    clauses.push(t('game.hintWalkthroughEffectThreat', {
-      piece: piece(threats[0].piece, 'nom'),
-      square: threats[0].square,
-    }));
-  }
-  if (!clauses.length) clauses.push(t('game.hintWalkthroughEffectPositional'));
-  let text = clauses.join(t('game.hintWalkthroughJoin'));
   const primaryThreat = threats[0] ?? null;
-  if (primaryThreat) {
-    defender = defendersAfter(fenAfter, primaryThreat.square, primaryThreat.piece);
-    if (defender) {
-      text = t('game.hintWalkthroughWithDefense', {
-        action: text,
-        defender: piece(defender.type, 'nom'),
-        square: defender.square,
-      });
-    }
-  }
-  return { text, threats, primaryThreat, defender };
+  const defender = primaryThreat
+    ? defendersAfter(fenAfter, primaryThreat.square, primaryThreat.piece)
+    : null;
+  if (threats.length) facts.push({ type: 'threats', targets: threats, defender });
+  if (!facts.length) facts.push({ type: 'positional' });
+  return {
+    text: hintPhraser().effect(facts),
+    facts,
+    threats,
+    primaryThreat,
+    defender,
+  };
 }
 
 function makeStep({ san, move, actor, fenBefore, fenAfter, effect, speech, kind = 'main', quiet = false }) {
@@ -272,9 +239,7 @@ function buildMainSteps({ analysis, fen, hint, moverColor }) {
           move: hint.moveName,
           explanation: [hint.reason, hint.support].filter(Boolean).join(' '),
         })
-      : actor === 'opponent'
-        ? t('game.hintWalkthroughOpponent', { move: moveName, effect: effect.text })
-        : t('game.hintWalkthroughFollow', { move: moveName, effect: effect.text });
+      : hintPhraser().stepMove({ actor, moveName, effect: effect.text });
     steps.push(makeStep({
       san: probe.san,
       move: probe.move,
@@ -307,12 +272,7 @@ function materialForFen(fen, color) {
   return balance;
 }
 
-function materialPointsLabel(points) {
-  const value = Number.isInteger(points) ? String(points) : points.toFixed(1).replace('.', ',');
-  return t(points === 1 ? 'game.hintWalkthroughMaterialOne' : 'game.hintWalkthroughMaterialMany', { count: value });
-}
-
-function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverColor, nextOpponentSan }) {
+function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverColor, nextOpponentSan, bestCaptured }) {
   const threat = keyReply.primaryThreat;
   if (!threat || threat.piece !== 'r' || !['n', 'b'].includes(keyReply.move.piece)) return [];
   const attackerValue = PIECE_VALUES[keyReply.move.piece] ?? 0;
@@ -360,6 +320,7 @@ function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverC
     fenBefore: captureBefore,
     fenAfter: captureFen,
   });
+  const phraser = hintPhraser();
   const captureStep = makeStep({
     san: capture.san,
     move: capture,
@@ -367,9 +328,9 @@ function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverC
     fenBefore: captureBefore,
     fenAfter: captureFen,
     effect: captureEffect,
-    speech: t('game.hintWalkthroughExchangeTry', {
-      piece: piece(threat.piece, 'acc'),
-      move: spokenMoveName(capture.san),
+    speech: phraser.exchangeTry({
+      pieceType: threat.piece,
+      moveName: spokenMoveName(capture.san),
     }),
     kind: 'key-exchange-try',
   });
@@ -379,19 +340,21 @@ function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverC
     fenBefore: recaptureBefore,
     fenAfter: recaptureFen,
   });
-  const verdictKey = !nextOpponentSan
-    ? 'game.hintWalkthroughExchangeVerdictUnknown'
+  const pvTakes = !nextOpponentSan
+    ? 'unknown'
     : normalizeSan(nextOpponentSan) === normalizeSan(capture.san)
-      ? 'game.hintWalkthroughExchangeVerdictTakes'
-      : 'game.hintWalkthroughExchangeVerdict';
-  const verdict = t(verdictKey, {
-    points: materialPointsLabel(balanceAfterExchange),
-    move: hint?.moveName ?? '',
-    piece: piece(threat.piece, 'acc'),
+      ? 'yes'
+      : 'no';
+  const verdict = phraser.exchangeVerdict({
+    points: balanceAfterExchange,
+    moveName: hint?.moveName ?? '',
+    pieceType: threat.piece,
+    pvTakes,
+    queenFrom: recapture.piece === 'q' && recapture.from === stillDefended.square
+      ? recapture.from
+      : null,
+    compensatesPawn: bestCaptured === 'p',
   });
-  const queenNote = recapture.piece === 'q' && recapture.from === stillDefended.square
-    ? t('game.hintWalkthroughExchangeQueen', { square: recapture.from })
-    : '';
   const recaptureStep = makeStep({
     san: recapture.san,
     move: recapture,
@@ -400,10 +363,9 @@ function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverC
     fenAfter: recaptureFen,
     effect: recaptureEffect,
     speech: [
-      t('game.hintWalkthroughExchangeRecapture', { move: spokenMoveName(recapture.san) }),
+      phraser.exchangeRecapture({ moveName: spokenMoveName(recapture.san) }),
       verdict,
-      queenNote,
-    ].filter(Boolean).join(' '),
+    ].join(' '),
     kind: 'key-exchange-recapture',
   });
   return [captureStep, recaptureStep];
@@ -416,8 +378,8 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
   const setup = mainSteps[0]
     ? { ...mainSteps[0], speech: '', caption: '', quiet: true, kind: 'key-setup' }
     : null;
-  const keySpeech = t('game.hintWalkthroughKeyReply', {
-    move: keyReply.moveName,
+  const keySpeech = hintPhraser().keyReply({
+    moveName: keyReply.moveName,
     effect: keyReply.effect,
   });
   const keyStep = makeStep({
@@ -455,15 +417,15 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
         : null;
       const moveName = spokenMoveName(probe.san);
       const speech = stillDefended
-        ? t('game.hintWalkthroughKeyStillDefended', {
-            move: moveName,
+        ? hintPhraser().keyStillDefended({
+            moveName,
             effect: effect.text,
             square: keyReply.primaryThreat.square,
             defender: piece(stillDefended.type, 'nom'),
             defSquare: stillDefended.square,
           })
-        : t('game.hintWalkthroughKeyResponse', {
-            move: moveName,
+        : hintPhraser().keyResponse({
+            moveName,
             effect: effect.text,
           });
       steps.push(makeStep({
@@ -476,6 +438,7 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
         speech,
         kind: 'key-response',
       }));
+      const bestProbe = legalMoveFromSan(mainSteps[0]?.fenBefore, mainSteps[0]?.san);
       steps.push(...buildExchangeSteps({
         keyReply,
         responseFen: probe.after,
@@ -483,13 +446,11 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
         hint,
         moverColor,
         nextOpponentSan,
+        bestCaptured: bestProbe?.move?.captured ?? null,
       }));
     }
   }
-  return {
-    intro: hint?.san ? t('game.hintWalkthroughKeyIntro', { move: hint.moveName }) : '',
-    steps,
-  };
+  return { steps };
 }
 
 function scoreForMover(scoreWhiteCp, color) {
@@ -512,15 +473,8 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor }) {
       ? scoreForMover(line.scoreWhiteCp, moverColor)
       : bestScore;
     const lossCp = Math.max(0, Math.round(bestScore - altScore));
-    const qualifier = lossCp <= 40
-      ? t('game.hintWalkthroughQualifierClose')
-      : lossCp <= 120
-        ? t('game.hintWalkthroughQualifierSlightly')
-        : lossCp <= 250
-          ? t('game.hintWalkthroughQualifierClearly')
-          : t('game.hintWalkthroughQualifierMuch');
     const moveName = spokenMoveName(probe.san);
-    const speech = t('game.hintWalkthroughAlternative', { move: moveName, qualifier });
+    const speech = hintPhraser().alternative({ moveName, lossCp });
     alternatives.push({
       ...makeStep({
         san: probe.san,
@@ -574,7 +528,7 @@ export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnaly
     mainSteps,
     keyBranch,
     alternatives,
-    closingSpeech: t('game.hintWalkthroughClosing'),
+    closingSpeech: hintPhraser().closing(),
     totalSteps,
   };
 }

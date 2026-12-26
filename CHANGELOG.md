@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.42.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.43.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.43.0] - 2026-12-26
+
+- Sustituir las frases cerradas de la explicación de pista por un constructor paramétrico (`hintPhraser.js`): extrae hechos estructurados (captura, jaque, amenaza, defensor, abandono de casilla atacada, balance material, evaluación) y los combina con concordancia de género en español, conectores y realización por pasos
+- El veredicto del sacrificio de calidad se ensambla ahora a partir de cláusulas independientes (premisa, ventaja previa, balance, resultado en la línea principal, recaptura y nota de la dama), en lugar de depender de una frase fija por variante; se conservan las claves de interfaz y se retiran las frases internas duplicadas
+- Añadir pruebas unitarias del constructor de frases en español e inglés
 
 ## [1.42.0] - 2026-12-26
 

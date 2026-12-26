@@ -1,0 +1,278 @@
+/**
+ * @file src/core/hintPhraser.js
+ * @summary Constructor de frases paramétricas para la explicación de pistas: morfología, conectores y realización.
+ * @requires i18n (getLanguage y piece) y el lexicón de es/en.
+ * @usedBy hintWalkthrough y pruebas de la explicación de pista.
+ * @see docs/REFERENCIA_CODIGO.md
+ */
+
+import { getLanguage, piece } from './i18n/index.js';
+
+const LEXICON = {
+  es: {
+    femininePieces: new Set(['r', 'q']),
+    decimal: ',',
+    and: ' y ',
+    comma: ', ',
+    but: ', pero ',
+    colon: ': ',
+    period: '.',
+    on: ' en ',
+    by: ' por ',
+    capture: 'captura',
+    promote: 'corona',
+    castle: 'enroca y resguarda al rey',
+    escapeCheck: 'sale del jaque',
+    check: 'da jaque',
+    checkmate: 'da jaque mate',
+    attack: 'ataca',
+    leavesAttack: 'aparta {piece} de {square}, donde recibía un ataque',
+    defendedClause: 'está {adj} por {defender} en {square}',
+    defended: { m: 'defendido', f: 'defendida' },
+    positional: 'es una mejora posicional de la línea principal',
+    opponent: 'Si el rival responde {move}: {effect}.',
+    follow: 'Después, {move}: {effect}.',
+    keyReply: 'Otra posibilidad es que el rival juegue {move}: {effect}.',
+    keyResponse: 'Tú respondes {move}: {effect}.',
+    keyStillDefended: 'Tú respondes {move}: {effect}. La pieza atacada en {square} sigue contando con la defensa de {defender} en {defSquare}.',
+    exchangeTry: 'Si el rival insiste y toma {piece}: {move}.',
+    exchangeRecapture: 'Tú recapturas: {move}.',
+    noExchangeForPawn: 'No es que entregar la calidad compense el peón',
+    noExchangeIsGoal: 'No es que entregar la calidad sea el objetivo de la jugada',
+    alreadyAhead: 'tú ya estabas por delante',
+    materialLead: 'aun después del cambio, conservas una ventaja material de {points}',
+    thereforePrefers: 'Por eso Stockfish prefiere',
+    stockfishPrefers: 'Stockfish prefiere',
+    lineDoesNotTake: 'en su línea principal el rival no toma {piece}',
+    althoughLineTakes: 'aunque en su línea principal el rival llega a tomar {piece}',
+    ifTakesRecaptures: 'incluso si el rival toma {piece} y tú recapturas',
+    tradeDoesNotTurn: 'el cambio no le da la vuelta a la partida',
+    youKeepAdvantage: 'tú conservas la ventaja',
+    youKeepAdvantageShort: 'mantienes la ventaja',
+    althoughQueenLeaves: 'Aunque la dama salga de {square} para recapturar',
+    materialOne: '1 punto',
+    materialMany: '{count} puntos',
+    qualifiers: {
+      close: 'es casi igual de buena',
+      slightly: 'es algo peor',
+      clearly: 'es notablemente peor',
+      much: 'es mucho peor',
+    },
+    alternative: 'Otra opción que Stockfish considera es {move}, aunque {qualifier}.',
+    closing: 'Esa es la idea de la pista. Puedes volver a la posición cuando quieras.',
+  },
+  en: {
+    femininePieces: new Set(),
+    decimal: '.',
+    and: ' and ',
+    comma: ', ',
+    but: ', but ',
+    colon: ': ',
+    period: '.',
+    on: ' on ',
+    by: ' by ',
+    capture: 'captures',
+    promote: 'promotes to',
+    castle: 'castles and tucks the king away',
+    escapeCheck: 'gets out of check',
+    check: 'gives check',
+    checkmate: 'gives checkmate',
+    attack: 'attacks',
+    leavesAttack: 'moves {piece} away from {square}, where it was under attack',
+    defendedClause: 'is {adj} by {defender} on {square}',
+    defended: { m: 'defended', f: 'defended' },
+    positional: 'is a positional improvement in the main line',
+    opponent: 'If the opponent replies {move}: {effect}.',
+    follow: 'Then, {move}: {effect}.',
+    keyReply: 'Another possibility is that the opponent plays {move}: {effect}.',
+    keyResponse: 'You reply {move}: {effect}.',
+    keyStillDefended: 'You reply {move}: {effect}. The attacked piece on {square} is still defended by {defender} on {defSquare}.',
+    exchangeTry: 'If the opponent insists and takes {piece}: {move}.',
+    exchangeRecapture: 'You recapture: {move}.',
+    noExchangeForPawn: 'It is not that giving up the exchange makes up for the pawn',
+    noExchangeIsGoal: 'It is not that giving up the exchange is the goal of the move',
+    alreadyAhead: 'you were already ahead',
+    materialLead: 'even after the trade, you still have a material lead of {points}',
+    thereforePrefers: 'That is why Stockfish prefers',
+    stockfishPrefers: 'Stockfish prefers',
+    lineDoesNotTake: 'in its main line the opponent does not take {piece}',
+    althoughLineTakes: 'even though in its main line the opponent does take {piece}',
+    ifTakesRecaptures: 'even if the opponent takes {piece} and you recapture',
+    tradeDoesNotTurn: 'the trade does not turn the game around',
+    youKeepAdvantage: 'you keep the advantage',
+    youKeepAdvantageShort: 'you keep the advantage',
+    althoughQueenLeaves: 'Even though the queen leaves {square} to recapture',
+    materialOne: '1 point',
+    materialMany: '{count} points',
+    qualifiers: {
+      close: 'is almost as good',
+      slightly: 'is slightly worse',
+      clearly: 'is noticeably worse',
+      much: 'is much worse',
+    },
+    alternative: 'Another option Stockfish considers is {move}, though it {qualifier}.',
+    closing: 'That is the idea behind the hint. You can return to the position whenever you want.',
+  },
+};
+
+function fill(template, params = {}) {
+  return String(template ?? '').replace(/\{(\w+)\}/g, (match, key) => (
+    params[key] == null ? match : String(params[key])
+  ));
+}
+
+/**
+ * Construye las frases de la explicación de pista combinando hechos estructurados
+ * (capturas, jaques, amenazas, defensas, balances) en lugar de mantener una frase
+ * cerrada por cada posible combinación.
+ */
+export class HintPhraser {
+  constructor(lang = getLanguage()) {
+    this.lang = LEXICON[lang] ? lang : 'en';
+    this.lex = LEXICON[this.lang];
+  }
+
+  fill(template, params = {}) {
+    return fill(template, params);
+  }
+
+  joinList(items = []) {
+    const list = items.filter(Boolean);
+    if (list.length <= 1) return list.join('');
+    if (list.length === 2) return `${list[0]}${this.lex.and}${list[1]}`;
+    return `${list.slice(0, -1).join(this.lex.comma)}${this.lex.and}${list[list.length - 1]}`;
+  }
+
+  agree(adjectiveKey, pieceType) {
+    const forms = this.lex[adjectiveKey];
+    if (!forms) return '';
+    return this.lex.femininePieces.has(pieceType) ? forms.f : forms.m;
+  }
+
+  numberLabel(points) {
+    const value = Number.isInteger(points)
+      ? String(points)
+      : Number(points).toFixed(1).replace('.', this.lex.decimal);
+    return this.fill(points === 1 ? this.lex.materialOne : this.lex.materialMany, { count: value });
+  }
+
+  effect(facts = []) {
+    if (!facts.length) return this.lex.positional;
+    if (facts.some((fact) => fact.type === 'checkmate')) return this.lex.checkmate;
+    const clauses = [];
+    let defense = '';
+    for (const fact of facts) {
+      if (fact.type === 'capture') {
+        clauses.push(`${this.lex.capture} ${piece(fact.piece, 'acc')}${this.lex.on}${fact.square}`);
+      } else if (fact.type === 'promotion') {
+        clauses.push(`${this.lex.promote} ${piece(fact.piece, 'nom')}${this.lex.on}${fact.square}`);
+      } else if (fact.type === 'castle') {
+        clauses.push(this.lex.castle);
+      } else if (fact.type === 'escapeCheck') {
+        clauses.push(this.lex.escapeCheck);
+      } else if (fact.type === 'check') {
+        clauses.push(this.lex.check);
+      } else if (fact.type === 'leavesAttack') {
+        clauses.push(this.fill(this.lex.leavesAttack, {
+          piece: piece(fact.piece, 'acc'),
+          square: fact.square,
+        }));
+      } else if (fact.type === 'threats') {
+        const targets = (fact.targets ?? []).filter((target) => target?.square && target?.piece);
+        if (!targets.length) continue;
+        const names = targets.map((target) => `${piece(target.piece, 'acc')}${this.lex.on}${target.square}`);
+        clauses.push(`${this.lex.attack} ${this.joinList(names)}`);
+        if (fact.defender && !defense) {
+          defense = this.fill(this.lex.defendedClause, {
+            adj: this.agree('defended', targets[0].piece),
+            defender: piece(fact.defender.type, 'nom'),
+            square: fact.defender.square,
+          });
+        }
+      } else if (fact.type === 'positional') {
+        clauses.push(this.lex.positional);
+      }
+    }
+    if (!clauses.length) return this.lex.positional;
+    const action = this.joinList(clauses);
+    return defense ? `${action}${this.lex.but}${defense}` : action;
+  }
+
+  stepMove({ actor, moveName, effect }) {
+    const template = actor === 'opponent' ? this.lex.opponent : this.lex.follow;
+    return this.fill(template, { move: moveName, effect });
+  }
+
+  keyReply({ moveName, effect }) {
+    return this.fill(this.lex.keyReply, { move: moveName, effect });
+  }
+
+  keyResponse({ moveName, effect }) {
+    return this.fill(this.lex.keyResponse, { move: moveName, effect });
+  }
+
+  keyStillDefended({ moveName, effect, square, defender, defSquare }) {
+    return this.fill(this.lex.keyStillDefended, { move: moveName, effect, square, defender, defSquare });
+  }
+
+  exchangeTry({ pieceType, moveName }) {
+    return this.fill(this.lex.exchangeTry, {
+      piece: piece(pieceType, 'acc'),
+      move: moveName,
+    });
+  }
+
+  exchangeRecapture({ moveName }) {
+    return this.fill(this.lex.exchangeRecapture, { move: moveName });
+  }
+
+  exchangeVerdict({ points, moveName, pieceType, pvTakes = 'unknown', queenFrom = null, compensatesPawn = false }) {
+    const pieceNp = piece(pieceType, 'acc');
+    const lead = this.fill(this.lex.materialLead, { points: this.numberLabel(points) });
+    const premise = compensatesPawn ? this.lex.noExchangeForPawn : this.lex.noExchangeIsGoal;
+    const opening = `${premise}${this.lex.colon}${this.lex.alreadyAhead}${this.lex.and}${lead}${this.lex.period}`;
+    let sentence;
+    if (pvTakes === 'yes') {
+      sentence = this.fill(
+        `${this.lex.stockfishPrefers} {move} ${this.lex.althoughLineTakes}${this.lex.colon}${this.lex.tradeDoesNotTurn}.`,
+        { move: moveName, piece: pieceNp },
+      );
+    } else if (pvTakes === 'no') {
+      const outcome = this.fill(this.lex.lineDoesNotTake, { piece: pieceNp });
+      sentence = this.fill(
+        `${this.lex.thereforePrefers} {move}${this.lex.colon}{outcome}${this.lex.and}${this.lex.youKeepAdvantage}.`,
+        { move: moveName, outcome },
+      );
+    } else {
+      const outcome = this.fill(this.lex.ifTakesRecaptures, { piece: pieceNp });
+      sentence = this.fill(
+        `${this.lex.thereforePrefers} {move}${this.lex.colon}{outcome}${this.lex.comma}${this.lex.youKeepAdvantageShort}.`,
+        { move: moveName, outcome },
+      );
+    }
+    let text = `${opening} ${sentence}`;
+    if (queenFrom) {
+      text += ` ${this.fill(this.lex.althoughQueenLeaves, { square: queenFrom })}${this.lex.comma}${this.lex.tradeDoesNotTurn}${this.lex.period}`;
+    }
+    return text;
+  }
+
+  alternative({ moveName, lossCp }) {
+    const qualifier = lossCp <= 40
+      ? this.lex.qualifiers.close
+      : lossCp <= 120
+        ? this.lex.qualifiers.slightly
+        : lossCp <= 250
+          ? this.lex.qualifiers.clearly
+          : this.lex.qualifiers.much;
+    return this.fill(this.lex.alternative, { move: moveName, qualifier });
+  }
+
+  closing() {
+    return this.lex.closing;
+  }
+}
+
+export function hintPhraser(lang = getLanguage()) {
+  return new HintPhraser(lang);
+}

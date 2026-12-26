@@ -25,7 +25,7 @@ test('explicación de pista: detecta el fork Nf6+ y explica que la torre está d
   assert.equal(replies[0].check, true);
   assert.match(replies[0].effect, /da jaque/i);
   assert.match(replies[0].effect, /ataca la torre en e8/i);
-  assert.match(replies[0].effect, /defensa de la dama en b8/i);
+  assert.match(replies[0].effect, /está defendida por la dama en b8/i);
 });
 
 test('explicación de pista: construye línea principal, variante incómoda y alternativas con voz natural', () => {
@@ -50,7 +50,7 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.equal(walkthrough.keyBranch.steps[0].quiet, true);
   assert.equal(walkthrough.keyBranch.steps[1].san, 'Nf6+');
   assert.match(walkthrough.keyBranch.steps[1].speech, /Otra posibilidad es que el rival juegue Caballo a f6/i);
-  assert.match(walkthrough.keyBranch.steps[1].speech, /defensa de la dama en b8/i);
+  assert.match(walkthrough.keyBranch.steps[1].speech, /está defendida por la dama en b8/i);
   assert.equal(walkthrough.keyBranch.steps[2].san, 'Kg7');
   assert.match(walkthrough.keyBranch.steps[2].speech, /Tú respondes Rey a g7/i);
   assert.match(walkthrough.keyBranch.steps[2].speech, /sigue contando con la defensa de la dama en b8/i);

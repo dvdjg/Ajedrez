@@ -91,7 +91,7 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   expect(during.analyzeCalls).toBe(2);
   expect(during.spoken.some((text) => /Prueba Peón captura en e4/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Otra posibilidad es que el rival juegue Caballo a f6/.test(text))).toBe(true);
-  expect(during.spoken.some((text) => /defensa de la dama en b8/i.test(text))).toBe(true);
+  expect(during.spoken.some((text) => /defendida por la dama en b8/i.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Tú respondes Rey a g7/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /No es que entregar la calidad compense el peón/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /conservas una ventaja material de 3 puntos/.test(text))).toBe(true);

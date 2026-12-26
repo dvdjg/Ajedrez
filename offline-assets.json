@@ -1,5 +1,5 @@
 {
-  "version": "a8c0e39bea7e",
+  "version": "853aee19866e",
   "assets": [
     "assets/fonts/fraunces-latin-variable.woff2",
     "assets/fonts/inter-latin-variable.woff2",
@@ -227,6 +227,7 @@
     "src/core/game.js",
     "src/core/gameAnalysisRunner.js",
     "src/core/hintExplanation.js",
+    "src/core/hintPhraser.js",
     "src/core/hintWalkthrough.js",
     "src/core/history.js",
     "src/core/hub.js",
