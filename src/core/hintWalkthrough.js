@@ -9,7 +9,8 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { piece, t } from './i18n/index.js';
 import { PIECE_VALUES } from './util.js';
-import { moveThreatAnalysis } from './narrationCues.js';
+import { moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
+import { detectPassedPawns } from './endgames.js';
 import { buildHintExplanation } from './hintExplanation.js';
 import { hintPhraser } from './hintPhraser.js';
 import { spokenMoveName } from './tutorSpeech.js';
@@ -106,6 +107,22 @@ function describeMoveEffect({ move, san, fenBefore, fenAfter }) {
   const defender = primaryThreat
     ? defendersAfter(fenAfter, primaryThreat.square, primaryThreat.piece)
     : null;
+  const pin = pinAnalysis({
+    move: { ...move, before: fenBefore, after: fenAfter },
+    fenBefore,
+    fenAfter,
+  }).created[0];
+  if (pin) {
+    facts.push({
+      type: 'pin',
+      piece: pin.piece,
+      square: pin.square,
+      target: pin.target,
+    });
+  }
+  if (move.piece === 'p' && detectPassedPawns(chessAfter)[move.color].includes(move.to)) {
+    facts.push({ type: 'passedPawn', square: move.to });
+  }
   if (threats.length) facts.push({ type: 'threats', targets: threats, defender });
   if (!facts.length) facts.push({ type: 'positional' });
   return {
@@ -378,9 +395,19 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
   const setup = mainSteps[0]
     ? { ...mainSteps[0], speech: '', caption: '', quiet: true, kind: 'key-setup' }
     : null;
-  const keySpeech = hintPhraser().keyReply({
+  let replyAnalysis = null;
+  if (keyReplyAnalyses instanceof Map) replyAnalysis = keyReplyAnalyses.get(keyReply.san) ?? null;
+  else if (keyReplyAnalyses && typeof keyReplyAnalyses === 'object') replyAnalysis = keyReplyAnalyses[keyReply.san] ?? null;
+  const replyScoreWhite = replyAnalysis?.scoreWhiteCp ?? replyAnalysis?.lines?.[0]?.scoreWhiteCp;
+  if (!Number.isFinite(replyScoreWhite) || !Number.isFinite(hint?.moverCp)) return null;
+  const replyScoreForMover = moverColor === 'w' ? replyScoreWhite : -replyScoreWhite;
+  const replyDelta = replyScoreForMover - hint.moverCp;
+  if (replyDelta > 200 || replyDelta < -80) return null;
+  const phraser = hintPhraser();
+  const keySpeech = phraser.keyReply({
     moveName: keyReply.moveName,
     effect: keyReply.effect,
+    assessment: phraser.keyReplyAssessment(replyDelta),
   });
   const keyStep = makeStep({
     san: keyReply.san,
@@ -393,13 +420,6 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
     kind: 'key-reply',
   });
   const steps = [...(setup ? [setup] : []), keyStep];
-  let replyAnalysis = null;
-  if (keyReplyAnalyses instanceof Map) replyAnalysis = keyReplyAnalyses.get(keyReply.san) ?? null;
-  else if (keyReplyAnalyses && typeof keyReplyAnalyses === 'object') replyAnalysis = keyReplyAnalyses[keyReply.san] ?? null;
-  const replyScoreWhite = replyAnalysis?.scoreWhiteCp ?? replyAnalysis?.lines?.[0]?.scoreWhiteCp;
-  if (!Number.isFinite(replyScoreWhite) || !Number.isFinite(hint?.moverCp)) return null;
-  const replyScoreForMover = moverColor === 'w' ? replyScoreWhite : -replyScoreWhite;
-  if (replyScoreForMover - hint.moverCp > 200) return null;
   const responseSan = replyAnalysis?.bestSan ?? replyAnalysis?.lines?.[0]?.pvSan?.[0] ?? null;
   const replyPv = replyAnalysis?.lines?.[0]?.pvSan ?? [];
   const nextOpponentSan = replyPv.length >= 2 ? replyPv[1] : null;
@@ -474,7 +494,9 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor }) {
       : bestScore;
     const lossCp = Math.max(0, Math.round(bestScore - altScore));
     const moveName = spokenMoveName(probe.san);
-    const speech = hintPhraser().alternative({ moveName, lossCp });
+    const replySan = line?.pvSan?.[1];
+    const replyName = replySan ? spokenMoveName(replySan) : null;
+    const speech = hintPhraser().alternative({ moveName, lossCp, replyName });
     alternatives.push({
       ...makeStep({
         san: probe.san,

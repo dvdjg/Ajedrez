@@ -27,12 +27,19 @@ const LEXICON = {
     checkmate: 'da jaque mate',
     attack: 'ataca',
     leavesAttack: 'aparta {piece} de {square}, donde recibía un ataque',
+    pinToKing: 'clava {piece} en {square} contra el rey',
+    pinToQueen: 'clava {piece} en {square} contra la dama',
+    passedPawn: 'crea un peón pasado en {square}',
     defendedClause: 'está {adj} por {defender} en {square}',
     defended: { m: 'defendido', f: 'defendida' },
     positional: 'es una mejora posicional de la línea principal',
     opponent: 'Si el rival responde {move}: {effect}.',
     follow: 'Después, {move}: {effect}.',
     keyReply: 'Otra posibilidad es que el rival juegue {move}: {effect}.',
+    keyReplyAssessClose: 'Stockfish la considera casi igual de buena.',
+    keyReplyAssessSlight: 'Stockfish la considera algo inferior.',
+    keyReplyAssessClearly: 'Stockfish la considera bastante inferior.',
+    keyReplyAssessEqual: 'Stockfish la valora muy cerca de la principal.',
     keyResponse: 'Tú respondes {move}: {effect}.',
     keyStillDefended: 'Tú respondes {move}: {effect}. La pieza atacada en {square} sigue contando con la defensa de {defender} en {defSquare}.',
     exchangeTry: 'Si el rival insiste y toma {piece}: {move}.',
@@ -59,6 +66,7 @@ const LEXICON = {
       much: 'es mucho peor',
     },
     alternative: 'Otra opción que Stockfish considera es {move}, aunque {qualifier}.',
+    alternativeReply: 'El rival respondería {move}.',
     closing: 'Esa es la idea de la pista. Puedes volver a la posición cuando quieras.',
   },
   en: {
@@ -79,12 +87,19 @@ const LEXICON = {
     checkmate: 'gives checkmate',
     attack: 'attacks',
     leavesAttack: 'moves {piece} away from {square}, where it was under attack',
+    pinToKing: 'pins {piece} on {square} to the king',
+    pinToQueen: 'pins {piece} on {square} to the queen',
+    passedPawn: 'creates a passed pawn on {square}',
     defendedClause: 'is {adj} by {defender} on {square}',
     defended: { m: 'defended', f: 'defended' },
     positional: 'is a positional improvement in the main line',
     opponent: 'If the opponent replies {move}: {effect}.',
     follow: 'Then, {move}: {effect}.',
     keyReply: 'Another possibility is that the opponent plays {move}: {effect}.',
+    keyReplyAssessClose: 'Stockfish rates it almost as good.',
+    keyReplyAssessSlight: 'Stockfish rates it slightly inferior.',
+    keyReplyAssessClearly: 'Stockfish rates it clearly inferior.',
+    keyReplyAssessEqual: 'Stockfish rates it very close to the main line.',
     keyResponse: 'You reply {move}: {effect}.',
     keyStillDefended: 'You reply {move}: {effect}. The attacked piece on {square} is still defended by {defender} on {defSquare}.',
     exchangeTry: 'If the opponent insists and takes {piece}: {move}.',
@@ -111,6 +126,7 @@ const LEXICON = {
       much: 'is much worse',
     },
     alternative: 'Another option Stockfish considers is {move}, though it {qualifier}.',
+    alternativeReply: 'The opponent would reply {move}.',
     closing: 'That is the idea behind the hint. You can return to the position whenever you want.',
   },
 };
@@ -177,6 +193,14 @@ export class HintPhraser {
           piece: piece(fact.piece, 'acc'),
           square: fact.square,
         }));
+      } else if (fact.type === 'pin') {
+        const template = fact.target === 'k' ? this.lex.pinToKing : this.lex.pinToQueen;
+        clauses.push(this.fill(template, {
+          piece: piece(fact.piece, 'acc'),
+          square: fact.square,
+        }));
+      } else if (fact.type === 'passedPawn') {
+        clauses.push(this.fill(this.lex.passedPawn, { square: fact.square }));
       } else if (fact.type === 'threats') {
         const targets = (fact.targets ?? []).filter((target) => target?.square && target?.piece);
         if (!targets.length) continue;
@@ -203,8 +227,16 @@ export class HintPhraser {
     return this.fill(template, { move: moveName, effect });
   }
 
-  keyReply({ moveName, effect }) {
-    return this.fill(this.lex.keyReply, { move: moveName, effect });
+  keyReply({ moveName, effect, assessment = '' }) {
+    const base = this.fill(this.lex.keyReply, { move: moveName, effect });
+    return assessment ? `${base} ${assessment}` : base;
+  }
+
+  keyReplyAssessment(delta) {
+    if (delta > 100) return this.lex.keyReplyAssessClearly;
+    if (delta > 40) return this.lex.keyReplyAssessSlight;
+    if (delta >= 0) return this.lex.keyReplyAssessClose;
+    return this.lex.keyReplyAssessEqual;
   }
 
   keyResponse({ moveName, effect }) {
@@ -257,7 +289,7 @@ export class HintPhraser {
     return text;
   }
 
-  alternative({ moveName, lossCp }) {
+  alternative({ moveName, lossCp, replyName = null }) {
     const qualifier = lossCp <= 40
       ? this.lex.qualifiers.close
       : lossCp <= 120
@@ -265,7 +297,8 @@ export class HintPhraser {
         : lossCp <= 250
           ? this.lex.qualifiers.clearly
           : this.lex.qualifiers.much;
-    return this.fill(this.lex.alternative, { move: moveName, qualifier });
+    const base = this.fill(this.lex.alternative, { move: moveName, qualifier });
+    return replyName ? `${base} ${this.fill(this.lex.alternativeReply, { move: replyName })}` : base;
   }
 
   closing() {

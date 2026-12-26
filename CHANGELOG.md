@@ -1,6 +1,11 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.43.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.44.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.44.0] - 2026-12-26
+
+- Aprovechar más evaluaciones de Stockfish en la explicación de pista: la respuesta incómoda se etiqueta como casi igual, algo inferior o bastante inferior para el rival según la diferencia con la evaluación principal, y se descarta si el motor la ve demasiado buena para el rival o claramente inferior para el jugador; cada alternativa puede narrar la respuesta prevista del rival según su PV
+- Añadir hechos de clavada (contra rey o dama) y peón pasado al constructor de frases, con sus pruebas unitarias
 
 ## [1.43.0] - 2026-12-26
 

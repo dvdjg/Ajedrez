@@ -30,6 +30,18 @@ test('constructor de frases: compone efectos con concordancia de género y conec
     phraser.effect([{ type: 'leavesAttack', piece: 'r', square: 'b5' }]),
     'aparta la torre de b5, donde recibía un ataque',
   );
+  assert.equal(
+    phraser.effect([{ type: 'pin', piece: 'n', square: 'e5', target: 'k' }]),
+    'clava el caballo en e5 contra el rey',
+  );
+  assert.equal(
+    phraser.effect([{ type: 'pin', piece: 'r', square: 'e5', target: 'q' }]),
+    'clava la torre en e5 contra la dama',
+  );
+  assert.equal(
+    phraser.effect([{ type: 'passedPawn', square: 'e5' }]),
+    'crea un peón pasado en e5',
+  );
   assert.equal(phraser.effect([{ type: 'checkmate' }]), 'da jaque mate');
   assert.equal(phraser.effect([{ type: 'positional' }]), 'es una mejora posicional de la línea principal');
   assert.equal(
@@ -58,6 +70,16 @@ test('constructor de frases: monta pasos y variantes con piezas y evaluación', 
     'Otra posibilidad es que el rival juegue Caballo a f6: da jaque.',
   );
   assert.equal(
+    phraser.keyReply({
+      moveName: 'Caballo a f6',
+      effect: 'da jaque',
+      assessment: phraser.keyReplyAssessment(45),
+    }),
+    'Otra posibilidad es que el rival juegue Caballo a f6: da jaque. Stockfish la considera algo inferior.',
+  );
+  assert.equal(phraser.keyReplyAssessment(150), 'Stockfish la considera bastante inferior.');
+  assert.equal(phraser.keyReplyAssessment(-30), 'Stockfish la valora muy cerca de la principal.');
+  assert.equal(
     phraser.keyStillDefended({
       moveName: 'Rey a g7',
       effect: 'sale del jaque',
@@ -70,6 +92,10 @@ test('constructor de frases: monta pasos y variantes con piezas y evaluación', 
   assert.equal(
     phraser.alternative({ moveName: 'Rey a h8', lossCp: 27 }),
     'Otra opción que Stockfish considera es Rey a h8, aunque es casi igual de buena.',
+  );
+  assert.equal(
+    phraser.alternative({ moveName: 'Rey a h8', lossCp: 27, replyName: 'Peón a e5' }),
+    'Otra opción que Stockfish considera es Rey a h8, aunque es casi igual de buena. El rival respondería Peón a e5.',
   );
   assert.equal(
     phraser.alternative({ moveName: 'Rey a h8', lossCp: 260 }),

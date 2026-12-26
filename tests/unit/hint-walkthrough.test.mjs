@@ -38,6 +38,7 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.equal(walkthrough.mainSteps[0].san, 'dxe4');
   assert.equal(walkthrough.mainSteps[0].actor, 'mover');
   assert.match(walkthrough.mainSteps[0].effect, /captura el peón en e4/i);
+  assert.match(walkthrough.mainSteps[0].effect, /crea un peón pasado en e4/i);
   assert.match(walkthrough.mainSteps[0].speech, /Prueba Peón captura en e4/i);
   assert.equal(walkthrough.mainSteps[1].san, 'c4');
   assert.equal(walkthrough.mainSteps[1].actor, 'opponent');
@@ -51,6 +52,7 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.equal(walkthrough.keyBranch.steps[1].san, 'Nf6+');
   assert.match(walkthrough.keyBranch.steps[1].speech, /Otra posibilidad es que el rival juegue Caballo a f6/i);
   assert.match(walkthrough.keyBranch.steps[1].speech, /está defendida por la dama en b8/i);
+  assert.match(walkthrough.keyBranch.steps[1].speech, /Stockfish la considera algo inferior/i);
   assert.equal(walkthrough.keyBranch.steps[2].san, 'Kg7');
   assert.match(walkthrough.keyBranch.steps[2].speech, /Tú respondes Rey a g7/i);
   assert.match(walkthrough.keyBranch.steps[2].speech, /sigue contando con la defensa de la dama en b8/i);
@@ -66,6 +68,7 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.equal(walkthrough.alternatives.length, 2);
   assert.equal(walkthrough.alternatives[0].san, 'Kh8');
   assert.match(walkthrough.alternatives[0].speech, /Rey a h8.*casi igual de buena/i);
+  assert.match(walkthrough.alternatives[0].speech, /El rival respondería Peón a e5/i);
   assert.equal(walkthrough.alternatives[1].san, 'Kf8');
   assert.match(walkthrough.alternatives[1].speech, /Rey a f8.*algo peor/i);
   assert.equal(walkthrough.totalSteps, 10);
