@@ -1,6 +1,11 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.41.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.42.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.42.0] - 2026-12-26
+
+- Reforzar la corrección de la explicación de la pista: la respuesta incómoda solo se muestra si el análisis de Stockfish la respalda (se descarta si sin evaluación o si es claramente inferior para el rival), el balance distingue si la línea principal toma o no la torre, se detectan jugadas que abandonan una casilla atacada y las frases genéricas se atribuyen a la valoración de Stockfish sin inventar causas estratégicas
+- Añadir pruebas unitarias para el descarte de respuestas incómodas graves y para el veredicto cuando la línea principal sí captura la torre
 
 ## [1.41.0] - 2026-12-26
 

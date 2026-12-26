@@ -102,6 +102,16 @@ function describeMoveEffect({ move, san, fenBefore, fenAfter }) {
   } else if (String(san).includes('+')) {
     clauses.push(t('game.hintWalkthroughEffectCheck'));
   }
+  if (!clauses.length) {
+    const enemyColor = move.color === 'w' ? 'b' : 'w';
+    const wasAttacked = (chessBefore.attackers(move.from, enemyColor) ?? []).length > 0;
+    if (wasAttacked) {
+      clauses.push(t('game.hintWalkthroughEffectLeavesAttack', {
+        piece: piece(move.piece, 'acc'),
+        square: move.from,
+      }));
+    }
+  }
   const threatAnalysis = moveThreatAnalysis({
     move: { ...move, before: fenBefore, after: fenAfter },
     fenBefore,
@@ -302,7 +312,7 @@ function materialPointsLabel(points) {
   return t(points === 1 ? 'game.hintWalkthroughMaterialOne' : 'game.hintWalkthroughMaterialMany', { count: value });
 }
 
-function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverColor }) {
+function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverColor, nextOpponentSan }) {
   const threat = keyReply.primaryThreat;
   if (!threat || threat.piece !== 'r' || !['n', 'b'].includes(keyReply.move.piece)) return [];
   const attackerValue = PIECE_VALUES[keyReply.move.piece] ?? 0;
@@ -369,7 +379,12 @@ function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverC
     fenBefore: recaptureBefore,
     fenAfter: recaptureFen,
   });
-  const verdict = t('game.hintWalkthroughExchangeVerdict', {
+  const verdictKey = !nextOpponentSan
+    ? 'game.hintWalkthroughExchangeVerdictUnknown'
+    : normalizeSan(nextOpponentSan) === normalizeSan(capture.san)
+      ? 'game.hintWalkthroughExchangeVerdictTakes'
+      : 'game.hintWalkthroughExchangeVerdict';
+  const verdict = t(verdictKey, {
     points: materialPointsLabel(balanceAfterExchange),
     move: hint?.moveName ?? '',
     piece: piece(threat.piece, 'acc'),
@@ -419,7 +434,13 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
   let replyAnalysis = null;
   if (keyReplyAnalyses instanceof Map) replyAnalysis = keyReplyAnalyses.get(keyReply.san) ?? null;
   else if (keyReplyAnalyses && typeof keyReplyAnalyses === 'object') replyAnalysis = keyReplyAnalyses[keyReply.san] ?? null;
+  const replyScoreWhite = replyAnalysis?.scoreWhiteCp ?? replyAnalysis?.lines?.[0]?.scoreWhiteCp;
+  if (!Number.isFinite(replyScoreWhite) || !Number.isFinite(hint?.moverCp)) return null;
+  const replyScoreForMover = moverColor === 'w' ? replyScoreWhite : -replyScoreWhite;
+  if (replyScoreForMover - hint.moverCp > 200) return null;
   const responseSan = replyAnalysis?.bestSan ?? replyAnalysis?.lines?.[0]?.pvSan?.[0] ?? null;
+  const replyPv = replyAnalysis?.lines?.[0]?.pvSan ?? [];
+  const nextOpponentSan = replyPv.length >= 2 ? replyPv[1] : null;
   if (responseSan) {
     const probe = legalMoveFromSan(keyReply.fenAfter, responseSan);
     if (probe) {
@@ -461,6 +482,7 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
         stillDefended,
         hint,
         moverColor,
+        nextOpponentSan,
       }));
     }
   }

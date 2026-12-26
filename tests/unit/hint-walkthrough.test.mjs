@@ -43,6 +43,8 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.equal(walkthrough.mainSteps[1].actor, 'opponent');
   assert.match(walkthrough.mainSteps[1].speech, /Si el rival responde Peón a c4/i);
   assert.match(walkthrough.mainSteps[1].effect, /ataca la torre en b5/i);
+  assert.equal(walkthrough.mainSteps[2].san, 'Rb3');
+  assert.match(walkthrough.mainSteps[2].effect, /aparta la torre de b5, donde recibía un ataque/i);
 
   assert.ok(walkthrough.keyBranch);
   assert.equal(walkthrough.keyBranch.steps[0].quiet, true);
@@ -58,7 +60,7 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.match(walkthrough.keyBranch.steps[4].speech, /Tú recapturas: Dama captura en e8/i);
   assert.match(walkthrough.keyBranch.steps[4].speech, /No es que entregar la calidad compense el peón/i);
   assert.match(walkthrough.keyBranch.steps[4].speech, /conservas una ventaja material de 3 puntos/i);
-  assert.match(walkthrough.keyBranch.steps[4].speech, /en su línea principal el rival retira la pieza y no se lleva la torre/i);
+  assert.match(walkthrough.keyBranch.steps[4].speech, /en su línea principal el rival no toma la torre y tú conservas la ventaja/i);
   assert.match(walkthrough.keyBranch.steps[4].speech, /Aunque la dama salga de b8 para recapturar/i);
 
   assert.equal(walkthrough.alternatives.length, 2);
@@ -68,6 +70,40 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.match(walkthrough.alternatives[1].speech, /Rey a f8.*algo peor/i);
   assert.equal(walkthrough.totalSteps, 10);
   assert.match(walkthrough.closingSpeech, /volver a la posición/i);
+});
+
+test('explicación de pista: descarta una respuesta incómoda que Stockfish ve como grave para el rival', () => {
+  const walkthrough = buildHintWalkthrough({
+    analysis: POSITION_ANALYSIS,
+    fen: POSITION_FEN,
+    keyReplyAnalyses: {
+      'Nf6+': {
+        bestSan: 'Kg7',
+        scoreWhiteCp: -900,
+        lines: [{ scoreWhiteCp: -900, pvSan: ['Kg7', 'Nh5+'] }],
+      },
+    },
+  });
+  assert.ok(walkthrough);
+  assert.equal(walkthrough.keyBranch, null);
+  assert.equal(walkthrough.totalSteps, 6);
+});
+
+test('explicación de pista: adapta el balance si la línea principal sí toma la torre', () => {
+  const walkthrough = buildHintWalkthrough({
+    analysis: POSITION_ANALYSIS,
+    fen: POSITION_FEN,
+    keyReplyAnalyses: {
+      'Nf6+': {
+        bestSan: 'Kg7',
+        scoreWhiteCp: -475,
+        lines: [{ scoreWhiteCp: -475, pvSan: ['Kg7', 'Nxe8+'] }],
+      },
+    },
+  });
+  assert.ok(walkthrough?.keyBranch);
+  const recapture = walkthrough.keyBranch.steps.at(-1);
+  assert.match(recapture.speech, /Stockfish prefiere Peón captura en e4 aunque en su línea principal el rival llega a tomar la torre/i);
 });
 
 test('explicación de pista: una jugada de mate no inventa variantes ni respuestas', () => {
