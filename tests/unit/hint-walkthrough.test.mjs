@@ -52,13 +52,21 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.equal(walkthrough.keyBranch.steps[2].san, 'Kg7');
   assert.match(walkthrough.keyBranch.steps[2].speech, /Tú respondes Rey a g7/i);
   assert.match(walkthrough.keyBranch.steps[2].speech, /sigue contando con la defensa de la dama en b8/i);
+  assert.equal(walkthrough.keyBranch.steps[3].san, 'Nxe8+');
+  assert.match(walkthrough.keyBranch.steps[3].speech, /Si el rival insiste y toma la torre: Caballo captura en e8/i);
+  assert.equal(walkthrough.keyBranch.steps[4].san, 'Qxe8');
+  assert.match(walkthrough.keyBranch.steps[4].speech, /Tú recapturas: Dama captura en e8/i);
+  assert.match(walkthrough.keyBranch.steps[4].speech, /No es que entregar la calidad compense el peón/i);
+  assert.match(walkthrough.keyBranch.steps[4].speech, /conservas una ventaja material de 3 puntos/i);
+  assert.match(walkthrough.keyBranch.steps[4].speech, /en su línea principal el rival retira la pieza y no se lleva la torre/i);
+  assert.match(walkthrough.keyBranch.steps[4].speech, /Aunque la dama salga de b8 para recapturar/i);
 
   assert.equal(walkthrough.alternatives.length, 2);
   assert.equal(walkthrough.alternatives[0].san, 'Kh8');
   assert.match(walkthrough.alternatives[0].speech, /Rey a h8.*casi igual de buena/i);
   assert.equal(walkthrough.alternatives[1].san, 'Kf8');
   assert.match(walkthrough.alternatives[1].speech, /Rey a f8.*algo peor/i);
-  assert.equal(walkthrough.totalSteps, 8);
+  assert.equal(walkthrough.totalSteps, 10);
   assert.match(walkthrough.closingSpeech, /volver a la posición/i);
 });
 

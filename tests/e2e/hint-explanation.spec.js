@@ -93,6 +93,9 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   expect(during.spoken.some((text) => /Otra posibilidad es que el rival juegue Caballo a f6/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /defensa de la dama en b8/i.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Tú respondes Rey a g7/.test(text))).toBe(true);
+  expect(during.spoken.some((text) => /No es que entregar la calidad compense el peón/.test(text))).toBe(true);
+  expect(during.spoken.some((text) => /conservas una ventaja material de 3 puntos/.test(text))).toBe(true);
+  expect(during.spoken.some((text) => /Aunque la dama salga de b8 para recapturar/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Otra opción que Stockfish considera es Rey a h8/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Otra opción que Stockfish considera es Rey a f8/.test(text))).toBe(true);
   // El tablero queda en la última alternativa hasta pulsar el botón de volver.

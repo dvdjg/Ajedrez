@@ -279,7 +279,122 @@ function buildMainSteps({ analysis, fen, hint, moverColor }) {
   return steps;
 }
 
-function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses }) {
+function materialForFen(fen, color) {
+  let chess;
+  try {
+    chess = new Chess(fen);
+  } catch {
+    return 0;
+  }
+  let balance = 0;
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (!cell || cell.type === 'k') continue;
+      const value = PIECE_VALUES[cell.type] ?? 0;
+      balance += cell.color === color ? value : -value;
+    }
+  }
+  return balance;
+}
+
+function materialPointsLabel(points) {
+  const value = Number.isInteger(points) ? String(points) : points.toFixed(1).replace('.', ',');
+  return t(points === 1 ? 'game.hintWalkthroughMaterialOne' : 'game.hintWalkthroughMaterialMany', { count: value });
+}
+
+function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverColor }) {
+  const threat = keyReply.primaryThreat;
+  if (!threat || threat.piece !== 'r' || !['n', 'b'].includes(keyReply.move.piece)) return [];
+  const attackerValue = PIECE_VALUES[keyReply.move.piece] ?? 0;
+  const threatValue = PIECE_VALUES[threat.piece] ?? 0;
+  if (!stillDefended || attackerValue >= threatValue) return [];
+  let chess;
+  try {
+    chess = new Chess(responseFen);
+  } catch {
+    return [];
+  }
+  const attacker = chess.get(keyReply.move.to);
+  if (!attacker || attacker.type !== keyReply.move.piece) return [];
+  const captureBefore = chess.fen();
+  let capture;
+  try {
+    capture = chess.move({ from: keyReply.move.to, to: threat.square });
+  } catch {
+    return [];
+  }
+  if (!capture) return [];
+  const captureFen = chess.fen();
+  const recaptures = chess.moves({ verbose: true })
+    .filter((move) => move.to === threat.square && move.captured);
+  const recaptureOption = recaptures.find((move) => move.from === stillDefended.square) ?? recaptures[0];
+  if (!recaptureOption) return [];
+  const recaptureBefore = chess.fen();
+  let recapture;
+  try {
+    recapture = chess.move({
+      from: recaptureOption.from,
+      to: recaptureOption.to,
+      promotion: recaptureOption.promotion,
+    });
+  } catch {
+    return [];
+  }
+  if (!recapture) return [];
+  const recaptureFen = chess.fen();
+  const balanceAfterExchange = materialForFen(responseFen, moverColor) + attackerValue - threatValue;
+  if (balanceAfterExchange <= 0) return [];
+  const captureEffect = describeMoveEffect({
+    move: capture,
+    san: capture.san,
+    fenBefore: captureBefore,
+    fenAfter: captureFen,
+  });
+  const captureStep = makeStep({
+    san: capture.san,
+    move: capture,
+    actor: 'opponent',
+    fenBefore: captureBefore,
+    fenAfter: captureFen,
+    effect: captureEffect,
+    speech: t('game.hintWalkthroughExchangeTry', {
+      piece: piece(threat.piece, 'acc'),
+      move: spokenMoveName(capture.san),
+    }),
+    kind: 'key-exchange-try',
+  });
+  const recaptureEffect = describeMoveEffect({
+    move: recapture,
+    san: recapture.san,
+    fenBefore: recaptureBefore,
+    fenAfter: recaptureFen,
+  });
+  const verdict = t('game.hintWalkthroughExchangeVerdict', {
+    points: materialPointsLabel(balanceAfterExchange),
+    move: hint?.moveName ?? '',
+    piece: piece(threat.piece, 'acc'),
+  });
+  const queenNote = recapture.piece === 'q' && recapture.from === stillDefended.square
+    ? t('game.hintWalkthroughExchangeQueen', { square: recapture.from })
+    : '';
+  const recaptureStep = makeStep({
+    san: recapture.san,
+    move: recapture,
+    actor: 'mover',
+    fenBefore: recaptureBefore,
+    fenAfter: recaptureFen,
+    effect: recaptureEffect,
+    speech: [
+      t('game.hintWalkthroughExchangeRecapture', { move: spokenMoveName(recapture.san) }),
+      verdict,
+      queenNote,
+    ].filter(Boolean).join(' '),
+    kind: 'key-exchange-recapture',
+  });
+  return [captureStep, recaptureStep];
+}
+
+function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, moverColor }) {
   const replySan = mainSteps[1]?.san ?? analysis?.lines?.[0]?.pvSan?.[1] ?? null;
   const keyReply = findKeyReplies({ analysis, fen, excludeSan: replySan })[0];
   if (!keyReply) return null;
@@ -339,6 +454,13 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses }) {
         effect,
         speech,
         kind: 'key-response',
+      }));
+      steps.push(...buildExchangeSteps({
+        keyReply,
+        responseFen: probe.after,
+        stillDefended,
+        hint,
+        moverColor,
       }));
     }
   }
@@ -418,6 +540,7 @@ export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnaly
     hint: builtHint,
     mainSteps,
     keyReplyAnalyses,
+    moverColor,
   });
   const alternatives = buildAlternativeSteps({ analysis, fen, hint: builtHint, moverColor });
   const totalSteps = mainSteps.length

@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.40.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.41.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.41.0] - 2026-12-26
+
+- Ampliar la explicación de la pista para los sacrificios de calidad: si el rival insiste en tomar la torre tras el doblete, anima la captura y la recaptura, calcula el balance material y aclara que entregar la calidad no compensa el peón; Stockfish no espera ese cambio en su línea principal y, aun produciéndose, la ventaja material sigue siendo suficiente. También explica que la dama puede salir de su casilla para recapturar sin dar la vuelta a la partida
 
 ## [1.40.0] - 2026-12-26
 
