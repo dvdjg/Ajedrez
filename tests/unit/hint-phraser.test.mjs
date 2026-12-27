@@ -94,8 +94,8 @@ test('constructor de frases: monta pasos y variantes con piezas y evaluación', 
     'Otra opción que Stockfish considera es Rey a h8, aunque es casi igual de buena.',
   );
   assert.equal(
-    phraser.alternative({ moveName: 'Rey a h8', lossCp: 27, replyName: 'Peón a e5' }),
-    'Otra opción que Stockfish considera es Rey a h8, aunque es casi igual de buena. El rival respondería Peón a e5.',
+    phraser.alternativeReply({ moveName: 'Peón a e5' }),
+    'El rival respondería Peón a e5.',
   );
   assert.equal(
     phraser.alternative({ moveName: 'Rey a h8', lossCp: 260 }),

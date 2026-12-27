@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.44.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.44.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.44.1] - 2026-12-27
+
+- Corregir la explicación de pista cuando se añadió la respuesta prevista del rival: cada alternativa se divide ahora en dos pasos animados, la jugada alternativa y la respuesta del rival, cada uno con su propia flecha y subtítulo; antes la respuesta se mencionaba en la voz sin mover pieza ni mostrar flecha
 
 ## [1.44.0] - 2026-12-26
 

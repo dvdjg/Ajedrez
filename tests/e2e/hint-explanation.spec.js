@@ -98,6 +98,7 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   expect(during.spoken.some((text) => /Aunque la dama salga de b8 para recapturar/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Otra opción que Stockfish considera es Rey a h8/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Otra opción que Stockfish considera es Rey a f8/.test(text))).toBe(true);
+  expect(during.spoken.some((text) => /El rival respondería Peón a e5/.test(text))).toBe(true);
   // El tablero queda en la última alternativa hasta pulsar el botón de volver.
   expect(during.boardKingF8).toBe('bK');
   expect(during.boardKing).toBeUndefined();

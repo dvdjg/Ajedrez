@@ -289,6 +289,10 @@ export class HintPhraser {
     return text;
   }
 
+  alternativeReply({ moveName }) {
+    return this.fill(this.lex.alternativeReply, { move: moveName });
+  }
+
   alternative({ moveName, lossCp, replyName = null }) {
     const qualifier = lossCp <= 40
       ? this.lex.qualifiers.close

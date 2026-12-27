@@ -1535,7 +1535,8 @@ export class GameView {
     if (!(await playScene(walkthrough.mainSteps))) return;
     if (walkthrough.keyBranch?.steps?.length && !(await playScene(walkthrough.keyBranch.steps))) return;
     for (const alternative of walkthrough.alternatives ?? []) {
-      if (!(await playScene([alternative]))) return;
+      const steps = alternative.replyStep ? [alternative, alternative.replyStep] : [alternative];
+      if (!(await playScene(steps))) return;
     }
     if (!isCurrent()) return;
     updatePanel(walkthrough.closingSpeech, t('game.hintWalkthroughProgress', { current: total, total }));

@@ -494,9 +494,30 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor }) {
       : bestScore;
     const lossCp = Math.max(0, Math.round(bestScore - altScore));
     const moveName = spokenMoveName(probe.san);
+    const phraser = hintPhraser();
+    const speech = phraser.alternative({ moveName, lossCp });
+    let replyStep = null;
     const replySan = line?.pvSan?.[1];
-    const replyName = replySan ? spokenMoveName(replySan) : null;
-    const speech = hintPhraser().alternative({ moveName, lossCp, replyName });
+    if (replySan) {
+      const replyProbe = legalMoveFromSan(probe.after, replySan);
+      if (replyProbe) {
+        replyStep = makeStep({
+          san: replyProbe.san,
+          move: replyProbe.move,
+          actor: 'opponent',
+          fenBefore: replyProbe.before,
+          fenAfter: replyProbe.after,
+          effect: describeMoveEffect({
+            move: replyProbe.move,
+            san: replyProbe.san,
+            fenBefore: replyProbe.before,
+            fenAfter: replyProbe.after,
+          }),
+          speech: phraser.alternativeReply({ moveName: spokenMoveName(replyProbe.san) }),
+          kind: 'alternative-reply',
+        });
+      }
+    }
     alternatives.push({
       ...makeStep({
         san: probe.san,
@@ -510,6 +531,7 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor }) {
       }),
       lossCp,
       moveName,
+      replyStep,
     });
   }
   return alternatives;
@@ -543,7 +565,7 @@ export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnaly
   const alternatives = buildAlternativeSteps({ analysis, fen, hint: builtHint, moverColor });
   const totalSteps = mainSteps.length
     + (keyBranch ? keyBranch.steps.filter((step) => !step.quiet).length : 0)
-    + alternatives.length;
+    + alternatives.reduce((count, alternative) => count + 1 + (alternative.replyStep ? 1 : 0), 0);
   return {
     startFen: fen,
     hint: builtHint,

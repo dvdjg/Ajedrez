@@ -68,10 +68,13 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.equal(walkthrough.alternatives.length, 2);
   assert.equal(walkthrough.alternatives[0].san, 'Kh8');
   assert.match(walkthrough.alternatives[0].speech, /Rey a h8.*casi igual de buena/i);
-  assert.match(walkthrough.alternatives[0].speech, /El rival respondería Peón a e5/i);
+  assert.equal(walkthrough.alternatives[0].replyStep.san, 'e5');
+  assert.equal(walkthrough.alternatives[0].replyStep.actor, 'opponent');
+  assert.match(walkthrough.alternatives[0].replyStep.speech, /El rival respondería Peón a e5/i);
   assert.equal(walkthrough.alternatives[1].san, 'Kf8');
   assert.match(walkthrough.alternatives[1].speech, /Rey a f8.*algo peor/i);
-  assert.equal(walkthrough.totalSteps, 10);
+  assert.equal(walkthrough.alternatives[1].replyStep.san, 'e5');
+  assert.equal(walkthrough.totalSteps, 12);
   assert.match(walkthrough.closingSpeech, /volver a la posición/i);
 });
 
@@ -89,7 +92,7 @@ test('explicación de pista: descarta una respuesta incómoda que Stockfish ve c
   });
   assert.ok(walkthrough);
   assert.equal(walkthrough.keyBranch, null);
-  assert.equal(walkthrough.totalSteps, 6);
+  assert.equal(walkthrough.totalSteps, 8);
 });
 
 test('explicación de pista: adapta el balance si la línea principal sí toma la torre', () => {
