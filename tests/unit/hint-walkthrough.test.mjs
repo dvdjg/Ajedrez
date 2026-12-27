@@ -78,6 +78,21 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.match(walkthrough.closingSpeech, /volver a la posición/i);
 });
 
+test('explicación de pista: reconoce la pista, la alternativa y la defensa ya comentadas', () => {
+  const walkthrough = buildHintWalkthrough({
+    analysis: POSITION_ANALYSIS,
+    fen: POSITION_FEN,
+    repeatIntro: true,
+    keyReplyAnalyses: { 'Nf6+': KEY_REPLY_ANALYSIS },
+  });
+  assert.ok(walkthrough);
+  assert.match(walkthrough.mainSteps[0].speech, /^Retomamos la pista que te acabo de dar: Peón captura en e4/i);
+  assert.match(walkthrough.keyBranch.steps[1].speech, /pero como ya vimos, está defendida por la dama en b8/i);
+  assert.match(walkthrough.alternatives[0].speech, /^Volvemos a la alternativa que ya te mencioné: Rey a h8/);
+  assert.match(walkthrough.alternatives[1].speech, /^Otra opción que Stockfish considera es Rey a f8/);
+  assert.match(walkthrough.alternatives[0].replyStep.speech, /^El rival respondería Peón a e5/);
+});
+
 test('explicación de pista: descarta una respuesta incómoda que Stockfish ve como grave para el rival', () => {
   const walkthrough = buildHintWalkthrough({
     analysis: POSITION_ANALYSIS,

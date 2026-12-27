@@ -26,6 +26,24 @@ test('constructor de frases: compone efectos con concordancia de género y conec
     ]),
     'ataca el caballo en f6, pero está defendido por el peón en g7',
   );
+  const seenDefenders = new Set();
+  const threatFact = {
+    type: 'threats',
+    targets: [{ piece: 'r', square: 'e8' }],
+    defender: { type: 'q', square: 'b8' },
+  };
+  assert.equal(
+    phraser.effect([threatFact], { seenDefenders }),
+    'ataca la torre en e8, pero está defendida por la dama en b8',
+  );
+  assert.equal(
+    phraser.effect([threatFact], { seenDefenders }),
+    'ataca la torre en e8, pero como ya vimos, está defendida por la dama en b8',
+  );
+  assert.equal(
+    phraser.repeatHint({ moveName: 'Peón captura en e4', explanation: 'Captura el peón.' }),
+    'Retomamos la pista que te acabo de dar: Peón captura en e4. Captura el peón.',
+  );
   assert.equal(
     phraser.effect([{ type: 'leavesAttack', piece: 'r', square: 'b5' }]),
     'aparta la torre de b5, donde recibía un ataque',
@@ -92,6 +110,10 @@ test('constructor de frases: monta pasos y variantes con piezas y evaluación', 
   assert.equal(
     phraser.alternative({ moveName: 'Rey a h8', lossCp: 27 }),
     'Otra opción que Stockfish considera es Rey a h8, aunque es casi igual de buena.',
+  );
+  assert.equal(
+    phraser.alternative({ moveName: 'Rey a h8', lossCp: 27, repeat: true }),
+    'Volvemos a la alternativa que ya te mencioné: Rey a h8, aunque es casi igual de buena.',
   );
   assert.equal(
     phraser.alternativeReply({ moveName: 'Peón a e5' }),

@@ -71,7 +71,7 @@ function defendersAfter(fenAfter, square, pieceType) {
   return defenders[0] ?? null;
 }
 
-function describeMoveEffect({ move, san, fenBefore, fenAfter }) {
+function describeMoveEffect({ move, san, fenBefore, fenAfter, seenDefenders = null }) {
   const chessBefore = new Chess(fenBefore);
   const chessAfter = new Chess(fenAfter);
   const flags = flagsText(move.flags);
@@ -126,7 +126,7 @@ function describeMoveEffect({ move, san, fenBefore, fenAfter }) {
   if (threats.length) facts.push({ type: 'threats', targets: threats, defender });
   if (!facts.length) facts.push({ type: 'positional' });
   return {
-    text: hintPhraser().effect(facts),
+    text: hintPhraser().effect(facts, { seenDefenders }),
     facts,
     threats,
     primaryThreat,
@@ -234,7 +234,7 @@ export function findKeyReplies({ analysis, fen, excludeSan = null, limit = MAX_K
   return unique;
 }
 
-function buildMainSteps({ analysis, fen, hint, moverColor }) {
+function buildMainSteps({ analysis, fen, hint, moverColor, seenDefenders, repeatIntro = false }) {
   const top = analysis?.lines?.[0] ?? analysis?.top;
   let pvSan = Array.isArray(top?.pvSan) ? top.pvSan.filter(Boolean) : [];
   if (!pvSan.length || normalizeSan(pvSan[0]) !== normalizeSan(hint.san)) pvSan = [hint.san];
@@ -250,12 +250,13 @@ function buildMainSteps({ analysis, fen, hint, moverColor }) {
       san: probe.san,
       fenBefore: probe.before,
       fenAfter: probe.after,
+      seenDefenders,
     });
+    const explanation = [hint.reason, hint.support].filter(Boolean).join(' ');
     const speech = steps.length === 0
-      ? t('game.hintSpeech', {
-          move: hint.moveName,
-          explanation: [hint.reason, hint.support].filter(Boolean).join(' '),
-        })
+      ? (repeatIntro
+          ? hintPhraser().repeatHint({ moveName: hint.moveName, explanation })
+          : t('game.hintSpeech', { move: hint.moveName, explanation }))
       : hintPhraser().stepMove({ actor, moveName, effect: effect.text });
     steps.push(makeStep({
       san: probe.san,
@@ -388,7 +389,7 @@ function buildExchangeSteps({ keyReply, responseFen, stillDefended, hint, moverC
   return [captureStep, recaptureStep];
 }
 
-function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, moverColor }) {
+function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, moverColor, seenDefenders }) {
   const replySan = mainSteps[1]?.san ?? analysis?.lines?.[0]?.pvSan?.[1] ?? null;
   const keyReply = findKeyReplies({ analysis, fen, excludeSan: replySan })[0];
   if (!keyReply) return null;
@@ -403,6 +404,17 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
   const replyScoreForMover = moverColor === 'w' ? replyScoreWhite : -replyScoreWhite;
   const replyDelta = replyScoreForMover - hint.moverCp;
   if (replyDelta > 200 || replyDelta < -80) return null;
+  const keyProbe = legalMoveFromSan(keyReply.fenBefore, keyReply.san);
+  if (keyProbe) {
+    const keyEffect = describeMoveEffect({
+      move: keyProbe.move,
+      san: keyProbe.san,
+      fenBefore: keyProbe.before,
+      fenAfter: keyProbe.after,
+      seenDefenders,
+    });
+    keyReply.effect = keyEffect.text;
+  }
   const phraser = hintPhraser();
   const keySpeech = phraser.keyReply({
     moveName: keyReply.moveName,
@@ -431,6 +443,7 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
         san: probe.san,
         fenBefore: probe.before,
         fenAfter: probe.after,
+        seenDefenders,
       });
       const stillDefended = keyReply.primaryThreat
         ? defendersAfter(probe.after, keyReply.primaryThreat.square, keyReply.primaryThreat.piece)
@@ -477,7 +490,7 @@ function scoreForMover(scoreWhiteCp, color) {
   return color === 'w' ? scoreWhiteCp : -scoreWhiteCp;
 }
 
-function buildAlternativeSteps({ analysis, fen, hint, moverColor }) {
+function buildAlternativeSteps({ analysis, fen, hint, moverColor, seenDefenders, mentionedAlternatives }) {
   const lines = Array.isArray(analysis?.lines) ? analysis.lines : [];
   const top = lines[0] ?? analysis?.top;
   if (!top || !Number.isFinite(top.scoreWhiteCp)) return [];
@@ -495,7 +508,8 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor }) {
     const lossCp = Math.max(0, Math.round(bestScore - altScore));
     const moveName = spokenMoveName(probe.san);
     const phraser = hintPhraser();
-    const speech = phraser.alternative({ moveName, lossCp });
+    const repeated = Boolean(mentionedAlternatives?.has(normalizeSan(probe.san)));
+    const speech = phraser.alternative({ moveName, lossCp, repeat: repeated });
     let replyStep = null;
     const replySan = line?.pvSan?.[1];
     if (replySan) {
@@ -512,6 +526,7 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor }) {
             san: replyProbe.san,
             fenBefore: replyProbe.before,
             fenAfter: replyProbe.after,
+            seenDefenders,
           }),
           speech: phraser.alternativeReply({ moveName: spokenMoveName(replyProbe.san) }),
           kind: 'alternative-reply',
@@ -541,7 +556,7 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor }) {
  * Construye la secuencia completa de la explicación de la pista. `keyReplyAnalyses`
  * puede ser un Map o un objeto indexado por SAN de la respuesta incómoda.
  */
-export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnalyses = null } = {}) {
+export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnalyses = null, repeatIntro = false } = {}) {
   if (!analysis?.bestMove || !fen) return null;
   const builtHint = hint ?? buildHintExplanation({ analysis, fen });
   if (!builtHint) return null;
@@ -552,7 +567,15 @@ export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnaly
     return null;
   }
   const moverColor = chess.turn();
-  const mainSteps = buildMainSteps({ analysis, fen, hint: builtHint, moverColor });
+  const seenDefenders = new Set();
+  const mainSteps = buildMainSteps({
+    analysis,
+    fen,
+    hint: builtHint,
+    moverColor,
+    seenDefenders,
+    repeatIntro,
+  });
   if (!mainSteps.length) return null;
   const keyBranch = buildKeyBranch({
     analysis,
@@ -561,8 +584,17 @@ export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnaly
     mainSteps,
     keyReplyAnalyses,
     moverColor,
+    seenDefenders,
   });
-  const alternatives = buildAlternativeSteps({ analysis, fen, hint: builtHint, moverColor });
+  const mentionedAlternatives = new Set((builtHint.alternatives ?? []).map((item) => normalizeSan(item.san)));
+  const alternatives = buildAlternativeSteps({
+    analysis,
+    fen,
+    hint: builtHint,
+    moverColor,
+    seenDefenders,
+    mentionedAlternatives,
+  });
   const totalSteps = mainSteps.length
     + (keyBranch ? keyBranch.steps.filter((step) => !step.quiet).length : 0)
     + alternatives.reduce((count, alternative) => count + 1 + (alternative.replyStep ? 1 : 0), 0);

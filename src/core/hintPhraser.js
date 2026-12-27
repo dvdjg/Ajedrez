@@ -31,8 +31,11 @@ const LEXICON = {
     pinToQueen: 'clava {piece} en {square} contra la dama',
     passedPawn: 'crea un peón pasado en {square}',
     defendedClause: 'está {adj} por {defender} en {square}',
+    asSeen: 'como ya vimos, {clause}',
+    repeatIdea: 'Aquí se repite la misma idea que acabamos de ver: {effect}',
     defended: { m: 'defendido', f: 'defendida' },
     positional: 'es una mejora posicional de la línea principal',
+    repeatHint: 'Retomamos la pista que te acabo de dar: {move}. {explanation}',
     opponent: 'Si el rival responde {move}: {effect}.',
     follow: 'Después, {move}: {effect}.',
     keyReply: 'Otra posibilidad es que el rival juegue {move}: {effect}.',
@@ -66,6 +69,7 @@ const LEXICON = {
       much: 'es mucho peor',
     },
     alternative: 'Otra opción que Stockfish considera es {move}, aunque {qualifier}.',
+    repeatAlternative: 'Volvemos a la alternativa que ya te mencioné: {move}, aunque {qualifier}.',
     alternativeReply: 'El rival respondería {move}.',
     closing: 'Esa es la idea de la pista. Puedes volver a la posición cuando quieras.',
   },
@@ -91,8 +95,11 @@ const LEXICON = {
     pinToQueen: 'pins {piece} on {square} to the queen',
     passedPawn: 'creates a passed pawn on {square}',
     defendedClause: 'is {adj} by {defender} on {square}',
+    asSeen: 'as we saw earlier, {clause}',
+    repeatIdea: 'Here the same idea we just saw comes up again: {effect}',
     defended: { m: 'defended', f: 'defended' },
     positional: 'is a positional improvement in the main line',
+    repeatHint: 'Back to the hint I just gave you: {move}. {explanation}',
     opponent: 'If the opponent replies {move}: {effect}.',
     follow: 'Then, {move}: {effect}.',
     keyReply: 'Another possibility is that the opponent plays {move}: {effect}.',
@@ -126,6 +133,7 @@ const LEXICON = {
       much: 'is much worse',
     },
     alternative: 'Another option Stockfish considers is {move}, though it {qualifier}.',
+    repeatAlternative: 'Back to the alternative I already mentioned: {move}, though it {qualifier}.',
     alternativeReply: 'The opponent would reply {move}.',
     closing: 'That is the idea behind the hint. You can return to the position whenever you want.',
   },
@@ -172,9 +180,10 @@ export class HintPhraser {
     return this.fill(points === 1 ? this.lex.materialOne : this.lex.materialMany, { count: value });
   }
 
-  effect(facts = []) {
+  effect(facts = [], options = {}) {
     if (!facts.length) return this.lex.positional;
     if (facts.some((fact) => fact.type === 'checkmate')) return this.lex.checkmate;
+    const seenDefenders = options.seenDefenders;
     const clauses = [];
     let defense = '';
     for (const fact of facts) {
@@ -207,11 +216,16 @@ export class HintPhraser {
         const names = targets.map((target) => `${piece(target.piece, 'acc')}${this.lex.on}${target.square}`);
         clauses.push(`${this.lex.attack} ${this.joinList(names)}`);
         if (fact.defender && !defense) {
-          defense = this.fill(this.lex.defendedClause, {
+          const defended = this.fill(this.lex.defendedClause, {
             adj: this.agree('defended', targets[0].piece),
             defender: piece(fact.defender.type, 'nom'),
             square: fact.defender.square,
           });
+          const key = `${fact.defender.type}:${fact.defender.square}`;
+          defense = seenDefenders?.has(key)
+            ? this.fill(this.lex.asSeen, { clause: defended })
+            : defended;
+          seenDefenders?.add(key);
         }
       } else if (fact.type === 'positional') {
         clauses.push(this.lex.positional);
@@ -220,6 +234,14 @@ export class HintPhraser {
     if (!clauses.length) return this.lex.positional;
     const action = this.joinList(clauses);
     return defense ? `${action}${this.lex.but}${defense}` : action;
+  }
+
+  repeatHint({ moveName, explanation }) {
+    return this.fill(this.lex.repeatHint, { move: moveName, explanation });
+  }
+
+  repeatEffect(effect) {
+    return this.fill(this.lex.repeatIdea, { effect });
   }
 
   stepMove({ actor, moveName, effect }) {
@@ -293,7 +315,7 @@ export class HintPhraser {
     return this.fill(this.lex.alternativeReply, { move: moveName });
   }
 
-  alternative({ moveName, lossCp, replyName = null }) {
+  alternative({ moveName, lossCp, replyName = null, repeat = false }) {
     const qualifier = lossCp <= 40
       ? this.lex.qualifiers.close
       : lossCp <= 120
@@ -301,7 +323,8 @@ export class HintPhraser {
         : lossCp <= 250
           ? this.lex.qualifiers.clearly
           : this.lex.qualifiers.much;
-    const base = this.fill(this.lex.alternative, { move: moveName, qualifier });
+    const template = repeat ? this.lex.repeatAlternative : this.lex.alternative;
+    const base = this.fill(template, { move: moveName, qualifier });
     return replyName ? `${base} ${this.fill(this.lex.alternativeReply, { move: replyName })}` : base;
   }
 

@@ -1444,6 +1444,7 @@ export class GameView {
         fen,
         hint: hintState.hint,
         keyReplyAnalyses,
+        repeatIntro: true,
       });
       if (!walkthrough) {
         showToast(t('game.hintExplainUnavailable'), 'info');

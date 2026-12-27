@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.44.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.45.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.45.0] - 2026-12-27
+
+- Hacer que el narrador reconozca las repeticiones en la explicación de la pista: al pulsar Explicar pista retoma la pista ya dada («Retomamos la pista que te acabo de dar»), las alternativas que ya se mencionaron usan «Volvemos a la alternativa que ya te mencioné» y una defensa que reaparece se presenta con «como ya vimos» en lugar de repetirla como si fuera nueva
 
 ## [1.44.1] - 2026-12-27
 
