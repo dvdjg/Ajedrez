@@ -69,6 +69,16 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   await page.locator('#btn-game-hint').click();
   await expect(page.locator('#btn-game-hint-explain')).toBeVisible();
   await expect(page.locator('#game-hint-walkthrough')).toBeHidden();
+  await page.evaluate(() => {
+    window.__arrowLog = [];
+    const layer = document.querySelector('#game-board .cb-narration-arrows');
+    new MutationObserver(() => {
+      for (const line of layer.querySelectorAll('line')) {
+        const key = `${line.dataset.from}${line.dataset.to}`;
+        if (window.__arrowLog.at(-1) !== key) window.__arrowLog.push(key);
+      }
+    }).observe(layer, { childList: true, subtree: true });
+  });
 
   await page.locator('#btn-game-hint-explain').click();
   await expect(page.locator('#game-hint-walkthrough')).toBeVisible();
@@ -81,6 +91,7 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
     const view = window.ajedrezApp.views.game;
     return {
       spoken: [...window.__spoken],
+      arrowLog: [...window.__arrowLog],
       analyzeCalls: window.__analyzeCalls.length,
       boardKing: view.board.pieces.get('g8'),
       boardKingF8: view.board.pieces.get('f8'),
@@ -89,6 +100,9 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   });
   expect(during.walkthrough).toBe(true);
   expect(during.analyzeCalls).toBe(2);
+  expect(during.arrowLog).toContain('g8h8');
+  expect(during.arrowLog).toContain('e4e5');
+  expect(during.arrowLog).toContain('g8f8');
   expect(during.spoken.some((text) => /Prueba Peón captura en e4/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Otra posibilidad es que el rival juegue Caballo a f6/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /defendida por la dama en b8/i.test(text))).toBe(true);
