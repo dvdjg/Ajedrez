@@ -159,4 +159,20 @@ test('el indicador de carga de la voz neuronal es persistente y muestra el progr
     });
   });
   await expect(indicator).toBeHidden();
+
+  await page.evaluate(() => {
+    window.ajedrezApp.speech.piper.emitStatus({
+      state: 'synthesizing',
+      voiceId: 'es_ES-davefx-medium',
+    });
+  });
+  await expect(indicator).toBeHidden();
+  await page.evaluate(() => {
+    window.ajedrezApp.speech.piper.emitStatus({
+      state: 'loading',
+      progress: 0.9,
+      voiceId: 'es_ES-davefx-medium',
+    });
+  });
+  await expect(indicator).toBeHidden();
 });

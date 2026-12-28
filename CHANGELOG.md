@@ -1,6 +1,13 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.2. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.3. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.3] - 2026-12-28
+
+- Mostrar el indicador de generación de audio solo durante la primera síntesis de cada voz; en las locuciones posteriores ya no reaparece, y se reinicia si falla el motor o cambia la voz
+- Adelantar en Análisis la preparación del audio de la siguiente jugada mientras se reproduce la locución actual
+- Impedir que la narración neutral de Online o la de una jugada del rival especule con alternativas tentadoras o menciones a jugadas aún no realizadas; `describeMove` en modo neutral tampoco añade consejos ni alternativas de jugador
+- Añadir pruebas de regresión para la primera generación de audio, la preparación adelantada y la partida con negras sin jugadas futuras narradas
 
 ## [1.49.2] - 2026-12-28
 

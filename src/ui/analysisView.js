@@ -1492,6 +1492,19 @@ export class AnalysisView {
     }, 120);
   }
 
+  nextNarrationTextAfter(moveIndex) {
+    if (!this.timeline || this.narrationMode === 'off') return null;
+    for (let index = moveIndex + 1; index < this.timeline.moves.length; index += 1) {
+      if (this.narrationMode === 'key' && !this.qualities[index]) {
+        if (this.isAnalysisRunning()) return null;
+        continue;
+      }
+      const narration = this.buildMoveNarration(index);
+      if (narration?.speech) return narration.speech;
+    }
+    return null;
+  }
+
   buildMoveNarration(moveIndex) {
     if (!this.timeline) return null;
     const move = this.timeline.moves[moveIndex];
@@ -1626,8 +1639,11 @@ export class AnalysisView {
       this.renderBoard();
       if (narration) {
         this.showAnalysisCues(narration, move);
-        const completed = await Promise.resolve(this.app.speak(narration.speech, { silent: true }))
+        const speechPromise = Promise.resolve(this.app.speak(narration.speech, { silent: true }))
           .catch(() => false);
+        const nextText = this.nextNarrationTextAfter(moveIndex);
+        if (nextText) Promise.resolve(this.app.prepareSpeech?.(nextText)).catch(() => false);
+        const completed = await speechPromise;
         if (!this.isPlaybackTokenActive(token)) return;
         if (completed === false && this.narrationMode !== 'off') {
           const fallback = Math.max(1800, Math.min(6500, narration.speech.length * 45));

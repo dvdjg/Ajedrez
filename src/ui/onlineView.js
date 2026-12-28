@@ -667,6 +667,7 @@ export class OnlineView {
       const coachText = describeMove({
         move: moveObj, fenBefore, fenAfter, ply: Math.max(0, sans.length - 1), quality,
         beforeAnalysis, opening, previousOpening, transposition, playerColor: null, commentaryLevel: coachLevel,
+        neutral: true,
       });
       const spoken = buildSpokenMove({
         san: lastSan, neutral: true, quality, opening, previousOpening,

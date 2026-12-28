@@ -301,3 +301,58 @@ test('Análisis: en modo clave espera la clasificación, prepara la voz antes de
   expect(await page.evaluate(() => window.ajedrezApp.views.analysis.currentIndex)).toBe(1);
   await page.evaluate(() => window.ajedrezApp.views.analysis.stopPlayback({ request: false }));
 });
+
+test('Análisis: prepara el audio de la siguiente jugada mientras se reproduce la locución actual', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await waitApp(page);
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.analysis;
+    view.startAnalysisRun = () => {};
+    view.autoAnalysisRunner.stop();
+    view.requestScene = () => {};
+    view.analyzeIndex = async () => null;
+    view.tryClassify = () => {};
+    view.ensureAnalyst = () => new Promise(() => {});
+  });
+  await loadAnalysis(page, '1. e4 e5 *');
+  await page.evaluate(() => {
+    const app = window.ajedrezApp;
+    const view = app.views.analysis;
+    window.clearTimeout(view.prepareNarrationTimer);
+    view.prepareNarrationTimer = null;
+    view.preparedNarrationKey = null;
+    view.preparedNarrationPromise = null;
+    view.analyses = view.timeline.positions.map((position) => ({
+      fen: position.fen, depth: 18, scoreWhiteCp: 20, mateForWhite: null,
+      bestSan: 'Nf3', bestMove: { from: 'g1', to: 'f3' }, lines: [],
+    }));
+    view.qualities = view.timeline.moves.map(() => ({ key: 'good', symbol: '✓', cpLoss: 5 }));
+    view.analysisComplete = true;
+    view.autoAnalysisPhase = 'idle';
+    view.narrationMode = 'full';
+    view.narrationSelect.value = 'full';
+    window.__prepared = [];
+    window.__spoken = [];
+    window.__resolveSpeak = null;
+    app.prepareSpeech = async (text) => {
+      window.__prepared.push(String(text ?? ''));
+      return true;
+    };
+    app.speak = (text) => {
+      window.__spoken.push(String(text ?? ''));
+      return new Promise((resolve) => { window.__resolveSpeak = resolve; });
+    };
+    view.renderAll();
+  });
+  await page.locator('#btn-nav-play').click();
+  await expect.poll(() => page.evaluate(() => window.__spoken.length)).toBe(1);
+  const firstSpeech = await page.evaluate(() => window.__spoken[0]);
+  await expect.poll(() => page.evaluate(() => window.__prepared.some((text) => text !== window.__spoken[0] && /e5/.test(text)))).toBe(true);
+  expect(await page.evaluate(() => window.__spoken.length)).toBe(1);
+  expect(await page.evaluate(() => window.ajedrezApp.views.analysis.currentIndex)).toBe(1);
+  expect(firstSpeech).toMatch(/e4/i);
+  await page.evaluate(() => window.__resolveSpeak?.(true));
+  await expect.poll(() => page.evaluate(() => window.__spoken.length), { timeout: 5000 }).toBeGreaterThan(1);
+  await page.evaluate(() => window.ajedrezApp.views.analysis.stopPlayback({ request: false }));
+});

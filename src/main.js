@@ -92,6 +92,9 @@ class App {
     this.speechPrewarmVoiceId = null;
     this.speechWarmupTimer = null;
     this.speechPrepares = new Map();
+    this.voiceSynthesisShown = false;
+    this.voiceInitialSynthesisDone = false;
+    this.voiceSynthesisDoneVoiceId = '';
     this.views = {};
     this.currentScreen = 'home';
     this.navStack = [];
@@ -995,11 +998,31 @@ class App {
   updateVoiceLoadingIndicator(status = {}) {
     const indicator = document.getElementById('voice-loading-indicator');
     if (!indicator) return;
-    if (status.state === 'ready' || status.state === 'error') {
+    if (status.state === 'error') {
+      this.voiceSynthesisShown = false;
+      this.voiceInitialSynthesisDone = false;
+      this.voiceSynthesisDoneVoiceId = '';
       this.hideVoiceLoadingIndicator();
       return;
     }
+    if (status.voiceId && this.voiceSynthesisDoneVoiceId && status.voiceId !== this.voiceSynthesisDoneVoiceId) {
+      this.voiceSynthesisShown = false;
+      this.voiceInitialSynthesisDone = false;
+      this.voiceSynthesisDoneVoiceId = '';
+    }
+    if (status.state === 'ready') {
+      if (this.voiceSynthesisShown) {
+        this.voiceInitialSynthesisDone = true;
+        this.voiceSynthesisDoneVoiceId = status.voiceId || this.voiceSynthesisDoneVoiceId;
+        this.voiceSynthesisShown = false;
+      }
+      this.hideVoiceLoadingIndicator();
+      return;
+    }
+    if (this.voiceInitialSynthesisDone) return;
+    if (status.state === 'loading' && status.voiceId && this.speech?.piper?.isLoaded?.(status.voiceId)) return;
     if (status.state !== 'loading' && status.state !== 'synthesizing') return;
+    if (status.state === 'synthesizing') this.voiceSynthesisShown = true;
     const label = document.getElementById('voice-loading-label');
     const percentEl = document.getElementById('voice-loading-percent');
     const bar = document.getElementById('voice-loading-bar');

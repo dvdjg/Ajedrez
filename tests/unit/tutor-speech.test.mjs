@@ -521,3 +521,47 @@ test('las frases del tutor en español no dejan coletillas sueltas como «fíjat
   assert.match(phrases.reply.join(' '), /contesto con \{move\}/);
   assert.ok(phrases.special.includes('Hay un detalle importante que comentar.'));
 });
+
+test('la narración neutral o del rival no especula con jugadas aún no realizadas', () => {
+  const beforeAnalysis = {
+    bestSan: 'd4',
+    lines: [
+      { scoreWhiteCp: 20, pvSan: ['d4', 'd5'] },
+      { scoreWhiteCp: -80, pvSan: ['Nf3', 'e5'] },
+    ],
+  };
+  const move = { color: 'w', san: 'e4' };
+  const neutral = buildSpokenMove({
+    san: 'e4',
+    move,
+    neutral: true,
+    isPlayer: true,
+    commentaryLevel: 'extended',
+    beforeAnalysis,
+    quality: { key: 'good' },
+    coachText: '',
+  });
+  assert.doesNotMatch(neutral, /Parece buena idea|A primera vista|Nf3|e5|d4/i);
+  const rival = buildSpokenMove({
+    san: 'e4',
+    move,
+    isPlayer: false,
+    commentaryLevel: 'extended',
+    beforeAnalysis,
+    quality: { key: 'good' },
+    coachText: '',
+  });
+  assert.doesNotMatch(rival, /Parece buena idea|A primera vista|Nf3|e5|d4/i);
+  const neutralCoach = describeMove({
+    move: { ...move, from: 'e2', to: 'e4', piece: 'p', flags: [] },
+    fenBefore: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    fenAfter: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+    ply: 0,
+    quality: { key: 'mistake' },
+    beforeAnalysis,
+    playerColor: null,
+    neutral: true,
+    commentaryLevel: 'normal',
+  });
+  assert.doesNotMatch(neutralCoach, /Stockfish prefería|Más sólida era|Antes de mover|Completa el desarrollo/i);
+});

@@ -28,10 +28,11 @@ export function describeMove({
   previousOpening = null,
   transposition = null,
   forceThreats = false,
+  neutral = false,
 }) {
   if (!move) return '';
   const chessAfter = safeChess(fenAfter);
-  const isPlayer = playerColor == null || move.color === playerColor;
+  const isPlayer = !neutral && (playerColor == null || move.color === playerColor);
   const seed = `${fenBefore}:${move.san}:${ply}`;
   const sentences = [];
 
@@ -60,7 +61,7 @@ export function describeMove({
 
   sentences.push(baseSentence(move, chessAfter));
   const isMate = move.san.includes('#');
-  const advice = tutorAdvice({ tutorId, move, fenBefore, chessAfter, ply, opening, quality });
+  const advice = neutral ? '' : tutorAdvice({ tutorId, move, fenBefore, chessAfter, ply, opening, quality });
 
   if (!isMate && isPlayer && quality && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) {
     // En jugadas del rival (motor o tutor) no se nombra otra jugada mejor: el listado ya la muestra.

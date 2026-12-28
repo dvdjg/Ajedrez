@@ -87,7 +87,7 @@ function cleanSpokenCoachText(text, { san, move, isPlayer = null, neutral = fals
 
 function temptingAlternative({ beforeAnalysis, move, san, quality, commentaryLevel, lang, isPlayer = true, neutral = false }) {
   if (!beforeAnalysis?.lines?.length || commentaryLevel === 'normal') return '';
-  if (!isPlayer && !neutral) return '';
+  if (neutral || !isPlayer) return '';
   const normalize = (value) => String(value ?? '').replace(/[+#]$/, '');
   const played = normalize(san);
   const bestSan = beforeAnalysis.bestSan ?? beforeAnalysis.lines[0]?.pvSan?.[0];
