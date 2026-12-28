@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.1] - 2026-12-28
+
+- Corregir la reproducción del análisis en modo **Jugadas clave**: antes avanzaba por las jugadas sin clasificar y podía saltarse jugadas clave; ahora espera a la clasificación pendiente de cada jugada antes de decidir si se narra
+- Preparar la locución antes de mover la pieza y esperar siempre a que termine la voz antes de avanzar a la siguiente jugada; las jugadas no narradas avanzan a un ritmo más pausado
+- Añadir una prueba funcional de regresión que comprueba que la reproducción no avanza sin clasificación, prepara la voz antes de mover y permanece en la jugada hasta que termina la locución
 
 ## [1.49.0] - 2026-12-28
 

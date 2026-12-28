@@ -231,3 +231,73 @@ test('Análisis: modo completo canta la clavada absoluta al rey', async ({ page 
   await page.evaluate(() => { window.__resolveSpeech?.(true); });
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.analysis.playing), { timeout: 10000 }).toBe(false);
 });
+
+test('Análisis: en modo clave espera la clasificación, prepara la voz antes de mover y no avanza hasta terminar la locución', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
+  await page.goto('/');
+  await waitApp(page);
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.analysis;
+    view.startAnalysisRun = () => {};
+    view.autoAnalysisRunner.stop();
+    view.requestScene = () => {};
+    view.analyzeIndex = async () => null;
+    view.tryClassify = () => {};
+    view.ensureAnalyst = () => new Promise(() => {});
+  });
+  await loadAnalysis(page, '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *');
+  await page.evaluate(() => {
+    const app = window.ajedrezApp;
+    const view = app.views.analysis;
+    window.clearTimeout(view.prepareNarrationTimer);
+    view.prepareNarrationTimer = null;
+    view.preparedNarrationKey = null;
+    view.preparedNarrationPromise = null;
+    view.analyses = view.timeline.positions.map((position) => ({
+      fen: position.fen, depth: 18, scoreWhiteCp: 20, mateForWhite: null,
+      bestSan: 'Nf3', bestMove: { from: 'g1', to: 'f3' }, lines: [],
+    }));
+    view.qualities = view.timeline.moves.map(() => null);
+    view.analysisComplete = false;
+    view.autoAnalysisPhase = 'quick';
+    view.narrationMode = 'key';
+    view.narrationSelect.value = 'key';
+    window.__spoken = [];
+    window.__prepareCalls = [];
+    window.__resolvePrepare = null;
+    window.__resolveSpeak = null;
+    app.prepareSpeech = (text) => {
+      window.__prepareCalls.push(String(text ?? ''));
+      return new Promise((resolve) => { window.__resolvePrepare = resolve; });
+    };
+    app.speak = (text) => {
+      window.__spoken.push(String(text ?? ''));
+      return new Promise((resolve) => { window.__resolveSpeak = resolve; });
+    };
+    view.renderAll();
+  });
+  await page.locator('#btn-nav-play').click();
+  await page.waitForTimeout(1700);
+  expect(await page.evaluate(() => window.ajedrezApp.views.analysis.currentIndex)).toBe(0);
+  expect(await page.evaluate(() => window.__prepareCalls.length)).toBe(0);
+
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.analysis;
+    view.qualities[0] = { key: 'best', symbol: '★', cpLoss: 0, bestSan: 'Nf3' };
+  });
+  await expect.poll(() => page.evaluate(() => window.__prepareCalls.length)).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.ajedrezApp.views.analysis.currentIndex)).toBe(0);
+  expect(await page.evaluate(() => window.__spoken.length)).toBe(0);
+
+  await page.evaluate(() => window.__resolvePrepare?.(true));
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.analysis.currentIndex)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__spoken.length)).toBe(1);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.ajedrezApp.views.analysis.currentIndex)).toBe(1);
+
+  await page.evaluate(() => window.__resolveSpeak?.(true));
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => window.ajedrezApp.views.analysis.currentIndex)).toBe(1);
+  await page.evaluate(() => window.ajedrezApp.views.analysis.stopPlayback({ request: false }));
+});

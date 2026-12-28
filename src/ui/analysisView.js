@@ -66,7 +66,7 @@ import {
 
 const PIECE_ORDER = { q: 0, r: 1, b: 2, n: 3, p: 4 };
 const ARROW_SEQUENCE_MS = 520;
-const PLAYBACK_QUIET_MS = 720;
+const PLAYBACK_QUIET_MS = 1300;
 const PLAYBACK_PAUSE_MS = 240;
 const PREVIEW_ENTER_MS = 360;
 const PREVIEW_FORWARD_MS = 560;
@@ -1443,6 +1443,18 @@ export class AnalysisView {
     });
   }
 
+  /** En modo clave espera a que la jugada tenga clasificación si el análisis sigue en curso. */
+  async waitForMoveQuality(moveIndex, token) {
+    if (this.narrationMode !== 'key') return this.qualities[moveIndex] ?? null;
+    while (this.isPlaybackTokenActive(token)) {
+      const quality = this.qualities[moveIndex] ?? null;
+      if (quality) return quality;
+      if (!this.isAnalysisRunning()) return null;
+      if (!(await this.waitPlayback(80, token))) return null;
+    }
+    return null;
+  }
+
   firstNarrationText() {
     if (!this.timeline || this.narrationMode === 'off') return null;
     const start = Math.min(this.currentIndex, this.timeline.moves.length);
@@ -1579,22 +1591,39 @@ export class AnalysisView {
 
   async runPlayback(token) {
     if (!this.isPlaybackTokenActive(token)) return;
-    const preparing = this.prepareFirstNarration();
-    if (preparing) {
-      await preparing;
-      if (!this.isPlaybackTokenActive(token)) return;
+    const preparedNarration = new Set();
+    if (this.narrationMode !== 'off') {
+      const firstText = this.firstNarrationText();
+      const preparing = this.prepareFirstNarration();
+      if (preparing) {
+        await preparing;
+        if (!this.isPlaybackTokenActive(token)) return;
+        if (firstText) preparedNarration.add(firstText);
+      } else {
+        await Promise.resolve(this.app.ensureNeuralVoiceReady?.()).catch(() => false);
+        if (!this.isPlaybackTokenActive(token)) return;
+      }
     }
     while (this.isPlaybackTokenActive(token) && this.currentIndex < this.timeline.moves.length) {
       const next = this.currentIndex + 1;
       const moveIndex = next - 1;
+      if (this.narrationMode === 'key') {
+        await this.waitForMoveQuality(moveIndex, token);
+        if (!this.isPlaybackTokenActive(token)) return;
+      }
+      const move = this.timeline.moves[moveIndex];
+      const narration = this.narrationMode === 'off' ? null : this.buildMoveNarration(moveIndex);
+      if (narration?.speech && !preparedNarration.has(narration.speech)) {
+        await Promise.resolve(this.app.prepareSpeech?.(narration.speech)).catch(() => false);
+        if (!this.isPlaybackTokenActive(token)) return;
+        preparedNarration.add(narration.speech);
+      }
       this.goTo(next, { keepPlaying: true, sequenceArrows: false });
       if (!this.isPlaybackTokenActive(token)) return;
       await this.waitPlayback(ARROW_SEQUENCE_MS, token);
       if (!this.isPlaybackTokenActive(token)) return;
       this.arrowPhase = 'best';
       this.renderBoard();
-      const move = this.timeline.moves[moveIndex];
-      const narration = this.narrationMode === 'off' ? null : this.buildMoveNarration(moveIndex);
       if (narration) {
         this.showAnalysisCues(narration, move);
         const completed = await Promise.resolve(this.app.speak(narration.speech, { silent: true }))

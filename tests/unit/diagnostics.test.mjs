@@ -58,7 +58,7 @@ function installEnv(initial = {}) {
 test('diagnostics records events, truncates details and keeps a bounded log', (t) => {
   const env = installEnv();
   t.after(() => env.restore());
-  initDiagnostics({ version: '1.49.0', language: 'es' });
+  initDiagnostics({ version: '1.49.1', language: 'es' });
   recordDiagnostic('screen', { name: 'game' });
   for (let index = 0; index < 150; index += 1) {
     recordDiagnostic('move', { san: 'e4', index, long: 'x'.repeat(500) });
@@ -66,7 +66,7 @@ test('diagnostics records events, truncates details and keeps a bounded log', (t
   const snapshot = getDiagnosticsSnapshot();
   assert.equal(snapshot.events.length, MAX_EVENTS);
   assert.equal(snapshot.events.at(-1).long.length, 240);
-  assert.equal(snapshot.context.version, '1.49.0');
+  assert.equal(snapshot.context.version, '1.49.1');
   assert.equal(JSON.parse(env.store.get(KEY)).events.length, MAX_EVENTS);
 });
 
@@ -82,7 +82,7 @@ test('diagnostics flags an abnormal previous session and clears it on demand', (
     }),
   });
   t.after(() => env.restore());
-  initDiagnostics({ version: '1.49.0' });
+  initDiagnostics({ version: '1.49.1' });
   assert.equal(hasPreviousAbnormalDiagnostics(), true);
   const snapshot = getDiagnosticsSnapshot();
   assert.equal(snapshot.previousUnclean.version, '1.38.3');
@@ -101,12 +101,12 @@ test('diagnostics flags an abnormal previous session and clears it on demand', (
 test('diagnostics marks a clean pagehide and does not report it as abnormal', (t) => {
   const env = installEnv();
   t.after(() => env.restore());
-  initDiagnostics({ version: '1.49.0' });
+  initDiagnostics({ version: '1.49.1' });
   env.fire('pagehide');
   const saved = JSON.parse(env.store.get(KEY));
   assert.equal(saved.clean, true);
   assert.equal(typeof saved.lastCleanAt, 'number');
   stopDiagnosticsForTests();
-  initDiagnostics({ version: '1.49.0' });
+  initDiagnostics({ version: '1.49.1' });
   assert.equal(hasPreviousAbnormalDiagnostics(), false);
 });
