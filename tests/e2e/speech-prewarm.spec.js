@@ -100,3 +100,63 @@ test('el análisis prepara la primera locución al cargar y espera a que esté l
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.analysis.currentIndex)).toBeGreaterThan(0);
   await page.evaluate(() => window.ajedrezApp.views.analysis.stopPlayback({ request: false }));
 });
+
+test('el indicador de carga de la voz neuronal es persistente y muestra el progreso', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('ajedrez.settings.v1', JSON.stringify({
+        version: 4,
+        language: 'es',
+        speechEnabled: true,
+        sound: true,
+        speechEngine: 'system',
+        commentaryLevel: 'off',
+        showEval: false,
+      }));
+    } catch {}
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.ajedrezApp));
+  await page.evaluate(() => {
+    window.ajedrezApp.speech.piper.emitStatus({
+      state: 'loading',
+      progress: 0.35,
+      voiceId: 'es_ES-davefx-medium',
+    });
+  });
+  const indicator = page.locator('#voice-loading-indicator');
+  await expect(indicator).toBeVisible();
+  await expect(page.locator('#voice-loading-label')).toContainText('Cargando voz neuronal');
+  await expect(page.locator('#voice-loading-percent')).toHaveText('35%');
+  await page.waitForTimeout(2600);
+  await expect(indicator).toBeVisible();
+  await expect(page.locator('.toast', { hasText: 'Cargando voz neuronal' })).toHaveCount(0);
+
+  await page.evaluate(() => {
+    window.ajedrezApp.speech.piper.emitStatus({
+      state: 'loading',
+      progress: 0.72,
+      voiceId: 'es_ES-davefx-medium',
+    });
+  });
+  await expect(page.locator('#voice-loading-percent')).toHaveText('72%');
+
+  await page.evaluate(() => {
+    window.ajedrezApp.speech.piper.emitStatus({
+      state: 'synthesizing',
+      voiceId: 'es_ES-davefx-medium',
+    });
+  });
+  await expect(page.locator('#voice-loading-label')).toHaveText('Generando audio…');
+  await expect(indicator).toHaveClass(/is-indeterminate/);
+  await expect(page.locator('#voice-loading-percent')).toHaveText('');
+
+  await page.evaluate(() => {
+    window.ajedrezApp.speech.piper.emitStatus({
+      state: 'ready',
+      voiceId: 'es_ES-davefx-medium',
+    });
+  });
+  await expect(indicator).toBeHidden();
+});

@@ -81,7 +81,10 @@ class App {
     this.debug = new URLSearchParams(location.search).has('debug');
     this.sound = new SoundPlayer();
     this.speech = new SpeechPlayer();
-    this.speech.onSpeakStart = () => this.views.game?.setTutorSpeaking?.(true);
+    this.speech.onSpeakStart = () => {
+      this.hideVoiceLoadingIndicator();
+      this.views.game?.setTutorSpeaking?.(true);
+    };
     this.speech.onSpeakEnd = () => this.views.game?.setTutorSpeaking?.(false);
     this.speech.onAmplitude = (value) => this.views.game?.setTutorAmplitude?.(value);
     this.speechPrewarming = false;
@@ -150,11 +153,7 @@ class App {
     document.addEventListener('keydown', unlockSpeech, { capture: true });
     this.speech.onStatus = (status) => {
       this.views.settings?.handleSpeechStatus?.(status);
-      if (status.state === 'loading' && this.currentScreen !== 'settings' && !this.piperLoadingToast && !this.speechPrewarming) {
-        this.piperLoadingToast = true;
-        showToast(t('settings.speechLoading'), 'info', 2200);
-      }
-      if (status.state === 'ready' || status.state === 'error') this.piperLoadingToast = false;
+      this.updateVoiceLoadingIndicator(status);
     };
     onSettingsChange((settings) => this.handleSettingsChange(settings));
     onLanguageChange(() => this.refreshLanguage());
@@ -986,11 +985,45 @@ class App {
   scheduleNeuralSpeechWarmup() {
     window.clearTimeout(this.speechWarmupTimer);
     this.speechWarmupTimer = null;
-    if (!this.shouldPrepareNeuralSpeech()) return;
-    this.speechWarmupTimer = window.setTimeout(() => {
-      this.speechWarmupTimer = null;
-      this.ensureNeuralVoiceReady().catch(() => {});
-    }, 250);
+    if (!this.shouldPrepareNeuralSpeech()) {
+      this.hideVoiceLoadingIndicator();
+      return;
+    }
+    this.ensureNeuralVoiceReady().catch(() => {});
+  }
+
+  updateVoiceLoadingIndicator(status = {}) {
+    const indicator = document.getElementById('voice-loading-indicator');
+    if (!indicator) return;
+    if (status.state === 'ready' || status.state === 'error') {
+      this.hideVoiceLoadingIndicator();
+      return;
+    }
+    if (status.state !== 'loading' && status.state !== 'synthesizing') return;
+    const label = document.getElementById('voice-loading-label');
+    const percentEl = document.getElementById('voice-loading-percent');
+    const bar = document.getElementById('voice-loading-bar');
+    const synthesizing = status.state === 'synthesizing';
+    const hasProgress = !synthesizing && Number.isFinite(status.progress);
+    const percent = hasProgress ? Math.max(0, Math.min(100, Math.round(status.progress * 100))) : null;
+    indicator.hidden = false;
+    indicator.classList.toggle('is-indeterminate', percent == null);
+    if (label) {
+      label.textContent = synthesizing
+        ? t('settings.speechSynthesizing')
+        : hasProgress
+          ? t('settings.speechLoadingProgress', { percent })
+          : t('settings.speechLoading');
+    }
+    if (percentEl) percentEl.textContent = percent == null ? '' : `${percent}%`;
+    if (bar) bar.style.width = percent == null ? '' : `${percent}%`;
+  }
+
+  hideVoiceLoadingIndicator() {
+    const indicator = document.getElementById('voice-loading-indicator');
+    if (!indicator) return;
+    indicator.hidden = true;
+    indicator.classList.remove('is-indeterminate');
   }
 
   async ensureNeuralVoiceReady() {

@@ -1117,6 +1117,91 @@ textarea {
   color: var(--info);
 }
 
+.voice-loading-indicator {
+  position: fixed;
+  top: calc(var(--header-h, 72px) + 12px + env(titlebar-area-height, 0px));
+  left: 50%;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink-soft);
+  font-size: calc(0.86rem + var(--text-boost, 0rem));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.voice-loading-indicator[hidden] {
+  display: none;
+}
+
+.voice-loading-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.voice-loading-label {
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-loading-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  overflow: hidden;
+}
+
+.voice-loading-bar {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.18s ease;
+}
+
+.voice-loading-indicator.is-indeterminate .voice-loading-bar {
+  width: 35%;
+  animation: voice-loading-slide 1.1s ease-in-out infinite;
+}
+
+.voice-loading-percent {
+  min-width: 3ch;
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@keyframes voice-loading-slide {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+@media (max-width: 560px) {
+  .voice-loading-indicator {
+    top: calc(72px + 10px + env(titlebar-area-height, 0px));
+  }
+}
+
 .file-warning {
   position: fixed;
   inset: 0;

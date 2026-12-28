@@ -20,6 +20,9 @@ import { buildStudyMoveSpeech, spokenMoveName, studySpeechWithoutMove } from '..
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
 import { LessonsView } from './lessonsView.js';
+import { showToast } from './components.js';
+import { openMoveWalkthrough } from './moveWalkthroughPlayer.js';
+import { prepareMoveExplanation } from './moveExplanation.js';
 import { buildVariationTree, isVariationItem, registerVariationLines } from '../core/catalogVariations.js';
 import { loadOpeningDatabase, searchCatalog } from '../core/catalogSearch.js';
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
@@ -96,6 +99,9 @@ export class CatalogView {
     this.playToken = 0;
     this.currentTutorText = '';
     this.currentSpokenText = '';
+    this.moveExplanation = null;
+    this.moveExplanationLoading = false;
+    this.moveExplanationToken = 0;
     this.board = new ChessBoard(this.boardEl, {
       interactive: false,
       orientation: 'w',
@@ -131,6 +137,8 @@ export class CatalogView {
     document.getElementById('catalog-play').addEventListener('click', () => this.playFromHere('engine'));
     document.getElementById('catalog-tutor').addEventListener('click', () => this.playFromHere('tutorial'));
     document.getElementById('catalog-listen').addEventListener('click', () => this.speakCurrent());
+    this.explainMoveButton = document.getElementById('catalog-explain-move');
+    this.explainMoveButton?.addEventListener('click', () => this.explainCurrentMove());
     document.getElementById('catalog-solution').addEventListener('click', () => this.showSolution());
     document.getElementById('catalog-step-prev').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex - 1, true, { openMenu: true }); });
     this.nextButton.addEventListener('click', () => this.handleNextNavigation());
@@ -198,6 +206,7 @@ export class CatalogView {
 
   deactivate() {
     this.pause();
+    this.closeMoveExplanation({ restore: false });
     this.lessonsView?.deactivate?.();
     this.app.speech?.cancel?.();
   }
@@ -238,6 +247,7 @@ export class CatalogView {
   /** Cambia de categoría y muestra la primera ficha o el panel de lecciones. */
   selectCategory(id) {
     this.pause();
+    this.closeMoveExplanation({ restore: false });
     this.lessonsView?.pause?.();
     this.lessonsView?.stopSpeech?.();
     if (this.searchActive) this.clearSearch({ rerender: false });
@@ -508,6 +518,11 @@ export class CatalogView {
 
 
   renderDetail({ reverse = false } = {}) {
+    if (this.moveExplanation) {
+      const active = this.moveExplanation;
+      this.moveExplanation = null;
+      active.close({ restore: false });
+    }
     const item = this.currentItem;
     if (!item) return;
     const chess = this.chessAtStep(item);
@@ -601,7 +616,23 @@ export class CatalogView {
         : this.challengeResult === 'wrong'
           ? t('catalog.wrongMove')
           : '';
+    this.updateExplainMoveButton();
     if (this.currentSpokenText) this.app.prepareSpeech?.(this.currentSpokenText);
+  }
+
+  updateExplainMoveButton() {
+    if (!this.explainMoveButton) return;
+    const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] : null;
+    this.explainMoveButton.disabled = !step?.move || this.moveExplanationLoading || Boolean(this.moveExplanation);
+  }
+
+  closeMoveExplanation({ restore = false } = {}) {
+    this.moveExplanationToken += 1;
+    this.moveExplanationLoading = false;
+    const active = this.moveExplanation;
+    this.moveExplanation = null;
+    if (active) active.close({ restore });
+    this.updateExplainMoveButton();
   }
 
   spokenStep(step, text = null) {
@@ -617,6 +648,58 @@ export class CatalogView {
   speakCurrent() {
     if (!this.currentSpokenText) return;
     this.speakNarration(this.currentSpokenText, { cueText: this.currentTutorText, alternatives: this.currentSpeechAlternatives ?? [] });
+  }
+
+  async explainCurrentMove() {
+    const item = this.currentItem;
+    const step = this.stepIndex > 0 ? this.steps[this.stepIndex - 1] : null;
+    if (!item || !step?.before || !step?.after || !step?.move || this.moveExplanation || this.moveExplanationLoading) return;
+    this.pause();
+    this.app.speech?.cancel?.();
+    const token = ++this.moveExplanationToken;
+    const ideaText = this.currentTutorText;
+    this.moveExplanationLoading = true;
+    this.updateExplainMoveButton();
+    showToast(t('game.moveExplainPreparing'), 'info', 1600);
+    const isCurrent = () => (
+      token === this.moveExplanationToken
+      && this.currentItem === item
+      && this.steps[this.stepIndex - 1] === step
+      && !this.moveExplanation
+    );
+    const result = await prepareMoveExplanation({
+      app: this.app,
+      fenBefore: step.before,
+      fenAfter: step.after,
+      move: step.move,
+      ideaText,
+      context: 'catalog',
+      humanContext: true,
+      isCurrent,
+    });
+    if (token !== this.moveExplanationToken) return;
+    this.moveExplanationLoading = false;
+    if (!isCurrent()) {
+      this.updateExplainMoveButton();
+      return;
+    }
+    if (!result) {
+      this.renderDetail({ animate: false });
+      showToast(t('game.moveExplainUnavailable'), 'info');
+      return;
+    }
+    this.moveExplanation = openMoveWalkthrough({
+      app: this.app,
+      board: this.board,
+      walkthrough: result.walkthrough,
+      titleSan: step.san,
+      onClose: () => {
+        this.moveExplanation = null;
+        this.updateExplainMoveButton();
+        if (this.currentItem === item) this.renderDetail({ animate: false });
+      },
+    });
+    this.updateExplainMoveButton();
   }
 
   handleChallengeSelect(square) {

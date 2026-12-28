@@ -270,6 +270,7 @@ export class PiperProvider {
     this.finishSpeaking(false);
     const reason = error instanceof Error ? error : new Error(String(error || 'Error del motor de voz'));
     for (const item of pending) item.reject(reason);
+    if (pending.length) this.emitStatus({ state: 'error', error: reason.message });
   }
 
   stopCurrentSource() {
@@ -637,7 +638,6 @@ export class PiperProvider {
       return;
     }
     if (message.type === 'error') {
-      this.emitStatus({ state: 'error', voiceId: pending.voiceId, error: message.error });
       this.handleWorkerFailure(new Error(message.error || 'worker-error'));
       return;
     }
@@ -652,6 +652,7 @@ export class PiperProvider {
       this.loading.delete(pending.voiceId);
       this.pending.delete(message.id);
       this.syncWorkerWatchdog();
+      this.emitStatus({ state: 'ready', voiceId: pending.voiceId });
       pending.resolve({ wav: message.wav });
     }
   }

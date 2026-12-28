@@ -37,6 +37,9 @@ const LEXICON = {
     positional: 'es una mejora posicional de la línea principal',
     repeatHint: 'Retomamos la pista que te acabo de dar: {move}. {explanation}',
     moveIntro: 'Vamos a explicar la jugada {move}.',
+    moveIntroLesson: 'Vamos a explicar la jugada {move} de esta lección.',
+    moveIntroCatalog: 'Vamos a explicar la jugada {move} de este ejemplo.',
+    moveIntroGame: 'Vamos a explicar la jugada {move} de la partida.',
     moveQualityBest: 'Stockfish la considera la mejor jugada.',
     moveQualityGood: 'Stockfish la considera una buena jugada.',
     moveQualityBook: 'Es una jugada de libro.',
@@ -116,6 +119,9 @@ const LEXICON = {
     positional: 'is a positional improvement in the main line',
     repeatHint: 'Back to the hint I just gave you: {move}. {explanation}',
     moveIntro: "Let's explain the move {move}.",
+    moveIntroLesson: "Let's explain the move {move} in this lesson.",
+    moveIntroCatalog: "Let's explain the move {move} in this example.",
+    moveIntroGame: "Let's explain the move {move} from the game.",
     moveQualityBest: 'Stockfish considers it the best move.',
     moveQualityGood: 'Stockfish considers it a good move.',
     moveQualityBook: 'It is a book move.',
@@ -281,8 +287,13 @@ export class HintPhraser {
     return /[.!?…]$/.test(capitalized) ? capitalized : `${capitalized}${this.lex.period}`;
   }
 
-  moveIntro({ moveName }) {
-    return this.fill(this.lex.moveIntro, { move: moveName });
+  moveIntro({ moveName, context = 'analysis' } = {}) {
+    const key = {
+      lesson: 'moveIntroLesson',
+      catalog: 'moveIntroCatalog',
+      game: 'moveIntroGame',
+    }[context] ?? 'moveIntro';
+    return this.fill(this.lex[key] ?? this.lex.moveIntro, { move: moveName });
   }
 
   moveQuality({ key = 'good', lossCp = 0 } = {}) {

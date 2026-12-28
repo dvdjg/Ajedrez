@@ -1,8 +1,8 @@
 /**
  * @file src/core/moveWalkthrough.js
- * @summary Explicación guiada de una jugada jugada: idea, calidad, mejor opción, castigo y alternativas.
+ * @summary Explicación guiada de una jugada: idea, calidad, mejor opción, castigo y alternativas adaptadas al contexto.
  * @requires quality, hintWalkthrough, hintPhraser y tutorSpeech.
- * @usedBy AnalysisView y pruebas.
+ * @usedBy AnalysisView, LessonsView, CatalogView, GameView y pruebas.
  * @see docs/REFERENCIA_CODIGO.md
  */
 
@@ -69,6 +69,7 @@ export function buildMoveWalkthrough({
   quality = null,
   ideaText = '',
   humanContext = false,
+  context = 'analysis',
 } = {}) {
   if (!fenBefore || !move?.san) return null;
   const played = legalMoveFromSan(fenBefore, move.san);
@@ -84,18 +85,19 @@ export function buildMoveWalkthrough({
     const afterForMover = scoreForColor(afterAnalysis.scoreWhiteCp, moverColor);
     cpLoss = Math.max(0, Math.round(beforeForMover - afterForMover));
   }
-  const qualityKey = quality?.key ?? fallbackQualityKey(isBest, cpLoss);
+  const hasEngineVerdict = Boolean(quality?.key) || Boolean(beforeAnalysis && afterAnalysis);
+  const qualityKey = quality?.key ?? (hasEngineVerdict ? fallbackQualityKey(isBest, cpLoss) : null);
   const isBad = ['inaccuracy', 'mistake', 'blunder'].includes(qualityKey);
-  const humanInteresting = !isBest && (
+  const humanInteresting = Boolean(qualityKey) && !isBest && (
     (humanContext && ['good', 'book', 'brilliant', 'inaccuracy'].includes(qualityKey))
     || ['good', 'book', 'brilliant'].includes(qualityKey)
   );
   const playedMoveName = spokenMoveName(played.san);
 
   const introParts = [
-    phraser.moveIntro({ moveName: playedMoveName }),
+    phraser.moveIntro({ moveName: playedMoveName, context }),
     phraser.sentence(playedEffect.text),
-    phraser.moveQuality({ key: qualityKey, lossCp: cpLoss ?? 0 }),
+    qualityKey ? phraser.moveQuality({ key: qualityKey, lossCp: cpLoss ?? 0 }) : '',
   ];
   if (humanInteresting) introParts.push(phraser.moveHumanInteresting());
   if (ideaText) introParts.push(phraser.sentence(ideaText));
@@ -223,6 +225,7 @@ export function buildMoveWalkthrough({
     humanInteresting,
     qualityKey,
     cpLoss,
+    context,
     playedSan: played.san,
     playedMoveName,
   };

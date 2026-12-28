@@ -1,6 +1,14 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.48.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.0] - 2026-12-28
+
+- Mostrar un indicador persistente de carga de la voz neuronal con spinner, barra de progreso y porcentaje mientras Piper descarga el modelo, lo inicializa o genera audio; sustituye al aviso fugaz que desaparecía a los pocos segundos y se oculta cuando la voz está lista, empieza a sonar o falla
+- Iniciar la precarga de Piper en cuanto arranca la aplicación si está seleccionado el motor neuronal con narración y sonido activos, sin la espera artificial anterior; con la voz del sistema o el modo automático no se precarga nada
+- Restaurar y ampliar **Explicar jugada** en Análisis, Lecciones, fichas del Catálogo (incluidas las partidas históricas) y Partida local: en cada pantalla adapta la introducción, la idea explicada y el cierre al contexto de la lección, la ficha, el comentario del tutor o la partida
+- Añadir en Partida el botón Explicar jugada para la última jugada y un botón en cada comentario del tutor para explicar cualquier jugada, pausando los relojes durante la explicación y restaurando después la posición y el reloj; en Lecciones y Catálogo se explica el paso seleccionado
+- Si no hay análisis de Stockfish disponible, la explicación se limita a los hechos comprobables y a la idea del contexto sin atribuir una valoración al motor
 
 ## [1.48.0] - 2026-12-28
 

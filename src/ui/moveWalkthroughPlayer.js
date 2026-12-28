@@ -2,7 +2,7 @@
  * @file src/ui/moveWalkthroughPlayer.js
  * @summary Reproductor visual y narrado de la explicación de una jugada en análisis y tutoriales.
  * @requires App.speak, ChessBoard, i18n y componentes.
- * @usedBy AnalysisView.
+ * @usedBy AnalysisView, LessonsView, CatalogView y GameView.
  * @see docs/REFERENCIA_CODIGO.md
  */
 

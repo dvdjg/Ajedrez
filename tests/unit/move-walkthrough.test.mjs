@@ -108,3 +108,27 @@ test('explicación de jugada: sin FEN o sin jugada legal no construye nada', () 
   assert.equal(buildMoveWalkthrough({ fenBefore: START_FEN, move: { san: 'e5' } }), null);
   assert.equal(buildMoveWalkthrough({ fenBefore: 'invalid', move: { san: 'e4' } }), null);
 });
+
+test('explicación de jugada: adapta la introducción al contexto y no atribuye valoración sin análisis', () => {
+  const contexts = [
+    ['lesson', 'de esta lección'],
+    ['catalog', 'de este ejemplo'],
+    ['game', 'de la partida'],
+  ];
+  for (const [context, phrase] of contexts) {
+    const walkthrough = buildMoveWalkthrough({
+      fenBefore: START_FEN,
+      move: { san: 'e4', color: 'w' },
+      ideaText: 'Ocupa el centro y abre paso a las piezas.',
+      context,
+    });
+    assert.ok(walkthrough);
+    assert.equal(walkthrough.context, context);
+    assert.equal(walkthrough.qualityKey, null);
+    assert.equal(walkthrough.scenes.length, 1);
+    assert.match(walkthrough.scenes[0].steps[0].speech, /^Vamos a explicar la jugada Peón a e4 /);
+    assert.ok(walkthrough.scenes[0].steps[0].speech.includes(phrase));
+    assert.ok(walkthrough.scenes[0].steps[0].speech.includes('Ocupa el centro y abre paso a las piezas.'));
+    assert.doesNotMatch(walkthrough.scenes[0].steps[0].speech, /Stockfish/);
+  }
+});

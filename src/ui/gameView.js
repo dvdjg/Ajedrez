@@ -55,6 +55,8 @@ import { ChessBoard } from './board.js';
 import { GameBookPanel } from './gameBookPanel.js';
 import { openBoardEditorDialog } from './boardEditorView.js';
 import { InlineBoardEditor } from './inlineBoardEditor.js';
+import { openMoveWalkthrough } from './moveWalkthroughPlayer.js';
+import { prepareMoveExplanation } from './moveExplanation.js';
 import { TutorAvatar } from './tutorAvatar.js';
 import { drawEvaluationGraph } from './evalGraph.js';
 import {
@@ -150,6 +152,9 @@ export class GameView {
     this.lastHint = null;
     this.hintWalkthrough = null;
     this.walkthroughToken = 0;
+    this.moveExplanation = null;
+    this.moveExplanationLoading = false;
+    this.moveExplanationToken = 0;
     this.gameAnalysisRunId = 0;
     this.finishedAnalysisTimer = null;
     this.loadedGame = false;
@@ -196,6 +201,7 @@ export class GameView {
     this.redoButton = document.getElementById('btn-game-redo');
     this.hintButton = document.getElementById('btn-game-hint');
     this.hintExplainButton = document.getElementById('btn-game-hint-explain');
+    this.explainMoveButton = document.getElementById('btn-game-explain-move');
     this.hintWalkthroughPanel = document.getElementById('game-hint-walkthrough');
     this.hintWalkthroughTitle = document.getElementById('hint-walkthrough-title');
     this.hintWalkthroughProgress = document.getElementById('hint-walkthrough-progress');
@@ -226,6 +232,7 @@ export class GameView {
     this.redoButton?.addEventListener('click', () => this.redo());
     this.hintButton.addEventListener('click', () => this.showHint());
     this.hintExplainButton?.addEventListener('click', () => this.explainHint());
+    this.explainMoveButton?.addEventListener('click', () => this.explainPlayedMove());
     this.hintWalkthroughReturn?.addEventListener('click', () => this.closeHintWalkthrough());
     this.saveButton?.addEventListener('click', () => this.showSaveDialog());
     this.flipButton.addEventListener('click', () => this.flipBoard());
@@ -279,6 +286,7 @@ export class GameView {
 
   async startNew(options = {}) {
     this.stopHintWalkthrough({ restore: false });
+    this.closeMoveExplanation({ restore: false });
     this.redoStack = [];
     this.lastHint = null;
     this.app.speech?.cancel?.();
@@ -482,6 +490,7 @@ export class GameView {
 
   deactivate() {
     this.stopHintWalkthrough({ restore: false });
+    this.closeMoveExplanation({ restore: false });
     this.app.speech?.cancel?.();
     this.hintToken += 1;
     this.clearNarrationBoardCues();
@@ -1379,7 +1388,7 @@ export class GameView {
   }
 
   async explainHint() {
-    if (!this.game || this.hintWalkthrough || !this.viewActive || this.game.isOver || !this.game.isHumanTurn) return;
+    if (!this.game || this.hintWalkthrough || this.moveExplanation || this.moveExplanationLoading || !this.viewActive || this.game.isOver || !this.game.isHumanTurn) return;
     const hintState = this.lastHint;
     if (
       !hintState
@@ -2144,6 +2153,7 @@ export class GameView {
     const entries = this.game.coachEntries;
     renderCoachFeed(this.coachFeed, entries, this.game.playerColor, {
       onSpeak: (text, entry) => this.speakCoachEntry(entry, text),
+      onExplainMove: (entry) => this.explainPlayedMove(entry.ply),
     });
     const tutor = getTutor(this.game.tutorProfile);
     const intro = document.createElement('article');
@@ -2258,9 +2268,119 @@ export class GameView {
     `;
   }
 
+  closeMoveExplanation({ restore = false } = {}) {
+    this.moveExplanationToken += 1;
+    this.moveExplanationLoading = false;
+    const active = this.moveExplanation;
+    this.moveExplanation = null;
+    if (active) active.close({ restore });
+    this.updateButtons();
+  }
+
+  async explainPlayedMove(ply = (this.game?.ply ?? 0) - 1) {
+    const gameRef = this.game;
+    if (
+      !gameRef
+      || !this.viewActive
+      || this.moveExplanation
+      || this.moveExplanationLoading
+      || this.hintWalkthrough
+      || this.engineBusy
+      || !(gameRef.isHumanTurn || gameRef.isOver)
+    ) return;
+    const move = gameRef.moveLog[ply];
+    if (!move?.before || !move?.after) return;
+    const entry = gameRef.getCoachEntry(ply) ?? null;
+    const quality = entry?.quality ?? this.gameQualities[ply] ?? null;
+    let ideaText = entry?.text ?? '';
+    if (!ideaText) {
+      try {
+        ideaText = describeMove({
+          move,
+          fenBefore: move.before,
+          fenAfter: move.after,
+          ply,
+          quality,
+          beforeAnalysis: this.app.getAnalystCached(move.before, Boolean(gameRef.chess960)),
+          opening: gameRef.chess960 ? null : detectOpening(gameRef.chess.history().slice(0, ply + 1)),
+          previousOpening: gameRef.chess960 || ply === 0 ? null : detectOpening(gameRef.chess.history().slice(0, ply)),
+          commentaryLevel: getSettings().commentaryLevel,
+          playerColor: gameRef.playerColor,
+          tutorId: gameRef.tutorProfile,
+        });
+      } catch {
+        ideaText = '';
+      }
+    }
+    const wasClockRunning = Boolean(gameRef.clockRunning && !gameRef.isOver);
+    this.stopTimer();
+    if (gameRef.clockRunning) gameRef.pauseClock();
+    this.app.speech?.cancel?.();
+    this.clearNarrationBoardCues();
+    const token = ++this.moveExplanationToken;
+    this.moveExplanationLoading = true;
+    this.board.setInteractive(false);
+    this.updateButtons();
+    showToast(t('game.moveExplainPreparing'), 'info', 1600);
+    const restoreGame = () => {
+      if (!this.viewActive || this.game !== gameRef) return;
+      this.renderAll({ animate: false });
+      if (wasClockRunning && !gameRef.isOver) {
+        gameRef.resumeClock();
+        this.startTimer();
+      }
+    };
+    const isCurrent = () => (
+      token === this.moveExplanationToken
+      && this.viewActive
+      && this.game === gameRef
+      && !this.moveExplanation
+      && !this.hintWalkthrough
+    );
+    const result = await prepareMoveExplanation({
+      app: this.app,
+      fenBefore: move.before,
+      fenAfter: move.after,
+      move,
+      quality,
+      ideaText,
+      context: 'game',
+      humanContext: true,
+      chess960: Boolean(gameRef.chess960),
+      beforeAnalysis: this.app.getAnalystCached(move.before, Boolean(gameRef.chess960)),
+      afterAnalysis: this.app.getAnalystCached(move.after, Boolean(gameRef.chess960)),
+      isCurrent,
+      prepareAnalyst: () => this.app.ensureAnalyst(),
+    });
+    if (token !== this.moveExplanationToken) return;
+    this.moveExplanationLoading = false;
+    if (!isCurrent()) {
+      this.updateButtons();
+      return;
+    }
+    if (!result) {
+      this.updateButtons();
+      showToast(t('game.moveExplainUnavailable'), 'info');
+      restoreGame();
+      return;
+    }
+    this.moveExplanation = openMoveWalkthrough({
+      app: this.app,
+      board: this.board,
+      walkthrough: result.walkthrough,
+      titleSan: move.san,
+      onClose: () => {
+        this.moveExplanation = null;
+        this.updateButtons();
+        restoreGame();
+      },
+    });
+    this.updateButtons();
+  }
+
   updateButtons() {
     if (!this.game) return;
-    const busy = Boolean(this.hintWalkthrough);
+    const busy = Boolean(this.hintWalkthrough || this.moveExplanation || this.moveExplanationLoading);
     const redoPlies = (this.redoStack ?? []).reduce((total, batch) => total + (batch.plies ?? 1), 0);
     const hasRedo = redoPlies > 0 && (this.game.redoLog?.length ?? 0) > 0;
     if (this.redoButton) {
@@ -2287,6 +2407,13 @@ export class GameView {
       this.hintExplainButton.hidden = !canExplain;
       this.hintExplainButton.disabled = !canExplain;
       if (!canExplain && document.activeElement === this.hintExplainButton) this.hintExplainButton.blur();
+    }
+    const hasMove = Boolean(this.game.ply > 0 && this.game.moveLog.length);
+    const canExplainMove = hasMove && !busy && !this.engineBusy && (this.game.isHumanTurn || this.game.isOver);
+    if (this.explainMoveButton) {
+      this.explainMoveButton.hidden = !hasMove;
+      this.explainMoveButton.disabled = !canExplainMove;
+      if (!canExplainMove && document.activeElement === this.explainMoveButton) this.explainMoveButton.blur();
     }
     const disableHint = busy || this.game.isOver || !this.game.isHumanTurn;
     if (disableHint) {

@@ -242,6 +242,16 @@ export function renderCoachFeed(container, entries, playerColor, options = {}) {
       speakButton.addEventListener('click', () => options.onSpeak(entry.text, entry));
       head.append(speakButton);
     }
+    if (options.onExplainMove) {
+      const explainButton = document.createElement('button');
+      explainButton.type = 'button';
+      explainButton.className = 'coach-speak coach-explain';
+      explainButton.title = t('game.moveExplain');
+      explainButton.setAttribute('aria-label', t('game.moveExplain'));
+      explainButton.innerHTML = '<svg class="ic"><use href="#i-bulb"></use></svg>';
+      explainButton.addEventListener('click', () => options.onExplainMove(entry));
+      head.append(explainButton);
+    }
     const text = document.createElement('p');
     text.textContent = figurineNotation(entry.text || '', entry.color, entry.bestSan ? [entry.bestSan] : []);
     card.append(head, text);

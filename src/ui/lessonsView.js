@@ -26,6 +26,8 @@ import { buildStudyMoveSpeech, spokenMoveName, studySpeechWithoutMove } from '..
 import { promotionDialog, showToast } from './components.js';
 import { ChessBoard } from './board.js';
 import { applyBoardAppearance } from './render.js';
+import { openMoveWalkthrough } from './moveWalkthroughPlayer.js';
+import { prepareMoveExplanation } from './moveExplanation.js';
 
 const AUTOPLAY_MS = 3200;
 
@@ -55,6 +57,7 @@ export class LessonsView {
     this.playButton = document.getElementById('lessons-play');
     this.whyButton = document.getElementById('lessons-why');
     this.listenButton = document.getElementById('lessons-listen');
+    this.explainMoveButton = document.getElementById('lessons-explain-move');
     this.theoryButton = document.getElementById('lessons-theory');
     this.lessonId = LESSONS[0].id;
     this.history = [];
@@ -76,6 +79,9 @@ export class LessonsView {
     this.currentTransposition = null;
     this.lastHistoryTransposition = null;
     this.currentSpeechAlternatives = [];
+    this.moveExplanation = null;
+    this.moveExplanationLoading = false;
+    this.moveExplanationToken = 0;
     this.traversalControl = new TraversalControl(this.traversalSelect, {
       value: this.traversalMode,
       onChange: (mode) => this.setTraversalMode(mode),
@@ -104,6 +110,7 @@ export class LessonsView {
     this.playButton.addEventListener('click', () => this.togglePlay());
     this.whyButton.addEventListener('click', () => this.showWhy());
     this.listenButton.addEventListener('click', () => this.listen());
+    this.explainMoveButton?.addEventListener('click', () => this.explainCurrentMove());
     this.theoryButton.addEventListener('click', () => this.backToTheory());
     this.routeEl?.addEventListener('click', (event) => {
       const button = event.target.closest('[data-lesson-depth]');
@@ -130,6 +137,7 @@ export class LessonsView {
   deactivate() {
     this.pause();
     this.stopSpeech();
+    this.closeMoveExplanation({ restore: false });
   }
 
   refresh() {
@@ -174,6 +182,7 @@ export class LessonsView {
   selectLesson(id) {
     this.pause();
     this.stopSpeech();
+    this.closeMoveExplanation({ restore: false });
     this.lessonId = getLesson(id).id;
     this.history = [];
     this.tree = getLesson(this.lessonId).tree;
@@ -590,6 +599,11 @@ export class LessonsView {
   }
 
   renderStep({ animate = false, narrate = false, reverse = false } = {}) {
+    if (this.moveExplanation) {
+      const active = this.moveExplanation;
+      this.moveExplanation = null;
+      active.close({ restore: false });
+    }
     const lesson = this.lesson;
     const step = this.history[this.history.length - 1] ?? null;
     this.currentTransposition = step?.transposition ?? null;
@@ -660,6 +674,7 @@ export class LessonsView {
     this.renderSources();
     this.renderFreeResult(step);
     this.updateTourUi();
+    this.updateExplainMoveButton();
     if (narrate && step) this.speakCurrent();
     if (!narrate && this.currentSpokenText) this.app.prepareSpeech?.(this.currentSpokenText);
   }
@@ -1151,6 +1166,77 @@ export class LessonsView {
     const text = this.currentSpokenText || this.currentStepText;
     if (!text) return;
     this.speakNarration(text);
+  }
+
+  updateExplainMoveButton() {
+    if (!this.explainMoveButton) return;
+    const step = this.history[this.history.length - 1] ?? null;
+    this.explainMoveButton.disabled = !step?.move || this.evaluating || this.moveExplanationLoading || Boolean(this.moveExplanation);
+  }
+
+  closeMoveExplanation({ restore = false } = {}) {
+    this.moveExplanationToken += 1;
+    this.moveExplanationLoading = false;
+    const active = this.moveExplanation;
+    this.moveExplanation = null;
+    if (active) active.close({ restore });
+    this.updateExplainMoveButton();
+  }
+
+  async explainCurrentMove() {
+    const step = this.history[this.history.length - 1] ?? null;
+    if (!step?.fenBefore || !step?.fenAfter || !step?.move || this.moveExplanation || this.moveExplanationLoading) return;
+    this.pause();
+    this.stopSpeech();
+    this.clearNarrationMarks();
+    const token = ++this.moveExplanationToken;
+    const lessonId = this.lessonId;
+    const ideaText = this.currentStepText;
+    this.moveExplanationLoading = true;
+    this.board.setInteractive(false);
+    this.updateExplainMoveButton();
+    showToast(t('game.moveExplainPreparing'), 'info', 1600);
+    const isCurrent = () => (
+      token === this.moveExplanationToken
+      && this.lessonId === lessonId
+      && this.history[this.history.length - 1] === step
+      && !this.moveExplanation
+    );
+    const result = await prepareMoveExplanation({
+      app: this.app,
+      fenBefore: step.fenBefore,
+      fenAfter: step.fenAfter,
+      move: step.move,
+      quality: step.quality ?? null,
+      ideaText,
+      context: 'lesson',
+      humanContext: true,
+      isCurrent,
+    });
+    if (token !== this.moveExplanationToken) return;
+    this.moveExplanationLoading = false;
+    if (!isCurrent()) {
+      this.updateExplainMoveButton();
+      return;
+    }
+    if (!result) {
+      this.board.setInteractive(true);
+      this.updateExplainMoveButton();
+      showToast(t('game.moveExplainUnavailable'), 'info');
+      return;
+    }
+    this.moveExplanation = openMoveWalkthrough({
+      app: this.app,
+      board: this.board,
+      walkthrough: result.walkthrough,
+      titleSan: step.san,
+      onClose: () => {
+        this.moveExplanation = null;
+        this.updateExplainMoveButton();
+        if (this.lessonId === lessonId) this.renderStep({ animate: false });
+      },
+    });
+    this.updateExplainMoveButton();
   }
 
   showWhy() {
