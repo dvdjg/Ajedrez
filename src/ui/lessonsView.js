@@ -661,6 +661,7 @@ export class LessonsView {
     this.renderFreeResult(step);
     this.updateTourUi();
     if (narrate && step) this.speakCurrent();
+    if (!narrate && this.currentSpokenText) this.app.prepareSpeech?.(this.currentSpokenText);
   }
 
   renderCleanState() {

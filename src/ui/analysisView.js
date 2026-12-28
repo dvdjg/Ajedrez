@@ -131,6 +131,9 @@ export class AnalysisView {
     this.arrowSeq = 0;
     this.narrationMode = 'key';
     this.playbackToken = 0;
+    this.prepareNarrationTimer = null;
+    this.preparedNarrationKey = null;
+    this.preparedNarrationPromise = null;
     this.activeThreatSquares = [];
     this.reportThrottle = 0;
     const view = this;
@@ -288,9 +291,12 @@ export class AnalysisView {
     this.renderAll();
     this.drawGraph();
     this.requestScene({ immediate: true });
+    this.schedulePrepareFirstNarration();
   }
 
   deactivate() {
+    window.clearTimeout(this.prepareNarrationTimer);
+    this.prepareNarrationTimer = null;
     this.closeInlineEditor({ restore: false });
     this.stopPlayback({ request: false });
     this.stopDemoPlayback();
@@ -442,6 +448,7 @@ export class AnalysisView {
       this.drawGraph();
       if (timeline.moves.length > 0) this.startAnalysisRun(timeline);
       this.updateAnalysisRunControls();
+      this.schedulePrepareFirstNarration();
     } catch (error) {
       console.error(error);
       showToast(t('analysis.invalidPgn'), 'error');
@@ -1283,6 +1290,8 @@ export class AnalysisView {
       this.app.speech?.cancel?.();
       this.clearAnalysisCues();
       if (this.preview?.auto) this.restoreAutomaticPreview();
+    } else {
+      this.schedulePrepareFirstNarration();
     }
   }
 
@@ -1331,6 +1340,43 @@ export class AnalysisView {
     return new Promise((resolve) => {
       window.setTimeout(() => resolve(this.isPlaybackTokenActive(token)), ms);
     });
+  }
+
+  firstNarrationText() {
+    if (!this.timeline || this.narrationMode === 'off') return null;
+    const start = Math.min(this.currentIndex, this.timeline.moves.length);
+    for (let index = start; index < this.timeline.moves.length; index += 1) {
+      const narration = this.buildMoveNarration(index);
+      if (narration?.speech) return narration.speech;
+    }
+    return null;
+  }
+
+  prepareFirstNarration() {
+    if (!this.viewActive || !this.timeline || this.narrationMode === 'off') return null;
+    const text = this.firstNarrationText();
+    if (!text) {
+      this.preparedNarrationKey = null;
+      this.preparedNarrationPromise = null;
+      return null;
+    }
+    const key = `${this.narrationMode}|${this.currentIndex}|${text}`;
+    if (this.preparedNarrationKey === key && this.preparedNarrationPromise) {
+      return this.preparedNarrationPromise;
+    }
+    this.preparedNarrationKey = key;
+    this.preparedNarrationPromise = Promise.resolve(this.app.prepareSpeech?.(text)).catch(() => false);
+    return this.preparedNarrationPromise;
+  }
+
+  schedulePrepareFirstNarration() {
+    window.clearTimeout(this.prepareNarrationTimer);
+    this.prepareNarrationTimer = null;
+    if (!this.viewActive || !this.timeline || this.narrationMode === 'off') return;
+    this.prepareNarrationTimer = window.setTimeout(() => {
+      this.prepareNarrationTimer = null;
+      this.prepareFirstNarration();
+    }, 120);
   }
 
   buildMoveNarration(moveIndex) {
@@ -1431,6 +1477,12 @@ export class AnalysisView {
   }
 
   async runPlayback(token) {
+    if (!this.isPlaybackTokenActive(token)) return;
+    const preparing = this.prepareFirstNarration();
+    if (preparing) {
+      await preparing;
+      if (!this.isPlaybackTokenActive(token)) return;
+    }
     while (this.isPlaybackTokenActive(token) && this.currentIndex < this.timeline.moves.length) {
       const next = this.currentIndex + 1;
       const moveIndex = next - 1;
@@ -1509,7 +1561,10 @@ export class AnalysisView {
     this.updatePositionActions();
     if (this.activeTab === 'book') this.bookPanel.load();
     if (this.showArrows) this.updateArrowsButton();
-    if (!options.keepPlaying) this.requestScene();
+    if (!options.keepPlaying) {
+      this.requestScene();
+      this.schedulePrepareFirstNarration();
+    }
   }
 
   navigateStep(direction) {
@@ -1712,6 +1767,7 @@ export class AnalysisView {
     if (this.activeTab === 'report') this.renderReport();
     if (this.activeTab === 'coach') this.renderCoach();
     this.renderMoveList();
+    this.schedulePrepareFirstNarration();
   }
 
   requestScene({ immediate = false } = {}) {

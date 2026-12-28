@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.46.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.47.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.47.0] - 2026-12-28
+
+- Precargar en segundo plano la voz neuronal Piper al iniciar la aplicación, solo si en Ajustes está seleccionado el motor Piper, la narración está activada y hay sonido; con voz del sistema o automática no se prepara nada
+- Preparar la primera frase de la primera locución al cargar un análisis y al mostrar lecciones o fichas de Aprendizaje, cachear el WAV sintetizado y hacer que la reproducción espere a esa preparación antes de avanzar el tablero o empezar a hablar
+- Reutilizar el audio cacheado de Piper en `speak` para arrancar sin volver a sintetizar la primera frase
 
 ## [1.46.1] - 2026-12-28
 

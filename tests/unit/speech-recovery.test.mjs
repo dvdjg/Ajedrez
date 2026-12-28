@@ -102,6 +102,7 @@ function workerProvider(overrides = {}) {
     ended: true,
     voiceBase: '',
     requestTimeoutMs: 1000,
+    supported: true,
     onEnd: null,
     onStatus: null,
     ...overrides,
@@ -290,6 +291,35 @@ test('Piper descarta la locución en curso si se recicla el Worker', async () =>
   await started;
   provider.handleWorkerFailure(new Error('caído'));
   assert.equal(await speaking, false);
+});
+
+test('Piper prepara la primera frase y speak reutiliza el audio cacheado', async () => {
+  const calls = [];
+  const provider = workerProvider({
+    generation: 0,
+    ended: true,
+    requestTimeoutMs: 1000,
+  });
+  provider.requestChunk = (text, voiceId) => {
+    calls.push({ text, voiceId });
+    return Promise.resolve(new ArrayBuffer(8));
+  };
+  provider.startChunk = async () => ({ started: true, done: Promise.resolve(true), stop() {} });
+  assert.equal(await provider.prepareText('Hola mundo. Segunda frase.', {
+    language: 'es',
+    voiceId: 'es_ES-davefx-medium',
+  }), true);
+  assert.deepEqual(calls.map((item) => item.text), ['Hola mundo.']);
+  assert.equal(await provider.prepareText('Hola mundo. Segunda frase.', {
+    language: 'es',
+    voiceId: 'es_ES-davefx-medium',
+  }), true);
+  assert.equal(calls.length, 1);
+  assert.equal(await provider.speak('Hola mundo.', {
+    language: 'es',
+    voiceId: 'es_ES-davefx-medium',
+  }), true);
+  assert.equal(calls.length, 1);
 });
 
 test('Piper recicla el Worker si una petición queda colgada y libera la cola', async () => {

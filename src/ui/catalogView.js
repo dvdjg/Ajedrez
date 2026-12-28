@@ -601,6 +601,7 @@ export class CatalogView {
         : this.challengeResult === 'wrong'
           ? t('catalog.wrongMove')
           : '';
+    if (this.currentSpokenText) this.app.prepareSpeech?.(this.currentSpokenText);
   }
 
   spokenStep(step, text = null) {

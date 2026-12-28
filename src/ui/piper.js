@@ -128,6 +128,9 @@ export class PiperProvider {
     this.latestId = 0;
     this.loaded = new Set();
     this.loading = new Set();
+    this.audioCache = new Map();
+    this.audioCacheLimit = 32;
+    this.preparePromises = new Map();
     this.onStatus = null;
     this.audioContext = null;
     this.source = null;
@@ -339,6 +342,53 @@ export class PiperProvider {
     if (this.audioContext.state !== 'running') this.audioContext.resume().catch(() => {});
   }
 
+  audioCacheKey(voiceId, text) {
+    return `${voiceId}\u0000${text}`;
+  }
+
+  rememberAudio(voiceId, text, wav) {
+    if (!wav) return;
+    const cache = this.audioCache ?? (this.audioCache = new Map());
+    const key = this.audioCacheKey(voiceId, text);
+    cache.delete(key);
+    cache.set(key, wav);
+    const limit = Number.isFinite(this.audioCacheLimit) ? this.audioCacheLimit : 32;
+    while (cache.size > limit) cache.delete(cache.keys().next().value);
+  }
+
+  /** Sintetiza de antemano la primera frase de una locución y la deja en caché. */
+  async prepareText(text, options = {}) {
+    if (!this.supported) return false;
+    const clean = String(text ?? '').trim();
+    if (!clean) return false;
+    const chunks = splitSpeechChunks(clean);
+    if (!chunks.length) return false;
+    const requested = PIPER_VOICES.find((voice) => voice.id === options.voiceId && voice.lang === options.language);
+    const voice = requested
+      ?? PIPER_VOICES.find((item) => item.lang === options.language)
+      ?? (options.voiceId ? PIPER_VOICES.find((item) => item.id === options.voiceId) : null);
+    if (!voice) return false;
+    const first = chunks[0];
+    const cache = this.audioCache ?? (this.audioCache = new Map());
+    const key = this.audioCacheKey(voice.id, first);
+    if (cache.has(key)) return true;
+    const prepares = this.preparePromises ?? (this.preparePromises = new Map());
+    if (prepares.has(key)) return prepares.get(key);
+    const promise = this.requestChunk(first, voice.id, {
+      onStatus: options.onStatus,
+      onProgress: options.onProgress,
+    }).then((wav) => {
+      if (!wav) return false;
+      this.loaded.add(voice.id);
+      this.rememberAudio(voice.id, first, wav);
+      return true;
+    }).finally(() => {
+      (this.preparePromises ?? prepares).delete(key);
+    });
+    prepares.set(key, promise);
+    return promise;
+  }
+
   requestChunk(text, voiceId, options = {}) {
     const id = ++this.counter;
     const worker = this.ensureWorker();
@@ -389,12 +439,22 @@ export class PiperProvider {
     this.loading.add(voiceId);
     let started = false;
     try {
-      const requests = chunks.map((chunk, index) => (
-        this.requestChunk(chunk, voiceId, index === 0 ? options : {}).then(
-          (wav) => ({ wav }),
+      const requests = chunks.map((chunk, index) => {
+        const cacheKey = this.audioCacheKey(voiceId, chunk);
+        const cached = this.audioCache?.get(cacheKey);
+        if (cached) {
+          this.audioCache.delete(cacheKey);
+          this.audioCache.set(cacheKey, cached);
+          return Promise.resolve({ wav: cached });
+        }
+        return this.requestChunk(chunk, voiceId, index === 0 ? options : {}).then(
+          (wav) => {
+            if (wav) this.rememberAudio(voiceId, chunk, wav);
+            return { wav };
+          },
           (error) => ({ error }),
-        )
-      ));
+        );
+      });
       for (let index = 0; index < chunks.length; index += 1) {
         const prepared = await requests[index];
         if (generation !== this.generation) return false;

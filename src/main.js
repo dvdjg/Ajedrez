@@ -43,7 +43,7 @@ import { STANDARD_START_FEN } from './core/startPositions.js';
 import { enginePositionIssue, enginePositionErrorMessageKey } from './core/positionSupport.js';
 import { confirmDialog, icon, showModal, showToast } from './ui/components.js';
 import { SoundPlayer } from './ui/sounds.js';
-import { SpeechPlayer } from './ui/speech.js';
+import { SpeechPlayer, normalizeSpeechText } from './ui/speech.js';
 import { showErrorReportDialog } from './ui/errorReportView.js';
 import { openFeedbackDialog } from './ui/feedbackView.js';
 import {
@@ -84,6 +84,11 @@ class App {
     this.speech.onSpeakStart = () => this.views.game?.setTutorSpeaking?.(true);
     this.speech.onSpeakEnd = () => this.views.game?.setTutorSpeaking?.(false);
     this.speech.onAmplitude = (value) => this.views.game?.setTutorAmplitude?.(value);
+    this.speechPrewarming = false;
+    this.speechPrewarmPromise = null;
+    this.speechPrewarmVoiceId = null;
+    this.speechWarmupTimer = null;
+    this.speechPrepares = new Map();
     this.views = {};
     this.currentScreen = 'home';
     this.navStack = [];
@@ -145,7 +150,7 @@ class App {
     document.addEventListener('keydown', unlockSpeech, { capture: true });
     this.speech.onStatus = (status) => {
       this.views.settings?.handleSpeechStatus?.(status);
-      if (status.state === 'loading' && this.currentScreen !== 'settings' && !this.piperLoadingToast) {
+      if (status.state === 'loading' && this.currentScreen !== 'settings' && !this.piperLoadingToast && !this.speechPrewarming) {
         this.piperLoadingToast = true;
         showToast(t('settings.speechLoading'), 'info', 2200);
       }
@@ -155,6 +160,7 @@ class App {
     onLanguageChange(() => this.refreshLanguage());
     this.showScreen('home');
     this.views.home.activate();
+    this.scheduleNeuralSpeechWarmup();
     this.updateBackButtons();
     this.registerOfflineWorker();
     this.checkForUpdates();
@@ -437,7 +443,10 @@ class App {
     this.lastLanguage = settings.language;
     this.sound.setEnabled(settings.sound);
     this.sound.setVolume(settings.soundVolume ?? 1);
-    if (speechChanged) this.configureSpeech(settings);
+    if (speechChanged) {
+      this.configureSpeech(settings);
+      this.scheduleNeuralSpeechWarmup();
+    }
     this.views.game?.renderTutorAvatar?.();
     this.applyHeaderState();
     if (languageChanged) this.refreshLanguage();
@@ -955,6 +964,85 @@ class App {
     this.speech.setVolume(this.effectiveSpeechVolume(settings));
   }
 
+  resolveNeuralVoiceId(language = this.settings?.language) {
+    const piper = this.speech?.piper;
+    if (!piper?.supported) return null;
+    const configured = this.speech.piperVoiceId;
+    if (configured) {
+      const voices = piper.getVoices?.() ?? [];
+      if (voices.some((voice) => voice.id === configured && voice.lang === language)) return configured;
+    }
+    return piper.voiceForLanguage?.(language) ?? null;
+  }
+
+  shouldPrepareNeuralSpeech(settings = this.settings) {
+    if (!settings) return false;
+    if (settings.speechEngine !== 'piper') return false;
+    if (!settings.speechEnabled || !settings.sound) return false;
+    if (!this.speech?.piper?.supported) return false;
+    return Boolean(this.resolveNeuralVoiceId(settings.language));
+  }
+
+  scheduleNeuralSpeechWarmup() {
+    window.clearTimeout(this.speechWarmupTimer);
+    this.speechWarmupTimer = null;
+    if (!this.shouldPrepareNeuralSpeech()) return;
+    this.speechWarmupTimer = window.setTimeout(() => {
+      this.speechWarmupTimer = null;
+      this.ensureNeuralVoiceReady().catch(() => {});
+    }, 250);
+  }
+
+  async ensureNeuralVoiceReady() {
+    if (!this.shouldPrepareNeuralSpeech()) return false;
+    const piper = this.speech.piper;
+    const voiceId = this.resolveNeuralVoiceId();
+    if (!voiceId) return false;
+    if (piper.isLoaded?.(voiceId)) return true;
+    if (this.speechPrewarmPromise && this.speechPrewarmVoiceId === voiceId) {
+      return this.speechPrewarmPromise;
+    }
+    const previousPrewarming = this.speechPrewarming;
+    this.speechPrewarming = true;
+    const promise = Promise.resolve(piper.preload(voiceId))
+      .catch(() => false)
+      .finally(() => {
+        this.speechPrewarming = previousPrewarming;
+        if (this.speechPrewarmPromise === promise) {
+          this.speechPrewarmPromise = null;
+          this.speechPrewarmVoiceId = null;
+        }
+      });
+    this.speechPrewarmPromise = promise;
+    this.speechPrewarmVoiceId = voiceId;
+    return promise;
+  }
+
+  /** Prepara en segundo plano la primera frase de una locución Piper y la cachea. */
+  prepareSpeech(text, options = {}) {
+    const normalized = normalizeSpeechText(text);
+    if (!normalized || !this.shouldPrepareNeuralSpeech()) return Promise.resolve(false);
+    const voiceId = this.resolveNeuralVoiceId();
+    if (!voiceId) return Promise.resolve(false);
+    const existing = this.speechPrepares.get(normalized);
+    if (existing) return existing;
+    const promise = this.ensureNeuralVoiceReady()
+      .then((ready) => {
+        if (!ready) return false;
+        return this.speech.piper.prepareText(normalized, {
+          ...options,
+          voiceId,
+          language: this.settings.language,
+        });
+      })
+      .catch(() => false);
+    this.speechPrepares.set(normalized, promise);
+    promise.finally(() => {
+      if (this.speechPrepares.get(normalized) === promise) this.speechPrepares.delete(normalized);
+    });
+    return promise;
+  }
+
   speak(text, options = {}) {
     if (!this.speech.supported) {
       if (!options.silent) showToast(t('settings.speechUnsupported'), 'info');
@@ -962,7 +1050,7 @@ class App {
     }
     if (!this.settings.sound) return Promise.resolve(false);
     if (!options.force && !this.settings.speechEnabled) return Promise.resolve(false);
-    return this.speech.speak(text, {
+    const startSpeaking = () => this.speech.speak(text, {
       language: options.language ?? this.settings.language,
       onStatus: options.onStatus,
       onProgress: options.onProgress,
@@ -976,6 +1064,14 @@ class App {
       recordDiagnostic('speech_error', { message: error?.message ?? String(error) });
       if (!options.silent) showToast(t('settings.speechError'), 'error');
       return false;
+    });
+    const normalized = normalizeSpeechText(text);
+    const pendingPrepare = normalized ? this.speechPrepares.get(normalized) : null;
+    if (!pendingPrepare) return startSpeaking();
+    const requestBaseline = this.speech.requestId;
+    return pendingPrepare.then(() => {
+      if (this.speech.requestId !== requestBaseline) return false;
+      return startSpeaking();
     });
   }
 
