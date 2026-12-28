@@ -67,6 +67,7 @@ export function buildAnalysisNarration({
     tutorId,
     commentaryLevel: full ? 'threats' : 'normal',
     forceThreats: full,
+    suppressOpeningThreats: true,
   });
   const intro = qualityIntro(quality);
   const pins = full

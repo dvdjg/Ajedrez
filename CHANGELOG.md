@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.6. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.7. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.7] - 2026-12-28
+
+- Mantener los avisos y marcas de amenazas en Aprender (lecciones y catálogo), donde son parte de la explicación didáctica; la supresión de amenazas en jugadas de apertura se aplica solo en Partida, Análisis y Online
 
 ## [1.49.6] - 2026-12-28
 

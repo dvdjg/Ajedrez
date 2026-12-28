@@ -699,6 +699,7 @@ export class GameView {
       commentaryLevel: getSettings().commentaryLevel,
       playerColor: this.game.playerColor,
       tutorId: this.game.tutorProfile,
+      suppressOpeningThreats: true,
     });
     const willAnnotate = this.analysisEnabled && this.shouldAnnotate() && !this.game.isOver;
     const finalText = willAnnotate ? text : this.dedupeAdvice(text);
@@ -871,6 +872,7 @@ export class GameView {
           commentaryLevel: getSettings().commentaryLevel,
           playerColor: this.game.playerColor,
           tutorId: this.game.tutorProfile,
+          suppressOpeningThreats: true,
         });
       this.game.setCoachEntry(index, { san: move.san, color: move.color, text, quality });
       if (quality) this.annotated.add(index);
@@ -1071,6 +1073,7 @@ export class GameView {
         commentaryLevel: getSettings().commentaryLevel,
         playerColor: gameRef.playerColor,
         tutorId: gameRef.tutorProfile,
+        suppressOpeningThreats: true,
       });
       const finalText = this.dedupeAdvice(text);
       gameRef.setCoachEntry(ply, {

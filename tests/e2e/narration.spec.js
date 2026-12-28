@@ -229,7 +229,8 @@ test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las ma
   };
 
   const afterE4E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
-  const afterE4E5Nc6 = 'rnbqkbnr/1ppp1ppp/p7/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3';
+  const threatFen = '4k3/8/8/4p3/8/8/6P1/4K1N1 w - - 0 1';
+  const maintainedFen = '4k3/8/8/4p3/8/5N2/P7/4K3 w - - 0 2';
 
   // En nivel Normal no hay aviso hablado ni marcas de amenaza.
   await prepare('normal', afterE4E5);
@@ -238,8 +239,15 @@ test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las ma
   await expect(page.locator('#game-board .cb-threat-mark')).toHaveCount(0);
   await page.evaluate(() => { window.__resolveSpeak?.(true); });
 
-  // En nivel Amenazas se avisa de la nueva amenaza sobre e5 y se marca.
+  // En jugadas de apertura no se anuncia si crea amenazas, ni siquiera en nivel Amenazas.
   await prepare('threats', afterE4E5);
+  await playWhite('g1', 'f3');
+  expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).not.toMatch(/amenaza/i);
+  await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
+  await releaseSpeech();
+
+  // Fuera de la apertura se avisa de la nueva amenaza sobre e5 y se marca.
+  await prepare('threats', threatFen);
   await playWhite('g1', 'f3');
   expect(await page.evaluate(() => window.__spoken.at(-1) ?? '')).toMatch(/amenaza.*e5/i);
   await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
@@ -251,7 +259,7 @@ test('Partida: las amenazas solo se avisan en nivel Amenazas, sin repetir las ma
   await expect(page.locator('#game-board .cb-threat-mark[data-square="e5"]')).toHaveCount(1);
 
   // Una amenaza que ya existía se marca, pero el narrador no dice que se haya creado.
-  await prepare('threats', afterE4E5Nc6);
+  await prepare('threats', maintainedFen);
   await playWhite('a2', 'a3');
   const maintainedSpeech = await page.evaluate(() => window.__spoken.at(-1) ?? '');
   expect(maintainedSpeech).not.toMatch(/amenaza/i);

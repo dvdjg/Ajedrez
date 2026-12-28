@@ -29,6 +29,7 @@ export function describeMove({
   transposition = null,
   forceThreats = false,
   neutral = false,
+  suppressOpeningThreats = false,
 }) {
   if (!move) return '';
   const chessAfter = safeChess(fenAfter);
@@ -54,7 +55,7 @@ export function describeMove({
   const extended = commentaryLevel !== 'normal';
   if (extended) {
     const extra = extendedCommentary({
-      move, chessAfter, fenBefore, fenAfter, ply, quality, opening, previousOpening, commentaryLevel, transposition, forceThreats,
+      move, chessAfter, fenBefore, fenAfter, ply, quality, opening, previousOpening, commentaryLevel, transposition, forceThreats, suppressOpeningThreats,
     });
     sentences.push(...extra);
   }
@@ -84,13 +85,13 @@ export function describeMove({
 }
 
 
-function extendedCommentary({ move, chessAfter, fenBefore, fenAfter, ply, quality, opening, previousOpening, commentaryLevel, transposition, forceThreats = false }) {
+function extendedCommentary({ move, chessAfter, fenBefore, fenAfter, ply, quality, opening, previousOpening, commentaryLevel, transposition, forceThreats = false, suppressOpeningThreats = false }) {
   const notes = [];
   const threatsLevel = commentaryLevel === 'threats' || forceThreats;
   const openName = opening ? openingDisplayName(opening, getLanguage()) : '';
   const previousName = previousOpening ? openingDisplayName(previousOpening, getLanguage()) : '';
   const inBook = openingsInBook(fenBefore, move.san);
-  const openingPhase = inBook || Boolean(opening && ply < 16);
+  const openingPhase = suppressOpeningThreats && (inBook || Boolean(opening && ply < 16));
   const isGambit = /gambit|gambito/i.test(openName) || /gambit|gambito/i.test(previousName);
   const gambitResolved = /accepted|declined|aceptado|rehusado|accepté|refusé|angenommen|abgelehnt|accettato|rifiutato|принят|отклон/i.test(`${previousOpening?.name ?? ''} ${openName}`);
   if (isGambit && !gambitResolved && !inBook && ply < 24) {
