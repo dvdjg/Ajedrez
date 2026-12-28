@@ -52,6 +52,27 @@ export const RIVALS = [
 
 export const DEFAULT_RIVAL = 'standard';
 
+// Perfiles de selección para los niveles bajos de Stockfish clásico: buscan
+// varias líneas y eligen con un modelo humano en lugar de Skill Level.
+export const STANDARD_LEVEL_PROFILES = {
+  aprendiz: {
+    depth: 2, movetime: 140, multipv: 6, temperature: 330, maxLossCp: 320,
+    blunderChance: 0.28, blunderMaxLossCp: 900, habits: ['checks', 'captures'],
+  },
+  principiante: {
+    depth: 3, movetime: 220, multipv: 6, temperature: 250, maxLossCp: 260,
+    blunderChance: 0.2, blunderMaxLossCp: 760, habits: ['checks', 'captures'],
+  },
+  aficionado: {
+    depth: 4, movetime: 320, multipv: 5, temperature: 170, maxLossCp: 180,
+    blunderChance: 0.11, blunderMaxLossCp: 520, habits: ['checks', 'captures', 'activity'],
+  },
+};
+
+export function getStandardLevelProfile(levelId) {
+  return Object.hasOwn(STANDARD_LEVEL_PROFILES, levelId) ? STANDARD_LEVEL_PROFILES[levelId] : null;
+}
+
 export function getRival(id) {
   return RIVALS.find((rival) => rival.id === id) ?? RIVALS[0];
 }
@@ -85,6 +106,80 @@ function habitBonus(fen, uci, habits) {
   return bonus;
 }
 
+function probeUciMove(fen, uci) {
+  try {
+    const chess = new Chess(fen);
+    const from = uci.slice(0, 2);
+    const to = uci.slice(2, 4);
+    const promotion = uci.length > 4 ? uci[4] : undefined;
+    const move = chess.move({ from, to, promotion });
+    if (!move) return null;
+    return { move, chess, flags: move.flags ?? '' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ajusta la probabilidad de despiste según la posición: es menor cuando hay
+ * una jugada claramente mejor, pocas opciones, jaque o intervienen dama/rey,
+ * y mayor cuando hay muchas opciones o alternativas próximas sin Q/R.
+ */
+export function positionDiscipline({ fen, lines = [] } = {}) {
+  let chess;
+  try {
+    chess = new Chess(fen);
+  } catch {
+    return { factor: 1, options: null, gap: null, inCheck: false, royal: false };
+  }
+  const options = chess.moves().length;
+  const inCheck = chess.inCheck();
+  const scored = (lines ?? [])
+    .filter((line) => line?.pv?.[0])
+    .map((line) => ({ uci: line.pv[0], score: scoreOf(line) }))
+    .sort((a, b) => b.score - a.score);
+  const gap = scored.length > 1 ? Math.max(0, scored[0].score - scored[1].score) : null;
+  const best = scored[0] ? probeUciMove(fen, scored[0].uci) : null;
+  const bestMove = best?.move ?? null;
+  const bestFlags = String(best?.flags ?? '');
+  const givesCheck = Boolean(best?.chess?.inCheck?.());
+  const royal = Boolean(bestMove && (
+    ['q', 'k'].includes(bestMove.piece)
+    || ['q', 'k'].includes(bestMove.captured)
+    || givesCheck
+    || bestMove.promotion
+    || bestFlags.includes('k')
+    || bestFlags.includes('q')
+  ));
+  const tactical = Boolean(bestMove && (royal || bestMove.captured || bestFlags.includes('k') || bestFlags.includes('q') || givesCheck));
+  const mover = chess.turn();
+  const enemy = mover === 'w' ? 'b' : 'w';
+  let queenAttacked = false;
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (cell?.type === 'q' && cell.color === mover) {
+        queenAttacked = (chess.attackers(cell.square, enemy) ?? []).length > 0;
+      }
+    }
+  }
+  let factor = 1;
+  if (options <= 7) factor *= 0.65;
+  else if (options <= 12) factor *= 0.85;
+  else if (options >= 28) factor *= 1.22;
+  else if (options >= 18) factor *= 1.08;
+  if (gap != null) {
+    if (gap >= 160) factor *= 0.55;
+    else if (gap >= 90) factor *= 0.75;
+    else if (gap <= 20) factor *= 1.15;
+    else if (gap <= 45) factor *= 1.07;
+  }
+  if (inCheck) factor *= 0.4;
+  if (tactical) factor *= 0.62;
+  else factor *= 1.06;
+  if (queenAttacked) factor *= 0.8;
+  return { factor: Math.min(1.5, Math.max(0.25, factor)), options, gap, inCheck, royal, tactical, queenAttacked };
+}
+
 /**
  * Elige una jugada humana simulada a partir de las líneas MultiPV de Stockfish.
  * `lines` son objetos parseados de UCI con `pv[0]`, `cp` o `mate`.
@@ -98,16 +193,20 @@ export function chooseRivalMove({ lines, fen, profile, random = Math.random, tim
   for (const item of candidates) item.loss = Math.max(0, bestScore - item.score);
 
   const pressure = Math.min(1, Math.max(0, Number(timePressure) || 0));
-  const blunderChance = (profile.blunderChance ?? 0) * (1 + pressure * 1.1);
+  const discipline = positionDiscipline({ fen, lines });
+  const baseBlunderChance = (profile.blunderChance ?? 0) * (1 + pressure * 1.1);
+  const blunderChance = Math.min(0.6, baseBlunderChance * discipline.factor);
   const blunder = random() < blunderChance;
-  const allowed = blunder ? (profile.blunderMaxLossCp ?? 500) : (profile.maxLossCp ?? 100);
+  const lossScale = 0.55 + 0.45 * Math.min(1.25, discipline.factor);
+  const allowed = (blunder ? (profile.blunderMaxLossCp ?? 500) : (profile.maxLossCp ?? 100)) * lossScale;
   let pool = candidates.filter((item) => item.loss <= allowed);
   if (blunder) {
     const mistakes = candidates.filter((item) => item.loss > (profile.maxLossCp ?? 100) && item.loss <= allowed);
     if (mistakes.length) pool = mistakes;
   }
   if (!pool.length) pool = candidates.slice(0, 1);
-  const temp = Math.max(8, (profile.temperature ?? 60) * (1 + pressure * 0.65));
+  const tempScale = 0.75 + 0.25 * Math.min(1.3, discipline.factor);
+  const temp = Math.max(8, (profile.temperature ?? 60) * (1 + pressure * 0.65) * tempScale);
   const weights = pool.map((item) => Math.exp(-item.loss / temp) * habitBonus(fen, item.uci, profile.habits));
   const total = weights.reduce((sum, value) => sum + value, 0);
   let roll = random() * total;

@@ -11,7 +11,7 @@ import { moveCountLabel, t } from '../core/i18n/index.js';
 import { Game, isStandardStartFen, commentaryLevelRank, commentaryLevelLabel, normalizeCommentaryLevel } from '../core/game.js';
 import { LEVELS, getLevel, getTimeControl } from '../core/levels.js';
 import { TUTORS, getTutor } from '../core/tutors.js';
-import { RIVALS, getRival, chooseRivalMove } from '../core/rivals.js';
+import { RIVALS, getRival, chooseRivalMove, getStandardLevelProfile } from '../core/rivals.js';
 import {
   HUMAN_RIVAL_ID,
   chooseHumanMemoryMove,
@@ -1156,7 +1156,8 @@ export class GameView {
       if (token !== this.searchToken || !this.game?.isEngineTurn) return;
       const rival = getRival(this.game.rivalId);
       const humanRival = rival.id !== 'standard';
-      const profile = humanRival ? humanProfileForGame(rival, this.game.levelId) : null;
+      const standardProfile = humanRival ? null : getStandardLevelProfile(this.game.levelId);
+      const profile = humanRival ? humanProfileForGame(rival, this.game.levelId) : standardProfile;
       if (humanRival && !this.game.chess960) {
         const memoryMove = await chooseHumanMemoryMove({
           fen: this.game.fen,
@@ -1183,7 +1184,7 @@ export class GameView {
           }
         }
       }
-      const searchConfig = humanRival
+      const searchConfig = profile
         ? { depth: profile.depth, movetime: profile.movetime, multipv: profile.multipv, skill: 20 }
         : { depth: null, movetime: level.movetime, multipv: 1, skill: level.skill };
       const history = this.game.engineHistory();
@@ -1201,7 +1202,7 @@ export class GameView {
       });
       if (token !== this.searchToken || !this.game || this.game.isOver || !this.game.isEngineTurn) return;
       let chosenMove = result.move;
-      if (humanRival) {
+      if (profile) {
         const timed = this.game.timeControl.initial != null;
         const timePressure = timed
           ? timePressureFactor(this.game.clocks[this.game.turn], this.game.timeControl.initial)
@@ -1213,7 +1214,7 @@ export class GameView {
       const applied = this.game.move(chosenMove);
       if (applied) {
         recordDiagnostic('engine_move_done', {
-          source: humanRival ? 'stockfish-human' : 'stockfish',
+          source: humanRival ? 'stockfish-human' : (standardProfile ? 'stockfish-contextual' : 'stockfish'),
           san: applied.san,
           ms: Math.round(performance.now() - startedAt),
         });

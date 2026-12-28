@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.7. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.8. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.8] - 2026-12-28
+
+- Hacer contextual la probabilidad de despiste de los rivales simulados: se reduce cuando hay una mejor jugada clara (gran diferencia con la siguiente línea, pocas opciones, jaque o táctica con captura/dama/rey) y aumenta cuando hay muchas opciones, alternativas próximas o no intervienen dama ni rey
+- Limitar el tamaño del error y la temperatura de selección según esa claridad, y seguir usando las líneas MultiPV con el modelo humano también en los niveles bajos de Stockfish clásico (Aprendiz, Principiante y Aficionado) en lugar de Skill Level
+- Añadir pruebas unitarias del perfil contextual y de la diferencia entre posiciones claras y ambiguas
 
 ## [1.49.7] - 2026-12-28
 
