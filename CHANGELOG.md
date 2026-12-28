@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.45.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.46.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.46.0] - 2026-12-27
+
+- Mover el cuadro **Explicación de la pista** al panel lateral, junto al tablero, y ocultar mientras dura la explicación los controles y pestañas de ese panel para dejar sitio al texto
+- Acumular en el cuadro todas las frases habladas de la explicación como un guion visible, resaltando la línea actual, en lugar de sustituir cada frase por la siguiente; al terminar se muestran todas las líneas y el aviso final sin recortes
+- Variar las fórmulas de valoración de la pista para no repetir «claramente»: «bastante mejor», «muy por detrás» y «muy por encima»
 
 ## [1.45.0] - 2026-12-27
 

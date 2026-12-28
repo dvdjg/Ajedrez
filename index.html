@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.45.0">
+  <meta name="ajedrez-version" content="1.46.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -380,16 +380,6 @@
             </div>
             <span class="turn-chip" id="game-turn-chip"></span>
           </div>
-          <div class="hint-walkthrough" id="game-hint-walkthrough" hidden aria-live="polite">
-            <div class="hint-walkthrough-head">
-              <strong id="hint-walkthrough-title"></strong>
-              <span class="hint-walkthrough-progress" id="hint-walkthrough-progress"></span>
-            </div>
-            <p class="hint-walkthrough-caption" id="hint-walkthrough-caption"></p>
-            <div class="hint-walkthrough-actions">
-              <button class="btn btn-primary btn-sm" type="button" id="btn-hint-walkthrough-return"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="game.hintWalkthroughReturn">Volver a la posición</span></button>
-            </div>
-          </div>
           <div class="game-inline-tools" id="game-inline-tools" hidden>
             <div class="game-inline-panel" id="game-inline-stream" hidden></div>
             <div class="game-inline-panel" id="game-inline-editor" hidden></div>
@@ -397,6 +387,16 @@
         </div>
 
         <aside class="side-panel" id="game-side-panel">
+          <div class="hint-walkthrough" id="game-hint-walkthrough" hidden aria-live="polite">
+            <div class="hint-walkthrough-head">
+              <strong id="hint-walkthrough-title"></strong>
+              <span class="hint-walkthrough-progress" id="hint-walkthrough-progress"></span>
+            </div>
+            <div class="hint-walkthrough-caption" id="hint-walkthrough-caption"></div>
+            <div class="hint-walkthrough-actions">
+              <button class="btn btn-primary btn-sm" type="button" id="btn-hint-walkthrough-return"><svg class="ic"><use href="#i-undo"></use></svg><span data-i18n="game.hintWalkthroughReturn">Volver a la posición</span></button>
+            </div>
+          </div>
           <div class="panel-head">
             <div class="panel-opening">
               <span class="eyebrow" data-i18n="game.coachOpening">Apertura</span>
@@ -1265,7 +1265,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.45.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.46.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

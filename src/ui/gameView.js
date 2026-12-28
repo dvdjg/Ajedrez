@@ -201,6 +201,7 @@ export class GameView {
     this.hintWalkthroughProgress = document.getElementById('hint-walkthrough-progress');
     this.hintWalkthroughCaption = document.getElementById('hint-walkthrough-caption');
     this.hintWalkthroughReturn = document.getElementById('btn-hint-walkthrough-return');
+    this.sidePanel = document.getElementById('game-side-panel');
     this.saveButton = document.getElementById('btn-game-save');
     this.flipButton = document.getElementById('btn-game-flip');
     this.editorButton = document.getElementById('btn-game-editor');
@@ -1360,6 +1361,7 @@ export class GameView {
     this.app.speech?.cancel?.();
     this.board?.setNarrationArrows?.([]);
     if (this.hintWalkthroughPanel) this.hintWalkthroughPanel.hidden = true;
+    this.sidePanel?.classList.remove('is-hint-walkthrough');
     this.root?.classList.remove('is-hint-walkthrough');
     if (restore && this.game === state.game && this.viewActive) {
       this.renderAll({ animate: false });
@@ -1396,9 +1398,19 @@ export class GameView {
     const wasClockRunning = Boolean(gameRef.clockRunning && !gameRef.isOver);
     if (gameRef.clockRunning) gameRef.pauseClock();
     this.stopTimer();
-    const state = { game: gameRef, fen, wasClockRunning, token, ready: false, finished: false, walkthrough: null };
+    const state = {
+      game: gameRef,
+      fen,
+      wasClockRunning,
+      token,
+      ready: false,
+      finished: false,
+      transcriptStarted: false,
+      walkthrough: null,
+    };
     this.hintWalkthrough = state;
     this.root.classList.add('is-hint-walkthrough');
+    this.sidePanel?.classList.add('is-hint-walkthrough');
     this.board.setInteractive(false);
     this.board.setArrows([]);
     this.board.setNarrationArrows?.([]);
@@ -1477,9 +1489,23 @@ export class GameView {
     );
     const total = Math.max(1, walkthrough.totalSteps);
     let current = 0;
-    const updatePanel = (caption, progress = null) => {
-      if (this.hintWalkthroughCaption) this.hintWalkthroughCaption.textContent = caption;
-      if (this.hintWalkthroughProgress && progress != null) this.hintWalkthroughProgress.textContent = progress;
+    const appendLine = (caption, progress = null, done = false) => {
+      if (this.hintWalkthroughCaption) {
+        if (!state.transcriptStarted) {
+          this.hintWalkthroughCaption.textContent = '';
+          state.transcriptStarted = true;
+        }
+        for (const line of this.hintWalkthroughCaption.querySelectorAll('.is-current')) {
+          line.classList.remove('is-current');
+        }
+        const line = document.createElement('p');
+        line.className = `hint-walkthrough-line is-current${done ? ' is-done' : ''}`;
+        line.textContent = caption;
+        this.hintWalkthroughCaption.append(line);
+      }
+      if (this.hintWalkthroughProgress && progress != null) {
+        this.hintWalkthroughProgress.textContent = progress;
+      }
     };
     const animateStep = async (step) => {
       if (!isCurrent()) return false;
@@ -1503,7 +1529,7 @@ export class GameView {
         return isCurrent();
       }
       current += 1;
-      updatePanel(step.caption, t('game.hintWalkthroughProgress', { current: Math.min(current, total), total }));
+      appendLine(step.caption, t('game.hintWalkthroughProgress', { current: Math.min(current, total), total }));
       const speechPromise = this.app.speak(step.speech, { force: true, silent: true });
       await wait(180);
       if (!isCurrent()) return false;
@@ -1540,14 +1566,14 @@ export class GameView {
       if (!(await playScene(steps))) return;
     }
     if (!isCurrent()) return;
-    updatePanel(walkthrough.closingSpeech, t('game.hintWalkthroughProgress', { current: total, total }));
+    appendLine(walkthrough.closingSpeech, t('game.hintWalkthroughProgress', { current: total, total }));
     const closing = this.app.speak(walkthrough.closingSpeech, { force: true, silent: true });
     const closingSpoken = await closing;
     if (!isCurrent()) return;
     if (!closingSpoken) await wait(300);
     if (!isCurrent()) return;
     state.finished = true;
-    updatePanel(t('game.hintWalkthroughDone'));
+    appendLine(t('game.hintWalkthroughDone'), null, true);
   }
 
   toggleAnalysis() {

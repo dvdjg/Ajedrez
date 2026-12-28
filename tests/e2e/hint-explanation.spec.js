@@ -81,14 +81,29 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   });
 
   await page.locator('#btn-game-hint-explain').click();
+  await expect(page.locator('#game-side-panel #game-hint-walkthrough')).toBeVisible();
   await expect(page.locator('#game-hint-walkthrough')).toBeVisible();
   await expect(page.locator('#hint-walkthrough-title')).toContainText('dxe4');
+  const layout = await page.evaluate(() => {
+    const board = document.getElementById('game-board').getBoundingClientRect();
+    const panel = document.getElementById('game-side-panel').getBoundingClientRect();
+    const sidePanel = document.getElementById('game-side-panel');
+    return {
+      besideBoard: panel.left >= board.right - 2,
+      activeClass: sidePanel.classList.contains('is-hint-walkthrough'),
+      overflow: getComputedStyle(sidePanel).overflow,
+    };
+  });
+  expect(layout.besideBoard).toBe(true);
+  expect(layout.activeClass).toBe(true);
+  expect(layout.overflow).toBe('visible');
   await expect(page.locator('#btn-game-undo')).toBeDisabled();
   await expect(page.locator('#game-hint-walkthrough')).toContainText('Volver a la posición');
 
   await expect(page.locator('#hint-walkthrough-caption')).toContainText('Explicación terminada', { timeout: 25000 });
   const during = await page.evaluate(() => {
     const view = window.ajedrezApp.views.game;
+    const caption = document.getElementById('hint-walkthrough-caption');
     return {
       spoken: [...window.__spoken],
       arrowLog: [...window.__arrowLog],
@@ -96,8 +111,14 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
       boardKing: view.board.pieces.get('g8'),
       boardKingF8: view.board.pieces.get('f8'),
       walkthrough: Boolean(view.hintWalkthrough),
+      lines: [...caption.querySelectorAll('.hint-walkthrough-line')].map((line) => line.textContent),
+      allVisible: caption.scrollHeight <= caption.clientHeight + 1,
     };
   });
+  expect(during.lines.length).toBeGreaterThan(6);
+  expect(during.lines[0]).toContain('Retomamos la pista que te acabo de dar');
+  expect(during.lines.at(-1)).toContain('Explicación terminada');
+  expect(during.allVisible).toBe(true);
   expect(during.walkthrough).toBe(true);
   expect(during.analyzeCalls).toBe(2);
   expect(during.arrowLog).toContain('g8h8');
@@ -134,9 +155,11 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
       arrows: view.board.narrationArrows ?? [],
       diamond: view.game.diamond,
       reason: view.game.diamondLossReason,
+      sidePanelClass: document.getElementById('game-side-panel').classList.contains('is-hint-walkthrough'),
     };
   });
   expect(after.walkthrough).toBeNull();
+  expect(after.sidePanelClass).toBe(false);
   expect(after.fen).toBe(FEN);
   expect(after.boardKing).toBe('bK');
   expect(after.boardKingF8).toBeUndefined();

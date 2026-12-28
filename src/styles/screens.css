@@ -822,15 +822,23 @@
 }
 
 .hint-walkthrough {
-  margin-top: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--accent);
-  border-radius: 13px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .hint-walkthrough[hidden] {
+  display: none;
+}
+
+.side-panel.is-hint-walkthrough {
+  max-height: none;
+  overflow: visible;
+}
+
+.side-panel.is-hint-walkthrough > :not(.hint-walkthrough) {
   display: none;
 }
 
@@ -854,10 +862,29 @@
 }
 
 .hint-walkthrough-caption {
-  margin: 7px 0 11px;
-  color: var(--ink);
+  margin: 10px 0 12px;
+  color: var(--ink-soft);
   font-size: calc(0.86rem + var(--text-boost, 0rem));
-  line-height: 1.45;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.hint-walkthrough-line {
+  margin: 0 0 8px;
+}
+
+.hint-walkthrough-line:last-child {
+  margin-bottom: 0;
+}
+
+.hint-walkthrough-line.is-current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hint-walkthrough-line.is-done {
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 
 .hint-walkthrough-actions {

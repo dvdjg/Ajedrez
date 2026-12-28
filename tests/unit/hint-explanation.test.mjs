@@ -49,8 +49,8 @@ test('pista: justifica una captura limpia con evaluación y MultiPV', () => {
   });
   const hint = buildHintExplanation({ analysis, fen });
   assert.match(hint.reason, /Captura la dama en d5 y gana material sin represalia inmediata/i);
-  assert.match(hint.support, /claramente mejor para ti/i);
-  assert.match(hint.support, /siguiente mejor opción queda claramente por detrás/i);
+  assert.match(hint.support, /bastante mejor para ti/i);
+  assert.match(hint.support, /siguiente mejor opción queda muy por detrás/i);
   assert.match(hint.speech, /^Prueba Peón captura en d5\. Captura la dama en d5/i);
   assert.deepEqual(hint.alternatives, []);
   assert.doesNotMatch(hint.speech, /También es buena alternativa|También son buenas alternativas/);
