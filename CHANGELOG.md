@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.47.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.48.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.48.0] - 2026-12-28
+
+- Añadir **Explicar jugada** en el análisis de partidas (barra de herramientas y tarjeta de comentarios): explica en voz alta y con animaciones qué hizo la jugada, su idea, la valoración de Stockfish y las opciones disponibles
+- Destacar las jugadas malas: imprecisión, error o error grave con la pérdida estimada en puntos; mostrar la mejor opción de Stockfish con su continuación, la respuesta del rival que castiga el error y hasta dos alternativas con su diferencia de evaluación
+- Reconocer las jugadas interesantes para humanos que no son la primera opción de Stockfish, por ejemplo al analizar partidas históricas
 
 ## [1.47.0] - 2026-12-28
 

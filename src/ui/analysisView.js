@@ -22,6 +22,8 @@ import {
 import { findOpeningTransposition } from '../core/openingTranspositions.js';
 import { clearBoardNarrationCues, showBoardNarrationCues } from './narrationMarks.js';
 import { buildStudyMoveSpeech } from '../core/tutorSpeech.js';
+import { buildMoveWalkthrough } from '../core/moveWalkthrough.js';
+import { openMoveWalkthrough } from './moveWalkthroughPlayer.js';
 import { figurineNotation, figurineSan } from '../core/moveText.js';
 import { analyzeEndgame } from '../core/endgames.js';
 import {
@@ -134,6 +136,7 @@ export class AnalysisView {
     this.prepareNarrationTimer = null;
     this.preparedNarrationKey = null;
     this.preparedNarrationPromise = null;
+    this.moveExplanation = null;
     this.activeThreatSquares = [];
     this.reportThrottle = 0;
     const view = this;
@@ -208,6 +211,7 @@ export class AnalysisView {
     this.saveLineButton = document.getElementById('btn-analysis-save-line');
     this.playButton = document.getElementById('btn-nav-play');
     this.arrowsButton = document.getElementById('btn-analysis-arrows');
+    this.explainMoveButton = document.getElementById('btn-analysis-explain-move');
     this.recent = document.getElementById('analysis-recent');
     this.tabButtons = [...this.root.querySelectorAll('[data-analysis-tab]')];
     this.tabPanels = [...this.root.querySelectorAll('[data-analysis-panel]')];
@@ -240,6 +244,7 @@ export class AnalysisView {
     document.getElementById('btn-nav-last').addEventListener('click', () => this.navigateStep('last'));
     document.getElementById('btn-analysis-flip').addEventListener('click', () => this.flip());
     document.getElementById('btn-analysis-arrows').addEventListener('click', () => this.toggleArrows());
+    this.explainMoveButton?.addEventListener('click', () => this.explainMove());
     document.getElementById('btn-reanalyze').addEventListener('click', () => this.reanalyze());
     this.playPositionButton?.addEventListener('click', () => this.playFromCurrentPosition());
     this.saveLineButton?.addEventListener('click', () => this.saveCurrentLineToRepertoire());
@@ -295,6 +300,8 @@ export class AnalysisView {
   }
 
   deactivate() {
+    this.moveExplanation?.close({ restore: false });
+    this.moveExplanation = null;
     window.clearTimeout(this.prepareNarrationTimer);
     this.prepareNarrationTimer = null;
     this.closeInlineEditor({ restore: false });
@@ -952,6 +959,12 @@ export class AnalysisView {
           if (boardMatches) Promise.resolve(speaking).finally(() => clearBoardNarrationCues(this.board));
         });
         card.append(listen);
+        const explain = document.createElement('button');
+        explain.type = 'button';
+        explain.className = 'btn btn-secondary btn-xs coach-explain-move';
+        explain.innerHTML = `<svg class="ic"><use href="#i-bulb"></use></svg><span>${t('game.moveExplain')}</span>`;
+        explain.addEventListener('click', () => this.explainMove(selected));
+        card.append(explain);
       }
       if (before?.bestSan && quality && ['inaccuracy', 'mistake', 'blunder'].includes(quality.key)) {
         const box = document.createElement('div');
@@ -1220,8 +1233,96 @@ export class AnalysisView {
     this.updateAnalysisRunControls();
   }
 
+  async explainMove(index = null) {
+    if (!this.timeline || this.moveExplanation) return;
+    const selected = Number.isInteger(index)
+      ? index
+      : (this.selectedMoveIndex ?? (this.currentIndex > 0 ? this.currentIndex - 1 : null));
+    if (selected == null || selected < 0 || selected >= this.timeline.moves.length) return;
+    const move = this.timeline.moves[selected];
+    if (!move) return;
+    this.stopPlayback({ request: false });
+    this.stopDemoPlayback();
+    if (this.preview) this.exitDemo({ silent: true, animate: false });
+    this.app.speech?.cancel?.();
+    showToast(t('game.moveExplainPreparing'), 'info', 1600);
+    try {
+      const analyst = await this.ensureAnalyst();
+      await analyst.init?.();
+      const before = await analyst.analyze(move.before, { profile: 'quick', priority: 14 });
+      const after = await analyst.analyze(move.after, {
+        profile: 'game',
+        priority: 13,
+        depth: 12,
+        movetime: 600,
+        multipv: 1,
+      });
+      if (!this.timeline || this.timeline.moves[selected] !== move || !this.viewActive) return;
+      const quality = this.qualities[selected] ?? classifyMove({
+        before,
+        after,
+        move,
+        fenBefore: move.before,
+        fenAfter: move.after,
+      });
+      let ideaText = '';
+      try {
+        const historySans = this.timeline.moves.slice(0, selected + 1).map((item) => item.san);
+        const opening = detectOpening(historySans);
+        const previousOpening = selected > 0 ? detectOpening(historySans.slice(0, -1)) : null;
+        const transposition = findOpeningTransposition(historySans, move.after, { previousOpening });
+        ideaText = describeMove({
+          move,
+          fenBefore: move.before,
+          fenAfter: move.after,
+          ply: selected,
+          quality,
+          beforeAnalysis: before,
+          opening,
+          previousOpening,
+          transposition,
+          playerColor: this.record?.playerColor ?? null,
+          tutorId: this.tutorProfile,
+        });
+      } catch {
+        ideaText = '';
+      }
+      const walkthrough = buildMoveWalkthrough({
+        fenBefore: move.before,
+        move,
+        beforeAnalysis: before,
+        afterAnalysis: after,
+        quality,
+        ideaText,
+        humanContext: true,
+      });
+      if (!walkthrough) {
+        showToast(t('game.moveExplainUnavailable'), 'info');
+        return;
+      }
+      this.moveExplanation = openMoveWalkthrough({
+        app: this.app,
+        board: this.board,
+        walkthrough,
+        titleSan: move.san,
+        onClose: () => {
+          this.moveExplanation = null;
+          this.renderAll();
+        },
+      });
+      this.updatePositionActions();
+    } catch (error) {
+      console.error(error);
+      showToast(t('game.moveExplainUnavailable'), 'error');
+    }
+  }
+
   updatePositionActions() {
     if (this.playPositionButton) this.playPositionButton.disabled = !this.timeline;
+    if (this.explainMoveButton) {
+      const selected = this.selectedMoveIndex ?? (this.currentIndex > 0 ? this.currentIndex - 1 : null);
+      this.explainMoveButton.disabled = !this.timeline || selected == null || Boolean(this.moveExplanation);
+    }
     if (this.saveLineButton) {
       this.saveLineButton.disabled = !this.timeline || this.currentIndex <= 0 || Boolean(this.preview) || Boolean(this.streamVariation);
     }
@@ -1525,6 +1626,10 @@ export class AnalysisView {
 
   goTo(index, options = {}) {
     if (!this.timeline) return;
+    if (this.moveExplanation) {
+      this.moveExplanation.close({ restore: false });
+      this.moveExplanation = null;
+    }
     this.app.speech?.cancel?.();
     this.closeInlineEditor({ restore: false });
     if (this.streamVariation) this.app.views.stream?.clearGhostForNavigation?.();
@@ -1592,7 +1697,7 @@ export class AnalysisView {
   }
 
   togglePlay() {
-    if (!this.timeline) return;
+    if (!this.timeline || this.moveExplanation) return;
     if (this.preview) {
       if (this.preview.auto) {
         this.stopPlayback();

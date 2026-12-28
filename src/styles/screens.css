@@ -887,6 +887,29 @@
   font-weight: 600;
 }
 
+.move-walkthrough-player {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  width: min(420px, calc(100vw - 24px));
+  max-height: 70vh;
+  overflow-y: auto;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 44px rgba(20, 20, 30, 0.24);
+}
+
+@media (max-width: 640px) {
+  .move-walkthrough-player {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 55vh;
+  }
+}
+
 .hint-walkthrough-actions {
   display: flex;
   justify-content: flex-end;

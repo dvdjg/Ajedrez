@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.47.0">
+  <meta name="ajedrez-version" content="1.48.0">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -556,6 +556,7 @@
               <span class="move-counter" id="analysis-move-counter">0 / 0</span>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-flip" title="Girar"><svg class="ic"><use href="#i-flip"></use></svg></button>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-arrows" title="Flechas"><svg class="ic"><use href="#i-target"></use></svg></button>
+              <button class="tool-btn icon-only" type="button" id="btn-analysis-explain-move" title="Explicar jugada" data-i18n-title="game.moveExplain" aria-label="Explicar jugada" data-i18n-aria="game.moveExplain"><svg class="ic"><use href="#i-bulb"></use></svg></button>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-editor" title="Configurar posición" data-i18n-title="boardEditor.title" aria-label="Configurar posición" data-i18n-aria="boardEditor.title"><svg class="ic"><use href="#i-edit"></use></svg></button>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-stream" title="Pizarra" data-i18n-title="stream.compactTitle" aria-label="Pizarra" data-i18n-aria="stream.compactTitle" aria-pressed="false"><svg class="ic"><use href="#i-video"></use></svg></button>
               <button class="tool-btn icon-only" type="button" id="btn-analysis-play-position" title="Jugar desde esta posición" data-i18n-title="analysis.playFromPosition" aria-label="Jugar desde esta posición" data-i18n-aria="analysis.playFromPosition"><svg class="ic"><use href="#i-swords"></use></svg></button>
@@ -1265,7 +1266,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.47.0</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.48.0</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

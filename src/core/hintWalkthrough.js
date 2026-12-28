@@ -27,7 +27,7 @@ function flagsText(flags) {
   return Array.isArray(flags) ? flags.join('') : String(flags ?? '');
 }
 
-function legalMoveFromSan(fen, san) {
+export function legalMoveFromSan(fen, san) {
   if (!fen || !san) return null;
   let chess;
   try {
@@ -71,7 +71,7 @@ function defendersAfter(fenAfter, square, pieceType) {
   return defenders[0] ?? null;
 }
 
-function describeMoveEffect({ move, san, fenBefore, fenAfter, seenDefenders = null }) {
+export function describeMoveEffect({ move, san, fenBefore, fenAfter, seenDefenders = null }) {
   const chessBefore = new Chess(fenBefore);
   const chessAfter = new Chess(fenAfter);
   const flags = flagsText(move.flags);

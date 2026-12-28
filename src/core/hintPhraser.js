@@ -36,6 +36,21 @@ const LEXICON = {
     defended: { m: 'defendido', f: 'defendida' },
     positional: 'es una mejora posicional de la línea principal',
     repeatHint: 'Retomamos la pista que te acabo de dar: {move}. {explanation}',
+    moveIntro: 'Vamos a explicar la jugada {move}.',
+    moveQualityBest: 'Stockfish la considera la mejor jugada.',
+    moveQualityGood: 'Stockfish la considera una buena jugada.',
+    moveQualityBook: 'Es una jugada de libro.',
+    moveQualityBrilliant: 'Stockfish la marca como brillante.',
+    moveQualityForced: 'Es la única jugada legal.',
+    moveQualityInaccuracy: 'Stockfish la considera una imprecisión.',
+    moveQualityMistake: 'Stockfish la considera un error.',
+    moveQualityBlunder: 'Stockfish la considera un error grave.',
+    moveLoss: 'Pierde alrededor de {points} puntos de evaluación.',
+    moveHumanInteresting: 'No es la primera opción de Stockfish, pero es una jugada interesante para humanos.',
+    movePreferred: 'Stockfish prefería {move}: {effect}.',
+    moveOpponentReply: 'El rival responde {move}: {effect}.',
+    movePunishment: 'Ahí está el problema: el rival responde {move}: {effect}.',
+    moveClosing: 'Esa es la explicación de la jugada. Puedes volver a la posición cuando quieras.',
     opponent: 'Si el rival responde {move}: {effect}.',
     follow: 'Después, {move}: {effect}.',
     keyReply: 'Otra posibilidad es que el rival juegue {move}: {effect}.',
@@ -100,6 +115,21 @@ const LEXICON = {
     defended: { m: 'defended', f: 'defended' },
     positional: 'is a positional improvement in the main line',
     repeatHint: 'Back to the hint I just gave you: {move}. {explanation}',
+    moveIntro: "Let's explain the move {move}.",
+    moveQualityBest: 'Stockfish considers it the best move.',
+    moveQualityGood: 'Stockfish considers it a good move.',
+    moveQualityBook: 'It is a book move.',
+    moveQualityBrilliant: 'Stockfish marks it as brilliant.',
+    moveQualityForced: 'It is the only legal move.',
+    moveQualityInaccuracy: 'Stockfish considers it an inaccuracy.',
+    moveQualityMistake: 'Stockfish considers it a mistake.',
+    moveQualityBlunder: 'Stockfish considers it a blunder.',
+    moveLoss: 'It loses about {points} points of evaluation.',
+    moveHumanInteresting: 'It is not Stockfish’s first choice, but it is an interesting move for humans.',
+    movePreferred: 'Stockfish preferred {move}: {effect}.',
+    moveOpponentReply: 'The opponent replies {move}: {effect}.',
+    movePunishment: 'There is the problem: the opponent replies {move}: {effect}.',
+    moveClosing: 'That is the explanation of the move. You can return to the position whenever you want.',
     opponent: 'If the opponent replies {move}: {effect}.',
     follow: 'Then, {move}: {effect}.',
     keyReply: 'Another possibility is that the opponent plays {move}: {effect}.',
@@ -242,6 +272,54 @@ export class HintPhraser {
 
   repeatEffect(effect) {
     return this.fill(this.lex.repeatIdea, { effect });
+  }
+
+  sentence(text) {
+    const value = String(text ?? '').trim();
+    if (!value) return '';
+    const capitalized = value.charAt(0).toUpperCase() + value.slice(1);
+    return /[.!?…]$/.test(capitalized) ? capitalized : `${capitalized}${this.lex.period}`;
+  }
+
+  moveIntro({ moveName }) {
+    return this.fill(this.lex.moveIntro, { move: moveName });
+  }
+
+  moveQuality({ key = 'good', lossCp = 0 } = {}) {
+    const suffix = {
+      best: 'Best',
+      good: 'Good',
+      book: 'Book',
+      brilliant: 'Brilliant',
+      forced: 'Forced',
+      inaccuracy: 'Inaccuracy',
+      mistake: 'Mistake',
+      blunder: 'Blunder',
+    }[key] ?? 'Good';
+    const base = this.lex[`moveQuality${suffix}`] ?? this.lex.moveQualityGood;
+    if (!['inaccuracy', 'mistake', 'blunder'].includes(key) || !(lossCp > 0)) return base;
+    const points = (Number(lossCp) / 100).toFixed(1).replace('.', this.lex.decimal);
+    return `${base} ${this.fill(this.lex.moveLoss, { points })}`;
+  }
+
+  moveHumanInteresting() {
+    return this.lex.moveHumanInteresting;
+  }
+
+  movePreferred({ moveName, effect }) {
+    return this.fill(this.lex.movePreferred, { move: moveName, effect });
+  }
+
+  moveOpponentReply({ moveName, effect }) {
+    return this.fill(this.lex.moveOpponentReply, { move: moveName, effect });
+  }
+
+  movePunishment({ moveName, effect }) {
+    return this.fill(this.lex.movePunishment, { move: moveName, effect });
+  }
+
+  moveClosing() {
+    return this.lex.moveClosing;
   }
 
   stepMove({ actor, moveName, effect }) {
