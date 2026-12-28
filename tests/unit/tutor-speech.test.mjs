@@ -565,3 +565,13 @@ test('la narración neutral o del rival no especula con jugadas aún no realizad
   });
   assert.doesNotMatch(neutralCoach, /Stockfish prefería|Más sólida era|Antes de mover|Completa el desarrollo/i);
 });
+
+test('el narrador no anuncia respuestas del motor ni amenazas en jugadas de apertura', () => {
+  const es = TUTOR_SPEECH_PHRASES.es;
+  assert.ok(es.tutor.every((phrase) => !/responder/i.test(phrase)));
+  assert.ok(es.player.length && es.reply.length);
+  for (let index = 0; index < 12; index += 1) {
+    const spoken = buildSpokenMove({ san: 'e4', isPlayer: false, previousSan: null, coachText: '' });
+    assert.doesNotMatch(spoken, /Voy a responder/i);
+  }
+});

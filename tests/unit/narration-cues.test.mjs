@@ -88,9 +88,7 @@ test('coach: una apertura normal como Bb5 no se anuncia como transposición', ()
 });
 
 test('amenazas: solo se comentan en nivel Amenazas; detecta descubiertos y no repite las mantenidas', () => {
-  const chess = new Chess();
-  chess.move('e4');
-  chess.move('e5');
+  const chess = new Chess('4k3/8/8/4p3/8/8/6P1/4K1N1 w - - 0 1');
   const fenBefore = chess.fen();
   const move = chess.move('Nf3');
   const common = {

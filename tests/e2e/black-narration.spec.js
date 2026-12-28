@@ -69,4 +69,5 @@ test('Partida con negras: el narrador solo habla de jugadas realizadas y no de a
   const afterEngineMove = state.spoken.slice(1).join(' ');
   expect(afterEngineMove).toMatch(/Peón a e4/);
   expect(afterEngineMove).not.toMatch(/Parece buena idea|A primera vista|Nf3|e5|d4/i);
+  expect(afterEngineMove).not.toMatch(/Voy a responder|No crea amenazas inmediatas/i);
 });

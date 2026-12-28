@@ -13,7 +13,6 @@ export const TUTOR_SPEECH_PHRASES = {
     ],
     "tutor": [
       "He decidido jugar {move}.",
-      "Voy a responder con {move}.",
       "Me toca: juego {move}."
     ],
     "book": [
@@ -34,7 +33,8 @@ export const TUTOR_SPEECH_PHRASES = {
       "¡Ojo, que esto se pone interesante!",
       "Hay un detalle importante que comentar.",
       "Atención, porque aquí hay tema."
-    ],
+    ],
+
     "moveTo": "{piece} a {square}",
     "moveCapture": "{piece} captura en {square}",
     "castleShort": "Enrocar corto",
@@ -66,7 +66,6 @@ export const TUTOR_SPEECH_PHRASES = {
     ],
     "tutor": [
       "I have decided to play {move}.",
-      "I will answer with {move}.",
       "My turn: {move}."
     ],
     "book": [
@@ -87,7 +86,8 @@ export const TUTOR_SPEECH_PHRASES = {
       "Watch out, this is getting interesting!",
       "Look closely at what happens now.",
       "Pay attention, there is something here."
-    ],
+    ],
+
     "moveTo": "{piece} to {square}",
     "moveCapture": "{piece} captures on {square}",
     "castleShort": "Castle kingside",
@@ -118,8 +118,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "Vous avez déménagé {prev} et je réponds {move}."
     ],
     "tutor": [
-      "Jeu {move}.",
-      "Ma réponse est {move}."
+      "Jeu {move}."
     ],
     "book": [
       "C'est une théorie connue.",
@@ -136,7 +135,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Waouh, situation intéressante !",
       "Regardez attentivement ce qui se passe maintenant."
-    ],
+    ],
+
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Roque court",
@@ -163,8 +163,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "Sie sind {prev} umgezogen und ich antworte mit {move}."
     ],
     "tutor": [
-      "Spiel {move}.",
-      "Meine Antwort ist {move}."
+      "Spiel {move}."
     ],
     "book": [
       "Das ist bekannte Theorie.",
@@ -181,7 +180,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Wow, interessante Situation!",
       "Schauen Sie sich genau an, was jetzt passiert."
-    ],
+    ],
+
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Rochade kurz",
@@ -208,8 +208,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "Ti sei spostato {prev} e io rispondo {move}."
     ],
     "tutor": [
-      "Gioco {move}.",
-      "La mia risposta è {move}."
+      "Gioco {move}."
     ],
     "book": [
       "Questa è una teoria nota.",
@@ -226,7 +225,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Wow, situazione interessante!",
       "Guarda attentamente cosa succede ora."
-    ],
+    ],
+
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Arrocco breve",
@@ -253,8 +253,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "Вы переехали {prev}, и я отвечаю {move}."
     ],
     "tutor": [
-      "Игра {move}.",
-      "Мой ответ: {move}."
+      "Игра {move}."
     ],
     "book": [
       "Это известная теория.",
@@ -271,7 +270,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Ого, интересная ситуация!",
       "Посмотрите внимательно, что происходит сейчас."
-    ],
+    ],
+
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Короткая рокировка",
@@ -298,8 +298,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "Te-ai mutat {prev} și eu răspund {move}."
     ],
     "tutor": [
-      "Joc {move}.",
-      "Răspunsul meu este {move}."
+      "Joc {move}."
     ],
     "book": [
       "Aceasta este o teorie cunoscută.",
@@ -316,7 +315,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Wow, interesanta situatie!",
       "Privește cu atenție ce se întâmplă acum."
-    ],
+    ],
+
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Rocarea scurtă",
@@ -343,8 +343,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "Tu has mogut {prev} i jo contesto {move}."
     ],
     "tutor": [
-      "Joc {move}.",
-      "La meva resposta és {move}."
+      "Joc {move}."
     ],
     "book": [
       "Això és teoria coneguda.",
@@ -361,7 +360,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Compte, situació interessant!",
       "Fixa't bé en què passa ara."
-    ],
+    ],
+
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Enrocar curt",
@@ -388,8 +388,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "Moveches {prev} e eu contesto {move}."
     ],
     "tutor": [
-      "Xogo {move}.",
-      "A miña resposta é {move}."
+      "Xogo {move}."
     ],
     "book": [
       "Esta é a teoría coñecida.",
@@ -406,7 +405,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Wow, interesante situación!",
       "Mire detidamente o que pasa agora."
-    ],
+    ],
+
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Enroque curto",
@@ -433,8 +433,7 @@ export const TUTOR_SPEECH_PHRASES = {
       "{prev} mugitu zara eta {move} erantzuten diot."
     ],
     "tutor": [
-      "Jokoa {move}.",
-      "Nire erantzuna {move} da."
+      "Jokoa {move}."
     ],
     "book": [
       "Hau teoria ezaguna da.",
@@ -451,7 +450,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Aupa, egoera interesgarria!",
       "Begiratu ondo zer gertatzen den orain."
-    ],
+    ],
+
     "moveTo": "{piece} → {square}",
     "moveCapture": "{piece} × {square}",
     "castleShort": "Roku motza",
@@ -479,7 +479,6 @@ export const TUTOR_SPEECH_PHRASES = {
     ],
     "tutor": [
       "Decidi jogar {move}.",
-      "Vou responder com {move}.",
       "Minha vez: jogo {move}."
     ],
     "book": [
@@ -497,7 +496,8 @@ export const TUTOR_SPEECH_PHRASES = {
     "special": [
       "Olha, a situação ficou interessante!",
       "Observe bem o que acontece agora."
-    ],
+    ],
+
     "moveTo": "{piece} para {square}",
     "moveCapture": "{piece} captura em {square}",
     "castleShort": "Roque curto",

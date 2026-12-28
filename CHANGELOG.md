@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.5. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.6. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.6] - 2026-12-28
+
+- Quitar las fórmulas de respuesta del narrador cuando mueve el motor sin una jugada previa tuya («Voy a responder con…» y equivalentes en todos los idiomas); las fórmulas de respuesta se reservan para cuando responde a una jugada del jugador
+- No anunciar si una jugada de apertura crea o no amenazas inmediatas aunque el nivel de comentarios sea Amenazas y debilidades; el comentario de amenazas vuelve fuera de la apertura
+- Añadir pruebas de regresión para las frases del narrador y las amenazas en aperturas
 
 ## [1.49.5] - 2026-12-28
 

@@ -90,6 +90,7 @@ function extendedCommentary({ move, chessAfter, fenBefore, fenAfter, ply, qualit
   const openName = opening ? openingDisplayName(opening, getLanguage()) : '';
   const previousName = previousOpening ? openingDisplayName(previousOpening, getLanguage()) : '';
   const inBook = openingsInBook(fenBefore, move.san);
+  const openingPhase = inBook || Boolean(opening && ply < 16);
   const isGambit = /gambit|gambito/i.test(openName) || /gambit|gambito/i.test(previousName);
   const gambitResolved = /accepted|declined|aceptado|rehusado|accepté|refusé|angenommen|abgelehnt|accettato|rifiutato|принят|отклон/i.test(`${previousOpening?.name ?? ''} ${openName}`);
   if (isGambit && !gambitResolved && !inBook && ply < 24) {
@@ -110,7 +111,7 @@ function extendedCommentary({ move, chessAfter, fenBefore, fenAfter, ply, qualit
   if (!inBook && !move.captured && ply < 16 && !move.san.includes('#') && ['q', 'k'].includes(move.piece)) {
     notes.push(t('coach.extendedRare'));
   }
-  if (threatsLevel) {
+  if (threatsLevel && !openingPhase) {
     const threatAnalysis = moveThreatAnalysis({ move, fenBefore, fenAfter: fenAfter || chessAfter.fen() });
     const created = threatAnalysis.created.slice(0, 3);
     if (created.length >= 2) {
