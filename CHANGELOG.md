@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.3. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.4. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.4] - 2026-12-28
+
+- Cambiar la fórmula de repetición de alternativas en la explicación de pista: «Volvemos a la otra alternativa que ya te mencioné» en lugar de «Volvemos a la alternativa que ya te mencioné»
 
 ## [1.49.3] - 2026-12-28
 
