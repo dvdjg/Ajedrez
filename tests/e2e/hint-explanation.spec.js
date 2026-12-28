@@ -53,8 +53,10 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
     });
     window.__spoken = [];
     window.__analyzeCalls = [];
-    app.speak = async (text) => {
+    app.speak = async (text, options = {}) => {
       window.__spoken.push(String(text));
+      options?.onStart?.();
+      options?.onBoundary?.({ charIndex: String(text ?? '').length });
       return true;
     };
     view.ensureAnalyst = async () => ({
@@ -69,6 +71,7 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   await page.locator('#btn-game-hint').click();
   await expect(page.locator('#btn-game-hint-explain')).toBeVisible();
   await expect(page.locator('#game-hint-walkthrough')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.lastHint?.mentionedAlternatives?.size ?? 0)).toBeGreaterThan(0);
   await page.evaluate(() => {
     window.__arrowLog = [];
     const layer = document.querySelector('#game-board .cb-narration-arrows');
@@ -133,7 +136,7 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   expect(during.spoken.some((text) => /No es que entregar la calidad compense el peón/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /conservas una ventaja material de 3 puntos/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Aunque la dama salga de b8 para recapturar/.test(text))).toBe(true);
-  expect(during.spoken.some((text) => /Volvemos a la otra alternativa que ya te mencioné: Rey a h8/.test(text))).toBe(true);
+  expect(during.spoken.some((text) => /Volvemos a la alternativa que ya te mencioné: Rey a h8/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Otra opción que Stockfish considera es Rey a f8/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /El rival respondería Peón a e5/.test(text))).toBe(true);
   // El tablero queda en la última alternativa hasta pulsar el botón de volver.

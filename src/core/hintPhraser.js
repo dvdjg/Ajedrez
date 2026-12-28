@@ -87,7 +87,8 @@ const LEXICON = {
       much: 'es mucho peor',
     },
     alternative: 'Otra opción que Stockfish considera es {move}, aunque {qualifier}.',
-    repeatAlternative: 'Volvemos a la otra alternativa que ya te mencioné: {move}, aunque {qualifier}.',
+    repeatAlternative: 'Volvemos a la alternativa que ya te mencioné: {move}, aunque {qualifier}.',
+    repeatAlternativeOther: 'Volvemos a la otra alternativa que ya te mencioné: {move}, aunque {qualifier}.',
     alternativeReply: 'El rival respondería {move}.',
     closing: 'Esa es la idea de la pista. Puedes volver a la posición cuando quieras.',
   },
@@ -169,7 +170,8 @@ const LEXICON = {
       much: 'is much worse',
     },
     alternative: 'Another option Stockfish considers is {move}, though it {qualifier}.',
-    repeatAlternative: 'Back to the other alternative I already mentioned: {move}, though it {qualifier}.',
+    repeatAlternative: 'Back to the alternative I already mentioned: {move}, though it {qualifier}.',
+    repeatAlternativeOther: 'Back to the other alternative I already mentioned: {move}, though it {qualifier}.',
     alternativeReply: 'The opponent would reply {move}.',
     closing: 'That is the idea behind the hint. You can return to the position whenever you want.',
   },
@@ -404,7 +406,7 @@ export class HintPhraser {
     return this.fill(this.lex.alternativeReply, { move: moveName });
   }
 
-  alternative({ moveName, lossCp, replyName = null, repeat = false }) {
+  alternative({ moveName, lossCp, replyName = null, repeat = false, other = false }) {
     const qualifier = lossCp <= 40
       ? this.lex.qualifiers.close
       : lossCp <= 120
@@ -412,7 +414,9 @@ export class HintPhraser {
         : lossCp <= 250
           ? this.lex.qualifiers.clearly
           : this.lex.qualifiers.much;
-    const template = repeat ? this.lex.repeatAlternative : this.lex.alternative;
+    const template = repeat
+      ? (other ? this.lex.repeatAlternativeOther : this.lex.repeatAlternative)
+      : this.lex.alternative;
     const base = this.fill(template, { move: moveName, qualifier });
     return replyName ? `${base} ${this.fill(this.lex.alternativeReply, { move: replyName })}` : base;
   }

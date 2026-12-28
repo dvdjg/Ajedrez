@@ -1,6 +1,13 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.4. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.5. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.5] - 2026-12-28
+
+- Corregir el estado histórico de la explicación de pista: las alternativas solo cuentan como ya mencionadas si la voz realmente llegó a decirlas (inicio de la locución y paso por su nombre), no solo por aparecer en el texto de la pista
+- Si una alternativa no se había mencionado, la explicación usa «Otra opción que Stockfish considera es…»; si se repite, la primera repetición dice «Volvemos a la alternativa que ya te mencioné…» y la segunda repetición de la misma explicación dice «Volvemos a la otra alternativa que ya te mencioné…»
+- La explicación actualiza el estado al pronunciar sus propias alternativas para que una explicación posterior sepa lo que ya se dijo; el estado se reinicia al cambiar de jugada o pedir otra pista
+- Añadir pruebas unitarias y funcionales para las alternativas no mencionadas, la primera y la segunda repetición y el inicio real de la voz
 
 ## [1.49.4] - 2026-12-28
 

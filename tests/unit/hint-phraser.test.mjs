@@ -113,7 +113,11 @@ test('constructor de frases: monta pasos y variantes con piezas y evaluación', 
   );
   assert.equal(
     phraser.alternative({ moveName: 'Rey a h8', lossCp: 27, repeat: true }),
-    'Volvemos a la otra alternativa que ya te mencioné: Rey a h8, aunque es casi igual de buena.',
+    'Volvemos a la alternativa que ya te mencioné: Rey a h8, aunque es casi igual de buena.',
+  );
+  assert.equal(
+    phraser.alternative({ moveName: 'Rey a f8', lossCp: 27, repeat: true, other: true }),
+    'Volvemos a la otra alternativa que ya te mencioné: Rey a f8, aunque es casi igual de buena.',
   );
   assert.equal(
     phraser.alternativeReply({ moveName: 'Peón a e5' }),

@@ -82,6 +82,8 @@ const REASON_KEYS = {
   unknown: 'reason.unknown',
 };
 
+const hintSanKey = (san) => String(san ?? '').replace(/[+#]+$/, '');
+
 const REASON_ICONS = {
   checkmate: 'target',
   resignation: 'flag',
@@ -1249,17 +1251,23 @@ export class GameView {
     }, 500);
   }
 
-  speakHintWithAlternativeArrows(hint, token, fen) {
+  speakHintWithAlternativeArrows(hint, token, fen, tracker = null) {
     if (!hint?.speech) return;
+    const markSpoken = () => {
+      if (tracker && token === this.hintToken && this.viewActive && this.game?.fen === fen) {
+        tracker.hintSpoken = true;
+      }
+    };
     const alternatives = (hint.alternatives ?? []).filter((item) => item?.move?.from && item?.move?.to);
     if (!alternatives.length) {
-      this.app.speak(hint.speech, { force: true, silent: true });
+      this.app.speak(hint.speech, { force: true, silent: true, onStart: markSpoken });
       return;
     }
     const cues = findSpeechCueIndices(hint.speech, alternatives.map((item) => item.moveName));
     const sync = createSpeechSync(this.app, hint.speech, {
       enabled: true,
       speakOptions: { force: true },
+      onStart: markSpoken,
     });
     const run = async () => {
       for (let index = 0; index < alternatives.length; index += 1) {
@@ -1273,6 +1281,7 @@ export class GameView {
           || !sync.state.started
           || sync.state.result === false
         ) return;
+        tracker?.mentionedAlternatives?.add(hintSanKey(alternatives[index].san));
         this.showHintAlternativeArrow(alternatives[index]);
       }
     };
@@ -1322,9 +1331,17 @@ export class GameView {
         this.board.setArrows(this.arrows);
         const san = analysis.bestSan ?? analysis.bestMove.from + analysis.bestMove.to;
         const hint = buildHintExplanation({ analysis, fen });
-        this.lastHint = { analysis, hint, fen, game: gameRef };
+        const tracker = {
+          analysis,
+          hint,
+          fen,
+          game: gameRef,
+          hintSpoken: false,
+          mentionedAlternatives: new Set(),
+        };
+        this.lastHint = tracker;
         showToast(t('game.hintText', { san: hint?.san ?? san }), 'success', 3000);
-        this.speakHintWithAlternativeArrows(hint, token, fen);
+        this.speakHintWithAlternativeArrows(hint, token, fen, tracker);
       } else {
         this.lastHint = null;
         showToast(t('game.hintUnavailable'), 'info');
@@ -1423,6 +1440,7 @@ export class GameView {
       finished: false,
       transcriptStarted: false,
       walkthrough: null,
+      tracker: hintState,
     };
     this.hintWalkthrough = state;
     this.root.classList.add('is-hint-walkthrough');
@@ -1472,7 +1490,8 @@ export class GameView {
         fen,
         hint: hintState.hint,
         keyReplyAnalyses,
-        repeatIntro: true,
+        repeatIntro: Boolean(hintState.hintSpoken),
+        mentionedAlternatives: hintState.mentionedAlternatives ?? null,
       });
       if (!walkthrough) {
         showToast(t('game.hintExplainUnavailable'), 'info');
@@ -1525,6 +1544,9 @@ export class GameView {
     };
     const animateStep = async (step) => {
       if (!isCurrent()) return false;
+      if (step.kind === 'alternative') {
+        state.tracker?.mentionedAlternatives?.add(hintSanKey(step.san));
+      }
       if (step.quiet) {
         this.board.setPosition(step.fenBefore, {
           animate: false,

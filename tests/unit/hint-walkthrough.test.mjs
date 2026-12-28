@@ -83,14 +83,33 @@ test('explicación de pista: reconoce la pista, la alternativa y la defensa ya c
     analysis: POSITION_ANALYSIS,
     fen: POSITION_FEN,
     repeatIntro: true,
+    mentionedAlternatives: new Set(['Kh8']),
     keyReplyAnalyses: { 'Nf6+': KEY_REPLY_ANALYSIS },
   });
   assert.ok(walkthrough);
   assert.match(walkthrough.mainSteps[0].speech, /^Retomamos la pista que te acabo de dar: Peón captura en e4/i);
   assert.match(walkthrough.keyBranch.steps[1].speech, /pero como ya vimos, está defendida por la dama en b8/i);
-  assert.match(walkthrough.alternatives[0].speech, /^Volvemos a la otra alternativa que ya te mencioné: Rey a h8/);
+  assert.match(walkthrough.alternatives[0].speech, /^Volvemos a la alternativa que ya te mencioné: Rey a h8/);
   assert.match(walkthrough.alternatives[1].speech, /^Otra opción que Stockfish considera es Rey a f8/);
   assert.match(walkthrough.alternatives[0].replyStep.speech, /^El rival respondería Peón a e5/);
+});
+
+test('explicación de pista: la segunda alternativa repetida usa «la otra» y las no mencionadas no usan «Volvemos»', () => {
+  const withoutMentions = buildHintWalkthrough({
+    analysis: POSITION_ANALYSIS,
+    fen: POSITION_FEN,
+    keyReplyAnalyses: { 'Nf6+': KEY_REPLY_ANALYSIS },
+  });
+  assert.doesNotMatch(withoutMentions.alternatives[0].speech, /^Volvemos/);
+  assert.doesNotMatch(withoutMentions.alternatives[1].speech, /^Volvemos/);
+  const bothMentioned = buildHintWalkthrough({
+    analysis: POSITION_ANALYSIS,
+    fen: POSITION_FEN,
+    mentionedAlternatives: new Set(['Kh8', 'Kf8']),
+    keyReplyAnalyses: { 'Nf6+': KEY_REPLY_ANALYSIS },
+  });
+  assert.match(bothMentioned.alternatives[0].speech, /^Volvemos a la alternativa que ya te mencioné: Rey a h8/);
+  assert.match(bothMentioned.alternatives[1].speech, /^Volvemos a la otra alternativa que ya te mencioné: Rey a f8/);
 });
 
 test('explicación de pista: descarta una respuesta incómoda que Stockfish ve como grave para el rival', () => {

@@ -496,6 +496,7 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor, seenDefenders,
   if (!top || !Number.isFinite(top.scoreWhiteCp)) return [];
   const bestScore = scoreForMover(top.scoreWhiteCp, moverColor);
   const alternatives = [];
+  let repeatedCount = 0;
   for (const line of lines.slice(1)) {
     if (alternatives.length >= MAX_ALTERNATIVES) break;
     const san = line?.pvSan?.[0];
@@ -509,7 +510,9 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor, seenDefenders,
     const moveName = spokenMoveName(probe.san);
     const phraser = hintPhraser();
     const repeated = Boolean(mentionedAlternatives?.has(normalizeSan(probe.san)));
-    const speech = phraser.alternative({ moveName, lossCp, repeat: repeated });
+    const other = repeated && repeatedCount > 0;
+    if (repeated) repeatedCount += 1;
+    const speech = phraser.alternative({ moveName, lossCp, repeat: repeated, other });
     let replyStep = null;
     const replySan = line?.pvSan?.[1];
     if (replySan) {
@@ -556,7 +559,7 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor, seenDefenders,
  * Construye la secuencia completa de la explicación de la pista. `keyReplyAnalyses`
  * puede ser un Map o un objeto indexado por SAN de la respuesta incómoda.
  */
-export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnalyses = null, repeatIntro = false } = {}) {
+export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnalyses = null, repeatIntro = false, mentionedAlternatives = null } = {}) {
   if (!analysis?.bestMove || !fen) return null;
   const builtHint = hint ?? buildHintExplanation({ analysis, fen });
   if (!builtHint) return null;
@@ -586,14 +589,16 @@ export function buildHintWalkthrough({ analysis, fen, hint = null, keyReplyAnaly
     moverColor,
     seenDefenders,
   });
-  const mentionedAlternatives = new Set((builtHint.alternatives ?? []).map((item) => normalizeSan(item.san)));
+  const previouslyMentioned = new Set(
+    [...(mentionedAlternatives ?? [])].map((san) => normalizeSan(san)).filter(Boolean),
+  );
   const alternatives = buildAlternativeSteps({
     analysis,
     fen,
     hint: builtHint,
     moverColor,
     seenDefenders,
-    mentionedAlternatives,
+    mentionedAlternatives: previouslyMentioned,
   });
   const totalSteps = mainSteps.length
     + (keyBranch ? keyBranch.steps.filter((step) => !step.quiet).length : 0)
