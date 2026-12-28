@@ -1690,7 +1690,7 @@ export class GameView {
       rival: this.game.rivalId,
       level: this.game.levelId,
     });
-    this.renderAll({ animate: false });
+    this.renderAll({ animate: false, reverse: true });
     this.updateEvalDisplay();
     this.app.saveSessionFor(this.game);
     this.app.playSound('move');

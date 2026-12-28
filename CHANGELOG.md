@@ -1,6 +1,10 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.46.0. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.46.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.46.1] - 2026-12-28
+
+- Animar las piezas al pulsar Rehacer con la misma transición que al deshacer, respetando el ajuste de animaciones del tablero
 
 ## [1.46.0] - 2026-12-27
 

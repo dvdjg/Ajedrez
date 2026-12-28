@@ -62,9 +62,19 @@ test('Deshacer muestra Rehacer, restaura la jugada y rehacer invalida la Partida
   await expect(page.locator('#btn-game-redo')).toBeEnabled();
   await expect(page.locator('#btn-game-redo')).toHaveAttribute('title', /2/);
   await expect(page.locator('#game-diamond-badge')).toContainText('Partida Brillante');
+  await page.evaluate(() => {
+    const view = window.ajedrezApp.views.game;
+    window.__redoAnimations = [];
+    const original = view.board.animateTransition.bind(view.board);
+    view.board.animateTransition = (previous, next) => {
+      window.__redoAnimations.push({ previous: [...previous.keys()], next: [...next.keys()] });
+      return original(previous, next);
+    };
+  });
 
   await page.locator('#btn-game-redo').click();
   await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.ply)).toBe(2);
+  expect(await page.evaluate(() => window.__redoAnimations.length)).toBeGreaterThan(0);
   await expect(page.locator('#btn-game-redo')).toBeHidden();
   await expect(page.locator('#game-move-list')).toContainText('e4');
   await expect(page.locator('#game-move-list')).toContainText('e5');
