@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.1. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.2. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.2] - 2026-12-28
+
+- Sacar el desplegable **Narración** de la pestaña Comentarios de Análisis y dejarlo siempre visible en el panel lateral; por defecto queda en **Completo** para narrar todas las jugadas al estar activado, con **Jugadas clave** como opción expresa
+- Añadir el control visible **Narración** en Lecciones, fichas del Catálogo y Partida, sincronizado con la activación global del narrador; Online mantiene su selector **Narrador** en la barra del tablero
+- Añadir una prueba funcional que comprueba que el control de narración está visible sin abrir Comentarios y que su cambio se refleja en los ajustes
 
 ## [1.49.1] - 2026-12-28
 

@@ -7,7 +7,7 @@
   <meta name="description" content="Ajedrez para navegador con Stockfish, tutor, análisis e informes de partidas.">
   <meta name="ajedrez-hub-url" content="">
   <meta name="ajedrez-public-url" content="">
-  <meta name="ajedrez-version" content="1.49.1">
+  <meta name="ajedrez-version" content="1.49.2">
   <meta name="ajedrez-piper-voice-base" content="">
   <meta name="ajedrez-piper-bundled" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
@@ -424,6 +424,13 @@
               </select>
             </label>
             <label class="game-live-option">
+              <span data-i18n="analysis.narrationMode">Narración</span>
+              <select id="game-narration-mode" aria-label="Narración" data-i18n-aria="analysis.narrationMode">
+                <option value="off" data-i18n="analysis.narrationOff">No narrar</option>
+                <option value="full" data-i18n="analysis.narrationFull">Completo</option>
+              </select>
+            </label>
+            <label class="game-live-option">
               <span data-i18n="home.rivalLabel">Rival</span>
               <select id="game-rival-select" aria-label="Rival"></select>
             </label>
@@ -587,6 +594,15 @@
             <div class="graph-empty" id="eval-graph-empty" data-i18n="analysis.reportEmpty">El análisis comenzará automáticamente al cargar la partida.</div>
           </div>
 
+          <div class="analysis-narration-row">
+            <label for="analysis-narration-mode" data-i18n="analysis.narrationMode">Narración</label>
+            <select id="analysis-narration-mode" aria-label="Narración" data-i18n-aria="analysis.narrationMode">
+              <option value="off" data-i18n="analysis.narrationOff">No narrar</option>
+              <option value="key" data-i18n="analysis.narrationKey">Jugadas clave</option>
+              <option value="full" selected data-i18n="analysis.narrationFull">Completo</option>
+            </select>
+          </div>
+
           <div class="analysis-run-panel" id="analysis-run-panel">
             <div class="analysis-run-controls">
               <label class="select-field analysis-depth-field" for="analysis-depth">
@@ -659,14 +675,6 @@
                 <label class="coach-type-field" for="analysis-tutor-select">
                   <span data-i18n="game.coachTypeLabel">Tipo de comentarios</span>
                   <select id="analysis-tutor-select" aria-label="Tipo de comentarios" data-i18n-aria="game.coachTypeLabel"></select>
-                </label>
-                <label class="coach-type-field analysis-narration-field" for="analysis-narration-mode">
-                  <span data-i18n="analysis.narrationMode">Narración</span>
-                  <select id="analysis-narration-mode" aria-label="Narración" data-i18n-aria="analysis.narrationMode">
-                    <option value="off" data-i18n="analysis.narrationOff">No narrar</option>
-                    <option value="key" selected data-i18n="analysis.narrationKey">Jugadas clave</option>
-                    <option value="full" data-i18n="analysis.narrationFull">Completo</option>
-                  </select>
                 </label>
               </div>
               <p class="coach-meta-text coach-type-help" data-i18n="game.coachTypeHelp">Elige el enfoque del tutor para los comentarios (equilibrado, táctico, posicional…). No cambia la fuerza ni el nivel de Stockfish: eso se elige en Rival.</p>
@@ -881,6 +889,13 @@
             <div class="lessons-actions">
               <button class="btn btn-ghost btn-sm" type="button" id="catalog-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="catalog.listen">Escuchar</span></button>
               <button class="btn btn-secondary btn-sm" type="button" id="catalog-explain-move"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="game.moveExplain">Explicar jugada</span></button>
+              <label class="narration-inline" for="catalog-narration-mode">
+                <span data-i18n="analysis.narrationMode">Narración</span>
+                <select id="catalog-narration-mode" aria-label="Narración" data-i18n-aria="analysis.narrationMode">
+                  <option value="off" data-i18n="analysis.narrationOff">No narrar</option>
+                  <option value="full" data-i18n="analysis.narrationFull">Completo</option>
+                </select>
+              </label>
             </div>
           </div>
           <div id="catalog-solution-row" class="catalog-solution-row" hidden>
@@ -944,6 +959,13 @@
               <button class="btn btn-secondary btn-sm" type="button" id="lessons-why" aria-expanded="false"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="lessons.why">¿Por qué?</span></button>
               <button class="btn btn-ghost btn-sm" type="button" id="lessons-listen"><svg class="ic"><use href="#i-volume"></use></svg><span data-i18n="lessons.listen">Escuchar</span></button>
               <button class="btn btn-secondary btn-sm" type="button" id="lessons-explain-move"><svg class="ic"><use href="#i-bulb"></use></svg><span data-i18n="game.moveExplain">Explicar jugada</span></button>
+              <label class="narration-inline" for="lessons-narration-mode">
+                <span data-i18n="analysis.narrationMode">Narración</span>
+                <select id="lessons-narration-mode" aria-label="Narración" data-i18n-aria="analysis.narrationMode">
+                  <option value="off" data-i18n="analysis.narrationOff">No narrar</option>
+                  <option value="full" data-i18n="analysis.narrationFull">Completo</option>
+                </select>
+              </label>
             </div>
             <p id="lessons-why-text" class="lessons-why" hidden></p>
             <p class="lessons-board-hint"><svg class="ic"><use href="#i-info"></use></svg><span data-i18n="lessons.boardHint">Mueve una pieza en el tablero para probar otra jugada: si no está en la teoría, el tutor la evaluará con Stockfish.</span></p>
@@ -1271,7 +1293,7 @@
         <section class="card settings-card about-card">
           <header class="card-head"><div><h2 data-i18n="settings.aboutTitle">Acerca de</h2></div><span class="card-icon"><svg class="ic"><use href="#i-info"></use></svg></span></header>
           <div class="about-lines">
-            <p><span data-i18n="settings.version">Versión</span>: <strong>1.49.1</strong></p>
+            <p><span data-i18n="settings.version">Versión</span>: <strong>1.49.2</strong></p>
             <p data-i18n="settings.engineCredit">Motor: Stockfish 19 compilado a WebAssembly</p>
             <p data-i18n="settings.interfaceCredit">Interfaz, tutor y análisis: proyecto local de ajedrez</p>
           </div>

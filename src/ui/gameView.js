@@ -191,6 +191,7 @@ export class GameView {
     this.coachToggle = document.getElementById('btn-coach-toggle');
     this.showEvalToggle = document.getElementById('game-show-eval');
     this.commentarySelect = document.getElementById('game-commentary-level');
+    this.narrationSelect = document.getElementById('game-narration-mode');
     this.rivalSelect = document.getElementById('game-rival-select');
     this.restartButton = document.getElementById('btn-game-restart');
     this.copyButton = document.getElementById('game-copy-btn');
@@ -246,6 +247,11 @@ export class GameView {
     this.commentarySelect?.addEventListener('change', () => {
       updateSettings({ commentaryLevel: this.commentarySelect.value });
       this.applyLiveOptions({ depthChanged: true });
+    });
+    this.narrationSelect?.addEventListener('change', () => {
+      const enabled = this.narrationSelect.value !== 'off';
+      updateSettings({ speechEnabled: enabled });
+      if (!enabled) this.app.speech?.cancel?.();
     });
     this.rivalSelect?.addEventListener('change', () => {
       this.changeRivalSelection(this.rivalSelect.value);
@@ -967,6 +973,7 @@ export class GameView {
     const settings = getSettings();
     if (this.showEvalToggle) this.showEvalToggle.checked = Boolean(settings.showEval);
     if (this.commentarySelect) this.commentarySelect.value = settings.commentaryLevel || 'normal';
+    if (this.narrationSelect) this.narrationSelect.value = settings.speechEnabled ? 'full' : 'off';
     if (this.rivalSelect && this.game) {
       this.rivalSelect.value = this.rivalSelectValue();
     }

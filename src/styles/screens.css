@@ -1469,6 +1469,58 @@
   flex: 0 1 130px;
 }
 
+.analysis-narration-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+
+.analysis-narration-row label {
+  color: var(--muted);
+  font-size: calc(0.68rem + var(--text-boost, 0rem));
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.analysis-narration-row select {
+  flex: 0 1 180px;
+  min-width: 120px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(0.76rem + var(--text-boost, 0rem));
+}
+
+.narration-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: calc(0.76rem + var(--text-boost, 0rem));
+  font-weight: 650;
+}
+
+.narration-inline select {
+  min-height: 32px;
+  max-width: 140px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(0.76rem + var(--text-boost, 0rem));
+}
+
 .coach-toolbar .coach-type-field {
   flex: 1 1 170px;
   width: auto;

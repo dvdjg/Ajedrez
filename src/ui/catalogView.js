@@ -12,7 +12,7 @@ import { CATALOG_NOTES } from '../core/catalogNotes.js';
 import { recordActivity } from '../core/profile.js';
 import { describeMove } from '../core/coach.js';
 import { detectOpening } from '../core/openings.js';
-import { getSettings } from '../core/settings.js';
+import { getSettings, updateSettings } from '../core/settings.js';
 import { getLanguage, t } from '../core/i18n/index.js';
 import { friendlyMoveName, figurineSan } from '../core/moveText.js';
 import { humanizeTutorText } from '../core/tutorSpeechHumanize.js';
@@ -102,6 +102,7 @@ export class CatalogView {
     this.moveExplanation = null;
     this.moveExplanationLoading = false;
     this.moveExplanationToken = 0;
+    this.narrationSelect = document.getElementById('catalog-narration-mode');
     this.board = new ChessBoard(this.boardEl, {
       interactive: false,
       orientation: 'w',
@@ -139,6 +140,14 @@ export class CatalogView {
     document.getElementById('catalog-listen').addEventListener('click', () => this.speakCurrent());
     this.explainMoveButton = document.getElementById('catalog-explain-move');
     this.explainMoveButton?.addEventListener('click', () => this.explainCurrentMove());
+    this.narrationSelect?.addEventListener('change', () => {
+      const enabled = this.narrationSelect.value !== 'off';
+      updateSettings({ speechEnabled: enabled });
+      if (!enabled) {
+        this.pause();
+        this.app.speech?.cancel?.();
+      }
+    });
     document.getElementById('catalog-solution').addEventListener('click', () => this.showSolution());
     document.getElementById('catalog-step-prev').addEventListener('click', () => { this.pause(); this.goToStep(this.stepIndex - 1, true, { openMenu: true }); });
     this.nextButton.addEventListener('click', () => this.handleNextNavigation());
@@ -518,6 +527,7 @@ export class CatalogView {
 
 
   renderDetail({ reverse = false } = {}) {
+    if (this.narrationSelect) this.narrationSelect.value = getSettings().speechEnabled ? 'full' : 'off';
     if (this.moveExplanation) {
       const active = this.moveExplanation;
       this.moveExplanation = null;

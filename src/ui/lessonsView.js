@@ -17,7 +17,7 @@ import { formatBranchNarration, relevantBranchNarration } from '../core/branchNa
 import { animateBoardStep, clearBoardNarrationCues, previewBoardLine, showBoardNarrationCues } from './narrationMarks.js';
 import { createSpeechSync, findSpeechCueIndices } from './speechSync.js';
 import { classifyMove } from '../core/quality.js';
-import { getSettings } from '../core/settings.js';
+import { getSettings, updateSettings } from '../core/settings.js';
 import { escapeHtml } from '../core/util.js';
 import { recordActivity } from '../core/profile.js';
 import { getLanguage, t } from '../core/i18n/index.js';
@@ -58,6 +58,7 @@ export class LessonsView {
     this.whyButton = document.getElementById('lessons-why');
     this.listenButton = document.getElementById('lessons-listen');
     this.explainMoveButton = document.getElementById('lessons-explain-move');
+    this.narrationSelect = document.getElementById('lessons-narration-mode');
     this.theoryButton = document.getElementById('lessons-theory');
     this.lessonId = LESSONS[0].id;
     this.history = [];
@@ -111,6 +112,11 @@ export class LessonsView {
     this.whyButton.addEventListener('click', () => this.showWhy());
     this.listenButton.addEventListener('click', () => this.listen());
     this.explainMoveButton?.addEventListener('click', () => this.explainCurrentMove());
+    this.narrationSelect?.addEventListener('change', () => {
+      const enabled = this.narrationSelect.value !== 'off';
+      updateSettings({ speechEnabled: enabled });
+      if (!enabled) this.stopSpeech();
+    });
     this.theoryButton.addEventListener('click', () => this.backToTheory());
     this.routeEl?.addEventListener('click', (event) => {
       const button = event.target.closest('[data-lesson-depth]');
@@ -599,6 +605,7 @@ export class LessonsView {
   }
 
   renderStep({ animate = false, narrate = false, reverse = false } = {}) {
+    if (this.narrationSelect) this.narrationSelect.value = getSettings().speechEnabled ? 'full' : 'off';
     if (this.moveExplanation) {
       const active = this.moveExplanation;
       this.moveExplanation = null;

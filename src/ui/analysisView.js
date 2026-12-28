@@ -131,7 +131,7 @@ export class AnalysisView {
     this.arrowPhase = 'both';
     this.arrowTimer = null;
     this.arrowSeq = 0;
-    this.narrationMode = 'key';
+    this.narrationMode = 'full';
     this.playbackToken = 0;
     this.prepareNarrationTimer = null;
     this.preparedNarrationKey = null;
