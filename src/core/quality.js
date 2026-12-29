@@ -8,6 +8,7 @@
 
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { isBookMove } from './openings.js';
+import { legalAttackers } from './narrationCues.js';
 import { PIECE_VALUES } from './util.js';
 import { t } from './i18n/index.js';
 
@@ -71,7 +72,7 @@ function isBrilliant({ move, fenAfter, beforeForMover, afterForMover, isBest }) 
   if (given <= taken) return false;
   try {
     const chess = new Chess(fenAfter);
-    const attackers = chess.attackers(move.to, move.color === 'w' ? 'b' : 'w');
+    const attackers = legalAttackers(chess, move.to, move.color === 'w' ? 'b' : 'w');
     if (!attackers?.length) return false;
     return true;
   } catch {

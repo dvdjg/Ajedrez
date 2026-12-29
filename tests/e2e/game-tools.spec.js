@@ -47,11 +47,19 @@ async function clickBoardSquare(page, square) {
 }
 
 async function dragBetween(page, fromLocator, toLocator) {
+  await fromLocator.scrollIntoViewIfNeeded();
+  await toLocator.scrollIntoViewIfNeeded();
   const from = await fromLocator.boundingBox();
   const to = await toLocator.boundingBox();
+  if (!from || !to) throw new Error('No se pudieron medir los elementos para arrastrar');
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.move(
+    from.x + from.width / 2 + 8,
+    from.y + from.height / 2 + 8,
+    { steps: 2 },
+  );
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
   await page.mouse.up();
 }
 

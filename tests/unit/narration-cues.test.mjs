@@ -6,6 +6,7 @@ import { buildAnalysisNarration, normalizeAnalysisNarrationMode, shouldNarrateAn
 import { detectOpening } from '../../src/core/openings.js';
 import {
   detectMajorSacrifice,
+  legalAttackers,
   moveThreatAnalysis,
   narrationCuesForMove,
   pinAnalysis,
@@ -257,4 +258,25 @@ test('narración de análisis: detecta y canta clavadas absolutas al rey y parci
   });
   assert.deepEqual(keyNarration.pins, { all: [], created: [], maintained: [] });
   assert.doesNotMatch(keyNarration.speech, /clavada/i);
+});
+
+test('una pieza clavada no cuenta como atacante ni deja expuesta a otra pieza', () => {
+  const before = 'rn3rk1/1b2q1p1/pppbpnQ1/5N2/2P3p1/P1N5/1P1BPP1P/2K1RB1R w - - 0 1';
+  const chess = new Chess(before);
+  const move = chess.move({ from: 'f5', to: 'h6' });
+  const after = chess.fen();
+  assert.equal(move.san, 'Nh6+');
+  assert.deepEqual(legalAttackers(new Chess(after), 'h6', 'b'), []);
+  const text = describeMove({
+    move,
+    fenBefore: before,
+    fenAfter: after,
+    ply: 10,
+    quality: { key: 'book' },
+    opening: null,
+    playerColor: 'b',
+    tutorId: 'tactical',
+    commentaryLevel: 'threats',
+  });
+  assert.doesNotMatch(text, /h6.*(expuest|sin defensa|arriesgada)|Debilidad:.*h6/i);
 });

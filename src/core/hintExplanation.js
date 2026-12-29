@@ -10,7 +10,7 @@ import { Chess } from '../../vendor/chessjs/chess.js';
 import { piece, t } from './i18n/index.js';
 import { PIECE_VALUES } from './util.js';
 import { scoreForColor } from './quality.js';
-import { moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
+import { legalAttackers, moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
 import { detectPassedPawns } from './endgames.js';
 import { isBookMove } from './openings.js';
 import { spokenMoveName } from './tutorSpeech.js';
@@ -30,9 +30,9 @@ function hangingPieces(chess, color) {
   for (const row of chess.board()) {
     for (const cell of row) {
       if (!cell || cell.color !== color || cell.type === 'k' || cell.type === 'p') continue;
-      const attackers = chess.attackers(cell.square, enemy) ?? [];
+      const attackers = legalAttackers(chess, cell.square, enemy);
       if (!attackers.length) continue;
-      const defenders = chess.attackers(cell.square, color) ?? [];
+      const defenders = legalAttackers(chess, cell.square, color);
       const value = PIECE_VALUES[cell.type] ?? 0;
       const cheapestAttacker = Math.min(
         ...attackers.map((square) => PIECE_VALUES[chess.get(square)?.type] ?? 99),
@@ -159,7 +159,7 @@ export function buildHintExplanation({ analysis, fen } = {}) {
 
   if (move.captured) {
     const capturedName = piece(move.captured, 'nom');
-    const attackers = chessAfter.attackers(move.to, enemy) ?? [];
+    const attackers = legalAttackers(chessAfter, move.to, enemy);
     const taken = PIECE_VALUES[move.captured] ?? 0;
     const given = PIECE_VALUES[move.piece] ?? 0;
     if (!attackers.length) {

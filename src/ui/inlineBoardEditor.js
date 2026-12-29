@@ -107,7 +107,6 @@ export class InlineBoardEditor {
     this.originalRights = parsed.rights;
     this.selectedPiece = null;
     this.dragCandidate = null;
-    this.suppressClick = false;
     this.build();
     this.bind();
     this.renderBoard();
@@ -336,7 +335,6 @@ export class InlineBoardEditor {
   }
 
   onPalettePointerDown(event) {
-    if (this.suppressClick) return;
     if (event.button != null && event.button !== 0) return;
     const item = event.target.closest('[data-inline-piece]');
     if (!item) return;
@@ -345,7 +343,6 @@ export class InlineBoardEditor {
   }
 
   onBoardPointerDown(event) {
-    if (this.suppressClick) return;
     if (event.button != null && event.button !== 0) return;
     const squareEl = event.target.closest?.('[data-square]');
     if (!squareEl || !this.board.root.contains(squareEl)) return;
@@ -442,8 +439,6 @@ export class InlineBoardEditor {
       else this.squares.set(square, drag.code);
       this.isChess960 = false;
     }
-    this.suppressClick = true;
-    window.setTimeout(() => { this.suppressClick = false; }, 0);
     this.cleanupDrag();
     this.renderBoard();
     this.setStatus('');
@@ -451,8 +446,6 @@ export class InlineBoardEditor {
 
   handlePointerCancel(event) {
     if (!this.dragCandidate || event.pointerId !== this.dragCandidate.pointerId) return;
-    this.suppressClick = true;
-    window.setTimeout(() => { this.suppressClick = false; }, 0);
     this.cleanupDrag();
   }
 

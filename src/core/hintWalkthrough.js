@@ -9,7 +9,7 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { piece, t } from './i18n/index.js';
 import { PIECE_VALUES } from './util.js';
-import { moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
+import { legalAttackers, moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
 import { detectPassedPawns } from './endgames.js';
 import { buildHintExplanation } from './hintExplanation.js';
 import { hintPhraser } from './hintPhraser.js';
@@ -62,7 +62,7 @@ function defendersAfter(fenAfter, square, pieceType) {
   }
   const cell = chess.get(square);
   if (!cell || cell.type !== pieceType) return null;
-  const squares = chess.attackers(square, cell.color) ?? [];
+  const squares = legalAttackers(chess, square, cell.color);
   const defenders = squares
     .filter((defenderSquare) => defenderSquare !== square)
     .map((defenderSquare) => ({ ...chess.get(defenderSquare), square: defenderSquare }))
@@ -92,7 +92,7 @@ export function describeMoveEffect({ move, san, fenBefore, fenAfter, seenDefende
   else if (String(san).includes('+')) facts.push({ type: 'check' });
   if (!facts.length) {
     const enemyColor = move.color === 'w' ? 'b' : 'w';
-    const wasAttacked = (chessBefore.attackers(move.from, enemyColor) ?? []).length > 0;
+    const wasAttacked = legalAttackers(chessBefore, move.from, enemyColor).length > 0;
     if (wasAttacked) facts.push({ type: 'leavesAttack', piece: move.piece, square: move.from });
   }
   const threatAnalysis = moveThreatAnalysis({

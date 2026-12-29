@@ -6,6 +6,7 @@
  */
 
 import { Chess } from '../../vendor/chessjs/chess.js';
+import { legalAttackers } from './narrationCues.js';
 
 export const RIVALS = [
   {
@@ -158,7 +159,7 @@ export function positionDiscipline({ fen, lines = [] } = {}) {
   for (const row of chess.board()) {
     for (const cell of row) {
       if (cell?.type === 'q' && cell.color === mover) {
-        queenAttacked = (chess.attackers(cell.square, enemy) ?? []).length > 0;
+        queenAttacked = legalAttackers(chess, cell.square, enemy).length > 0;
       }
     }
   }

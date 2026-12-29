@@ -11,7 +11,7 @@ import { PIECE_VALUES, seededPick } from './util.js';
 import { analyzeEndgame, detectPassedPawns } from './endgames.js';
 import { getLanguage, piece, t } from './i18n/index.js';
 import { isBookMove, openingDisplayName } from './openings.js';
-import { moveThreatAnalysis } from './narrationCues.js';
+import { legalAttackers, moveThreatAnalysis } from './narrationCues.js';
 
 /** Punto de entrada del tutor: compone frase base, táctica, estrategia, evaluación y alternativa. */
 export function describeMove({
@@ -223,7 +223,7 @@ function baseSentence(move, chessAfter) {
 function tacticalSentence(move, chessAfter, seed) {
   if (!chessAfter) return '';
   if (move.captured) {
-    const attackers = chessAfter.attackers(move.to, move.color === 'w' ? 'b' : 'w') ?? [];
+    const attackers = legalAttackers(chessAfter, move.to, move.color === 'w' ? 'b' : 'w');
     if (attackers.length) return t('coach.recaptureRisk');
     return t('coach.captureNoComp');
   }
@@ -324,7 +324,7 @@ function captureTradeText(move, chessAfter) {
   if (!chessAfter) return '';
   const taken = PIECE_VALUES[move.captured] ?? 0;
   const given = PIECE_VALUES[move.piece] ?? 0;
-  const attackers = chessAfter.attackers(move.to, move.color === 'w' ? 'b' : 'w') ?? [];
+  const attackers = legalAttackers(chessAfter, move.to, move.color === 'w' ? 'b' : 'w');
   if (!attackers.length) return '';
   if (taken > given) return t('coach.captureGain', { taken, given });
   if (taken < given) return t('coach.captureLoss', { given, taken });
@@ -495,9 +495,9 @@ function hasCenterPawn(chess, color) {
 function isHanging(chess, square, ownerColor, attackerColor) {
   const cell = chess.get(square);
   if (!cell) return false;
-  const attackers = chess.attackers(square, attackerColor) ?? [];
+  const attackers = legalAttackers(chess, square, attackerColor);
   if (!attackers.length) return false;
-  const defenders = chess.attackers(square, ownerColor) ?? [];
+  const defenders = legalAttackers(chess, square, ownerColor);
   const value = PIECE_VALUES[cell.type] ?? 0;
   const cheapestAttacker = Math.min(
     ...attackers.map((attackerSquare) => PIECE_VALUES[chess.get(attackerSquare)?.type] ?? 99),

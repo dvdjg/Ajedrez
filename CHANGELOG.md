@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.8. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.9. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.9] - 2026-12-28
+
+- Estabilizar el arrastre del editor simplificado de posición: eliminar la carrera de `suppressClick` que podía ignorar un segundo arrastre rápido y hacer más robusto el arrastre de la prueba E2E (scroll y movimiento previo antes de soltar)
+- Reintentar una vez los tests E2E fallidos en CI para evitar que un fallo intermitente bloquee el workflow Android y la publicación de APK
+- Corregir el análisis de amenazas y debilidades para que una pieza clavada no cuente como atacante ni defensora: el caballo blanco en h6 ya no se marca como expuesto ante la captura del peón de g7 clavado por la dama de g6
 
 ## [1.49.8] - 2026-12-28
 

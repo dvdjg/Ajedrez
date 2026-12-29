@@ -72,12 +72,29 @@ export function detectMajorSacrifice(move, fenAfter) {
   return null;
 }
 
+export function legalAttackers(chess, square, attackerColor) {
+  if (!chess || !square || !attackerColor) return [];
+  const attackers = chess.attackers(square, attackerColor) ?? [];
+  if (!attackers.length) return [];
+  const parts = chess.fen().split(' ');
+  parts[1] = attackerColor;
+  parts[3] = '-';
+  let probe;
+  try {
+    probe = new Chess(parts.join(' '));
+  } catch {
+    return attackers;
+  }
+  const legal = probe.moves({ verbose: true });
+  return attackers.filter((from) => legal.some((move) => move.from === from && move.to === square));
+}
+
 function isHangingPiece(chess, square, ownerColor, attackerColor) {
   const cell = chess.get(square);
   if (!cell) return false;
-  const attackers = chess.attackers(square, attackerColor) ?? [];
+  const attackers = legalAttackers(chess, square, attackerColor);
   if (!attackers.length) return false;
-  const defenders = chess.attackers(square, ownerColor) ?? [];
+  const defenders = legalAttackers(chess, square, ownerColor);
   const value = PIECE_VALUES[cell.type] ?? 0;
   const cheapestAttacker = Math.min(
     ...attackers.map((attackerSquare) => PIECE_VALUES[chess.get(attackerSquare)?.type] ?? 99),
@@ -91,7 +108,7 @@ function threatenedPieces(chess, attackerColor) {
   for (const row of chess.board()) {
     for (const cell of row) {
       if (!cell || cell.color !== enemyColor || cell.type === 'k') continue;
-      const attackers = chess.attackers(cell.square, attackerColor) ?? [];
+      const attackers = legalAttackers(chess, cell.square, attackerColor);
       if (!attackers.length) continue;
       const value = PIECE_VALUES[cell.type] ?? 0;
       if (value >= 3 || isHangingPiece(chess, cell.square, enemyColor, attackerColor)) {
