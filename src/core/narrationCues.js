@@ -72,6 +72,19 @@ export function detectMajorSacrifice(move, fenAfter) {
   return null;
 }
 
+export function legalDefenders(chess, square, ownerColor) {
+  if (!chess || !square || !ownerColor) return [];
+  const defenders = chess.attackers(square, ownerColor) ?? [];
+  if (!defenders.length) return [];
+  const enemyColor = ownerColor === 'w' ? 'b' : 'w';
+  const absolutelyPinned = new Set(
+    pinsForColor(chess, enemyColor)
+      .filter((pin) => pin.type === 'absolute')
+      .map((pin) => pin.square),
+  );
+  return defenders.filter((from) => !absolutelyPinned.has(from));
+}
+
 export function legalAttackers(chess, square, attackerColor) {
   if (!chess || !square || !attackerColor) return [];
   const attackers = chess.attackers(square, attackerColor) ?? [];
@@ -94,7 +107,7 @@ function isHangingPiece(chess, square, ownerColor, attackerColor) {
   if (!cell) return false;
   const attackers = legalAttackers(chess, square, attackerColor);
   if (!attackers.length) return false;
-  const defenders = legalAttackers(chess, square, ownerColor);
+  const defenders = legalDefenders(chess, square, ownerColor);
   const value = PIECE_VALUES[cell.type] ?? 0;
   const cheapestAttacker = Math.min(
     ...attackers.map((attackerSquare) => PIECE_VALUES[chess.get(attackerSquare)?.type] ?? 99),

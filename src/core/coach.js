@@ -11,7 +11,7 @@ import { PIECE_VALUES, seededPick } from './util.js';
 import { analyzeEndgame, detectPassedPawns } from './endgames.js';
 import { getLanguage, piece, t } from './i18n/index.js';
 import { isBookMove, openingDisplayName } from './openings.js';
-import { legalAttackers, moveThreatAnalysis } from './narrationCues.js';
+import { legalAttackers, legalDefenders, moveThreatAnalysis } from './narrationCues.js';
 
 /** Punto de entrada del tutor: compone frase base, táctica, estrategia, evaluación y alternativa. */
 export function describeMove({
@@ -497,7 +497,7 @@ function isHanging(chess, square, ownerColor, attackerColor) {
   if (!cell) return false;
   const attackers = legalAttackers(chess, square, attackerColor);
   if (!attackers.length) return false;
-  const defenders = legalAttackers(chess, square, ownerColor);
+  const defenders = legalDefenders(chess, square, ownerColor);
   const value = PIECE_VALUES[cell.type] ?? 0;
   const cheapestAttacker = Math.min(
     ...attackers.map((attackerSquare) => PIECE_VALUES[chess.get(attackerSquare)?.type] ?? 99),

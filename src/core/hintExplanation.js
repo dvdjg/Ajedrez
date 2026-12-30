@@ -10,7 +10,7 @@ import { Chess } from '../../vendor/chessjs/chess.js';
 import { piece, t } from './i18n/index.js';
 import { PIECE_VALUES } from './util.js';
 import { scoreForColor } from './quality.js';
-import { legalAttackers, moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
+import { legalAttackers, legalDefenders, moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
 import { detectPassedPawns } from './endgames.js';
 import { isBookMove } from './openings.js';
 import { spokenMoveName } from './tutorSpeech.js';
@@ -32,7 +32,7 @@ function hangingPieces(chess, color) {
       if (!cell || cell.color !== color || cell.type === 'k' || cell.type === 'p') continue;
       const attackers = legalAttackers(chess, cell.square, enemy);
       if (!attackers.length) continue;
-      const defenders = legalAttackers(chess, cell.square, color);
+      const defenders = legalDefenders(chess, cell.square, color);
       const value = PIECE_VALUES[cell.type] ?? 0;
       const cheapestAttacker = Math.min(
         ...attackers.map((square) => PIECE_VALUES[chess.get(square)?.type] ?? 99),

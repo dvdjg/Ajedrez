@@ -47,18 +47,35 @@ async function clickBoardSquare(page, square) {
 }
 
 async function dragBetween(page, fromLocator, toLocator) {
-  await fromLocator.scrollIntoViewIfNeeded();
-  await toLocator.scrollIntoViewIfNeeded();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const from = await fromLocator.boundingBox();
+    const to = await toLocator.boundingBox();
+    if (!from || !to) throw new Error('No se pudieron medir los elementos para arrastrar');
+    const view = await page.evaluate(() => ({
+      height: window.innerHeight,
+      header: document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0,
+    }));
+    const safeTop = Math.max(8, view.header + 8);
+    const safeBottom = view.height - 8;
+    const top = Math.min(from.y, to.y);
+    const bottom = Math.max(from.y + from.height, to.y + to.height);
+    const span = bottom - top;
+    const available = safeBottom - safeTop;
+    const desiredTop = safeTop + Math.max(0, (available - span) / 2);
+    const delta = top - desiredTop;
+    if (top >= safeTop && bottom <= safeBottom) break;
+    if (span > available) {
+      await toLocator.scrollIntoViewIfNeeded();
+      break;
+    }
+    await page.evaluate((amount) => window.scrollBy({ top: amount, behavior: 'instant' }), delta);
+  }
   const from = await fromLocator.boundingBox();
   const to = await toLocator.boundingBox();
   if (!from || !to) throw new Error('No se pudieron medir los elementos para arrastrar');
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(
-    from.x + from.width / 2 + 8,
-    from.y + from.height / 2 + 8,
-    { steps: 2 },
-  );
+  await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2, { steps: 2 });
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
   await page.mouse.up();
 }

@@ -139,11 +139,11 @@ test('Explicar pista: reproduce la línea, la respuesta incómoda y las alternat
   expect(during.spoken.some((text) => /Volvemos a la alternativa que ya te mencioné: Rey a h8/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /Otra opción que Stockfish considera es Rey a f8/.test(text))).toBe(true);
   expect(during.spoken.some((text) => /El rival respondería Peón a e5/.test(text))).toBe(true);
-  // El tablero queda en la última alternativa hasta pulsar el botón de volver.
+  // El tablero queda en la última alternativa hasta pulsar el tablero o el botón de volver.
   expect(during.boardKingF8).toBe('bK');
   expect(during.boardKing).toBeUndefined();
 
-  await page.locator('#btn-hint-walkthrough-return').click();
+  await page.locator('#game-board .cb-square[data-square="e4"]').click();
   await expect(page.locator('#game-hint-walkthrough')).toBeHidden();
   const after = await page.evaluate(() => {
     const view = window.ajedrezApp.views.game;

@@ -1,6 +1,12 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.9. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.10. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.10] - 2026-12-28
+
+- Filtrar atacantes y defensores por legalidad real: una pieza clavada no cuenta como atacante ni defensora; corregido el falso aviso de que el peón de g7 podía capturar al caballo de h6 estando clavado por la dama de g6
+- Aplicar el mismo criterio legal a amenazas, debilidades, avisos de captura, clasificación de jugadas y selección de rivales
+- Permitir volver a la partida pulsando directamente sobre el tablero mientras se muestra la explicación de una pista, además del botón Volver a la posición
 
 ## [1.49.9] - 2026-12-28
 

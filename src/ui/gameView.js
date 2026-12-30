@@ -275,6 +275,9 @@ export class GameView {
       const detail = event.target.closest('[data-action]');
       if (detail) this[detail.dataset.action]?.();
     });
+    this.board.root.addEventListener('click', () => {
+      if (this.hintWalkthrough) this.closeHintWalkthrough();
+    });
   }
 
   async copyGameText() {

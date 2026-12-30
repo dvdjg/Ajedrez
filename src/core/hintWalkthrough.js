@@ -9,7 +9,7 @@
 import { Chess } from '../../vendor/chessjs/chess.js';
 import { piece, t } from './i18n/index.js';
 import { PIECE_VALUES } from './util.js';
-import { legalAttackers, moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
+import { legalAttackers, legalDefenders, moveThreatAnalysis, pinAnalysis } from './narrationCues.js';
 import { detectPassedPawns } from './endgames.js';
 import { buildHintExplanation } from './hintExplanation.js';
 import { hintPhraser } from './hintPhraser.js';
@@ -62,7 +62,7 @@ function defendersAfter(fenAfter, square, pieceType) {
   }
   const cell = chess.get(square);
   if (!cell || cell.type !== pieceType) return null;
-  const squares = legalAttackers(chess, square, cell.color);
+  const squares = legalDefenders(chess, square, cell.color);
   const defenders = squares
     .filter((defenderSquare) => defenderSquare !== square)
     .map((defenderSquare) => ({ ...chess.get(defenderSquare), square: defenderSquare }))
