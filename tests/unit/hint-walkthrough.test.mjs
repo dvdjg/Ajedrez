@@ -35,6 +35,7 @@ test('explicación de pista: construye línea principal, variante incómoda y al
     keyReplyAnalyses: { 'Nf6+': KEY_REPLY_ANALYSIS },
   });
   assert.ok(walkthrough);
+  assert.equal(walkthrough.mainSteps.length, 3);
   assert.equal(walkthrough.mainSteps[0].san, 'dxe4');
   assert.equal(walkthrough.mainSteps[0].actor, 'mover');
   assert.match(walkthrough.mainSteps[0].effect, /captura el peón en e4/i);
@@ -46,6 +47,8 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.match(walkthrough.mainSteps[1].effect, /ataca la torre en b5/i);
   assert.equal(walkthrough.mainSteps[2].san, 'Rb3');
   assert.match(walkthrough.mainSteps[2].effect, /aparta la torre de b5, donde recibía un ataque/i);
+  assert.match(walkthrough.mainSteps[2].speech, /Con esta continuación, Stockfish confirma que sales claramente mejor/);
+  assert.match(walkthrough.mainSteps[2].speech, /^Después, Torre a b3/);
 
   assert.ok(walkthrough.keyBranch);
   assert.equal(walkthrough.keyBranch.steps[0].quiet, true);
@@ -74,7 +77,7 @@ test('explicación de pista: construye línea principal, variante incómoda y al
   assert.equal(walkthrough.alternatives[1].san, 'Kf8');
   assert.match(walkthrough.alternatives[1].speech, /Rey a f8.*algo peor/i);
   assert.equal(walkthrough.alternatives[1].replyStep.san, 'e5');
-  assert.equal(walkthrough.totalSteps, 12);
+  assert.equal(walkthrough.totalSteps, 11);
   assert.match(walkthrough.closingSpeech, /volver a la posición/i);
 });
 
@@ -126,7 +129,7 @@ test('explicación de pista: descarta una respuesta incómoda que Stockfish ve c
   });
   assert.ok(walkthrough);
   assert.equal(walkthrough.keyBranch, null);
-  assert.equal(walkthrough.totalSteps, 8);
+  assert.equal(walkthrough.totalSteps, 7);
 });
 
 test('explicación de pista: adapta el balance si la línea principal sí toma la torre', () => {
@@ -162,4 +165,36 @@ test('explicación de pista: una jugada de mate no inventa variantes ni respuest
   assert.equal(walkthrough.keyBranch, null);
   assert.equal(walkthrough.alternatives.length, 0);
   assert.equal(walkthrough.totalSteps, 1);
+});
+
+test('explicación de pista: si tras responder sigue una pieza amenazada, continúa la línea hasta resolverla', () => {
+  const analysis = {
+    ...POSITION_ANALYSIS,
+    lines: [
+      { multipv: 1, scoreWhiteCp: -430, pvSan: ['dxe4', 'c4', 'Ng5', 'cxb5', 'Qxb5'] },
+      ...POSITION_ANALYSIS.lines.slice(1),
+    ],
+  };
+  const walkthrough = buildHintWalkthrough({ analysis, fen: POSITION_FEN });
+  assert.ok(walkthrough);
+  assert.deepEqual(walkthrough.mainSteps.map((step) => step.san), ['dxe4', 'c4', 'Ng5', 'cxb5', 'Qxb5']);
+  assert.equal(walkthrough.mainSteps.at(-1).actor, 'mover');
+  assert.match(walkthrough.mainSteps.at(-1).speech, /Dama captura en b5/);
+  assert.match(walkthrough.mainSteps.at(-1).speech, /Aunque la amenaza sobre el caballo en g5 sigue ahí/);
+  assert.match(walkthrough.mainSteps.at(-1).speech, /Stockfish confirma que sales claramente mejor/);
+});
+
+test('explicación de pista: no termina la línea principal en una amenaza del rival sin respuesta', () => {
+  const analysis = {
+    ...POSITION_ANALYSIS,
+    lines: [
+      { multipv: 1, scoreWhiteCp: -430, pvSan: ['dxe4', 'c4', 'Rb3', 'Qd2'] },
+      ...POSITION_ANALYSIS.lines.slice(1),
+    ],
+  };
+  const walkthrough = buildHintWalkthrough({ analysis, fen: POSITION_FEN });
+  assert.ok(walkthrough);
+  assert.deepEqual(walkthrough.mainSteps.map((step) => step.san), ['dxe4', 'c4', 'Rb3']);
+  assert.equal(walkthrough.mainSteps.at(-1).actor, 'mover');
+  assert.match(walkthrough.mainSteps.at(-1).speech, /Con esta continuación, Stockfish confirma/);
 });

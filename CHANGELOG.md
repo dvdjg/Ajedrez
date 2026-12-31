@@ -1,6 +1,11 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.10. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.11. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.11] - 2026-12-28
+
+- La explicación de la pista continúa la línea principal tras la respuesta del jugador cuando queda alguna pieza propia amenazada, hasta un máximo de siete jugadas, en lugar de terminar en la jugada del rival; indica cuándo la amenaza queda resuelta y, si persiste en el límite, aclara que Stockfish mantiene esa continuación como la mejor, cerrando con la valoración de la línea
+- La respuesta incómoda sin intercambio y la réplica de las alternativas explican su efecto táctico concreto cuando existe y la valoración de Stockfish cuando aporta contexto
 
 ## [1.49.10] - 2026-12-28
 

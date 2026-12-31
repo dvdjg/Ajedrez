@@ -15,7 +15,7 @@ import { buildHintExplanation } from './hintExplanation.js';
 import { hintPhraser } from './hintPhraser.js';
 import { spokenMoveName } from './tutorSpeech.js';
 
-const MAX_MAIN_PLIES = 4;
+const MAX_MAIN_PLIES = 7;
 const MAX_ALTERNATIVES = 2;
 const MAX_KEY_REPLIES = 1;
 
@@ -25,6 +25,29 @@ function normalizeSan(san) {
 
 function flagsText(flags) {
   return Array.isArray(flags) ? flags.join('') : String(flags ?? '');
+}
+
+function pendingThreats(fen, color) {
+  let chess;
+  try {
+    chess = new Chess(fen);
+  } catch {
+    return [];
+  }
+  const enemy = color === 'w' ? 'b' : 'w';
+  const threats = [];
+  for (const row of chess.board()) {
+    for (const cell of row) {
+      if (!cell || cell.color !== color || cell.type === 'k') continue;
+      const attackers = legalAttackers(chess, cell.square, enemy);
+      if (!attackers.length) continue;
+      const defenders = legalDefenders(chess, cell.square, color);
+      const cheapest = Math.min(...attackers.map((square) => PIECE_VALUES[chess.get(square)?.type] ?? 99));
+      const value = PIECE_VALUES[cell.type] ?? 0;
+      if (!defenders.length || cheapest < value) threats.push({ square: cell.square, piece: cell.type });
+    }
+  }
+  return threats.sort((a, b) => (PIECE_VALUES[b.piece] ?? 0) - (PIECE_VALUES[a.piece] ?? 0) || a.square.localeCompare(b.square));
 }
 
 export function legalMoveFromSan(fen, san) {
@@ -239,6 +262,7 @@ function buildMainSteps({ analysis, fen, hint, moverColor, seenDefenders, repeat
   let pvSan = Array.isArray(top?.pvSan) ? top.pvSan.filter(Boolean) : [];
   if (!pvSan.length || normalizeSan(pvSan[0]) !== normalizeSan(hint.san)) pvSan = [hint.san];
   const steps = [];
+  let lastOpponentStep = null;
   for (const san of pvSan.slice(0, MAX_MAIN_PLIES)) {
     const currentFen = steps.at(-1)?.fenAfter ?? fen;
     const probe = legalMoveFromSan(currentFen, san);
@@ -253,12 +277,21 @@ function buildMainSteps({ analysis, fen, hint, moverColor, seenDefenders, repeat
       seenDefenders,
     });
     const explanation = [hint.reason, hint.support].filter(Boolean).join(' ');
-    const speech = steps.length === 0
+    let speech = steps.length === 0
       ? (repeatIntro
           ? hintPhraser().repeatHint({ moveName: hint.moveName, explanation })
           : t('game.hintSpeech', { move: hint.moveName, explanation }))
       : hintPhraser().stepMove({ actor, moveName, effect: effect.text });
-    steps.push(makeStep({
+    if (actor === 'mover' && lastOpponentStep) {
+      const beforeDanger = pendingThreats(lastOpponentStep.fenAfter, moverColor);
+      const afterDanger = pendingThreats(probe.after, moverColor);
+      const resolved = beforeDanger.find((item) => !afterDanger.some((other) => other.square === item.square));
+      const movedAway = effect.facts.some((fact) => fact.type === 'leavesAttack');
+      if (resolved && !movedAway) {
+        speech = `${speech} ${hintPhraser().threatAnswered({ pieceType: resolved.piece, square: resolved.square })}`.trim();
+      }
+    }
+    const step = makeStep({
       san: probe.san,
       move: probe.move,
       actor,
@@ -266,8 +299,29 @@ function buildMainSteps({ analysis, fen, hint, moverColor, seenDefenders, repeat
       fenAfter: probe.after,
       effect,
       speech,
-    }));
+    });
+    steps.push(step);
     if (probe.san.includes('#')) break;
+    if (actor === 'opponent') {
+      lastOpponentStep = step;
+    } else if (steps.length >= 3 && !pendingThreats(probe.after, moverColor).length) {
+      break;
+    }
+  }
+  while (steps.length > 1 && steps.at(-1).actor === 'opponent' && !steps.at(-1).san.includes('#')) {
+    steps.pop();
+  }
+  const finalStep = steps.at(-1);
+  if (finalStep && !finalStep.san.includes('#')) {
+    const remaining = pendingThreats(finalStep.fenAfter, moverColor);
+    const phraser = hintPhraser();
+    const parts = [];
+    if (remaining.length) {
+      parts.push(phraser.threatRemains({ pieceType: remaining[0].piece, square: remaining[0].square }));
+    }
+    parts.push(phraser.lineOutcome({ moverCp: hint.moverCp, mateIn: hint.mateIn }));
+    finalStep.speech = `${finalStep.speech} ${parts.join(' ')}`.trim();
+    finalStep.caption = finalStep.speech;
   }
   return steps;
 }
@@ -435,6 +489,7 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
   const responseSan = replyAnalysis?.bestSan ?? replyAnalysis?.lines?.[0]?.pvSan?.[0] ?? null;
   const replyPv = replyAnalysis?.lines?.[0]?.pvSan ?? [];
   const nextOpponentSan = replyPv.length >= 2 ? replyPv[1] : null;
+  let responseStep = null;
   if (responseSan) {
     const probe = legalMoveFromSan(keyReply.fenAfter, responseSan);
     if (probe) {
@@ -461,7 +516,7 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
             moveName,
             effect: effect.text,
           });
-      steps.push(makeStep({
+      responseStep = makeStep({
         san: probe.san,
         move: probe.move,
         actor: 'mover',
@@ -470,9 +525,10 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
         effect,
         speech,
         kind: 'key-response',
-      }));
+      });
+      steps.push(responseStep);
       const bestProbe = legalMoveFromSan(mainSteps[0]?.fenBefore, mainSteps[0]?.san);
-      steps.push(...buildExchangeSteps({
+      const exchangeSteps = buildExchangeSteps({
         keyReply,
         responseFen: probe.after,
         stillDefended,
@@ -480,7 +536,13 @@ function buildKeyBranch({ analysis, fen, hint, mainSteps, keyReplyAnalyses, move
         moverColor,
         nextOpponentSan,
         bestCaptured: bestProbe?.move?.captured ?? null,
-      }));
+      });
+      steps.push(...exchangeSteps);
+      if (!exchangeSteps.length && responseStep && Number.isFinite(replyScoreForMover)) {
+        const outcome = hintPhraser().lineOutcome({ moverCp: replyScoreForMover });
+        responseStep.speech = `${responseStep.speech} ${outcome}`.trim();
+        responseStep.caption = responseStep.speech;
+      }
     }
   }
   return { steps };
@@ -518,20 +580,24 @@ function buildAlternativeSteps({ analysis, fen, hint, moverColor, seenDefenders,
     if (replySan) {
       const replyProbe = legalMoveFromSan(probe.after, replySan);
       if (replyProbe) {
+        const replyEffect = describeMoveEffect({
+          move: replyProbe.move,
+          san: replyProbe.san,
+          fenBefore: replyProbe.before,
+          fenAfter: replyProbe.after,
+          seenDefenders,
+        });
         replyStep = makeStep({
           san: replyProbe.san,
           move: replyProbe.move,
           actor: 'opponent',
           fenBefore: replyProbe.before,
           fenAfter: replyProbe.after,
-          effect: describeMoveEffect({
-            move: replyProbe.move,
-            san: replyProbe.san,
-            fenBefore: replyProbe.before,
-            fenAfter: replyProbe.after,
-            seenDefenders,
+          effect: replyEffect,
+          speech: phraser.alternativeReply({
+            moveName: spokenMoveName(replyProbe.san),
+            effect: replyEffect.facts.some((fact) => fact.type !== 'positional') ? replyEffect.text : null,
           }),
-          speech: phraser.alternativeReply({ moveName: spokenMoveName(replyProbe.san) }),
           kind: 'alternative-reply',
         });
       }

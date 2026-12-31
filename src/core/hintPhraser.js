@@ -63,6 +63,12 @@ const LEXICON = {
     keyReplyAssessEqual: 'Stockfish la valora muy cerca de la principal.',
     keyResponse: 'Tú respondes {move}: {effect}.',
     keyStillDefended: 'Tú respondes {move}: {effect}. La pieza atacada en {square} sigue contando con la defensa de {defender} en {defSquare}.',
+    threatAnswered: 'La amenaza sobre {piece} en {square} queda resuelta.',
+    threatRemains: 'Aunque la amenaza sobre {piece} en {square} sigue ahí, Stockfish mantiene esta continuación como la mejor para ti.',
+    lineOutcomeAdvantage: 'Con esta continuación, Stockfish confirma que sales claramente mejor.',
+    lineOutcomeSlight: 'Con esta continuación, Stockfish confirma que sales con ventaja.',
+    lineOutcomeEqual: 'Con esta continuación, Stockfish mantiene la igualdad.',
+    lineOutcomeDifficult: 'Con esta continuación, Stockfish confirma que es la mejor forma de resistir.',
     exchangeTry: 'Si el rival insiste y toma {piece}: {move}.',
     exchangeRecapture: 'Tú recapturas: {move}.',
     noExchangeForPawn: 'No es que entregar la calidad compense el peón',
@@ -90,6 +96,7 @@ const LEXICON = {
     repeatAlternative: 'Volvemos a la alternativa que ya te mencioné: {move}, aunque {qualifier}.',
     repeatAlternativeOther: 'Volvemos a la otra alternativa que ya te mencioné: {move}, aunque {qualifier}.',
     alternativeReply: 'El rival respondería {move}.',
+    alternativeReplyEffect: 'El rival respondería {move}: {effect}.',
     closing: 'Esa es la idea de la pista. Puedes volver a la posición cuando quieras.',
   },
   en: {
@@ -146,6 +153,12 @@ const LEXICON = {
     keyReplyAssessEqual: 'Stockfish rates it very close to the main line.',
     keyResponse: 'You reply {move}: {effect}.',
     keyStillDefended: 'You reply {move}: {effect}. The attacked piece on {square} is still defended by {defender} on {defSquare}.',
+    threatAnswered: 'The threat against {piece} on {square} is answered.',
+    threatRemains: 'Although the threat against {piece} on {square} remains, Stockfish still considers this continuation the best for you.',
+    lineOutcomeAdvantage: 'With this continuation, Stockfish confirms that you come out clearly better.',
+    lineOutcomeSlight: 'With this continuation, Stockfish confirms that you come out ahead.',
+    lineOutcomeEqual: 'With this continuation, Stockfish keeps the position equal.',
+    lineOutcomeDifficult: 'With this continuation, Stockfish confirms that this is the best way to hold on.',
     exchangeTry: 'If the opponent insists and takes {piece}: {move}.',
     exchangeRecapture: 'You recapture: {move}.',
     noExchangeForPawn: 'It is not that giving up the exchange makes up for the pawn',
@@ -173,6 +186,7 @@ const LEXICON = {
     repeatAlternative: 'Back to the alternative I already mentioned: {move}, though it {qualifier}.',
     repeatAlternativeOther: 'Back to the other alternative I already mentioned: {move}, though it {qualifier}.',
     alternativeReply: 'The opponent would reply {move}.',
+    alternativeReplyEffect: 'The opponent would reply {move}: {effect}.',
     closing: 'That is the idea behind the hint. You can return to the position whenever you want.',
   },
 };
@@ -360,6 +374,24 @@ export class HintPhraser {
     return this.fill(this.lex.keyStillDefended, { move: moveName, effect, square, defender, defSquare });
   }
 
+  threatAnswered({ pieceType, square }) {
+    return this.fill(this.lex.threatAnswered, { piece: piece(pieceType, 'nom'), square });
+  }
+
+  threatRemains({ pieceType, square }) {
+    return this.fill(this.lex.threatRemains, { piece: piece(pieceType, 'nom'), square });
+  }
+
+  lineOutcome({ moverCp = 0, mateIn = null } = {}) {
+    if (Number.isFinite(mateIn)) {
+      return mateIn > 0 ? this.lex.lineOutcomeAdvantage : this.lex.lineOutcomeDifficult;
+    }
+    if (moverCp >= 150) return this.lex.lineOutcomeAdvantage;
+    if (moverCp >= 40) return this.lex.lineOutcomeSlight;
+    if (moverCp > -40) return this.lex.lineOutcomeEqual;
+    return this.lex.lineOutcomeDifficult;
+  }
+
   exchangeTry({ pieceType, moveName }) {
     return this.fill(this.lex.exchangeTry, {
       piece: piece(pieceType, 'acc'),
@@ -402,7 +434,8 @@ export class HintPhraser {
     return text;
   }
 
-  alternativeReply({ moveName }) {
+  alternativeReply({ moveName, effect = null }) {
+    if (effect) return this.fill(this.lex.alternativeReplyEffect, { move: moveName, effect });
     return this.fill(this.lex.alternativeReply, { move: moveName });
   }
 

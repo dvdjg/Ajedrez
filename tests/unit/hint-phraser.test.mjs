@@ -127,6 +127,22 @@ test('constructor de frases: monta pasos y variantes con piezas y evaluación', 
     phraser.alternative({ moveName: 'Rey a h8', lossCp: 260 }),
     'Otra opción que Stockfish considera es Rey a h8, aunque es mucho peor.',
   );
+  assert.equal(
+    phraser.alternativeReply({ moveName: 'Peón a e5', effect: 'ataca la torre en b5' }),
+    'El rival respondería Peón a e5: ataca la torre en b5.',
+  );
+  assert.equal(
+    phraser.threatAnswered({ pieceType: 'r', square: 'b5' }),
+    'La amenaza sobre la torre en b5 queda resuelta.',
+  );
+  assert.match(
+    phraser.threatRemains({ pieceType: 'n', square: 'g5' }),
+    /^Aunque la amenaza sobre el caballo en g5 sigue ahí/,
+  );
+  assert.match(phraser.lineOutcome({ moverCp: 180 }), /sales claramente mejor/);
+  assert.match(phraser.lineOutcome({ moverCp: 60 }), /sales con ventaja/);
+  assert.match(phraser.lineOutcome({ moverCp: 0 }), /mantiene la igualdad/);
+  assert.match(phraser.lineOutcome({ moverCp: -80 }), /mejor forma de resistir/);
 });
 
 test('constructor de frases: el veredicto del sacrificio se ensambla según la línea y el balance', () => {
