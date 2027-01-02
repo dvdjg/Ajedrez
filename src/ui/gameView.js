@@ -151,6 +151,7 @@ export class GameView {
     this.hintArrowToken = 0;
     this.hintArrowTimer = null;
     this.redoStack = [];
+    this.historyAnimationToken = 0;
     this.lastHint = null;
     this.hintWalkthrough = null;
     this.walkthroughToken = 0;
@@ -1659,8 +1660,11 @@ export class GameView {
     this.engineBusy = false;
     this.playEngine?.cancelActive?.();
     let undone = 0;
+    const historySteps = [];
     while (this.game.ply > 0 && undone < 2) {
-      this.game.undo();
+      const undoneMove = this.game.undo();
+      if (!undoneMove) break;
+      historySteps.push({ fen: this.game.fen, san: undoneMove.san });
       undone += 1;
       if (this.game.isHumanTurn || this.game.isOver) break;
       if (undone >= 2) break;
@@ -1681,11 +1685,18 @@ export class GameView {
     this.gameQualities = this.gameQualities.slice(0, this.game.ply);
     this.ensureGameAnalysisArrays();
     if (this.game.ply === 0) this.game.restoreDiamondAtStart();
-    this.renderAll({ animate: false, reverse: true });
+    this.renderAll({ animate: false, skipBoard: true });
     this.updateEvalDisplay();
     this.app.saveSessionFor(this.game);
     this.app.playSound('move');
     showToast(t('game.undoDone'), 'info', 1800);
+    if (historySteps.length && this.board?.options?.animate) {
+      const token = ++this.historyAnimationToken;
+      await this.playHistorySteps(historySteps, token);
+      if (this.historyAnimationToken !== token) return;
+    }
+    this.renderBoard({ animate: false });
+    this.updateButtons();
     this.game.resumeClock();
     this.startTimer();
     if (this.game.isEngineTurn) {
@@ -1713,8 +1724,11 @@ export class GameView {
     this.engineBusy = false;
     this.playEngine?.cancelActive?.();
     let redone = 0;
+    const historySteps = [];
     for (let index = 0; index < batch.plies && this.game.redoLog.length; index += 1) {
-      if (!this.game.redo()) break;
+      const redoneMove = this.game.redo();
+      if (!redoneMove) break;
+      historySteps.push({ fen: this.game.fen, san: redoneMove.san });
       redone += 1;
     }
     if (!redone) {
@@ -1735,11 +1749,18 @@ export class GameView {
       rival: this.game.rivalId,
       level: this.game.levelId,
     });
-    this.renderAll({ animate: false, reverse: true });
+    this.renderAll({ animate: false, skipBoard: true });
     this.updateEvalDisplay();
     this.app.saveSessionFor(this.game);
     this.app.playSound('move');
     showToast(t('game.redoDone'), 'info', 1800);
+    if (historySteps.length && this.board?.options?.animate) {
+      const token = ++this.historyAnimationToken;
+      await this.playHistorySteps(historySteps, token);
+      if (this.historyAnimationToken !== token) return;
+    }
+    this.renderBoard({ animate: false });
+    this.updateButtons();
     if (this.game.isOver) {
       this.handleGameOver();
       return;
@@ -2012,12 +2033,21 @@ export class GameView {
     }
   }
 
-  renderAll({ animate = false, lastMove = null, reverse = false } = {}) {
+  async playHistorySteps(steps, token) {
+    if (!steps?.length || !this.board?.options?.animate) return;
+    for (const step of steps) {
+      if (this.historyAnimationToken !== token) return;
+      this.board.setPosition(step.fen, { reverse: true, animate: true, lastMove: null, check: null });
+      await new Promise((resolve) => setTimeout(resolve, 220));
+    }
+  }
+
+  renderAll({ animate = false, lastMove = null, reverse = false, skipBoard = false } = {}) {
     if (!this.game) return;
     this.syncLiveOptions();
     this.applyAppearance();
     this.renderHeader();
-    this.renderBoard({ animate, lastMove, reverse });
+    if (!skipBoard) this.renderBoard({ animate, lastMove, reverse });
     this.renderPlayerBars();
     this.renderMoveList();
     this.renderCoachPanel();

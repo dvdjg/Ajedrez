@@ -119,3 +119,37 @@ test('Rehacer avanza por tandas deshechas y una jugada nueva borra la pila', asy
     'e4', 'e5', 'Bc4',
   ]);
 });
+
+test('Deshacer y rehacer animan cada jugada en orden', async ({ page }) => {
+  await quietGame(page);
+  await playMoves(page, [['e2', 'e4'], ['e7', 'e5']]);
+  await page.evaluate(() => {
+    window.__historyAnims = [];
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function patched(keyframes, options) {
+      window.__historyAnims.push({
+        piece: this.src?.split('/').pop() ?? '',
+        at: performance.now(),
+        first: keyframes?.[0]?.transform ?? '',
+      });
+      return original.call(this, keyframes, options);
+    };
+  });
+
+  await page.locator('#btn-game-undo').click();
+  await expect.poll(() => page.evaluate(() => window.__historyAnims.length)).toBeGreaterThanOrEqual(2);
+  const undoAnims = await page.evaluate(() => window.__historyAnims);
+  expect(undoAnims[0].piece).toBe('bP.svg');
+  expect(undoAnims[1].piece).toBe('wP.svg');
+  expect(undoAnims[1].at - undoAnims[0].at).toBeGreaterThan(120);
+  await page.waitForTimeout(300);
+
+  await page.evaluate(() => { window.__historyAnims = []; });
+  await page.locator('#btn-game-redo').click();
+  await expect.poll(() => page.evaluate(() => window.__historyAnims.length)).toBeGreaterThanOrEqual(2);
+  const redoAnims = await page.evaluate(() => window.__historyAnims);
+  expect(redoAnims[0].piece).toBe('wP.svg');
+  expect(redoAnims[1].piece).toBe('bP.svg');
+  expect(redoAnims[1].at - redoAnims[0].at).toBeGreaterThan(120);
+  await expect.poll(() => page.evaluate(() => window.ajedrezApp.views.game.game.ply)).toBe(2);
+});

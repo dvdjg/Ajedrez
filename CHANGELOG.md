@@ -1,6 +1,11 @@
 # Historial de cambios
 
-Cambios publicados desde la versión 1.0.49 hasta la 1.49.11. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+Cambios publicados desde la versión 1.0.49 hasta la 1.49.12. Las versiones 1.0.50 y 1.0.51 no llegaron a publicar sus APK en GitHub Releases por fallos del workflow; este historial recupera sus cambios a partir de los commits.
+
+## [1.49.12] - 2026-12-28
+
+- Deshacer y rehacer animan cada jugada de la tanda en orden, con la pieza recorriendo su casilla de origen o destino en lugar de mover todas las piezas a la vez
+- La animación de deshacer y rehacer respeta el ajuste de animaciones del tablero y actualiza el tablero final antes de reanudar el motor o el análisis
 
 ## [1.49.11] - 2026-12-28
 
